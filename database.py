@@ -96,6 +96,15 @@ class GameDatabase:
                     PRIMARY KEY(character_id, slot),
                     FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
                 );
+                CREATE TABLE IF NOT EXISTS active_battles (
+                    character_id INTEGER PRIMARY KEY, enemy_id TEXT NOT NULL,
+                    enemy_hp INTEGER NOT NULL CHECK(enemy_hp >= 0),
+                    player_hp INTEGER NOT NULL CHECK(player_hp >= 0),
+                    round INTEGER NOT NULL DEFAULT 1 CHECK(round >= 1),
+                    status TEXT NOT NULL CHECK(status IN ('active','won','defeated','fled')),
+                    started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, finished_at TEXT,
+                    FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+                );
             """)
             # Migración segura para bases de datos creadas antes de introducir oro.
             columns = {row["name"] for row in conn.execute("PRAGMA table_info(characters)").fetchall()}
@@ -305,3 +314,109 @@ class GameDatabase:
             rows = conn.execute("SELECT slot,item_id FROM equipment WHERE character_id=? ORDER BY slot",
                                 (character_id,)).fetchall()
             return [dict(row) for row in rows]
+
+
+    # --- Combate persistente ---
+    def get_character_stats(self, character_id: int) -> dict[str, Any] | None:
+        with self.connection() as conn:
+            row = conn.execute("SELECT * FROM character_stats WHERE character_id=?", (character_id,)).fetchone()
+            return dict(row) if row else None
+
+    def get_battle(self, character_id: int) -> dict[str, Any] | None:
+        with self.connection() as conn:
+            row = conn.execute("SELECT * FROM active_battles WHERE character_id=?", (character_id,)).fetchone()
+            return dict(row) if row else None
+
+    def start_battle(self, character_id: int, enemy_id: str, enemy_hp: int) -> bool:
+        if enemy_hp <= 0:
+            return False
+        with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            active = conn.execute("SELECT status FROM active_battles WHERE character_id=?", (character_id,)).fetchone()
+            if active and active["status"] == "active":
+                return False
+            stats = conn.execute("SELECT hp,max_hp FROM character_stats WHERE character_id=?", (character_id,)).fetchone()
+            if not stats:
+                return False
+            player_hp = int(stats["hp"])
+            if player_hp <= 0:
+                player_hp = int(stats["max_hp"])
+                conn.execute("UPDATE character_stats SET hp=? WHERE character_id=?", (player_hp, character_id))
+            conn.execute(
+                """INSERT INTO active_battles(character_id,enemy_id,enemy_hp,player_hp,round,status,started_at,finished_at)
+                   VALUES(?,?,?,?,1,'active',CURRENT_TIMESTAMP,NULL)
+                   ON CONFLICT(character_id) DO UPDATE SET enemy_id=excluded.enemy_id,
+                   enemy_hp=excluded.enemy_hp,player_hp=excluded.player_hp,round=1,status='active',
+                   started_at=CURRENT_TIMESTAMP,finished_at=NULL""",
+                (character_id, enemy_id, enemy_hp, player_hp),
+            )
+            return True
+
+    def resolve_battle_round(
+        self, character_id: int, expected_round: int, player_hp: int, enemy_hp: int,
+        outcome: str = "active", xp_reward: int = 0, gold_reward: int = 0,
+        item_drop: str | None = None,
+    ) -> bool:
+        """Guarda el turno y liquida una victoria en una sola transacción idempotente."""
+        if outcome not in ("active", "won", "defeated") or min(player_hp, enemy_hp, xp_reward, gold_reward) < 0:
+            return False
+        with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            battle = conn.execute("SELECT round,status FROM active_battles WHERE character_id=?", (character_id,)).fetchone()
+            if not battle or battle["status"] != "active" or int(battle["round"]) != expected_round:
+                return False
+            if outcome == "active":
+                conn.execute(
+                    "UPDATE active_battles SET player_hp=?,enemy_hp=?,round=round+1 WHERE character_id=?",
+                    (player_hp, enemy_hp, character_id),
+                )
+                conn.execute("UPDATE character_stats SET hp=? WHERE character_id=?", (player_hp, character_id))
+                return True
+            conn.execute(
+                "UPDATE active_battles SET player_hp=?,enemy_hp=?,status=?,finished_at=CURRENT_TIMESTAMP WHERE character_id=?",
+                (player_hp, enemy_hp, outcome, character_id),
+            )
+            stats = conn.execute("SELECT max_hp FROM character_stats WHERE character_id=?", (character_id,)).fetchone()
+            if not stats:
+                raise ValueError("No existen estadísticas para el personaje")
+            if outcome == "defeated":
+                conn.execute("UPDATE character_stats SET hp=max_hp WHERE character_id=?", (character_id,))
+                conn.execute("INSERT INTO audit_log(event,details) VALUES('combat_defeat',?)",
+                             (f"character_id={character_id}",))
+                return True
+            conn.execute("UPDATE character_stats SET hp=? WHERE character_id=?", (player_hp, character_id))
+            row = conn.execute("SELECT level,xp FROM characters WHERE id=?", (character_id,)).fetchone()
+            if not row:
+                raise ValueError("Personaje inexistente")
+            level, xp = int(row["level"]), int(row["xp"]) + xp_reward
+            while level < 60:
+                needed = 100 + (level - 1) * 45 + (level - 1) ** 2 * 8
+                if xp < needed:
+                    break
+                xp -= needed
+                level += 1
+            conn.execute("UPDATE characters SET level=?,xp=?,gold=gold+? WHERE id=?",
+                         (level, xp, gold_reward, character_id))
+            if item_drop:
+                conn.execute(
+                    """INSERT INTO inventory(character_id,item_id,quantity) VALUES(?,?,1)
+                       ON CONFLICT(character_id,item_id) DO UPDATE SET quantity=quantity+1""",
+                    (character_id, item_drop),
+                )
+            conn.execute("INSERT INTO audit_log(event,details) VALUES('combat_victory',?)",
+                         (f"character_id={character_id};xp={xp_reward};gold={gold_reward};drop={item_drop or ''}",))
+            return True
+
+    def flee_battle(self, character_id: int, expected_round: int) -> bool:
+        with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            battle = conn.execute(
+                "SELECT round,player_hp,status FROM active_battles WHERE character_id=?", (character_id,)
+            ).fetchone()
+            if not battle or battle["status"] != "active" or int(battle["round"]) != expected_round:
+                return False
+            conn.execute("UPDATE active_battles SET status='fled',finished_at=CURRENT_TIMESTAMP WHERE character_id=?",
+                         (character_id,))
+            conn.execute("UPDATE character_stats SET hp=? WHERE character_id=?",
+                         (int(battle["player_hp"]), character_id))
+            return True
