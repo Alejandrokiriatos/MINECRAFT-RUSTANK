@@ -81,6 +81,21 @@ class GameDatabase:
                     PRIMARY KEY(character_id, quest_id),
                     FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
                 );
+                CREATE TABLE IF NOT EXISTS inventory (
+                    character_id INTEGER NOT NULL, item_id TEXT NOT NULL, quantity INTEGER NOT NULL CHECK(quantity > 0),
+                    PRIMARY KEY(character_id, item_id),
+                    FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+                );
+                CREATE TABLE IF NOT EXISTS bank_storage (
+                    character_id INTEGER NOT NULL, item_id TEXT NOT NULL, quantity INTEGER NOT NULL CHECK(quantity > 0),
+                    PRIMARY KEY(character_id, item_id),
+                    FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+                );
+                CREATE TABLE IF NOT EXISTS equipment (
+                    character_id INTEGER NOT NULL, slot TEXT NOT NULL, item_id TEXT NOT NULL,
+                    PRIMARY KEY(character_id, slot),
+                    FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+                );
             """)
             # Migración segura para bases de datos creadas antes de introducir oro.
             columns = {row["name"] for row in conn.execute("PRAGMA table_info(characters)").fetchall()}
@@ -189,3 +204,104 @@ class GameDatabase:
             conn.execute("INSERT INTO audit_log(event, details) VALUES('quest_completed', ?)",
                          (f"character_id={character_id};quest_id={quest_id};xp={xp_reward};gold={gold_reward}",))
             return True
+
+
+    # --- Inventario, banco y equipo ---
+    def add_item(self, character_id: int, item_id: str, quantity: int = 1, destination: str = "inventory") -> bool:
+        if quantity <= 0 or destination not in ("inventory", "bank_storage"):
+            return False
+        with self.connection() as conn:
+            if not conn.execute("SELECT 1 FROM characters WHERE id=?", (character_id,)).fetchone():
+                return False
+            table = destination
+            conn.execute(
+                f"INSERT INTO {table}(character_id,item_id,quantity) VALUES(?,?,?) "
+                "ON CONFLICT(character_id,item_id) DO UPDATE SET quantity=quantity+excluded.quantity",
+                (character_id, item_id, quantity),
+            )
+            return True
+
+    def get_items(self, character_id: int, location: str = "inventory") -> list[dict[str, Any]]:
+        if location not in ("inventory", "bank_storage"):
+            raise ValueError("Ubicación de objetos inválida")
+        with self.connection() as conn:
+            rows = conn.execute(
+                f"SELECT item_id, quantity FROM {location} WHERE character_id=? ORDER BY item_id",
+                (character_id,),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def move_item(self, character_id: int, item_id: str, quantity: int, to_bank: bool) -> bool:
+        if quantity <= 0:
+            return False
+        source, target = ("inventory", "bank_storage") if to_bank else ("bank_storage", "inventory")
+        with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                f"SELECT quantity FROM {source} WHERE character_id=? AND item_id=?",
+                (character_id, item_id),
+            ).fetchone()
+            if not row or int(row["quantity"]) < quantity:
+                return False
+            remaining = int(row["quantity"]) - quantity
+            if remaining:
+                conn.execute(f"UPDATE {source} SET quantity=? WHERE character_id=? AND item_id=?",
+                             (remaining, character_id, item_id))
+            else:
+                conn.execute(f"DELETE FROM {source} WHERE character_id=? AND item_id=?",
+                             (character_id, item_id))
+            conn.execute(
+                f"INSERT INTO {target}(character_id,item_id,quantity) VALUES(?,?,?) "
+                "ON CONFLICT(character_id,item_id) DO UPDATE SET quantity=quantity+excluded.quantity",
+                (character_id, item_id, quantity),
+            )
+            return True
+
+    def equip_item(self, character_id: int, item_id: str, slot: str, required_level: int = 1) -> bool:
+        with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            character = conn.execute("SELECT level FROM characters WHERE id=?", (character_id,)).fetchone()
+            owned = conn.execute("SELECT quantity FROM inventory WHERE character_id=? AND item_id=?",
+                                 (character_id, item_id)).fetchone()
+            if not character or int(character["level"]) < required_level or not owned:
+                return False
+            if int(owned["quantity"]) == 1:
+                conn.execute("DELETE FROM inventory WHERE character_id=? AND item_id=?", (character_id, item_id))
+            else:
+                conn.execute("UPDATE inventory SET quantity=quantity-1 WHERE character_id=? AND item_id=?",
+                             (character_id, item_id))
+            previous = conn.execute("SELECT item_id FROM equipment WHERE character_id=? AND slot=?",
+                                    (character_id, slot)).fetchone()
+            if previous:
+                conn.execute(
+                    "INSERT INTO inventory(character_id,item_id,quantity) VALUES(?,?,1) "
+                    "ON CONFLICT(character_id,item_id) DO UPDATE SET quantity=quantity+1",
+                    (character_id, previous["item_id"]),
+                )
+            conn.execute(
+                "INSERT INTO equipment(character_id,slot,item_id) VALUES(?,?,?) "
+                "ON CONFLICT(character_id,slot) DO UPDATE SET item_id=excluded.item_id",
+                (character_id, slot, item_id),
+            )
+            return True
+
+    def unequip_item(self, character_id: int, slot: str) -> bool:
+        with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT item_id FROM equipment WHERE character_id=? AND slot=?",
+                               (character_id, slot)).fetchone()
+            if not row:
+                return False
+            conn.execute(
+                "INSERT INTO inventory(character_id,item_id,quantity) VALUES(?,?,1) "
+                "ON CONFLICT(character_id,item_id) DO UPDATE SET quantity=quantity+1",
+                (character_id, row["item_id"]),
+            )
+            conn.execute("DELETE FROM equipment WHERE character_id=? AND slot=?", (character_id, slot))
+            return True
+
+    def get_equipment(self, character_id: int) -> list[dict[str, Any]]:
+        with self.connection() as conn:
+            rows = conn.execute("SELECT slot,item_id FROM equipment WHERE character_id=? ORDER BY slot",
+                                (character_id,)).fetchall()
+            return [dict(row) for row in rows]
