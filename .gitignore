@@ -11,3 +11,4 @@ data/
 *.restore.tmp
 *.sqlite3.invalid
 *.sqlite3.invalid.*
+*.sqlite3.invalid-*
