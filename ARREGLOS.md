@@ -177,16 +177,20 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 
 **Pendiente:** comprobar el ritmo de progreso en juego real, revisar el balance de XP/oro y verificar manualmente la secuencia de misiones en Telegram. La variedad nueva de misiones (escolta, rescate, acertijos, etc.) queda para después.
 ### 4.2 Objetos, equipo y botín
-**Estado: PENDIENTE DE REVISIÓN Y BALANCE**
+**Estado: VALIDACIONES BÁSICAS COMPLETADAS; REVISIÓN DE EFECTOS Y BALANCE PENDIENTE**
 
-Existe un catálogo de objetos y recompensas, pero hay que comprobar que el equipo tenga utilidad real y que la obtención de mejoras sea satisfactoria.
+- Se comprobó que el perfil de combate suma las estadísticas del equipo equipado.
+- La base de datos ahora rechaza identificadores de objetos inexistentes al añadirlos al inventario.
+- Equipar exige que la ranura indicada coincida con la ranura real del objeto.
+- El nivel requerido se lee del catálogo de objetos y no puede rebajarse manipulando el callback.
+- Se añadieron pruebas para impedir equipar una espada como casco y para rechazar un objeto de nivel 8 aunque se intente pasar nivel 1.
 
-**Trabajo necesario en esta fase:**
-- Confirmar que los objetos iniciales se entregan correctamente.
-- Revisar que las recompensas y los drops puedan obtenerse y guardarse.
-- Comprobar que equipar y desequipar actualice las estadísticas.
-- Corregir objetos que se muestran pero no producen efecto.
-- Revisar que los objetos obtenidos no desaparezcan y que una recompensa no se duplique.
+**Pendiente en esta fase:**
+- Revisar que las recompensas de misiones y enemigos siempre correspondan a objetos existentes.
+- Revisar que los drops se almacenen y se muestren correctamente.
+- Comprobar equipar/desequipar desde Telegram y que las estadísticas visibles coincidan con el perfil de combate.
+- Revisar que objetos obtenidos no desaparezcan y que una recompensa no se duplique.
+- Balancear estadísticas, niveles requeridos y valor de venta de los objetos.
 
 **Mejoras posteriores:** más variedad de rarezas, objetos únicos, conjuntos con bonificaciones, equipo distintivo de jefes y consumibles útiles.
 
@@ -234,9 +238,9 @@ Ya existe combate por turnos, enemigos, élites, jefes, habilidades y talentos. 
 
 ---
 
-## 5. Característica principal pendiente: mazmorras automáticas
+## 5. Para la siguiente fase: mazmorras automáticas
 
-**Estado: PENDIENTE — NO DAR POR IMPLEMENTADO**
+**Estado: SISTEMA NUEVO PENDIENTE DE DISEÑO E IMPLEMENTACIÓN — NO FORMA PARTE DE LOS ARREGLOS DE LA VERSIÓN ACTUAL**
 
 Las mazmorras automáticas son una de las características centrales del proyecto. No basta con mostrar un resultado aleatorio: el resultado debe depender de los personajes, sus roles, su equipo, sus habilidades y sus talentos de expedición.
 
@@ -268,10 +272,12 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - Un respaldo remoto debe superar la validación antes de poder restaurar.
 - La restauración escribe primero un archivo temporal y luego lo reemplaza de forma atómica.
 - Si se encuentra una base local inválida, se conserva una copia con extensión `.invalid` antes de restaurar; si el respaldo remoto también es inválido, se rechaza sin reemplazar el archivo local.
-- Se añadieron pruebas con bases SQLite temporales para verificar que una copia remota no pisa una base local íntegra y que los respaldos defectuosos se rechazan.
+- Al apartar una base inválida, su archivo `-wal` se conserva como evidencia; el `-shm` antiguo se elimina porque es una estructura temporal que SQLite puede modificar durante la comprobación.
+- Se añadieron pruebas con bases SQLite temporales para verificar que una copia remota no pisa una base local íntegra, que el WAL se conserva y que los respaldos defectuosos se rechazan.
+- Se añadieron pruebas concurrentes: ocho intentos simultáneos de resolver la misma victoria, completar la misma misión o reclamar el mismo encargo diario solo pueden pagar una vez XP, oro y objeto.
 
-**Pruebas:** compilación y suite completa superadas en el commit `597fef2f5efba6e1dbeb814c9a909cdc476f1051`.
-Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/48892702555
+**Pruebas:** compilación y suite completa superadas en el commit `9f0588bd314282df1c9e9f7c86a3e45f9c3ada65` (recuperación de WAL) y en el commit `1f4fa3d991f939e7229c5db2b33aa6afe8b1b2de` (suite completa con concurrencia y validaciones de equipo).
+Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/48893285836
 
 **Pendiente:**
 - Comprobar la sincronización real con el repositorio privado `GAME-ANK-DATA` sin alterar ni restaurar sobre la base real durante las pruebas.
@@ -305,15 +311,15 @@ Estos sistemas se conservan como ideas de expansión. No deben desplazar los arr
 
 ## 9. Orden de trabajo acordado
 
-La secuencia recomendada para cerrar la fase actual es:
+La secuencia para terminar los arreglos de la versión actual es:
 
-1. Construir el simulador de mazmorras automáticas y conectar los efectos de la rama de expedición.
-2. Hacer pruebas reales en Telegram de los callbacks de combate, historia, menú persistente, equipo inicial, mochila paginada y los dos árboles de talentos.
-3. Completar las ocho pasivas raciales que necesitan mecánicas de combate aún inexistentes.
-4. Revisar balance de XP/oro, objetos, equipo y economía existente.
-5. Completar la auditoría de sincronización, concurrencia y recuperación segura de la base de datos.
-6. Probar las funciones existentes de principio a fin y corregir los fallos encontrados.
-7. Actualizar este documento y solo entonces pasar a la siguiente etapa de contenido y sistemas nuevos.
+1. Completar la auditoría de sincronización, concurrencia y recuperación segura de la base de datos.
+2. Revisar el balance de experiencia, oro, objetos, equipo y recompensas existentes.
+3. Probar en Telegram los callbacks de combate, historia, menú persistente, equipo inicial, mochila paginada y los dos árboles de talentos.
+4. Revisar de principio a fin las funciones actuales y corregir los fallos que aparezcan.
+5. Actualizar este documento y cerrar la estabilización de la versión actual.
+6. **Después de esta fase**, diseñar e implementar el simulador de mazmorras automáticas y conectar los talentos de expedición. El archivo maestro deja pendiente definir formación de grupo, flujo, duración, informe, derrotas, consumibles, botín y repetición; no debemos inventar esas reglas antes de acordarlas.
+7. En una etapa posterior, completar las pasivas raciales que requieren mecánicas todavía inexistentes y añadir más sistemas.
 
 ## 10. Registro de cambios
 
@@ -330,10 +336,13 @@ La secuencia recomendada para cerrar la fase actual es:
 | 2026-12-11 | Corregir README, archivo maestro y referencia de campaña | `README.md`, `ARCHIVO_MAESTRO.md`, `quest_data.py`; Actions: éxito | COMPLETADO |
 | 2026-12-11 | Paginar la mochila y conservar la página al equipar | `keyboards.py`, `handlers.py`, `tests/test_items.py`; Actions: éxito (`597fef2f5efba6e1dbeb814c9a909cdc476f1051`) | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA PRUEBA REAL |
 | 2026-12-11 | Proteger la restauración para no sobrescribir una base local válida | `github_store.py`, `tests/test_github_store.py`; Actions: éxito (`597fef2f5efba6e1dbeb814c9a909cdc476f1051`) | COMPLETADO EN CÓDIGO Y PRUEBAS / AUDITORÍA GLOBAL PENDIENTE |
+| 2026-12-11 | Proteger la recuperación de SQLite y gestionar WAL/SHM antiguos | `github_store.py`, `tests/test_github_store.py`; Actions: éxito (`9f0588bd314282df1c9e9f7c86a3e45f9c3ada65`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
+| 2026-12-11 | Probar pagos concurrentes de combate, misión y encargo diario | `tests/test_combat.py`, `tests/test_quests.py`, `tests/test_daily_quests.py`; Actions final: éxito (`1f4fa3d991f939e7229c5db2b33aa6afe8b1b2de`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
+| 2026-12-11 | Validar objetos existentes, ranura real y nivel requerido al equipar | `database.py`, `tests/test_items.py`; Actions final: éxito (`1f4fa3d991f939e7229c5db2b33aa6afe8b1b2de`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Crear árboles de talentos de expedición para las diez clases | `talent_data.py`; Actions: éxito (`f461c992b530b59429884c72db9aeed587c93d64`) | COMPLETADO EN CÓDIGO |
 | 2026-12-11 | Habilitar inversión independiente en las ramas de combate y expedición | `database.py`; Actions: éxito (`c15d2478758e791b7465bec9b166f0af3eca6eb0`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Añadir selector de ramas y navegación de talentos de expedición | `keyboards.py`, `handlers.py`, pruebas de navegación; Actions: éxito (`c8bf1d7d2e99c6045290273230a76c15e9644913`) | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA SIMULADOR Y PRUEBA REAL |
 
 **Última revisión registrada:** 2026-12-11.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** construir el simulador de mazmorras automáticas y conectar los talentos de expedición; después realizar pruebas reales en Telegram.
+**Siguiente tarea:** continuar la auditoría de la versión actual: sincronización completa, balance de recompensas y revisión de las funciones en Telegram. El simulador de mazmorras queda para la siguiente fase.
