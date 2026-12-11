@@ -825,7 +825,11 @@ async def _show_bag(
 
 @router.callback_query(F.data.startswith("item:bag:"))
 async def item_bag_callback(callback: CallbackQuery, db: GameDatabase) -> None:
-    character_id = int(callback.data.rsplit(":", 1)[1])
+    try:
+        character_id = int(callback.data.rsplit(":", 1)[1])
+    except (AttributeError, IndexError, TypeError, ValueError):
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
     if not db.get_character(character_id, callback.from_user.id):
         await callback.answer("Personaje ajeno.", show_alert=True); return
     await callback.answer()
@@ -887,7 +891,11 @@ async def item_equip_callback(callback: CallbackQuery, db: GameDatabase) -> None
 
 @router.callback_query(F.data.startswith("item:equipment:"))
 async def equipment_callback(callback: CallbackQuery, db: GameDatabase) -> None:
-    character_id = int(callback.data.rsplit(":", 1)[1])
+    try:
+        character_id = int(callback.data.rsplit(":", 1)[1])
+    except (AttributeError, IndexError, TypeError, ValueError):
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
     if not db.get_character(character_id, callback.from_user.id):
         await callback.answer("Personaje ajeno.", show_alert=True); return
     equipped = db.get_equipment(character_id)
@@ -913,7 +921,15 @@ async def item_unequip_callback(callback: CallbackQuery, db: GameDatabase) -> No
     parts = callback.data.split(":")
     if len(parts) != 4:
         await callback.answer("Solicitud inválida.", show_alert=True); return
-    character_id, slot = int(parts[2]), parts[3]
+    try:
+        character_id = int(parts[2])
+    except (TypeError, ValueError):
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    slot = parts[3]
+    if slot not in SLOTS:
+        await callback.answer("Espacio de equipo inválido.", show_alert=True)
+        return
     if not db.get_character(character_id, callback.from_user.id):
         await callback.answer("Personaje ajeno.", show_alert=True); return
     if not db.unequip_item(character_id, slot):
