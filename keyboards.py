@@ -153,7 +153,11 @@ def bank_keyboard(
     visible = rows[start:start + page_size]
     buttons = [
         [InlineKeyboardButton(
-            text=f"{'📤 Retirar' if in_bank else '📥 Depositar'}: {row['item_id']} ×{row['quantity']}",
+            text=(
+                f"{'📤' if in_bank else '📥'} "
+                f"{((get_item(row['item_id']) or {}).get('name') or row['item_id'])[:38]} "
+                f"×{row['quantity']}"
+            ),
             callback_data=f"bank:{action}:{character_id}:{page}:{row['item_id']}:{row['quantity']}",
         )]
         for row in visible
