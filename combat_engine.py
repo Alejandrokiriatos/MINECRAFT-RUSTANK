@@ -120,11 +120,14 @@ def resolve_turn(battle: dict, enemy: dict, profile: dict, action: str) -> dict:
         log = log.replace(f"causas {previous_damage} de daño", f"causas {damage} de daño")
         log += " ¡Golpe crítico!"
 
+    # El robo de vida solo debe considerar el daño que realmente recibió
+    # el enemigo, no el exceso de daño cuando el golpe lo remata.
+    damage_dealt = min(max(0, enemy_hp), damage)
     enemy_hp = max(0, enemy_hp - damage)
 
     lifesteal_pct = max(0.0, float(racial_effects.get("lifesteal_pct", 0)))
-    if lifesteal_pct and damage > 0:
-        stolen = _fractional_round(damage * lifesteal_pct)
+    if lifesteal_pct and damage_dealt > 0:
+        stolen = _fractional_round(damage_dealt * lifesteal_pct)
         stolen = min(max(0, int(profile["max_hp"]) - player_hp), stolen)
         if stolen:
             player_hp += stolen
