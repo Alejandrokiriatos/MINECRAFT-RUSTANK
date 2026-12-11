@@ -623,16 +623,16 @@ Archivos modificados o añadidos:
 | Clases de lanzamiento y cinco poderes de cada una | Diez nombres candidatos creados; selección final y poderes pendientes |
 | Balance de combate, atributos y progresión | Pendiente |
 | Entidad del Devorador y secreto de los fragmentos | Propuesta narrativa pendiente de aprobación |
-| Python 3.11+ + aiogram 3.34.0 + SQLite | Implementado como primera base del bot; despliegue pendiente |
+| Python 3.11+ + aiogram 3.34.0 + SQLite | Implementado; despliegue en Render reportado como operativo el 11 de diciembre de 2026; smoke tests funcionales y verificación continua pendientes |
 | Alojamiento Render | Configuración y estado saludable reportados el 11 de diciembre de 2026; no implica garantía de uptime |
 | Primera misión narrativa persistente: La caravana que no llegó | Implementada en código; CI superada: compilación y 8 pruebas automáticas |
 | Combate por turnos y cadena completa de misiones de zona | Pendientes |
 
 ### Historial
-- Se creó la primera base funcional del bot: inicio narrativo, selección de facción/raza/clase, creación de personajes y persistencia SQLite. El código y sus límites están descritos en la sección 13.1; todavía no se ha desplegado ni conectado a Telegram en producción.
+- Se creó la primera base funcional del bot: inicio narrativo, selección de facción/raza/clase, creación de personajes y persistencia SQLite. El despliegue en Render y el polling de Telegram fueron reportados como operativos el 11 de diciembre de 2026; quedan pruebas funcionales recurrentes y verificación de recuperación de datos.
 - Se amplió la historia en `LORE_DEL_MUNDO.md` con una crónica de Alderyn y el origen de la fractura. Los nombres y acontecimientos nuevos se mantienen como borradores pendientes de aprobación.
 - Se implementó la primera misión narrativa persistente, con dos pistas alternativas, registro de etapa y recompensa transaccional de prueba. Se añadieron pruebas automáticas para impedir el doble cobro.
-- Se configuró GitHub Actions para compilar y ejecutar las pruebas en cada cambio. La ejecución del 11 de diciembre de 2026 terminó correctamente: compilación Python y 8 pruebas superadas.
+- Se configuró GitHub Actions para compilar y ejecutar las pruebas en cada cambio. La primera ejecución de esta fase terminó con compilación y 8 pruebas superadas; las pruebas actuales vuelven a ejecutarse en cada actualización.
 
 - Se confirmó que cada personaje podrá elegir libremente dos profesiones de cualquier tipo: dos recolectoras, dos normales o una de cada tipo. Quien no elija recolección podrá comprar materiales a otros jugadores mediante la subasta.
 - Inicio del proyecto: se seleccionó el repositorio MINECRAFT-RUSTANK para reutilizarlo como base vacía del MMORPG de Telegram.
@@ -640,6 +640,7 @@ Archivos modificados o añadidos:
 - Se registró la visión de GAME ANK: dos facciones nacidas de una antigua hermandad, enfrentadas por los dos fragmentos de una gema primordial.
 - Se aprobó el flujo inicial /start → introducción neutral → elección de facción → elección de raza → elección de clase → creación del personaje.
 - Se aprobó que cada facción tenga siete razas exclusivas (14 en total), cada una con un talento racial de ventaja pequeña en combate.
+- El 11 de diciembre de 2026 se integró la tercera entrega: emojis temáticos para el prólogo y la crónica; matriz provisional de cinco clases compatibles por raza; filtrado visual y validación en callback y SQLite. GitHub Actions completó compileall y pytest correctamente. La matriz sigue pendiente de aprobación final.
 - Se aprobó comenzar con un máximo de cinco poderes por clase y estudiar clases de distintas etapas de World of Warcraft para definir la lista original de lanzamiento.
 
 - Se estableció un nivel máximo de 60 para los personajes.
