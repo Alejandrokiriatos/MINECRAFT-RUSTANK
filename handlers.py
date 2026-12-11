@@ -129,6 +129,8 @@ def _character_text(character: dict) -> str:
     race_name = race["name"] if race else character["race_id"]
     class_name = cls["name"] if cls else character["class_id"]
     level = int(character["level"])
+    gold = max(0, int(character.get("gold", 0)))
+    gold_text = f"{gold:,}".replace(",", ".")
     if level >= MAX_CHARACTER_LEVEL:
         progress_line = (
             f"📈 Nivel {level} · <b>Límite actual alcanzado ({MAX_CHARACTER_LEVEL})</b> · "
@@ -140,7 +142,8 @@ def _character_text(character: dict) -> str:
         f"🧙 <b>{html.escape(character['name'])}</b>\n"
         f"{faction.get('icon', '⚑')} {html.escape(faction['name'])} · "
         f"{html.escape(race_name)} · {html.escape(class_name)}\n"
-        f"{progress_line}\n\n"
+        f"{progress_line}\n"
+        f"💰 Oro disponible: <b>{gold_text}</b>\n\n"
         "🗺️ Tu viaje comienza en el Refugio de los Caminos. Aquí recibirás tus primeras noticias y encargos."
     )
 
