@@ -4,7 +4,7 @@
 
 ## 1. Identidad y visión
 
-- **Nombre de trabajo:** KAME ANK (nombre provisional; confirmar escritura y nombre comercial definitivo).
+- **Nombre oficial del proyecto:** GAME ANK.
 - **Tipo:** MMORPG de texto e interfaz interactiva dentro de Telegram.
 - **Inspiración:** estructura de progresión, clases, mazmorras, equipo, talentos, facciones y mundo persistente de los MMORPG clásicos, tomando como referencia WoW 3.3.5a y estudiando también clases de versiones posteriores.
 - **Originalidad:** crear universo, nombres, personajes, mapas, textos, iconos, razas, habilidades y contenido propios. No copiar archivos, recursos, marcas ni contenido protegido de World of Warcraft.
@@ -96,7 +96,7 @@ Los nombres y características de las 14 razas todavía no están aprobados. Se 
 ### 6.1 Dirección aprobada
 
 - El juego utilizará arquetipos de clases reconocibles de los MMORPG de fantasía, tomando como referencia el repertorio de clases de World of Warcraft, incluidas sus clases incorporadas en expansiones posteriores.
-- La lista definitiva se verificará y aprobará antes de implementarla. Los nombres, lore, habilidades, textos y funcionamiento se adaptarán al universo original de KAME ANK.
+- La lista definitiva se verificará y aprobará antes de implementarla. Los nombres, lore, habilidades, textos y funcionamiento se adaptarán al universo original de GAME ANK.
 - Las clases no deben confundirse con las razas: el jugador elige una raza de su facción y después una clase disponible.
 - En la primera versión jugable, cada clase tendrá **un máximo inicial de cinco poderes/habilidades**.
 - Esas cinco habilidades deberán ofrecer decisiones y funciones distintas; no serán cinco ataques casi idénticos.
@@ -550,7 +550,7 @@ Archivos modificados o añadidos:
 | Repositorio elegido: MINECRAFT-RUSTANK | Confirmado |
 | Rama de trabajo: main | Confirmada |
 | Plataforma: bot de Telegram | Confirmada |
-| Nombre de trabajo: KAME ANK | Provisional |
+| Nombre de trabajo: GAME ANK | Provisional |
 | Inspiración: MMORPG clásico estilo WotLK 3.3.5a y clases posteriores | Confirmada como referencia |
 | Universo y contenido originales | Regla del proyecto |
 | Dos facciones: Pacto y Legión | Confirmadas |
@@ -595,7 +595,7 @@ Archivos modificados o añadidos:
 - Se confirmó que cada personaje podrá elegir libremente dos profesiones de cualquier tipo: dos recolectoras, dos normales o una de cada tipo. Quien no elija recolección podrá comprar materiales a otros jugadores mediante la subasta.
 - Inicio del proyecto: se seleccionó el repositorio MINECRAFT-RUSTANK para reutilizarlo como base vacía del MMORPG de Telegram.
 - Se creó este archivo como documento maestro de alcance, arquitectura, decisiones y progreso.
-- Se registró la visión de KAME ANK: dos facciones nacidas de una antigua hermandad, enfrentadas por los dos fragmentos de una gema primordial.
+- Se registró la visión de GAME ANK: dos facciones nacidas de una antigua hermandad, enfrentadas por los dos fragmentos de una gema primordial.
 - Se aprobó el flujo inicial /start → introducción neutral → elección de facción → elección de raza → elección de clase → creación del personaje.
 - Se aprobó que cada facción tenga siete razas exclusivas (14 en total), cada una con un talento racial de ventaja pequeña en combate.
 - Se aprobó comenzar con un máximo de cinco poderes por clase y estudiar clases de distintas etapas de World of Warcraft para definir la lista original de lanzamiento.
