@@ -649,7 +649,7 @@ Archivos modificados o añadidos:
 | Cada raza tendrá un talento racial con ventaja pequeña en combate | Confirmado |
 | Clases inspiradas en el repertorio de WoW, incluidas posteriores | Dirección confirmada; lista final pendiente |
 | Máximo inicial de cinco poderes por clase | Confirmado |
-| Cada clase tendrá dos ramas de talentos: combate normal y expediciones/mazmorras automáticas | Confirmado como estructura |
+| Cada clase tendrá dos ramas de talentos: combate normal y expediciones/mazmorras automáticas | Estructura confirmada; rama de combate implementada de forma provisional; rama automática pendiente de definir su flujo |
 | La rama automática mejora el rendimiento del personaje en la simulación de mazmorras | Confirmado como principio; efectos y rangos pendientes |
 | Nivel máximo del personaje: 60 | Confirmado |
 | Acceso a mazmorras desde nivel 5 | Confirmado como nivel mínimo de desbloqueo |
@@ -672,7 +672,7 @@ Archivos modificados o añadidos:
 | Python 3.11+ + aiogram 3.34.0 + SQLite | Implementado; CI de main superada; despliegue en Render reportado como operativo, pero este último código aún requiere verificación funcional en Telegram |
 | Alojamiento Render | Configuración y estado saludable reportados el 11 de diciembre de 2026; no implica garantía de uptime |
 | Cadena principal de misiones niveles 1–10 | 13 misiones implementadas, con investigación, caza, élites, jefes y recompensas; CI superada |
-| Combate por turnos | Implementado con 12 criaturas, 3 élites, 2 jefes, botín, recompensas y 5 técnicas activas provisionales por clase; balance y más contenido pendiente |
+| Combate por turnos | Implementado con técnicas activas y talentos de combate provisionales, criaturas, élites, jefes, botín y recompensas; balance pendiente |
 
 ### Historial
 - Se creó la primera base funcional del bot: inicio narrativo, selección de facción/raza/clase, creación de personajes y persistencia SQLite. El despliegue en Render y el polling de Telegram fueron reportados como operativos el 11 de diciembre de 2026; quedan pruebas funcionales recurrentes y verificación de recuperación de datos.
@@ -704,3 +704,16 @@ Archivos modificados o añadidos:
 - Se aprobaron dos ramas de talentos por clase: una rama normal de combate y otra especializada en el desempeño de las mazmorras automáticas. La inversión en la rama automática mejorará la calidad del desempeño del personaje en la simulación; los talentos concretos, rangos y reglas de esa simulación quedan pendientes de diseño.
 
 - Se inició el diseño de la progresión hasta nivel 60 y de las profesiones de recolección. Se documentó como propuesta en estudio separar XP del personaje y XP profesional, limitar la progresión profesional por zona y controlar la disponibilidad, reaparición y rendimiento de los recursos. No se fijaron cifras definitivas; quedan sujetas a simulaciones y aprobación.
+
+
+### 13.9 Octava entrega — árbol provisional de talentos de combate
+
+**Estado: implementación en rama; pendiente de CI y revisión antes de integrar.**
+
+- Cada una de las diez clases dispone de seis talentos propios en la rama de combate, con tres rangos por nodo.
+- Se obtienen puntos en los niveles 10, 15, 20, 25, 30, 35, 40, 45, 50, 55 y 60. El máximo provisional es de once puntos.
+- Los nodos avanzados exigen nivel mínimo e inversión previa en la rama. La base de datos valida los requisitos dentro de una transacción y conserva los rangos en SQLite.
+- Los efectos actuales mejoran daño general, defensa, daño de técnicas, penetración, escudos y daño contra élites/jefes.
+- El menú de talentos muestra los puntos obtenidos, gastados y disponibles, los rangos y los requisitos de cada nodo.
+- Esta entrega no mezcla los puntos de combate con la futura rama de expediciones automáticas. El sistema automático queda separado y pendiente de cerrar su flujo con el propietario.
+- La cadencia, nombres, efectos y valores son provisionales y requieren simulación de balance antes de considerarse definitivos.
