@@ -378,3 +378,14 @@ def test_bank_page_callback_edits_existing_screen_for_requested_page():
     assert "Página 2/2" in rendered
     assert "item_12" in rendered and "item_14" in rendered
     assert "item_00" not in rendered
+
+
+
+def test_bank_buttons_show_human_readable_item_names():
+    markup = bank_keyboard(
+        789, [{"item_id": "rusty_sword", "quantity": 2}]
+    )
+    button = markup.inline_keyboard[0][0]
+
+    assert "Espada de guardia gastada" in button.text
+    assert button.callback_data == "bank:deposit:789:0:rusty_sword:2"
