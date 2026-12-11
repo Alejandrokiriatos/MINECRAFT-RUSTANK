@@ -199,25 +199,32 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 **Mejoras posteriores:** más variedad de rarezas, objetos únicos, conjuntos con bonificaciones, equipo distintivo de jefes y consumibles útiles.
 
 ### 4.3 Inventario
-**Estado: PAGINACIÓN COMPLETADA EN CÓDIGO Y PRUEBAS / FALTA PRUEBA REAL EN TELEGRAM**
+**Estado: MOCHILA Y BANCO PAGINADOS; TRANSFERENCIAS ATÓMICAS PROBADAS / FALTA PRUEBA REAL EN TELEGRAM**
 
 - La mochila muestra hasta 12 objetos distintos por página.
-- Se añadieron botones de página anterior y siguiente.
-- Los objetos posteriores al número 12 ya no quedan ocultos ni inaccesibles.
+- El banco también permite recorrer páginas tanto para depositar como para retirar; ya no oculta los objetos posteriores al número 12.
 - Al equipar desde una página, la mochila vuelve a esa página; si queda fuera de rango por haber equipado el último objeto, se ajusta a la última página disponible.
-- El texto de la mochila solo muestra el contenido de la página actual y conserva los accesos al banco, al equipo y al personaje.
+- El banco revalida la cantidad dentro de una transacción, por lo que un botón antiguo o pulsado repetidamente no duplica ni pierde objetos.
+- Se añadió una prueba con ocho operaciones simultáneas de depósito y ocho de retiro: solo una operación válida se completa en cada dirección y la cantidad total permanece intacta.
+- Los objetos del catálogo deben tener una ranura, nivel requerido y precio de referencia válidos; la base rechaza identificadores desconocidos, ranuras incorrectas y niveles manipulados.
 
-**Pruebas:** se añadieron pruebas para tres páginas y para la representación de la segunda página. GitHub Actions pasó en el commit `597fef2f5efba6e1dbeb814c9a909cdc476f1051`.
+**Pruebas:** GitHub Actions pasó compilación y suite completa en el commit `42f77d7efea92534d0f4c15f6931ff64aeff3399`.
 
-**Pendiente:** probar el flujo real en Telegram. Los filtros, la comparación de objetos y la venta siguen para después.
+**Pendiente:** probar el flujo real en Telegram. Los filtros y la comparación de objetos siguen para después.
 ### 4.4 Economía
-**Estado: PENDIENTE DE REVISIÓN**
+**Estado: AUDITORÍA BÁSICA COMPLETADA; ORO VISIBLE; FALTA UN SISTEMA PARA GASTARLO**
 
-- Comprobar que el oro se entregue correctamente y que las recompensas no se dupliquen.
-- Revisar si los costes actuales tienen sentido frente a la cantidad de oro que se gana.
-- Evitar que el oro pierda valor por no tener usos suficientes.
+- El oro se entrega por victorias, misiones y contratos diarios. La liquidación de recompensas de combate, misión y contrato diario se realiza dentro de transacciones y tiene pruebas contra cobros duplicados, incluso con ocho peticiones simultáneas.
+- El saldo de oro ya aparece en la pantalla del personaje.
+- Los 107 objetos del catálogo tienen un precio de referencia positivo, entre 4 y 4.900 de oro.
+- Estimación de una campaña completa: las misiones entregan 15.422 de oro y las 63 derrotas requeridas por sus objetivos aportan unos 17.946 adicionales. Total estimado: 33.368 de oro, antes de contratos diarios y combates opcionales.
+- **Hallazgo principal:** actualmente no hay código de compra, venta, reparación ni fabricación que consuma oro. El banco solo guarda objetos, no divisas. Por eso los precios del catálogo aún no funcionan como costes reales y el oro se acumula sin un uso económico.
 
-**Para después:** vendedores, reparación, fabricación, comercio entre jugadores y subastas.
+**No se añadirá una tienda improvisada en esta fase de reparación.** Primero debe definirse qué servicios habrá, qué objetos estarán disponibles, qué parte del catálogo se compra y cuál solo se consigue jugando, y qué proporción del oro debe salir de la economía.
+
+**Pendiente para esta fase:** verificar en Telegram que el saldo mostrado coincide con las recompensas y revisar que no haya operaciones que puedan reducir el oro por debajo de cero.
+
+**Para una fase posterior:** vendedor con compra/venta, reparación de equipo y otros sumideros de oro. Fabricación, comercio entre jugadores y subastas seguirán después de definir las reglas de economía.
 
 ### 4.5 Combate y diferencias entre clases
 **Estado: PENDIENTE DE REVISIÓN Y BALANCE**
@@ -351,10 +358,13 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-11 | Validar globalmente objetivos, regiones y recompensas de las 46 misiones | `tests/test_quests.py`; Actions: éxito (`4a7b3a8be68c2547618c158f80c9ee812f10c92e`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Mostrar el límite de nivel 40 en la pantalla del personaje | `handlers.py`, `tests/test_navigation.py`; Actions: éxito (`c93135b99a8b6ed750786af538647461fd29f55e`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Evitar que un conflicto de GitHub sobrescriba automáticamente un respaldo más nuevo | `github_store.py`, `tests/test_github_store.py`; Actions: éxito (`be94fdfdaa60a1093a42171f14c9de0da4abb09f`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
+| 2026-12-11 | Añadir páginas de depósito y retiro al banco | `keyboards.py`, `handlers.py`; Actions: éxito (`f059e20718160529f2409efe2c7a5506249849ae`) | COMPLETADO EN CÓDIGO / PRUEBA EN TELEGRAM PENDIENTE |
+| 2026-12-11 | Mostrar el saldo de oro en la pantalla del personaje | `handlers.py`, `tests/test_navigation.py`; Actions: éxito (`55b9255f09b8dac9c4a524163ab30ef35f138073`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
+| 2026-12-11 | Probar depósitos y retiros concurrentes y los 107 precios del catálogo | `tests/test_items.py`; Actions: éxito (`42f77d7efea92534d0f4c15f6931ff64aeff3399`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Crear árboles de talentos de expedición para las diez clases | `talent_data.py`; Actions: éxito (`f461c992b530b59429884c72db9aeed587c93d64`) | COMPLETADO EN CÓDIGO |
 | 2026-12-11 | Habilitar inversión independiente en las ramas de combate y expedición | `database.py`; Actions: éxito (`c15d2478758e791b7465bec9b166f0af3eca6eb0`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Añadir selector de ramas y navegación de talentos de expedición | `keyboards.py`, `handlers.py`, pruebas de navegación; Actions: éxito (`c8bf1d7d2e99c6045290273230a76c15e9644913`) | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA SIMULADOR Y PRUEBA REAL |
 
 **Última revisión registrada:** 2026-12-11.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** revisar los costes y usos actuales del oro, y completar la auditoría de datos y recompensas. Después organizar las pruebas funcionales de Telegram. El simulador de mazmorras queda para la siguiente fase.
+**Siguiente tarea:** completar la auditoría de datos y recompensas, y preparar las pruebas funcionales de Telegram de los menús, banco, mochila, combate y creación. La tienda y el simulador de mazmorras quedan para fases posteriores.
