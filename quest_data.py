@@ -366,4 +366,168 @@ QUESTS = {
         ),
         "xp": 1250, "gold": 340, "items": ["inverse_route_seal"],
     },
+
+    "orveth_arrival_25": {
+        "title": "El mar que desapareció", "level": 21, "type": "investigate",
+        "prerequisites": ["cuenca_chronicler_24"],
+        "summary": "El registro de Nhalor señala una ruta hacia una costa que ya no existe en los mapas.",
+        "accept": (
+            "La página del Cronista muestra una extensión de agua rodeada por torres blancas. "
+            "Darel Venn compara la tinta con sus cartas: «Aquí hubo un mar interior. Las señales "
+            "dicen que la ruta sigue abierta, pero el agua desapareció. Busca a la exploradora "
+            "Seyra Orven en el límite de las salinas»."
+        ),
+        "investigate": (
+            "Seyra coloca dos fragmentos de mapa sobre la mesa. Uno marca una línea de mojones "
+            "cubiertos de sal; el otro señala una torre enterrada bajo una costra brillante. "
+            "Ambos caminos terminan en el mismo símbolo, dibujado al revés."
+        ),
+        "choices": {
+            "markers": "Sigues los mojones. Sus sombras apuntan en dirección contraria al sol y, al caer la tarde, la sal refleja una costa que no está allí.",
+            "tower": "Examinas la torre enterrada. Dentro hay una campana seca y un mensaje: «Cuando el mar se retire, la ruta mostrará su otra cara».",
+        },
+        "choice_labels": {"markers": "Seguir los mojones invertidos", "tower": "Examinar la torre enterrada"},
+        "report": (
+            "Seyra guarda los mapas. «Orveth no perdió el mar por una sequía. Alguien cambió "
+            "la ruta que lo alimentaba. Las criaturas de las salinas están reaccionando a "
+            "ese cambio; si queremos llegar al archivo, tendremos que abrirnos paso»."
+        ),
+        "xp": 850, "gold": 220, "items": ["orveth_traveler_wrap"],
+    },
+    "saltcrawlers_26": {
+        "title": "Bajo la costra blanca", "level": 22, "type": "hunt",
+        "prerequisites": ["orveth_arrival_25"], "enemy_id": "saltcrawler", "count": 2,
+        "summary": "Los reptadores de sal se ocultan bajo la superficie quebradiza de Orveth.",
+        "accept": (
+            "Seyra señala unas huellas que terminan en mitad de la llanura. «No camines "
+            "sobre la sal hueca. Los reptadores salen desde abajo; derrota a dos para "
+            "que podamos asegurar el primer tramo»."
+        ),
+        "objective": "Derrota a 2 reptadores de sal.",
+        "report": "La costra deja de vibrar. Entre los restos encuentras un filo de vidrio salino.",
+        "xp": 920, "gold": 240, "items": ["saltglass_sabre"],
+    },
+    "mirror_jackals_27": {
+        "title": "Rostros en el reflejo", "level": 23, "type": "hunt",
+        "prerequisites": ["saltcrawlers_26"], "enemy_id": "mirror_jackal", "count": 2,
+        "summary": "Los chacales de espejo atraen viajeros con reflejos de personas conocidas.",
+        "accept": (
+            "Un viajero jura haber visto a su hermana entre los espejos de sal. Seyra "
+            "explica que los chacales copian siluetas y voces. «No respondas a lo que veas; "
+            "rastrea sus huellas y derriba a dos»."
+        ),
+        "objective": "Derrota a 2 chacales de espejo.",
+        "report": "Los reflejos desaparecen. En sus guaridas recuperas un amuleto que vibra con la señal sumergida.",
+        "xp": 980, "gold": 255, "items": ["sunken_signal_amulet"],
+    },
+    "brine_acolytes_28": {
+        "title": "La plegaria de la sal", "level": 24, "type": "hunt",
+        "prerequisites": ["mirror_jackals_27"], "enemy_id": "brine_acolyte", "count": 2,
+        "summary": "Los acólitos salobres repiten un juramento que la Hermandad dejó incompleto.",
+        "accept": (
+            "Los acólitos se reúnen alrededor de un pozo seco. Sus palabras coinciden con "
+            "una inscripción hallada en Nhalor. «Interrumpir ese canto quizá revele quién "
+            "les dio la orden», dice Seyra."
+        ),
+        "objective": "Derrota a 2 acólitos salobres.",
+        "report": "La plegaria se detiene. Bajo el pozo encuentras un tejido reforzado con sal cristalizada.",
+        "xp": 1050, "gold": 270, "items": ["brineweave_chest"],
+    },
+    "glass_scorpions_29": {
+        "title": "Aguijones bajo el sol", "level": 25, "type": "hunt",
+        "prerequisites": ["brine_acolytes_28"], "enemy_id": "glass_scorpion", "count": 2,
+        "summary": "Los escorpiones de vidrio protegen las marcas que conducen a la torre de la marea.",
+        "accept": (
+            "La arena brilla como cristal molido. Seyra marca una ruta entre las rocas: "
+            "«Los escorpiones esconden la entrada. Elimina dos y podremos colocar los "
+            "instrumentos de medición»."
+        ),
+        "objective": "Derrota a 2 escorpiones de vidrio.",
+        "report": "La ruta queda despejada y aparece una escalera hacia la antigua línea de costa.",
+        "xp": 1120, "gold": 285, "items": ["glassbarb_leggings"],
+    },
+    "drowned_echoes_30": {
+        "title": "Lo que recuerda el agua", "level": 26, "type": "hunt",
+        "prerequisites": ["glass_scorpions_29"], "enemy_id": "drowned_echo", "count": 2,
+        "summary": "Los ecos sumergidos repiten los últimos recuerdos de quienes cruzaron la costa.",
+        "accept": (
+            "Las figuras de agua pronuncian nombres de personas desaparecidas hace siglos. "
+            "Seyra escucha una frase entre los ecos: «La ruta no se cerró; fue doblada». "
+            "Derrota a dos para recuperar el sonido original."
+        ),
+        "objective": "Derrota a 2 ecos sumergidos.",
+        "report": "El agua cae y deja una página impermeable. La señal apunta hacia una fortaleza reflejada en el horizonte.",
+        "xp": 1220, "gold": 310, "items": ["drowned_echo_cloak"],
+    },
+    "mirror_knight_31": {
+        "title": "El caballero de las dos caras", "level": 27, "type": "hunt",
+        "prerequisites": ["drowned_echoes_30"], "enemy_id": "mirror_knight", "count": 1,
+        "summary": "Un caballero de élite guarda la entrada a la fortaleza reflejada.",
+        "accept": (
+            "La armadura refleja dos versiones de cada viajero. Seyra reconoce su emblema: "
+            "«Era un custodio de la Hermandad. Su escudo conserva el sello de acceso. "
+            "Prepárate para una respuesta violenta cada vez que complete su guardia»."
+        ),
+        "objective": "Derrota al Caballero del espejo.",
+        "report": "La armadura se apaga. El sello abre el paso hacia las terrazas de marea.",
+        "xp": 1420, "gold": 360, "items": ["mirror_knight_plate"],
+    },
+    "tide_watcher_32": {
+        "title": "Los mojones del mar seco", "level": 28, "type": "hunt",
+        "prerequisites": ["mirror_knight_31"], "enemy_id": "tide_watcher", "count": 2,
+        "summary": "Los vigías de marea protegen los mojones que aún conservan la ruta original.",
+        "accept": (
+            "Seyra necesita dos marcas intactas para orientar los mapas. «Los vigías "
+            "las protegen. Derriba a dos y podré reconstruir el recorrido que el mar "
+            "seguía antes de desaparecer»."
+        ),
+        "objective": "Derrota a 2 vigías de mareas.",
+        "report": "Las marcas muestran que el agua fue desviada hacia una estación subterránea.",
+        "xp": 1350, "gold": 345, "items": ["tide_watcher_helm"],
+    },
+    "tide_cantor_33": {
+        "title": "La voz de la marea", "level": 29, "type": "hunt",
+        "prerequisites": ["tide_watcher_32"], "enemy_id": "tide_cantor", "count": 1,
+        "summary": "El Cantor controla el pulso de la estación que desvió el agua.",
+        "accept": (
+            "El canto hace temblar la sal bajo tus pies. Seyra te entrega tapones de cera "
+            "y señala la torre. «Ese élite controla las resonancias. Detén su voz para "
+            "que el último guardián deje de ocultarse»."
+        ),
+        "objective": "Derrota al Cantor de la marea.",
+        "report": "La torre queda en silencio. El guardarrutas velado aparece junto al acceso al archivo.",
+        "xp": 1700, "gold": 430, "items": ["cantor_resonance_robe"],
+    },
+    "veiled_waykeeper_34": {
+        "title": "El guardarrutas del último paso", "level": 30, "type": "hunt",
+        "prerequisites": ["tide_cantor_33"], "enemy_id": "veiled_waykeeper", "count": 1,
+        "summary": "El guardarrutas velado custodia el sello que permite entrar al archivo inverso.",
+        "accept": (
+            "El velo cambia de forma cuando la brújula se acerca. Seyra advierte: "
+            "«No persigue a quienes entran; impide que salgan con el registro. Si cae, "
+            "podremos alcanzar al Archivista»."
+        ),
+        "objective": "Derrota al Guardarrutas velado.",
+        "report": "El sello se desprende de su máscara y abre la cámara interior. El Archivista ya conoce tu nombre.",
+        "xp": 1900, "gold": 480, "items": ["veiled_waykeeper_hood"],
+    },
+    "inverse_archivist_35": {
+        "title": "El archivo de la ruta inversa", "level": 30, "type": "hunt",
+        "prerequisites": ["veiled_waykeeper_34"], "enemy_id": "inverse_archivist", "count": 1,
+        "summary": "El Archivista conserva el documento que explica cómo fue invertido el camino de Orveth.",
+        "accept": (
+            "La cámara parece más grande por dentro. El Archivista abre un libro y cada "
+            "página muestra una ruta distinta. Seyra se queda tras la puerta: «No dejes "
+            "que destruya ese registro. Es la primera prueba de que alguien alteró las "
+            "rutas de Alderyn, no solo las señales»."
+        ),
+        "objective": "Derrota al Archivista de la ruta inversa.",
+        "report": (
+            "El Archivista cae y el libro queda abierto. El documento confirma que la "
+            "Hermandad invirtió una ruta para ocultar algo al otro lado de Ankara. No "
+            "revela qué hay allí, pero nombra una tercera señal que apunta hacia tierras "
+            "que todavía no figuran en ningún mapa."
+        ),
+        "xp": 3100, "gold": 820, "items": ["heart_of_reverse_route"],
+    },
 }

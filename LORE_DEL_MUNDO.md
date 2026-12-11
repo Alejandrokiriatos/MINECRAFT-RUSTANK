@@ -93,7 +93,19 @@ La región contiene defensas antiguas que todavía cumplen órdenes, criaturas a
 
 El arco de Nhalor debe revelar que la Hermandad ocultó rutas y mensajes, no explicar todavía el origen último de Ankara ni confirmar la existencia del Devorador. El Cronista de la Cuenca conserva una página que apunta a nuevas rutas, pero no entrega todas las respuestas.
 
-## 11. ✍️ Reglas para escribir la historia dentro del juego
+## 11. 🧂 Las Salinas de Orveth
+
+> Región añadida como borrador de contenido para los niveles 21–30. Su canon definitivo y los detalles geográficos quedan pendientes de aprobación.
+
+Orveth fue una costa interior rodeada por rutas comerciales. En sus mapas antiguos había embarcaderos, torres de señal y canales que conectaban el agua con las estaciones de Nhalor. Hoy queda una extensión de sal blanca y espejos naturales; el mar desapareció y sus señales apuntan en direcciones contrarias.
+
+La exploradora **Seyra Orven** estudia los mojones y las torres enterradas. Sus mediciones indican que el agua no se evaporó: alguien alteró la ruta que la alimentaba. Las criaturas de las salinas reaccionan a ese cambio, y algunas repiten voces y recuerdos de viajeros que nunca regresaron.
+
+El archivo de Orveth conserva una prueba de que la Hermandad invirtió una ruta para ocultar algo al otro lado de Ankara. El **Archivista de la ruta inversa** protege el registro, pero no revela todavía qué se encuentra al otro lado. El arco termina con una tercera señal que apunta hacia territorios aún no cartografiados.
+
+El Pacto busca saber si la ruta puede volver a cerrarse; la Legión quiere comprender cómo fue alterada. Las dos posturas tienen riesgos, y ninguna facción conoce el contenido completo del archivo.
+
+## 12. ✍️ Reglas para escribir la historia dentro del juego
 
 - No explicar todo el lore en `/start`; el prólogo debe abrir preguntas.
 - No escribir una facción como buena y otra como malvada por naturaleza.

@@ -131,6 +131,42 @@ class GameDatabase:
             if "progress" not in quest_columns:
                 conn.execute("ALTER TABLE quest_progress ADD COLUMN progress INTEGER NOT NULL DEFAULT 0 CHECK(progress >= 0)")
 
+            stats_columns = {row["name"] for row in conn.execute("PRAGMA table_info(character_stats)").fetchall()}
+            if "growth_level" not in stats_columns:
+                conn.execute("ALTER TABLE character_stats ADD COLUMN growth_level INTEGER NOT NULL DEFAULT 1")
+            existing = conn.execute(
+                """SELECT cs.character_id, c.level FROM character_stats cs
+                   JOIN characters c ON c.id=cs.character_id
+                   WHERE cs.growth_level < c.level"""
+            ).fetchall()
+            for row in existing:
+                self._apply_level_growth(conn, int(row["character_id"]), int(row["level"]))
+
+    @staticmethod
+    def _apply_level_growth(conn: sqlite3.Connection, character_id: int, target_level: int) -> None:
+        """Aplica una sola vez los atributos ganados al subir de nivel."""
+        stats = conn.execute(
+            "SELECT hp,max_hp,attack,defense,growth_level FROM character_stats WHERE character_id=?",
+            (character_id,),
+        ).fetchone()
+        if not stats:
+            return
+        target_level = min(60, max(1, int(target_level)))
+        delta = target_level - int(stats["growth_level"])
+        if delta <= 0:
+            return
+        hp_gain = delta * 18
+        conn.execute(
+            """UPDATE character_stats
+               SET max_hp=max_hp+?,
+                   hp=MIN(max_hp+?,hp+?),
+                   attack=attack+?,
+                   defense=defense+?,
+                   growth_level=?
+               WHERE character_id=?""",
+            (hp_gain, hp_gain, hp_gain, delta * 2, delta, target_level, character_id),
+        )
+
     def upsert_user(self, telegram_id: int, username: str | None, first_name: str | None) -> None:
         with self.connection() as conn:
             conn.execute("""INSERT INTO users(telegram_id, username, first_name) VALUES(?, ?, ?)
@@ -233,6 +269,7 @@ class GameDatabase:
                 level += 1
             conn.execute("UPDATE characters SET level=?, xp=?, gold=gold+? WHERE id=?",
                          (level, xp, gold_reward, character_id))
+            self._apply_level_growth(conn, character_id, level)
             for item_id in item_rewards or []:
                 conn.execute(
                     """INSERT INTO inventory(character_id,item_id,quantity) VALUES(?,?,1)
@@ -428,6 +465,7 @@ class GameDatabase:
                 level += 1
             conn.execute("UPDATE characters SET level=?,xp=?,gold=gold+? WHERE id=?",
                          (level, xp, gold_reward, character_id))
+            self._apply_level_growth(conn, character_id, level)
             if item_drop:
                 conn.execute(
                     """INSERT INTO inventory(character_id,item_id,quantity) VALUES(?,?,1)
@@ -537,6 +575,7 @@ class GameDatabase:
                 "UPDATE characters SET level=?,xp=?,gold=gold+? WHERE id=?",
                 (level, xp, int(row["gold_reward"]), character_id),
             )
+            self._apply_level_growth(conn, character_id, level)
             item_reward = row["item_reward"]
             if item_reward:
                 conn.execute(

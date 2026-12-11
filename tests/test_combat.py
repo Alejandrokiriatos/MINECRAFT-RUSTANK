@@ -151,7 +151,7 @@ def test_character_levels_are_separated_between_aster_and_nhalor():
     assert all(enemy.get("zone") == "cuenca_nhalor" for enemy in level_11.values())
     assert "cuenca_chronicler" in level_20
     assert all(enemy.get("zone") == "cuenca_nhalor" for enemy in level_20.values())
-    assert available_enemies(21) == []
+    assert "saltcrawler" in dict(available_enemies(21))
 
 def test_second_region_has_three_elites_and_one_new_boss():
     from combat_data import ENEMIES
@@ -165,3 +165,60 @@ def test_second_region_has_three_elites_and_one_new_boss():
         for item_id, chance in enemy["drops"]:
             assert get_item(item_id), (enemy_id, item_id)
             assert 0 < chance <= 1
+
+
+def test_three_regions_are_separated_and_orveth_opens_at_level_21():
+    level_20 = dict(available_enemies(20))
+    level_21 = dict(available_enemies(21))
+    level_30 = dict(available_enemies(30))
+    assert "cuenca_chronicler" in level_20
+    assert all(enemy.get("zone") == "cuenca_nhalor" for enemy in level_20.values())
+    assert "saltcrawler" in level_21
+    assert "inverse_archivist" not in level_21
+    assert all(enemy.get("zone") == "salinas_orveth" for enemy in level_21.values())
+    assert "inverse_archivist" in level_30
+    assert available_enemies(31) == []
+
+def test_orveth_has_ten_creatures_three_elites_one_boss_and_valid_drops():
+    from combat_data import ENEMIES
+    zone = {enemy_id: enemy for enemy_id, enemy in ENEMIES.items()
+            if enemy.get("zone") == "salinas_orveth"}
+    assert len(zone) == 10
+    assert sum(enemy["rank"] == "elite" for enemy in zone.values()) == 3
+    assert sum(enemy["rank"] == "boss" for enemy in zone.values()) == 1
+    for enemy_id, enemy in zone.items():
+        assert 0 < sum(chance for _, chance in enemy["drops"]) <= 1
+        for item_id, chance in enemy["drops"]:
+            assert get_item(item_id), (enemy_id, item_id)
+            assert 0 < chance <= 1
+
+def test_level_up_grows_health_attack_and_defense_from_combat(tmp_path):
+    db = GameDatabase(tmp_path / "growth.sqlite3")
+    db.initialize()
+    cid = make_character(db, 808)
+    initial = db.get_character_stats(cid)
+    assert initial["max_hp"] == 100 and initial["attack"] == 10 and initial["defense"] == 3
+    assert db.start_battle(cid, "road_wolf", 1)
+    assert db.resolve_battle_round(cid, 1, 100, 0, "won", 100, 0)
+    grown = db.get_character_stats(cid)
+    hero = db.get_character(cid, 808)
+    assert hero["level"] == 2
+    assert grown["growth_level"] == 2
+    assert grown["max_hp"] == 118 and grown["hp"] == 118
+    assert grown["attack"] == 12 and grown["defense"] == 4
+
+def test_old_character_stats_are_migrated_to_current_level(tmp_path):
+    path = tmp_path / "legacy-growth.sqlite3"
+    db = GameDatabase(path)
+    db.initialize()
+    cid = make_character(db, 809)
+    with db.connection() as conn:
+        conn.execute("UPDATE characters SET level=5 WHERE id=?", (cid,))
+        conn.execute("ALTER TABLE character_stats DROP COLUMN growth_level")
+    migrated = GameDatabase(path)
+    migrated.initialize()
+    stats = migrated.get_character_stats(cid)
+    assert stats["growth_level"] == 5
+    assert stats["max_hp"] == 172
+    assert stats["hp"] == 172
+    assert stats["attack"] == 18 and stats["defense"] == 7
