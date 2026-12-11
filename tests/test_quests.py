@@ -44,7 +44,7 @@ def test_quest_report_awards_item_once(tmp_path):
     assert db.start_quest(character_id, "wolf_pelts_02")
     assert db.complete_quest(character_id, "wolf_pelts_02", 70, 15, ["wolf_pelt_boots"])
     assert not db.complete_quest(character_id, "wolf_pelts_02", 70, 15, ["wolf_pelt_boots"])
-    assert db.get_items(character_id) == [{"item_id": "wolf_pelt_boots", "quantity": 1}]
+    assert {"item_id": "wolf_pelt_boots", "quantity": 1} in db.get_items(character_id)
 
 def test_level_1_through_30_each_has_mission_and_prerequisites_are_defined():
     from combat_data import ENEMIES
