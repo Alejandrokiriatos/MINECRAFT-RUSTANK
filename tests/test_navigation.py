@@ -85,8 +85,16 @@ def test_legacy_world_history_button_returns_to_character_list_not_creation(tmp_
 
 
 def test_empty_bank_and_equipment_screens_keep_a_return_path():
-    bank_actions = callback_data(bank_keyboard(789, []))
-    equipment_actions = callback_data(character_actions_keyboard(789))
+    bank_actions = [
+        button.callback_data
+        for row in bank_keyboard(789, []).inline_keyboard
+        for button in row
+    ]
+    equipment_actions = [
+        button.callback_data
+        for row in character_actions_keyboard(789).inline_keyboard
+        for button in row
+    ]
 
     assert "item:bag:789" in bank_actions
     assert "char:789" in bank_actions
