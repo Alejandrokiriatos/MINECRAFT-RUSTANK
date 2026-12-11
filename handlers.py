@@ -492,23 +492,37 @@ async def quest_board(callback: CallbackQuery, db: GameDatabase) -> None:
     if not callback.message:
         await callback.answer()
         return
+    parts = callback.data.split(":")
     try:
-        character_id = int(callback.data.rsplit(":", 1)[1])
-    except (TypeError, ValueError):
-        await callback.answer("Personaje inválido.", show_alert=True)
+        character_id = int(parts[2])
+        page = int(parts[3]) if len(parts) == 4 else 0
+    except (IndexError, TypeError, ValueError):
+        await callback.answer("Solicitud inválida.", show_alert=True)
+        return
+    if page < 0:
+        await callback.answer("Página inválida.", show_alert=True)
         return
     character = db.get_character(character_id, callback.from_user.id)
     if not character:
         await callback.answer("Ese personaje no te pertenece.", show_alert=True)
         return
+    quest_ids = list(QUESTS)
+    page_size = 8
+    page_count = max(1, (len(quest_ids) + page_size - 1) // page_size)
+    if page >= page_count:
+        await callback.answer("Esa página ya no existe.", show_alert=True)
+        return
+    visible_quests = quest_ids[page * page_size:(page + 1) * page_size]
     quest_hub = ("Puesto de raíces · Bosque de Vaelora" if character["level"] >= 31 else "Puesto de las Salinas · Orveth" if character["level"] >= 21 else "Puesto de señales · Cuenca de Nhalor" if character["level"] >= 11 else "Refugio de los Caminos · Rutas de Aster")
     lines = [
         f"📜 <b>Tablón de encargos · {quest_hub}</b>",
         f"Héroe: {html.escape(character['name'])} · Nivel {character['level']}",
         "Los encargos se abren al cumplir el nivel y los capítulos previos.",
+        f"Página {page + 1}/{page_count} · {len(quest_ids)} misiones en el diario.",
     ]
     actions: list[tuple[str, str]] = []
-    for quest_id, quest in QUESTS.items():
+    for quest_id in visible_quests:
+        quest = QUESTS[quest_id]
         progress = db.get_quest(character_id, quest_id)
         short_title = quest["title"][:24]
         if progress and progress["status"] == "completed":
@@ -550,7 +564,9 @@ async def quest_board(callback: CallbackQuery, db: GameDatabase) -> None:
         lines.append(f"\n🆕 <b>{html.escape(quest['title'])}</b> — disponible · Nivel {quest['level']}")
         actions.append((f"📜 Aceptar: {short_title}", f"quest:accept:{character_id}:{quest_id}"))
     await callback.answer()
-    await _edit_screen(callback.message,"\n".join(lines), reply_markup=quest_board_keyboard(character_id, actions))
+    await _edit_screen(callback.message, "\n".join(lines), reply_markup=quest_board_keyboard(
+        character_id, actions, page=page, page_count=page_count
+    ))
 
 
 @router.callback_query(F.data.startswith("quest:accept:"))
