@@ -106,6 +106,14 @@ class GameDatabase:
                     started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, finished_at TEXT,
                     FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
                 );
+                CREATE TABLE IF NOT EXISTS character_talents (
+                    character_id INTEGER NOT NULL,
+                    talent_id TEXT NOT NULL,
+                    rank INTEGER NOT NULL CHECK(rank BETWEEN 1 AND 3),
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY(character_id, talent_id),
+                    FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+                );
                 CREATE TABLE IF NOT EXISTS daily_quest_progress (
                     character_id INTEGER NOT NULL,
                     day_key TEXT NOT NULL,
@@ -549,3 +557,58 @@ class GameDatabase:
                 (f"character_id={character_id};day={day_key};quest={row['quest_id']}",),
             )
             return dict(row)
+
+
+    # --- Talentos de combate ---
+    def get_talents(self, character_id: int) -> dict[str, int]:
+        with self.connection() as conn:
+            rows = conn.execute(
+                "SELECT talent_id,rank FROM character_talents WHERE character_id=?",
+                (character_id,),
+            ).fetchall()
+            return {row["talent_id"]: int(row["rank"]) for row in rows}
+
+    def spend_talent_point(self, character_id: int, talent_id: str) -> bool:
+        """Compra un rango de talento si el personaje cumple nivel, puntos y clase."""
+        from talent_data import get_talent_node, talent_points_earned
+
+        with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            character = conn.execute(
+                "SELECT level,class_id FROM characters WHERE id=?", (character_id,)
+            ).fetchone()
+            if not character:
+                return False
+            node = get_talent_node(character["class_id"], talent_id)
+            if not node:
+                return False
+            level = int(character["level"])
+            current = conn.execute(
+                "SELECT rank FROM character_talents WHERE character_id=? AND talent_id=?",
+                (character_id, talent_id),
+            ).fetchone()
+            rank = int(current["rank"]) if current else 0
+            if rank >= int(node["max_rank"]):
+                return False
+            next_level = int(node["unlock_level"]) + rank * 5
+            if level < next_level:
+                return False
+            spent = int(conn.execute(
+                "SELECT COALESCE(SUM(rank),0) AS spent FROM character_talents WHERE character_id=?",
+                (character_id,),
+            ).fetchone()["spent"])
+            earned = talent_points_earned(level)
+            if spent >= earned or spent < int(node["min_points_spent"]):
+                return False
+            conn.execute(
+                """INSERT INTO character_talents(character_id,talent_id,rank)
+                   VALUES(?,?,1)
+                   ON CONFLICT(character_id,talent_id) DO UPDATE SET
+                   rank=rank+1,updated_at=CURRENT_TIMESTAMP""",
+                (character_id, talent_id),
+            )
+            conn.execute(
+                "INSERT INTO audit_log(event,details) VALUES('talent_upgraded',?)",
+                (f"character_id={character_id};talent_id={talent_id};rank={rank + 1}",),
+            )
+            return True
