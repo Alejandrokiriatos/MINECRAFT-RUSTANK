@@ -7,9 +7,10 @@ import handlers
 from handlers import (
     _edit_screen, _remove_name_input, lore_callback,
     battle_ability_callback, battle_attack_callback, battle_skill_callback,
+    talent_board_callback, talent_invest_callback,
 )
 from story import PROLOGUE
-from keyboards import bank_keyboard, character_actions_keyboard
+from keyboards import bank_keyboard, character_actions_keyboard, talent_board_keyboard
 
 
 def callback_data(markup):
@@ -235,4 +236,60 @@ def test_battle_ability_callback_cannot_act_for_another_users_character(tmp_path
     assert db.get_battle(character_id) == battle_before
     callback.answer.assert_awaited_once_with(
         "No tienes un combate activo.", show_alert=True
+    )
+
+
+
+def test_talent_keyboard_exposes_both_independent_branches():
+    combat = callback_data(talent_board_keyboard(123, [], "combat"))
+    expedition = callback_data(talent_board_keyboard(123, [], "expedition"))
+
+    assert "talent:board:123:c" in combat
+    assert "talent:board:123:e" in combat
+    assert "talent:board:123:c" in expedition
+    assert "talent:board:123:e" in expedition
+
+
+def test_talent_board_callback_opens_expedition_branch(monkeypatch):
+    character = {"id": 123}
+    db = SimpleNamespace(get_character=lambda character_id, user_id: character)
+    callback = SimpleNamespace(
+        data="talent:board:123:e",
+        from_user=SimpleNamespace(id=456),
+        message=object(),
+        answer=AsyncMock(),
+    )
+    show_board = AsyncMock()
+    monkeypatch.setattr(handlers, "_show_talent_board", show_board)
+
+    asyncio.run(talent_board_callback(callback, db))
+
+    show_board.assert_awaited_once_with(
+        callback.message, db, 123, 456, branch_id="expedition", edit=True
+    )
+
+
+def test_talent_invest_callback_saves_expedition_branch(monkeypatch):
+    character = {"id": 123}
+    db = SimpleNamespace(
+        get_character=lambda character_id, user_id: character,
+        invest_talent_point=lambda character_id, talent_id, branch_id: (
+            character_id == 123 and talent_id == "bastion_exp_march_guard"
+            and branch_id == "expedition"
+        ),
+    )
+    callback = SimpleNamespace(
+        data="talent:invest:123:e:bastion_exp_march_guard",
+        from_user=SimpleNamespace(id=456),
+        message=object(),
+        answer=AsyncMock(),
+    )
+    show_board = AsyncMock()
+    monkeypatch.setattr(handlers, "_show_talent_board", show_board)
+
+    asyncio.run(talent_invest_callback(callback, db))
+
+    callback.answer.assert_awaited_once_with("Punto de talento invertido.")
+    show_board.assert_awaited_once_with(
+        callback.message, db, 123, 456, branch_id="expedition", edit=True
     )
