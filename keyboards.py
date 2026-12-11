@@ -61,26 +61,35 @@ def character_actions_keyboard(character_id: int) -> InlineKeyboardMarkup:
 def quest_accept_keyboard(character_id: int, quest_id: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📜 Aceptar misión", callback_data=f"quest:accept:{character_id}:{quest_id}")],
-        [InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")],
+        [InlineKeyboardButton(text="↩️ Volver al tablón", callback_data=f"quest:board:{character_id}")],
     ])
 
 
-def quest_investigate_keyboard(character_id: int) -> InlineKeyboardMarkup:
+def quest_board_keyboard(character_id: int, actions: list[tuple[str, str]]) -> InlineKeyboardMarkup:
+    rows = [[InlineKeyboardButton(text=label[:60], callback_data=callback_data)]
+            for label, callback_data in actions]
+    rows.append([InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def quest_investigate_keyboard(character_id: int, quest_id: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🔍 Investigar el camino", callback_data=f"quest:investigate:{character_id}")],
+        [InlineKeyboardButton(text="🔍 Investigar", callback_data=f"quest:investigate:{character_id}:{quest_id}")],
+        [InlineKeyboardButton(text="📜 Diario de misiones", callback_data=f"quest:board:{character_id}")],
     ])
 
 
-def quest_choice_keyboard(character_id: int) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="👣 Seguir las huellas", callback_data=f"quest:choice:{character_id}:tracks")],
-        [InlineKeyboardButton(text="📦 Examinar la mercancía", callback_data=f"quest:choice:{character_id}:cargo")],
-    ])
+def quest_choice_keyboard(character_id: int, quest_id: str, choices: dict) -> InlineKeyboardMarkup:
+    rows = [[InlineKeyboardButton(text=label[:50], callback_data=f"quest:choice:{character_id}:{quest_id}:{choice_id}")]
+            for choice_id, label in choices.items()]
+    rows.append([InlineKeyboardButton(text="📜 Diario de misiones", callback_data=f"quest:board:{character_id}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def quest_report_keyboard(character_id: int) -> InlineKeyboardMarkup:
+def quest_report_keyboard(character_id: int, quest_id: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="💬 Informar a Ilyra", callback_data=f"quest:report:{character_id}")],
+        [InlineKeyboardButton(text="💬 Entregar la misión", callback_data=f"quest:report:{character_id}:{quest_id}")],
+        [InlineKeyboardButton(text="📜 Diario de misiones", callback_data=f"quest:board:{character_id}")],
     ])
 
 
