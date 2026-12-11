@@ -315,7 +315,7 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - Se añadieron pruebas con bases SQLite temporales para verificar que una copia remota no pisa una base local íntegra, que el WAL se conserva y que los respaldos defectuosos se rechazan.
 - Se añadieron pruebas concurrentes: ocho intentos simultáneos de resolver la misma victoria, completar la misma misión, reclamar el mismo encargo diario o mover objetos del banco solo pueden completar una operación válida.
 - La base de datos comprueba los objetos y valores de las recompensas de combate, misión y contrato antes de liquidarlas. Los objetos desconocidos y las cantidades negativas de XP/oro no se cobran ni se guardan.
-- Al sincronizar, un conflicto HTTP 409/422 ya no provoca un reintento automático con el nuevo SHA remoto. Se guarda una marca `.sync-conflict` para bloquear la misma fotografía local y evitar que vuelva a sobrescribir una copia remota posiblemente más reciente. Si la base local cambia, se permite un nuevo intento.
+- Al sincronizar, un conflicto HTTP 409/422 ya no provoca un reintento automático con el nuevo SHA remoto. Se guarda una marca `.sync-conflict` para bloquear la misma fotografía local y evitar que vuelva a sobrescribir una copia remota posiblemente más reciente. Si la base local cambia, solo se permite un nuevo intento cuando el SHA remoto sigue siendo exactamente el guardado en la marca; si cambió, se bloquea hasta reconciliar los datos.
 - Se añadió una prueba que provoca un conflicto, confirma que no hay segundo PUT de la misma copia, cambia la base y verifica que la sincronización vuelve a permitirse.
 
 **Pruebas:** compilación y suite completa superadas en:
