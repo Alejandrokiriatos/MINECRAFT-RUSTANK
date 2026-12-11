@@ -14,7 +14,7 @@ from keyboards import (
     character_actions_keyboard, character_list_keyboard, class_keyboard,
     faction_keyboard, intro_keyboard, race_keyboard, quest_accept_keyboard,
     quest_choice_keyboard, quest_investigate_keyboard, quest_report_keyboard,
-    inventory_keyboard, equipment_keyboard,
+    inventory_keyboard, equipment_keyboard, bank_keyboard,
 )
 from story import FACTION_PROMPT, LORE_NOTE, PROLOGUE
 from quest_data import QUESTS
