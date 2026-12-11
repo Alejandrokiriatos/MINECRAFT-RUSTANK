@@ -137,7 +137,7 @@ async def characters_command(message: Message, db: GameDatabase) -> None:
 
 @router.message(Command("lore", "historia"))
 async def lore_command(message: Message) -> None:
-    await message.answer(PROLOGUE + "\n\n" + LORE_NOTE, reply_markup=intro_keyboard())
+    await message.answer(PROLOGUE + "\n\n" + LORE_NOTE, reply_markup=lore_keyboard())
 
 
 @router.message(Command("cancelar"))
@@ -164,7 +164,7 @@ async def lore_callback(callback: CallbackQuery, db: GameDatabase) -> None:
     if callback.message:
         await _edit_screen(
             callback.message,
-            PROLOGUE + "\\n\\n" + LORE_NOTE,
+            PROLOGUE + "\n\n" + LORE_NOTE,
             lore_keyboard(character_id),
         )
 
@@ -742,7 +742,7 @@ async def item_equip_callback(callback: CallbackQuery, db: GameDatabase) -> None
         await callback.answer("No tienes ese objeto en la mochila.", show_alert=True); return
     await callback.answer("Objeto equipado.")
     if callback.message:
-        await _show_bag(callback.message, db, character_id)
+        await _show_bag(callback.message, db, character_id, edit=True)
 
 
 @router.callback_query(F.data.startswith("item:equipment:"))
@@ -754,7 +754,7 @@ async def equipment_callback(callback: CallbackQuery, db: GameDatabase) -> None:
     await callback.answer()
     if callback.message:
         if not equipped:
-            await _edit_screen(callback.message,"🧰 Todavía no llevas equipo puesto.")
+            await _edit_screen(callback.message, "🧰 Todavía no llevas equipo puesto.", equipment_keyboard(character_id, []))
         else:
             lines = ["🧰 <b>Equipo equipado</b>"]
             for row in equipped:
@@ -789,7 +789,7 @@ async def equipment_callback_refresh(message: Message, db: GameDatabase, charact
         item = get_item(row["item_id"])
         if item:
             lines.append(f"\n<b>{SLOTS[row['slot']]}:</b> {html.escape(item['name'])} · ⚔️ +{item['attack']} · 🛡️ +{item['defense']}")
-    await message.answer("\n".join(lines), reply_markup=equipment_keyboard(character_id, [r["slot"] for r in equipped]))
+    await _render_screen(message,"\n".join(lines), reply_markup=equipment_keyboard(character_id, [r["slot"] for r in equipped]), edit=edit)
 
 
 @router.callback_query(F.data.startswith("bank:open:"))
@@ -801,7 +801,7 @@ async def bank_open(callback: CallbackQuery, db: GameDatabase) -> None:
     await callback.answer()
     if callback.message:
         if not rows:
-            await _edit_screen(callback.message,"🏦 El banco está abierto, pero tu mochila no contiene objetos para depositar.")
+            await _edit_screen(callback.message, "🏦 El banco está abierto, pero tu mochila no contiene objetos para depositar.", character_actions_keyboard(character_id))
         else:
             await _edit_screen(callback.message,"🏦 <b>Banco · Depositar</b>\nSelecciona qué objeto quieres guardar.",
                                           reply_markup=bank_keyboard(character_id, rows))
@@ -824,7 +824,7 @@ async def bank_deposit(callback: CallbackQuery, db: GameDatabase) -> None:
             await _edit_screen(callback.message,"🏦 <b>Banco · Tus objetos guardados</b>",
                                           reply_markup=bank_keyboard(character_id, stored, True))
         else:
-            await _edit_screen(callback.message,"El banco está vacío.")
+            await _edit_screen(callback.message, "El banco está vacío.", character_actions_keyboard(character_id))
 
 
 @router.callback_query(F.data.startswith("bank:withdraw:"))
@@ -844,7 +844,7 @@ async def bank_withdraw(callback: CallbackQuery, db: GameDatabase) -> None:
             await _edit_screen(callback.message,"🏦 <b>Banco · Tus objetos guardados</b>",
                                           reply_markup=bank_keyboard(character_id, stored, True))
         else:
-            await _edit_screen(callback.message,"🏦 El banco está vacío. Tus objetos están en la mochila.")
+            await _edit_screen(callback.message, "🏦 El banco está vacío. Tus objetos están en la mochila.", character_actions_keyboard(character_id))
 
 
 # --- Exploración y combate por turnos ---
@@ -859,13 +859,14 @@ async def _show_fight_menu(message: Message, db: GameDatabase, character_id: int
         if enemy:
             profile = player_profile(db, character)
             skill = profile["skill"]
-            await message.answer(
+            await _render_screen(message,
                 f"⚔️ <b>Combate en curso: {enemy['icon']} {html.escape(enemy['name'])}</b>\n"
                 f"Tu salud: <b>{battle['player_hp']}/{profile['max_hp']}</b>\n"
                 f"Salud enemiga: <b>{battle['enemy_hp']}/{enemy['hp']}</b>\n"
                 f"Ronda: {battle['round']} · Ataque: {profile['attack']} · Defensa: {profile['defense']}\n"
                 f"Especial: <b>{html.escape(skill['name'])}</b> (disponible cada 3 rondas, comenzando en la 1).",
                 reply_markup=battle_keyboard(character_id),
+                edit=edit,
             )
             return
     choices = available_enemies(character["level"])
@@ -892,7 +893,7 @@ async def _show_fight_menu(message: Message, db: GameDatabase, character_id: int
             f"   Recompensa: {enemy['xp']} XP · {enemy['gold']} monedas\n"
             f"   🎁 Botín posible: {loot_text}"
         )
-    await message.answer("\n".join(lines), reply_markup=fight_keyboard(character_id, [entry[0] for entry in choices]))
+    await _render_screen(message,"\n".join(lines), reply_markup=fight_keyboard(character_id, [entry[0] for entry in choices]), edit=edit)
 
 
 @router.message(Command("combatir", "explorar"))
@@ -945,7 +946,7 @@ async def fight_start_callback(callback: CallbackQuery, db: GameDatabase) -> Non
     if not db.start_battle(character_id, parts[3], enemy["hp"]):
         await callback.answer("Ya tienes un combate activo.", show_alert=True)
         if callback.message:
-            await _show_fight_menu(callback.message, db, character_id, callback.from_user.id)
+            await _show_fight_menu(callback.message, db, character_id, callback.from_user.id, edit=True)
         return
     rank = enemy.get("rank", "normal")
     opening = "⚠️ Un enemigo de élite te desafía." if rank == "elite" else "👑 ¡Un jefe custodia el camino!" if rank == "boss" else "¡El encuentro ha comenzado!"
@@ -1143,7 +1144,7 @@ async def battle_flee_callback(callback: CallbackQuery, db: GameDatabase) -> Non
 
 # --- Árbol de talentos de combate ---
 async def _show_talent_board(
-    message: Message, db: GameDatabase, character_id: int, telegram_id: int
+    message: Message, db: GameDatabase, character_id: int, telegram_id: int, *, edit: bool = False
 ) -> None:
     character = db.get_character(character_id, telegram_id)
     if not character:
@@ -1206,9 +1207,10 @@ async def _show_talent_board(
         "La segunda rama se mantendrá independiente. Sus talentos afectarán únicamente a la simulación de mazmorras y se conectarán cuando se cierre ese flujo.",
         "<i>La asignación de estos puntos es permanente en esta versión de prueba; el sistema de reinicio se definirá junto con el balance.</i>",
     ])
-    await message.answer(
+    await _render_screen(message,
         "\n".join(lines),
         reply_markup=talent_board_keyboard(character_id, actions),
+        edit=edit,
     )
 
 
@@ -1249,4 +1251,4 @@ async def talent_invest_callback(callback: CallbackQuery, db: GameDatabase) -> N
         return
     await callback.answer("Punto de talento invertido.")
     if callback.message:
-        await _show_talent_board(callback.message, db, character_id, callback.from_user.id)
+        await _show_talent_board(callback.message, db, character_id, callback.from_user.id, edit=True)
