@@ -22,7 +22,7 @@ def player_profile(db: Any, character: dict) -> dict:
     talents = db.get_talents(character["id"])
     effects = calculate_talent_effects(class_id, talents)
     raw_attack = int(stats["attack"]) + bonus_attack
-    attack = int(raw_attack * (1 + effects["damage_bonus"]))
+    attack = raw_attack * (1 + effects["damage_bonus"])
     defense = int(stats["defense"]) + bonus_defense + int(effects["defense_flat"])
     return {"hp":int(stats["hp"]),"max_hp":int(stats["max_hp"]),
             "attack":attack,"defense":defense,
@@ -63,14 +63,14 @@ def resolve_turn(battle: dict, enemy: dict, profile: dict, action: str) -> dict:
     player_hp, enemy_hp = int(battle["player_hp"]), int(battle["enemy_hp"])
     shield = 0
     if action == "attack":
-        damage = max(1,int(profile["attack"])+random.randint(0,2)-int(enemy["defense"]))
+        damage = max(1,int(float(profile["attack"])+random.randint(0,2)-int(enemy["defense"])))
         log = f"Atacas y causas {damage} de daño."
     else:
         effects = profile.get("talent_effects", {})
         pierce = max(0, int(ability.get("pierce", 0)) + int(effects.get("pierce_bonus", 0)))
         enemy_defense = max(0, int(enemy["defense"]) - pierce)
         damage = max(1,
-            int(int(profile["attack"]) * float(ability["multiplier"])
+            int(float(profile["attack"]) * float(ability["multiplier"])
                 * (1 + float(effects.get("ability_bonus", 0))))
             + random.randint(0,3) - enemy_defense
         )
