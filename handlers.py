@@ -1059,12 +1059,11 @@ async def fight_start_callback(callback: CallbackQuery, db: GameDatabase) -> Non
         )
 
 
-async def _handle_battle_action(callback: CallbackQuery, db: GameDatabase, action: str) -> None:
-    try:
-        character_id = int(callback.data.rsplit(":", 1)[1])
-    except (TypeError, ValueError):
-        await callback.answer("Personaje inválido.", show_alert=True)
-        return
+async def _handle_battle_action(
+    callback: CallbackQuery, db: GameDatabase, action: str, *, character_id: int
+) -> None:
+    # El ID llega separado de la acción: en los callbacks de habilidad,
+    # el último segmento es el ID de la habilidad, no el del personaje.
     character = db.get_character(character_id, callback.from_user.id)
     battle = db.get_battle(character_id)
     if not character or not battle or battle["status"] != "active":
@@ -1186,28 +1185,60 @@ async def battle_abilities_callback(callback: CallbackQuery, db: GameDatabase) -
         )
 
 
+def _parse_battle_character_id(
+    callback: CallbackQuery, expected_action: str, *, expected_segments: int = 3
+) -> int | None:
+    """Extrae el ID del personaje desde un callback de combate bien formado."""
+    data = callback.data
+    if not isinstance(data, str):
+        return None
+    parts = data.split(":")
+    if (
+        len(parts) != expected_segments
+        or parts[0] != "battle"
+        or parts[1] != expected_action
+    ):
+        return None
+    try:
+        return int(parts[2])
+    except (TypeError, ValueError):
+        return None
+
+
 @router.callback_query(F.data.startswith("battle:ability:"))
 async def battle_ability_callback(callback: CallbackQuery, db: GameDatabase) -> None:
-    parts = callback.data.split(":")
-    if len(parts) != 4:
+    parts = callback.data.split(":") if isinstance(callback.data, str) else []
+    character_id = _parse_battle_character_id(
+        callback, "ability", expected_segments=4
+    )
+    if character_id is None or len(parts) != 4 or not parts[3]:
         await callback.answer("Habilidad inválida.", show_alert=True)
         return
-    try:
-        int(parts[2])
-    except ValueError:
-        await callback.answer("Personaje inválido.", show_alert=True)
-        return
-    await _handle_battle_action(callback, db, parts[3])
+    await _handle_battle_action(
+        callback, db, parts[3], character_id=character_id
+    )
 
 
 @router.callback_query(F.data.startswith("battle:attack:"))
 async def battle_attack_callback(callback: CallbackQuery, db: GameDatabase) -> None:
-    await _handle_battle_action(callback, db, "attack")
+    character_id = _parse_battle_character_id(callback, "attack")
+    if character_id is None:
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    await _handle_battle_action(
+        callback, db, "attack", character_id=character_id
+    )
 
 
 @router.callback_query(F.data.startswith("battle:skill:"))
 async def battle_skill_callback(callback: CallbackQuery, db: GameDatabase) -> None:
-    await _handle_battle_action(callback, db, "skill")
+    character_id = _parse_battle_character_id(callback, "skill")
+    if character_id is None:
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    await _handle_battle_action(
+        callback, db, "skill", character_id=character_id
+    )
 
 
 @router.callback_query(F.data.startswith("battle:flee:"))
