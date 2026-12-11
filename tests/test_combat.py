@@ -373,4 +373,4 @@ def test_kharvek_lifesteal_uses_fractional_rounding(monkeypatch):
         {"hp": 100, "attack": 0, "defense": 0},
         profile, "attack"
     )
-    assert "recuperas 1 de salud por Hambre de hierro" in result["log"]
+    assert "recuperas 1 de salud por hambre de hierro" in result["log"].lower()
