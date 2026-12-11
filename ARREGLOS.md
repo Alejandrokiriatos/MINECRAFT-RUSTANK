@@ -215,6 +215,13 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 - El nivel requerido se lee del catálogo de objetos y no puede rebajarse manipulando el callback.
 - Se añadieron pruebas para impedir equipar una espada como casco, saltarse un nivel requerido y pagar recompensas con objetos inválidos o moneda negativa.
 
+**Auditoría de fuentes de objetos (2026-12-11):**
+- El catálogo contiene 107 objetos. Se encontraron 87 IDs diferentes en las tablas de botín, 45 IDs como recompensas de misión y 11 objetos del equipo inicial. En conjunto, 95 de los 107 tienen al menos una fuente actual.
+- **12 objetos no tienen fuente de obtención activa** en el juego actual: Hacha de hierro de cantera (`iron_axe`), Vara de vidrio azulado (`blue_wand`), Capucha del explorador gris (`scout_hood`), Coraza ligera reforzada (`reinforced_coat`), Grebas del guardián (`warden_leggings`), Broquel de hierro martillado (`iron_buckler`), Amuleto del heraldo (`herald_amulet`), Báculo de tormenta menor (`storm_staff`), Arco de madera profunda (`deepwood_bow`), Yelmo del centinela (`sentinel_helm`), Grebas de piedra guardiana (`stoneguard_legs`) y Broquel de runa antigua (`rune_buckler`).
+- Estos objetos se concentran en niveles 4 y 8 y son de rareza poco común o rara. No se asignan a enemigos al azar: falta decidir si serán objetos de vendedor, fabricación o recompensas de encuentros concretos.
+- Las 42 criaturas tienen tablas de botín válidas. La probabilidad acumulada de obtener cualquier objeto por combate se sitúa aproximadamente entre 32% y 50% para enemigos normales, 36%–47% para élites y 42%–48% para jefes. Los objetos especiales de jefe conservan probabilidades individuales bajas, aproximadamente 3,5%–6%.
+- No se cambiaron probabilidades ni se añadieron fuentes durante esta auditoría porque el sistema de compra/fabricación todavía no existe y faltan datos de partida real.
+
 **Pendiente en esta fase:**
 - Revisar que las recompensas de misiones y enemigos siempre correspondan a objetos existentes.
 - Revisar que los drops se almacenen y se muestren correctamente.
@@ -438,6 +445,7 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-11 | Fijar el SHA remoto de partida y bloquear una segunda instancia que intente publicar sobre una copia desactualizada | `github_store.py`, `tests/test_github_store.py`; Actions: éxito, 142 pruebas (`48901477078`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-11 | Proteger la sincronización cuando GitHub guarda una copia pero se pierde la respuesta HTTP | `tests/test_github_store.py`; Actions: éxito, 143 pruebas (`48901592621`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-11 | Impedir combates contra jefes de otras regiones mediante botones antiguos y conservar objetivos activos | `handlers.py`, `tests/test_navigation.py`; Actions: éxito, 146 pruebas (`48901962971`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
+| 2026-12-11 | Auditar las fuentes de obtención de los 107 objetos y las probabilidades de botín de las 42 criaturas | `item_data.py`, `combat_data.py`, `quest_data.py`; revisión de fuentes: 95 objetos con fuente actual, 12 pendientes de asignar | AUDITORÍA COMPLETADA / DECISIÓN DE FUENTE PENDIENTE |
 
 **Última revisión registrada:** 2026-12-11.  
 **Estado general de la fase:** en curso.  
