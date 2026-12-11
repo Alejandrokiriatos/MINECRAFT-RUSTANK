@@ -917,71 +917,125 @@ async def equipment_callback_refresh(message: Message, db: GameDatabase, charact
     )
 
 
+async def _show_bank(
+    message: Message, db: GameDatabase, character_id: int, *,
+    in_bank: bool = False, page: int = 0,
+) -> None:
+    location = "bank_storage" if in_bank else "inventory"
+    rows = db.get_items(character_id, location)
+    page_size = 12
+    page_count = max(1, (len(rows) + page_size - 1) // page_size)
+    page = max(0, min(int(page), page_count - 1))
+    visible = rows[page * page_size:(page + 1) * page_size]
+    if not rows:
+        content = (
+            "🏦 El banco está vacío. Tus objetos están en la mochila."
+            if in_bank else
+            "🏦 El banco está abierto, pero tu mochila no contiene objetos para depositar."
+        )
+    else:
+        title = "Tus objetos guardados" if in_bank else "Depositar objetos"
+        content_lines = [f"🏦 <b>Banco · {title}</b>"]
+        if page_count > 1:
+            content_lines.append(
+                f"Página {page + 1}/{page_count} · {len(rows)} objetos distintos"
+            )
+        content_lines.extend(
+            f"• {html.escape((get_item(row['item_id']) or {}).get('name', row['item_id']))} ×{row['quantity']}"
+            for row in visible
+        )
+        content = "\n".join(content_lines)
+    await _edit_screen(
+        message, content,
+        reply_markup=bank_keyboard(
+            character_id, rows, in_bank, page=page, page_size=page_size,
+        ),
+    )
+
+
 @router.callback_query(F.data.startswith("bank:open:"))
 async def bank_open(callback: CallbackQuery, db: GameDatabase) -> None:
-    character_id = int(callback.data.rsplit(":", 1)[1])
+    try:
+        character_id = int(callback.data.rsplit(":", 1)[1])
+    except (TypeError, ValueError):
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
     if not db.get_character(character_id, callback.from_user.id):
-        await callback.answer("Personaje ajeno.", show_alert=True); return
-    rows = db.get_items(character_id)
+        await callback.answer("Personaje ajeno.", show_alert=True)
+        return
     await callback.answer()
     if callback.message:
-        if not rows:
-            await _edit_screen(
-                callback.message,
-                "🏦 El banco está abierto, pero tu mochila no contiene objetos para depositar.",
-                reply_markup=bank_keyboard(character_id, []),
-            )
-        else:
-            await _edit_screen(callback.message,"🏦 <b>Banco · Depositar</b>\nSelecciona qué objeto quieres guardar.",
-                                          reply_markup=bank_keyboard(character_id, rows))
+        await _show_bank(callback.message, db, character_id)
+
+
+@router.callback_query(F.data.startswith("bank:page:"))
+async def bank_page_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    parts = callback.data.split(":")
+    if len(parts) != 5 or parts[3] not in ("deposit", "withdraw"):
+        await callback.answer("Página inválida.", show_alert=True)
+        return
+    try:
+        character_id, page = int(parts[2]), int(parts[4])
+    except (TypeError, ValueError):
+        await callback.answer("Página inválida.", show_alert=True)
+        return
+    if page < 0 or not db.get_character(character_id, callback.from_user.id):
+        await callback.answer("Personaje o página inválidos.", show_alert=True)
+        return
+    await callback.answer()
+    if callback.message:
+        await _show_bank(
+            callback.message, db, character_id,
+            in_bank=parts[3] == "withdraw", page=page,
+        )
 
 
 @router.callback_query(F.data.startswith("bank:deposit:"))
 async def bank_deposit(callback: CallbackQuery, db: GameDatabase) -> None:
     parts = callback.data.split(":")
-    if len(parts) != 5:
-        await callback.answer("Solicitud inválida.", show_alert=True); return
-    character_id, item_id, quantity = int(parts[2]), parts[3], int(parts[4])
-    if not db.get_character(character_id, callback.from_user.id):
-        await callback.answer("Personaje ajeno.", show_alert=True); return
+    try:
+        if len(parts) == 5:  # Compatibilidad con botones antiguos.
+            character_id, page, item_id, quantity = int(parts[2]), 0, parts[3], int(parts[4])
+        elif len(parts) == 6:
+            character_id, page, item_id, quantity = int(parts[2]), int(parts[3]), parts[4], int(parts[5])
+        else:
+            raise ValueError
+    except (TypeError, ValueError):
+        await callback.answer("Solicitud inválida.", show_alert=True)
+        return
+    if page < 0 or not db.get_character(character_id, callback.from_user.id):
+        await callback.answer("Personaje ajeno o página inválida.", show_alert=True)
+        return
     if not db.move_item(character_id, item_id, quantity, True):
-        await callback.answer("Ya no tienes esa cantidad.", show_alert=True); return
+        await callback.answer("Ya no tienes esa cantidad.", show_alert=True)
+        return
     await callback.answer("Guardado en el banco.")
     if callback.message:
-        stored = db.get_items(character_id, "bank_storage")
-        if stored:
-            await _edit_screen(callback.message,"🏦 <b>Banco · Tus objetos guardados</b>",
-                                          reply_markup=bank_keyboard(character_id, stored, True))
-        else:
-            await _edit_screen(
-                callback.message,
-                "El banco está vacío.",
-                reply_markup=bank_keyboard(character_id, []),
-            )
+        await _show_bank(callback.message, db, character_id, in_bank=True, page=0)
 
 
 @router.callback_query(F.data.startswith("bank:withdraw:"))
 async def bank_withdraw(callback: CallbackQuery, db: GameDatabase) -> None:
     parts = callback.data.split(":")
-    if len(parts) != 5:
-        await callback.answer("Solicitud inválida.", show_alert=True); return
-    character_id, item_id, quantity = int(parts[2]), parts[3], int(parts[4])
-    if not db.get_character(character_id, callback.from_user.id):
-        await callback.answer("Personaje ajeno.", show_alert=True); return
+    try:
+        if len(parts) == 5:  # Compatibilidad con botones antiguos.
+            character_id, page, item_id, quantity = int(parts[2]), 0, parts[3], int(parts[4])
+        elif len(parts) == 6:
+            character_id, page, item_id, quantity = int(parts[2]), int(parts[3]), parts[4], int(parts[5])
+        else:
+            raise ValueError
+    except (TypeError, ValueError):
+        await callback.answer("Solicitud inválida.", show_alert=True)
+        return
+    if page < 0 or not db.get_character(character_id, callback.from_user.id):
+        await callback.answer("Personaje ajeno o página inválida.", show_alert=True)
+        return
     if not db.move_item(character_id, item_id, quantity, False):
-        await callback.answer("Ya no tienes esa cantidad en el banco.", show_alert=True); return
+        await callback.answer("Ya no tienes esa cantidad en el banco.", show_alert=True)
+        return
     await callback.answer("Retirado a la mochila.")
     if callback.message:
-        stored = db.get_items(character_id, "bank_storage")
-        if stored:
-            await _edit_screen(callback.message,"🏦 <b>Banco · Tus objetos guardados</b>",
-                                          reply_markup=bank_keyboard(character_id, stored, True))
-        else:
-            await _edit_screen(
-                callback.message,
-                "🏦 El banco está vacío. Tus objetos están en la mochila.",
-                reply_markup=bank_keyboard(character_id, []),
-            )
+        await _show_bank(callback.message, db, character_id, in_bank=True, page=page)
 
 
 # --- Exploración y combate por turnos ---
