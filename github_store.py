@@ -60,15 +60,30 @@ def _is_valid_sqlite_bytes(data: bytes) -> bool:
 
 
 def _preserve_invalid_file(destination: Path) -> None:
-    """Aparta una base inválida sin destruirla; mantiene la primera copia de evidencia."""
-    if not destination.exists():
-        return
-    invalid_copy = destination.with_name(destination.name + ".invalid")
-    if invalid_copy.exists():
-        invalid_copy = destination.with_name(
-            destination.name + f".invalid.{hashlib.sha256(destination.read_bytes()).hexdigest()[:8]}"
-        )
-    destination.replace(invalid_copy)
+    """Aparta la base inválida y sus sidecars para que SQLite no mezcle WAL antiguo."""
+    if destination.exists():
+        invalid_copy = destination.with_name(destination.name + ".invalid")
+        if invalid_copy.exists():
+            digest = hashlib.sha256(destination.read_bytes()).hexdigest()[:8]
+            invalid_copy = destination.with_name(
+                destination.name + f".invalid.{digest}"
+            )
+        destination.replace(invalid_copy)
+    else:
+        invalid_copy = destination.with_name(destination.name + ".invalid")
+
+    # Un WAL antiguo junto a una base recién creada puede contaminar el arranque.
+    # Se conserva como evidencia, pero se saca del nombre que SQLite reconoce.
+    for suffix in ("-wal", "-shm"):
+        sidecar = destination.with_name(destination.name + suffix)
+        if sidecar.exists():
+            preserved_sidecar = invalid_copy.with_name(invalid_copy.name + suffix)
+            if preserved_sidecar.exists():
+                digest = hashlib.sha256(sidecar.read_bytes()).hexdigest()[:8]
+                preserved_sidecar = preserved_sidecar.with_name(
+                    preserved_sidecar.name + f".{digest}"
+                )
+            sidecar.replace(preserved_sidecar)
 
 
 class GitHubStoreError(RuntimeError):
