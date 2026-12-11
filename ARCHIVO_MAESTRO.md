@@ -131,6 +131,28 @@ Antes de implementarla, documentar:
 - Sinergias y debilidades.
 - Balance en PvE y PvP.
 
+
+## 6.4 Árboles de talentos de clase
+
+Cada clase contará con **dos ramas de talentos independientes**, que el jugador podrá desarrollar:
+
+1. **Rama de combate (talentos normales):** mejora el desempeño del personaje cuando participa directamente en el combate y utiliza sus habilidades de clase. Sus mejoras, especializaciones y progresión se diseñarán para cada clase.
+2. **Rama de expediciones automáticas (mazmorras automáticas):** mejora la capacidad del personaje para desenvolverse en mazmorras que el sistema resuelve automáticamente. Invertir puntos en esta rama hará que el personaje tome mejores decisiones simuladas, aproveche mejor sus capacidades y tenga un rendimiento superior durante la expedición automática.
+
+La rama de expediciones automáticas no sustituye ni aumenta automáticamente el poder del personaje en el combate manual. Es una progresión especializada en el modo automático. Del mismo modo, los talentos normales de combate no deben hacer que la rama automática resulte innecesaria.
+
+**Principio de diseño aprobado:** el resultado de una mazmorra automática dependerá, entre otros factores, del nivel y equipo del personaje, su clase y la inversión realizada en la rama de expediciones automáticas. Dos personajes similares podrán obtener resultados distintos por sus talentos.
+
+**Pendiente de diseño:** concretar los atributos de la simulación automática que mejorará cada talento (por ejemplo, selección de objetivos, uso de habilidades, supervivencia, gestión de recursos, coordinación/roles y respuesta a mecánicas de jefes); definir puntos, rangos, requisitos, costes, límites y reinicio de talentos. Evitar que la rama garantice victorias o botín sin importar la dificultad y el equipo.
+
+## 6.5 Relación entre talentos y mazmorras automáticas
+
+- La expedición automática será un modo de resolución de mazmorras y no un simple premio por pulsar un botón.
+- El motor simulará el comportamiento del grupo y los encuentros conforme a reglas reproducibles.
+- La inversión en la rama automática afectará la calidad de las decisiones y la eficacia del personaje durante esa simulación.
+- La rama automática y la rama normal de combate deberán tener progresiones y efectos diferenciados, con balance para que ambas sean elecciones valiosas.
+- **Diseño detallado pendiente:** el flujo de entrada, formación de grupo, duración/tiempo simulado, intervención opcional del jugador, informes de combate, derrotas, consumibles, botín y reglas de repetición se definirán con el usuario antes de implementarse.
+
 ## 7. Bucle principal de juego
 
 1. El jugador abre el bot y envía /start.
@@ -386,6 +408,8 @@ Usar claves foráneas, restricciones únicas e índices. Las operaciones que ent
 | Cada raza tendrá un talento racial con ventaja pequeña en combate | Confirmado |
 | Clases inspiradas en el repertorio de WoW, incluidas posteriores | Dirección confirmada; lista final pendiente |
 | Máximo inicial de cinco poderes por clase | Confirmado |
+| Cada clase tendrá dos ramas de talentos: combate normal y expediciones/mazmorras automáticas | Confirmado como estructura |
+| La rama automática mejora el rendimiento del personaje en la simulación de mazmorras | Confirmado como principio; efectos y rangos pendientes |
 | Nivel máximo del personaje: 60 | Confirmado |
 | Acceso a mazmorras desde nivel 5 | Confirmado como nivel mínimo de desbloqueo |
 | Mazmorras repetibles con distintas dificultades y mejor botín en dificultades superiores | Confirmado; escalones, requisitos y recompensas pendientes |
@@ -421,3 +445,5 @@ Usar claves foráneas, restricciones únicas e índices. Las operaciones que ent
 - Se estableció que la progresión hasta el nivel 60 requiera dedicación: los primeros niveles serán más fáciles y el requisito de experiencia aumentará progresivamente. Se estudiará la curva oficial de WoW como referencia, pero se diseñará y balanceará una curva propia; las cifras aún no están definidas.
 
 - Se confirmó que las mazmorras tendrán varias dificultades y podrán repetirse al avanzar de nivel; las dificultades superiores ofrecerán retos mayores y posibilidad de obtener equipo de mayor calidad. El número de dificultades, requisitos y botín exacto quedan pendientes de diseño y balance.
+
+- Se aprobaron dos ramas de talentos por clase: una rama normal de combate y otra especializada en el desempeño de las mazmorras automáticas. La inversión en la rama automática mejorará la calidad del desempeño del personaje en la simulación; los talentos concretos, rangos y reglas de esa simulación quedan pendientes de diseño.
