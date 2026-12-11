@@ -508,3 +508,76 @@ def test_malformed_inventory_and_equipment_callbacks_return_alerts_instead_of_cr
         asyncio.run(handler(callback, db))
 
         callback.answer.assert_awaited_once_with(expected_message, show_alert=True)
+
+def test_fight_start_rejects_previous_region_boss_from_stale_keyboard():
+    character = {"id": 123, "level": 21}
+    start_battle = lambda *args: pytest.fail("A stale previous-region boss must not start")
+    db = SimpleNamespace(
+        get_character=lambda character_id, user_id: character,
+        get_quest=lambda character_id, quest_id: None,
+        get_daily_quest=lambda character_id, day_key: None,
+        start_battle=start_battle,
+    )
+    callback = SimpleNamespace(
+        data="fight:start:123:cuenca_chronicler",
+        from_user=SimpleNamespace(id=456),
+        message=None,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.fight_start_callback(callback, db))
+
+    callback.answer.assert_awaited_once_with(
+        "Ese enemigo no pertenece a tu región o rango actual y no tienes un objetivo activo que lo requiera.",
+        show_alert=True,
+    )
+
+
+def test_fight_start_allows_finishing_an_active_hunt_after_leveling_past_enemy_range():
+    character = {"id": 123, "level": 16}
+    start_battle = AsyncMock(return_value=True)
+    db = SimpleNamespace(
+        get_character=lambda character_id, user_id: character,
+        get_quest=lambda character_id, quest_id: (
+            {"status": "active", "progress": 0}
+            if quest_id == "rift_leapers_15" else None
+        ),
+        get_daily_quest=lambda character_id, day_key: None,
+        start_battle=start_battle,
+    )
+    callback = SimpleNamespace(
+        data="fight:start:123:rift_leaper",
+        from_user=SimpleNamespace(id=456),
+        message=None,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.fight_start_callback(callback, db))
+
+    start_battle.assert_called_once()
+    callback.answer.assert_awaited_once_with("¡El encuentro ha comenzado!")
+
+
+def test_fight_start_allows_finishing_an_active_daily_contract_after_leveling_up():
+    character = {"id": 123, "level": 5}
+    start_battle = AsyncMock(return_value=True)
+    db = SimpleNamespace(
+        get_character=lambda character_id, user_id: character,
+        get_quest=lambda character_id, quest_id: None,
+        get_daily_quest=lambda character_id, day_key: {
+            "status": "active", "enemy_id": "road_wolf",
+            "progress": 0, "target_count": 2,
+        },
+        start_battle=start_battle,
+    )
+    callback = SimpleNamespace(
+        data="fight:start:123:road_wolf",
+        from_user=SimpleNamespace(id=456),
+        message=None,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.fight_start_callback(callback, db))
+
+    start_battle.assert_called_once()
+    callback.answer.assert_awaited_once_with("¡El encuentro ha comenzado!")
