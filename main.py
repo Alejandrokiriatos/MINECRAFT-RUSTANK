@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+from pathlib import Path
 
 from aiohttp import ClientSession, ClientTimeout, web
 from aiogram import Bot, Dispatcher
@@ -11,7 +12,7 @@ from aiogram.enums import ParseMode
 
 from config import load_settings
 from database import GameDatabase
-from github_store import GitHubStore, sync_loop
+from github_store import GitHubStore, is_valid_sqlite_database, sync_loop
 from handlers import router
 
 logger = logging.getLogger(__name__)
@@ -19,6 +20,36 @@ logger = logging.getLogger(__name__)
 
 async def health(_: web.Request) -> web.Response:
     return web.json_response({"status": "ok", "app": "GAME ANK"})
+
+
+async def prepare_database(store: GitHubStore, database_path: Path) -> None:
+    """Restaura o valida la base antes de permitir que el bot arranque."""
+    if not store.enabled:
+        return
+
+    restored = False
+    try:
+        restored = await store.pull(database_path)
+    except Exception as exc:
+        logger.exception(
+            "No se pudo restaurar la base desde GitHub; se revisará si existe una base local íntegra"
+        )
+        if not is_valid_sqlite_database(database_path):
+            raise RuntimeError(
+                "GAME ANK no arrancará: no se pudo recuperar el respaldo y no existe "
+                "una base local íntegra. Se evita crear una base vacía sobre el progreso."
+            ) from exc
+
+    if restored:
+        for suffix in ("-wal", "-shm"):
+            stale = database_path.with_name(database_path.name + suffix)
+            stale.unlink(missing_ok=True)
+
+    if not is_valid_sqlite_database(database_path):
+        raise RuntimeError(
+            "GAME ANK no arrancará: el repositorio de datos no contiene un respaldo "
+            "válido y tampoco existe una base local íntegra."
+        )
 
 
 async def keep_render_awake(public_url: str, interval: int) -> None:
@@ -50,14 +81,7 @@ async def main() -> None:
         settings.github_path,
         settings.github_branch,
     )
-    if store.enabled:
-        try:
-            if await store.pull(settings.database_path):
-                for suffix in ("-wal", "-shm"):
-                    stale = settings.database_path.with_name(settings.database_path.name + suffix)
-                    stale.unlink(missing_ok=True)
-        except Exception:
-            logger.exception("No se pudo restaurar la base desde GitHub; se usa la local")
+    await prepare_database(store, settings.database_path)
 
     db = GameDatabase(settings.database_path)
     db.initialize()
