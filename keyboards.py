@@ -8,7 +8,7 @@ from item_data import get_item
 def intro_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="🌟 Comenzar mi historia", callback_data="intro:continue")],
-        [InlineKeyboardButton(text="📜 Leer el prólogo", callback_data="lore:show")],
+        [InlineKeyboardButton(text="📜 Leer el prólogo", callback_data=f"lore:show:{character_id}")],
     ])
 
 
@@ -178,3 +178,19 @@ def talent_board_keyboard(character_id: int, actions: list[tuple[str, str]]) -> 
             for label, callback_data in actions]
     rows.append([InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def lore_keyboard(character_id: int | None = None) -> InlineKeyboardMarkup:
+    """El prólogo desde un personaje ofrece volver a su menú, no reiniciar su creación."""
+    if character_id is not None:
+        rows = [
+            [InlineKeyboardButton(text="↩️ Volver a mi personaje", callback_data=f"char:{character_id}")],
+            [InlineKeyboardButton(text="👥 Ver mis personajes", callback_data="character:list")],
+        ]
+    else:
+        rows = [
+            [InlineKeyboardButton(text="👥 Ver mis personajes", callback_data="character:list")],
+            [InlineKeyboardButton(text="🌟 Comenzar mi historia", callback_data="intro:continue")],
+        ]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
