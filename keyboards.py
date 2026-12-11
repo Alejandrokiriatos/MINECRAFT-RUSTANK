@@ -54,6 +54,7 @@ def character_actions_keyboard(character_id: int) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="⚔️ Explorar y combatir", callback_data=f"fight:list:{character_id}")],
         [InlineKeyboardButton(text="🎒 Mochila", callback_data=f"item:bag:{character_id}")],
         [InlineKeyboardButton(text="🧰 Equipo", callback_data=f"item:equipment:{character_id}")],
+        [InlineKeyboardButton(text="🌳 Talentos", callback_data=f"talent:board:{character_id}")],
         [InlineKeyboardButton(text="📖 Historia del mundo", callback_data="lore:show")],
         [InlineKeyboardButton(text="👥 Mis personajes", callback_data="character:list")],
     ])
@@ -169,4 +170,14 @@ def ability_keyboard(character_id: int, abilities: list[dict]) -> InlineKeyboard
         text="↩️ Volver al combate",
         callback_data=f"fight:list:{character_id}",
     )])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def talent_keyboard(character_id: int, talent_ids: list[str]) -> InlineKeyboardMarkup:
+    rows = [
+        [InlineKeyboardButton(text=f"⬆️ Mejorar: {talent_id.replace('_', ' ').title()}"[:58],
+                              callback_data=f"talent:spend:{character_id}:{talent_id}")]
+        for talent_id in talent_ids
+    ]
+    rows.append([InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
