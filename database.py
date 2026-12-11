@@ -269,6 +269,7 @@ class GameDatabase:
                 level += 1
             conn.execute("UPDATE characters SET level=?, xp=?, gold=gold+? WHERE id=?",
                          (level, xp, gold_reward, character_id))
+            self._apply_level_growth(conn, character_id, level)
             for item_id in item_rewards or []:
                 conn.execute(
                     """INSERT INTO inventory(character_id,item_id,quantity) VALUES(?,?,1)
@@ -574,6 +575,7 @@ class GameDatabase:
                 "UPDATE characters SET level=?,xp=?,gold=gold+? WHERE id=?",
                 (level, xp, int(row["gold_reward"]), character_id),
             )
+            self._apply_level_growth(conn, character_id, level)
             item_reward = row["item_reward"]
             if item_reward:
                 conn.execute(
