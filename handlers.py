@@ -7,13 +7,14 @@ from datetime import datetime, timezone
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandStart
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import CallbackQuery, Message
 
 from database import GameDatabase
 from game_data import FACTIONS, RACES, get_available_classes, get_class, get_race, is_class_compatible
 from keyboards import (
     character_actions_keyboard, character_list_keyboard, class_keyboard,
-    faction_keyboard, intro_keyboard, race_keyboard, quest_accept_keyboard,
+    faction_keyboard, intro_keyboard, lore_keyboard, race_keyboard, quest_accept_keyboard,
     quest_choice_keyboard, quest_investigate_keyboard, quest_report_keyboard,
     inventory_keyboard, equipment_keyboard, bank_keyboard, fight_keyboard, battle_keyboard,
     quest_board_keyboard, daily_quest_keyboard, ability_keyboard, talent_board_keyboard,
@@ -28,6 +29,23 @@ from talent_data import (get_class_talents, talent_points_for_level,
                          describe_talent_effects)
 
 router = Router()
+
+
+async def _edit_message(message: Message, text: str, reply_markup=None) -> None:
+    """Actualiza la ventana activa; crea un mensaje nuevo solo si Telegram no permite editarla."""
+    try:
+        await message.edit_text(text, reply_markup=reply_markup)
+    except TelegramBadRequest as exc:
+        if "message is not modified" in str(exc).lower():
+            return
+        await message.answer(text, reply_markup=reply_markup)
+
+
+async def _show_message(message: Message, text: str, reply_markup=None, *, edit: bool = False) -> None:
+    if edit:
+        await _edit_message(message, text, reply_markup)
+    else:
+        await message.answer(text, reply_markup=reply_markup)
 
 
 def _faction_race_text(faction_id: str) -> str:
@@ -86,14 +104,18 @@ def _character_text(character: dict) -> str:
     )
 
 
-async def _show_characters(message: Message, db: GameDatabase, telegram_id: int) -> None:
+async def _show_characters(
+    message: Message, db: GameDatabase, telegram_id: int, *, edit: bool = False
+) -> None:
     characters = db.list_characters(telegram_id)
     if not characters:
-        await message.answer(PROLOGUE, reply_markup=intro_keyboard())
+        await _show_message(message, PROLOGUE, intro_keyboard(), edit=edit)
         return
-    await message.answer(
-        "<b>Tus personajes</b>\nSelecciona a quién quieres continuar controlando o crea otro héroe.",
-        reply_markup=character_list_keyboard(characters),
+    await _show_message(
+        message,
+        "<b>Tus personajes</b>\\nSelecciona a quién quieres continuar controlando o crea otro héroe.",
+        character_list_keyboard(characters),
+        edit=edit,
     )
 
 
@@ -113,8 +135,17 @@ async def characters_command(message: Message, db: GameDatabase) -> None:
 
 
 @router.message(Command("lore", "historia"))
-async def lore_command(message: Message) -> None:
-    await message.answer(PROLOGUE + "\n\n" + LORE_NOTE, reply_markup=intro_keyboard())
+async def lore_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    characters = db.list_characters(message.from_user.id)
+    if len(characters) == 1:
+        keyboard = lore_keyboard(int(characters[0]["id"]))
+    elif characters:
+        keyboard = lore_keyboard()
+    else:
+        keyboard = intro_keyboard()
+    await message.answer(PROLOGUE + "\\n\\n" + LORE_NOTE, reply_markup=keyboard)
 
 
 @router.message(Command("cancelar"))
@@ -124,18 +155,37 @@ async def cancel_command(message: Message, db: GameDatabase) -> None:
     await message.answer("Creación cancelada. Tu progreso anterior no ha cambiado.")
 
 
-@router.callback_query(F.data == "lore:show")
-async def lore_callback(callback: CallbackQuery) -> None:
+@router.callback_query(F.data.startswith("lore:show"))
+async def lore_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    if not callback.message:
+        await callback.answer()
+        return
+    parts = callback.data.split(":")
+    character_id = None
+    if len(parts) == 3:
+        try:
+            character_id = int(parts[2])
+        except ValueError:
+            await callback.answer("Personaje inválido.", show_alert=True)
+            return
+        if not db.get_character(character_id, callback.from_user.id):
+            await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+            return
+    else:
+        owned = db.list_characters(callback.from_user.id)
+        if len(owned) == 1:
+            character_id = int(owned[0]["id"])
     await callback.answer()
-    if callback.message:
-        await callback.message.answer(PROLOGUE + "\n\n" + LORE_NOTE, reply_markup=intro_keyboard())
+    owned_characters = db.list_characters(callback.from_user.id)
+    keyboard = lore_keyboard(character_id) if character_id is not None or owned_characters else intro_keyboard()
+    await _edit_message(callback.message, PROLOGUE + "\\n\\n" + LORE_NOTE, reply_markup=keyboard)
 
 
 @router.callback_query(F.data == "intro:continue")
 async def continue_intro(callback: CallbackQuery) -> None:
     await callback.answer()
     if callback.message:
-        await callback.message.answer(FACTION_PROMPT, reply_markup=faction_keyboard())
+        await _edit_message(callback.message, FACTION_PROMPT, reply_markup=faction_keyboard())
 
 
 @router.callback_query(F.data.startswith("faction:"))
@@ -149,7 +199,7 @@ async def choose_faction(callback: CallbackQuery, db: GameDatabase) -> None:
         return
     db.set_session(callback.from_user.id, "race", faction_id=faction_id)
     await callback.answer()
-    await callback.message.answer(_faction_race_text(faction_id), reply_markup=race_keyboard(faction_id))
+    await _edit_message(callback.message, _faction_race_text(faction_id), reply_markup=race_keyboard(faction_id))
 
 
 @router.callback_query(F.data.startswith("race:"))
@@ -165,7 +215,7 @@ async def choose_race(callback: CallbackQuery, db: GameDatabase) -> None:
     db.set_session(callback.from_user.id, "class", race_id=race_id)
     race = get_race(session["faction_id"], race_id)
     await callback.answer()
-    await callback.message.answer(
+    await _edit_message(callback.message, 
         f"{race['icon']} Has elegido <b>{html.escape(race['name'])}</b>.\n"
         f"{html.escape(race['description'])}\n<i>{html.escape(race['talent'])}</i>\n\n"
         + _class_text(session["faction_id"], race_id),
@@ -188,7 +238,7 @@ async def choose_class(callback: CallbackQuery, db: GameDatabase) -> None:
         return
     db.set_session(callback.from_user.id, "name", class_id=class_id)
     await callback.answer()
-    await callback.message.answer(
+    await _edit_message(callback.message, 
         "<b>✍️ Elige el nombre de tu héroe</b>\nEscribe un nombre de 3 a 20 caracteres. "
         "Puedes usar letras, números, espacios y guiones.\n\nUsa /cancelar para detener la creación."
     )
@@ -199,7 +249,7 @@ async def cancel_creation(callback: CallbackQuery, db: GameDatabase) -> None:
     db.cancel_session(callback.from_user.id)
     await callback.answer("Creación cancelada.")
     if callback.message:
-        await callback.message.answer("La creación ha sido cancelada. Puedes comenzar otra vez con /start.")
+        await _edit_message(callback.message, "La creación ha sido cancelada. Puedes comenzar otra vez con /start.")
 
 
 @router.callback_query(F.data == "character:new")
@@ -207,14 +257,14 @@ async def new_character(callback: CallbackQuery, db: GameDatabase) -> None:
     db.set_session(callback.from_user.id, "faction")
     await callback.answer()
     if callback.message:
-        await callback.message.answer(FACTION_PROMPT, reply_markup=faction_keyboard())
+        await _edit_message(callback.message, FACTION_PROMPT, reply_markup=faction_keyboard())
 
 
 @router.callback_query(F.data == "character:list")
 async def character_list(callback: CallbackQuery, db: GameDatabase) -> None:
     await callback.answer()
     if callback.message:
-        await _show_characters(callback.message, db, callback.from_user.id)
+        await _show_characters(callback.message, db, callback.from_user.id, edit=True)
 
 
 @router.callback_query(F.data.startswith("char:"))
@@ -232,7 +282,7 @@ async def open_character(callback: CallbackQuery, db: GameDatabase) -> None:
         await callback.answer("No encontré ese personaje.", show_alert=True)
         return
     await callback.answer()
-    await callback.message.answer(_character_text(character), reply_markup=character_actions_keyboard(character_id))
+    await _edit_message(callback.message, _character_text(character), reply_markup=character_actions_keyboard(character_id))
 
 
 @router.message(Command("talentos"))
@@ -311,7 +361,7 @@ async def daily_quest_board(callback: CallbackQuery, db: GameDatabase) -> None:
     if not callback.message:
         return
     if daily["status"] == "completed":
-        await callback.message.answer(
+        await _edit_message(callback.message, 
             f"🌞 <b>Contrato diario · {day_key}</b>\n\n"
             f"✅ Ya completaste el encargo de hoy: <b>{html.escape(enemy['name'])}</b>.\n"
             "El tablón renovará tu contrato al comenzar el próximo día UTC.",
@@ -325,7 +375,7 @@ async def daily_quest_board(callback: CallbackQuery, db: GameDatabase) -> None:
             item_text = f"\n🎁 Objeto adicional incluido: <b>{html.escape(item['name'])}</b>"
     complete = int(daily["progress"]) >= int(daily["target_count"])
     status = "🟢 Objetivo listo: reclama tu recompensa." if complete else "⚔️ Derrota al objetivo para avanzar."
-    await callback.message.answer(
+    await _edit_message(callback.message, 
         f"🌞 <b>Contrato diario · {day_key}</b>\n"
         f"{enemy['icon']} <b>{html.escape(enemy['name'])}</b> · Nivel {enemy['level']} "
         f"· {'Élite' if enemy.get('rank') == 'elite' else 'Normal'}\n\n"
@@ -361,7 +411,7 @@ async def daily_quest_claim(callback: CallbackQuery, db: GameDatabase) -> None:
     level_text = f"\n🎉 ¡Has subido al nivel {updated['level']}!" if updated["level"] > character["level"] else ""
     await callback.answer("Recompensa diaria recibida.")
     if callback.message:
-        await callback.message.answer(
+        await _edit_message(callback.message, 
             "✅ <b>Contrato diario completado</b>\n\n"
             f"🏆 +{claimed['xp_reward']} XP · +{claimed['gold_reward']} monedas"
             f"{item_text}{level_text}\n"
@@ -444,7 +494,7 @@ async def quest_board(callback: CallbackQuery, db: GameDatabase) -> None:
         lines.append(f"\n🆕 <b>{html.escape(quest['title'])}</b> — disponible · Nivel {quest['level']}")
         actions.append((f"📜 Aceptar: {short_title}", f"quest:accept:{character_id}:{quest_id}"))
     await callback.answer()
-    await callback.message.answer("\n".join(lines), reply_markup=quest_board_keyboard(character_id, actions))
+    await _edit_message(callback.message, "\n".join(lines), reply_markup=quest_board_keyboard(character_id, actions))
 
 
 @router.callback_query(F.data.startswith("quest:accept:"))
@@ -470,12 +520,12 @@ async def quest_accept(callback: CallbackQuery, db: GameDatabase) -> None:
     await callback.answer("Misión aceptada.")
     if callback.message:
         if quest["type"] == "investigate":
-            await callback.message.answer(
+            await _edit_message(callback.message, 
                 f"<b>{html.escape(quest['title'])}</b>\n\n{quest['accept']}",
                 reply_markup=quest_investigate_keyboard(character_id, quest_id),
             )
         else:
-            await callback.message.answer(
+            await _edit_message(callback.message, 
                 f"<b>{html.escape(quest['title'])}</b>\n\n{quest['accept']}\n\n"
                 f"🎯 <b>Objetivo:</b> {html.escape(quest['objective'])}",
                 reply_markup=fight_keyboard(character_id, [quest["enemy_id"]]),
@@ -502,7 +552,7 @@ async def quest_hunt(callback: CallbackQuery, db: GameDatabase) -> None:
         return
     await callback.answer()
     if callback.message:
-        await callback.message.answer(
+        await _edit_message(callback.message, 
             f"🎯 <b>{html.escape(quest['title'])}</b>\n"
             f"Progreso: {progress['progress']}/{quest['count']}\n"
             f"{html.escape(quest['objective'])}",
@@ -532,7 +582,7 @@ async def quest_investigate(callback: CallbackQuery, db: GameDatabase) -> None:
     await callback.answer()
     if callback.message:
         choices = quest.get("choice_labels", {})
-        await callback.message.answer(
+        await _edit_message(callback.message, 
             f"<b>{html.escape(quest['title'])}</b>\n\n{quest['investigate']}",
             reply_markup=quest_choice_keyboard(character_id, quest_id, choices),
         )
@@ -558,7 +608,7 @@ async def quest_continue(callback: CallbackQuery, db: GameDatabase) -> None:
         return
     await callback.answer()
     if callback.message:
-        await callback.message.answer(
+        await _edit_message(callback.message, 
             f"<b>{html.escape(quest['title'])}</b>\n\n{quest['investigate']}",
             reply_markup=quest_choice_keyboard(character_id, quest_id, quest.get("choice_labels", {})),
         )
@@ -587,7 +637,7 @@ async def quest_choice(callback: CallbackQuery, db: GameDatabase) -> None:
     db.set_quest_stage(character_id, quest_id, 2)
     await callback.answer("Pista registrada.")
     if callback.message:
-        await callback.message.answer(
+        await _edit_message(callback.message, 
             quest["choices"][choice_id] + "\n\nHas reunido las pruebas. Vuelve al refugio para informar.",
             reply_markup=quest_report_keyboard(character_id, quest_id),
         )
@@ -633,7 +683,7 @@ async def quest_report(callback: CallbackQuery, db: GameDatabase) -> None:
                 reward_items.append(html.escape(item["name"]))
         reward_text = "\n🎁 Objetos: " + ", ".join(reward_items) if reward_items else ""
         level_text = f"\n🎉 ¡Has subido al nivel {updated['level']}!" if updated["level"] > character["level"] else ""
-        await callback.message.answer(
+        await _edit_message(callback.message, 
             f"✅ <b>Misión completada: {html.escape(quest['title'])}</b>\n\n"
             f"{quest['report']}\n\n"
             f"🏆 Recompensa: +{quest['xp']} XP · +{quest['gold']} monedas"
@@ -667,13 +717,22 @@ async def bag_command(message: Message, db: GameDatabase) -> None:
     await _show_bag(message, db, character["id"])
 
 
-async def _show_bag(message: Message, db: GameDatabase, character_id: int) -> None:
+async def _show_bag(
+    message: Message, db: GameDatabase, character_id: int, *, edit: bool = False
+) -> None:
     rows = db.get_items(character_id)
     if not rows:
-        await message.answer("🎒 Tu mochila está vacía.")
+        await _show_message(message, "🎒 Tu mochila está vacía.", character_actions_keyboard(character_id), edit=edit)
         return
-    text = "🎒 <b>Mochila</b>\n\n" + "\n\n".join(_item_line(r["item_id"], r["quantity"]) for r in rows)
-    await message.answer(text, reply_markup=inventory_keyboard(character_id, [r["item_id"] for r in rows]))
+    text = "🎒 <b>Mochila</b>\\n\\n" + "\\n\\n".join(
+        _item_line(r["item_id"], r["quantity"]) for r in rows
+    )
+    await _show_message(
+        message,
+        text,
+        inventory_keyboard(character_id, [r["item_id"] for r in rows]),
+        edit=edit,
+    )
 
 
 @router.callback_query(F.data.startswith("item:bag:"))
@@ -683,7 +742,7 @@ async def item_bag_callback(callback: CallbackQuery, db: GameDatabase) -> None:
         await callback.answer("Personaje ajeno.", show_alert=True); return
     await callback.answer()
     if callback.message:
-        await _show_bag(callback.message, db, character_id)
+        await _show_bag(callback.message, db, character_id, edit=True)
 
 
 @router.callback_query(F.data.startswith("item:equip:"))
@@ -702,7 +761,7 @@ async def item_equip_callback(callback: CallbackQuery, db: GameDatabase) -> None
         await callback.answer("No tienes ese objeto en la mochila.", show_alert=True); return
     await callback.answer("Objeto equipado.")
     if callback.message:
-        await _show_bag(callback.message, db, character_id)
+        await _show_bag(callback.message, db, character_id, edit=True)
 
 
 @router.callback_query(F.data.startswith("item:equipment:"))
@@ -714,14 +773,14 @@ async def equipment_callback(callback: CallbackQuery, db: GameDatabase) -> None:
     await callback.answer()
     if callback.message:
         if not equipped:
-            await callback.message.answer("🧰 Todavía no llevas equipo puesto.")
+            await _edit_message(callback.message, "🧰 Todavía no llevas equipo puesto.")
         else:
             lines = ["🧰 <b>Equipo equipado</b>"]
             for row in equipped:
                 item = get_item(row["item_id"])
                 if item:
                     lines.append(f"\n<b>{SLOTS[row['slot']]}:</b> {html.escape(item['name'])} · ⚔️ +{item['attack']} · 🛡️ +{item['defense']}")
-            await callback.message.answer("\n".join(lines), reply_markup=equipment_keyboard(character_id, [r["slot"] for r in equipped]))
+            await _edit_message(callback.message, "\n".join(lines), reply_markup=equipment_keyboard(character_id, [r["slot"] for r in equipped]))
 
 
 @router.callback_query(F.data.startswith("item:unequip:"))
@@ -742,14 +801,18 @@ async def item_unequip_callback(callback: CallbackQuery, db: GameDatabase) -> No
 async def equipment_callback_refresh(message: Message, db: GameDatabase, character_id: int) -> None:
     equipped = db.get_equipment(character_id)
     if not equipped:
-        await message.answer("🧰 Ya no llevas equipo puesto.")
+        await _edit_message(message, "🧰 Ya no llevas equipo puesto.", reply_markup=character_actions_keyboard(character_id))
         return
     lines = ["🧰 <b>Equipo equipado</b>"]
     for row in equipped:
         item = get_item(row["item_id"])
         if item:
-            lines.append(f"\n<b>{SLOTS[row['slot']]}:</b> {html.escape(item['name'])} · ⚔️ +{item['attack']} · 🛡️ +{item['defense']}")
-    await message.answer("\n".join(lines), reply_markup=equipment_keyboard(character_id, [r["slot"] for r in equipped]))
+            lines.append(f"\\n<b>{SLOTS[row['slot']]}:</b> {html.escape(item['name'])} · ⚔️ +{item['attack']} · 🛡️ +{item['defense']}")
+    await _edit_message(
+        message,
+        "\\n".join(lines),
+        reply_markup=equipment_keyboard(character_id, [r["slot"] for r in equipped]),
+    )
 
 
 @router.callback_query(F.data.startswith("bank:open:"))
@@ -761,9 +824,9 @@ async def bank_open(callback: CallbackQuery, db: GameDatabase) -> None:
     await callback.answer()
     if callback.message:
         if not rows:
-            await callback.message.answer("🏦 El banco está abierto, pero tu mochila no contiene objetos para depositar.")
+            await _edit_message(callback.message, "🏦 El banco está abierto, pero tu mochila no contiene objetos para depositar.")
         else:
-            await callback.message.answer("🏦 <b>Banco · Depositar</b>\nSelecciona qué objeto quieres guardar.",
+            await _edit_message(callback.message, "🏦 <b>Banco · Depositar</b>\nSelecciona qué objeto quieres guardar.",
                                           reply_markup=bank_keyboard(character_id, rows))
 
 
@@ -781,10 +844,10 @@ async def bank_deposit(callback: CallbackQuery, db: GameDatabase) -> None:
     if callback.message:
         stored = db.get_items(character_id, "bank_storage")
         if stored:
-            await callback.message.answer("🏦 <b>Banco · Tus objetos guardados</b>",
+            await _edit_message(callback.message, "🏦 <b>Banco · Tus objetos guardados</b>",
                                           reply_markup=bank_keyboard(character_id, stored, True))
         else:
-            await callback.message.answer("El banco está vacío.")
+            await _edit_message(callback.message, "El banco está vacío.")
 
 
 @router.callback_query(F.data.startswith("bank:withdraw:"))
@@ -801,17 +864,17 @@ async def bank_withdraw(callback: CallbackQuery, db: GameDatabase) -> None:
     if callback.message:
         stored = db.get_items(character_id, "bank_storage")
         if stored:
-            await callback.message.answer("🏦 <b>Banco · Tus objetos guardados</b>",
+            await _edit_message(callback.message, "🏦 <b>Banco · Tus objetos guardados</b>",
                                           reply_markup=bank_keyboard(character_id, stored, True))
         else:
-            await callback.message.answer("🏦 El banco está vacío. Tus objetos están en la mochila.")
+            await _edit_message(callback.message, "🏦 El banco está vacío. Tus objetos están en la mochila.")
 
 
 # --- Exploración y combate por turnos ---
-async def _show_fight_menu(message: Message, db: GameDatabase, character_id: int, telegram_id: int) -> None:
+async def _show_fight_menu(message: Message, db: GameDatabase, character_id: int, telegram_id: int, *, edit: bool = False) -> None:
     character = db.get_character(character_id, telegram_id)
     if not character:
-        await message.answer("No pude encontrar ese personaje.")
+        await _show_message(message, "No pude encontrar ese personaje.", character_actions_keyboard(character_id), edit=edit)
         return
     battle = db.get_battle(character_id)
     if battle and battle["status"] == "active":
@@ -819,18 +882,19 @@ async def _show_fight_menu(message: Message, db: GameDatabase, character_id: int
         if enemy:
             profile = player_profile(db, character)
             skill = profile["skill"]
-            await message.answer(
+            await _show_message(message, 
                 f"⚔️ <b>Combate en curso: {enemy['icon']} {html.escape(enemy['name'])}</b>\n"
                 f"Tu salud: <b>{battle['player_hp']}/{profile['max_hp']}</b>\n"
                 f"Salud enemiga: <b>{battle['enemy_hp']}/{enemy['hp']}</b>\n"
                 f"Ronda: {battle['round']} · Ataque: {profile['attack']} · Defensa: {profile['defense']}\n"
                 f"Especial: <b>{html.escape(skill['name'])}</b> (disponible cada 3 rondas, comenzando en la 1).",
                 reply_markup=battle_keyboard(character_id),
+                edit=edit,
             )
             return
     choices = available_enemies(character["level"])
     if not choices:
-        await message.answer("No hay criaturas disponibles en esta zona para tu nivel.")
+        await _show_message(message, "No hay criaturas disponibles en esta zona para tu nivel.", character_actions_keyboard(character_id), edit=edit)
         return
     zone_title = ("Bosque de Vaelora · Explorar" if character["level"] >= 31 else "Salinas de Orveth · Explorar" if character["level"] >= 21 else "Cuenca de Nhalor · Explorar" if character["level"] >= 11 else "Senderos de Aster · Explorar")
     lines = [f"🗺️ <b>{zone_title}</b>",
@@ -852,7 +916,7 @@ async def _show_fight_menu(message: Message, db: GameDatabase, character_id: int
             f"   Recompensa: {enemy['xp']} XP · {enemy['gold']} monedas\n"
             f"   🎁 Botín posible: {loot_text}"
         )
-    await message.answer("\n".join(lines), reply_markup=fight_keyboard(character_id, [entry[0] for entry in choices]))
+    await _show_message(message, "\n".join(lines), reply_markup=fight_keyboard(character_id, [entry[0] for entry in choices]))
 
 
 @router.message(Command("combatir", "explorar"))
@@ -878,7 +942,7 @@ async def fight_list_callback(callback: CallbackQuery, db: GameDatabase) -> None
         return
     await callback.answer()
     if callback.message:
-        await _show_fight_menu(callback.message, db, character_id, callback.from_user.id)
+        await _show_fight_menu(callback.message, db, character_id, callback.from_user.id, edit=True)
 
 
 @router.callback_query(F.data.startswith("fight:start:"))
@@ -905,7 +969,7 @@ async def fight_start_callback(callback: CallbackQuery, db: GameDatabase) -> Non
     if not db.start_battle(character_id, parts[3], enemy["hp"]):
         await callback.answer("Ya tienes un combate activo.", show_alert=True)
         if callback.message:
-            await _show_fight_menu(callback.message, db, character_id, callback.from_user.id)
+            await _show_fight_menu(callback.message, db, character_id, callback.from_user.id, edit=True)
         return
     rank = enemy.get("rank", "normal")
     opening = "⚠️ Un enemigo de élite te desafía." if rank == "elite" else "👑 ¡Un jefe custodia el camino!" if rank == "boss" else "¡El encuentro ha comenzado!"
@@ -913,7 +977,7 @@ async def fight_start_callback(callback: CallbackQuery, db: GameDatabase) -> Non
     if callback.message:
         battle = db.get_battle(character_id)
         profile = player_profile(db, character)
-        await callback.message.answer(
+        await _edit_message(callback.message, 
             f"⚔️ <b>¡{html.escape(enemy['name'])} te corta el paso!</b>\n"
             f"{html.escape(enemy['description'])}\n\n"
             f"Tu salud: {battle['player_hp']}/{profile['max_hp']} · "
@@ -973,7 +1037,7 @@ async def _handle_battle_action(callback: CallbackQuery, db: GameDatabase, actio
         updated = db.get_battle(character_id)
         updated_character = db.get_character(character_id, callback.from_user.id)
         updated_profile = player_profile(db, updated_character)
-        await callback.message.answer(
+        await _edit_message(callback.message, 
             turn["log"] + "\n\n"
             f"❤️ Tu salud: <b>{updated['player_hp']}/{updated_profile['max_hp']}</b>\n"
             f"❤️ Salud enemiga: <b>{updated['enemy_hp']}/{enemy['hp']}</b>\n"
@@ -1002,7 +1066,7 @@ async def _handle_battle_action(callback: CallbackQuery, db: GameDatabase, actio
                 current = int(quest_progress["progress"])
                 status_text = " · objetivo completo; entrega en el tablón" if current >= maximum else ""
                 quest_text += f"\n📜 {html.escape(QUESTS[quest_id]['title'])}: {current}/{maximum}{status_text}"
-        await callback.message.answer(
+        await _edit_message(callback.message, 
             turn["log"] + "\n\n"
             f"🏆 <b>Victoria</b> · +{xp_reward} XP · +{gold_reward} monedas"
             f"{level_text}{loot_text}{quest_text}\n"
@@ -1010,7 +1074,7 @@ async def _handle_battle_action(callback: CallbackQuery, db: GameDatabase, actio
             reply_markup=character_actions_keyboard(character_id),
         )
     else:
-        await callback.message.answer(
+        await _edit_message(callback.message, 
             turn["log"] + "\n\n"
             "Te han llevado de vuelta al Refugio de los Caminos. "
             "Has recuperado toda tu salud, pero no recibes recompensas por esta derrota.",
@@ -1046,7 +1110,7 @@ async def battle_abilities_callback(callback: CallbackQuery, db: GameDatabase) -
         )
     await callback.answer()
     if callback.message:
-        await callback.message.answer(
+        await _edit_message(callback.message, 
             "\n".join(lines),
             reply_markup=ability_keyboard(character_id, available),
         )
@@ -1095,7 +1159,7 @@ async def battle_flee_callback(callback: CallbackQuery, db: GameDatabase) -> Non
         return
     await callback.answer("Has escapado.")
     if callback.message:
-        await callback.message.answer(
+        await _edit_message(callback.message, 
             "🏃 Has escapado del encuentro. Conservas la salud que te quedaba y no recibes recompensas.",
             reply_markup=character_actions_keyboard(character_id),
         )
@@ -1103,11 +1167,11 @@ async def battle_flee_callback(callback: CallbackQuery, db: GameDatabase) -> Non
 
 # --- Árbol de talentos de combate ---
 async def _show_talent_board(
-    message: Message, db: GameDatabase, character_id: int, telegram_id: int
+    message: Message, db: GameDatabase, character_id: int, telegram_id: int, *, edit: bool = False
 ) -> None:
     character = db.get_character(character_id, telegram_id)
     if not character:
-        await message.answer("No encontré ese personaje.")
+        await _show_message(message, "No encontré ese personaje.", character_actions_keyboard(character_id), edit=edit)
         return
     talents = get_class_talents(character["class_id"])
     rows = db.get_character_talents(character_id, "combat")
@@ -1184,7 +1248,7 @@ async def talent_board_callback(callback: CallbackQuery, db: GameDatabase) -> No
         return
     await callback.answer()
     if callback.message:
-        await _show_talent_board(callback.message, db, character_id, callback.from_user.id)
+        await _show_talent_board(callback.message, db, character_id, callback.from_user.id, edit=True)
 
 
 @router.callback_query(F.data.startswith("talent:invest:"))
@@ -1209,4 +1273,4 @@ async def talent_invest_callback(callback: CallbackQuery, db: GameDatabase) -> N
         return
     await callback.answer("Punto de talento invertido.")
     if callback.message:
-        await _show_talent_board(callback.message, db, character_id, callback.from_user.id)
+        await _show_talent_board(callback.message, db, character_id, callback.from_user.id, edit=True)
