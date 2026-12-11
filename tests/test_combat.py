@@ -398,3 +398,20 @@ def test_concurrent_duplicate_battle_victories_pay_and_drop_only_once(tmp_path):
     assert hero["gold"] == 4
     assert {"item_id": "wolf_pelt_boots", "quantity": 1} in db.get_items(cid)
     assert db.get_battle(cid)["status"] == "won"
+
+
+
+def test_battle_reward_rejects_unknown_drop_without_finishing_battle(tmp_path):
+    db = GameDatabase(tmp_path / "invalid-battle-drop.sqlite3")
+    db.initialize()
+    cid = make_character(db, 9920)
+    assert db.start_battle(cid, "road_wolf", 1)
+
+    assert not db.resolve_battle_round(
+        cid, 1, 80, 0, "won", 22, 4, "missing_item_id"
+    )
+    battle = db.get_battle(cid)
+    hero = db.get_character(cid, 9920)
+    assert battle["status"] == "active"
+    assert battle["round"] == 1
+    assert hero["xp"] == 0 and hero["gold"] == 0
