@@ -1,4 +1,7 @@
 from database import GameDatabase
+from item_data import ITEMS
+from keyboards import inventory_keyboard
+from handlers import _show_bag
 
 def make_character(db, user_id=500):
     db.upsert_user(user_id, "tester", "Tester")
@@ -63,3 +66,68 @@ def test_character_creation_grants_starter_kit_once(tmp_path):
     assert inventory["patched_vest"] == 1
     assert "oak_staff" not in inventory
     assert "hunter_bow" not in inventory
+
+
+
+def test_inventory_keyboard_pages_all_items_without_hiding_later_objects():
+    item_ids = list(ITEMS.keys())[:27]
+
+    first = [
+        button.callback_data
+        for row in inventory_keyboard(500, item_ids, page=0).inline_keyboard
+        for button in row
+    ]
+    second = [
+        button.callback_data
+        for row in inventory_keyboard(500, item_ids, page=1).inline_keyboard
+        for button in row
+    ]
+    third = [
+        button.callback_data
+        for row in inventory_keyboard(500, item_ids, page=2).inline_keyboard
+        for button in row
+    ]
+
+    assert f"item:equip:500:0:{item_ids[0]}" in first
+    assert f"item:equip:500:0:{item_ids[11]}" in first
+    assert f"item:equip:500:0:{item_ids[12]}" not in first
+    assert "item:page:500:1" in first
+
+    assert f"item:equip:500:1:{item_ids[12]}" in second
+    assert f"item:equip:500:1:{item_ids[23]}" in second
+    assert "item:page:500:0" in second
+    assert "item:page:500:2" in second
+
+    assert f"item:equip:500:2:{item_ids[24]}" in third
+    assert f"item:equip:500:2:{item_ids[26]}" in third
+    assert "item:page:500:1" in third
+
+
+def test_show_bag_renders_only_selected_inventory_page(tmp_path):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    import asyncio
+
+    db = GameDatabase(tmp_path / "inventory-pages.sqlite3")
+    db.initialize()
+    cid = make_character(db)
+    item_ids = list(ITEMS.keys())[:15]
+    for item_id in item_ids:
+        assert db.add_item(cid, item_id)
+
+    message = SimpleNamespace(edit_text=AsyncMock())
+    asyncio.run(_show_bag(message, db, cid, page=1, edit=True))
+
+    rendered_text = message.edit_text.await_args.args[0]
+    markup = message.edit_text.await_args.kwargs["reply_markup"]
+    assert "Página 2/2" in rendered_text
+    assert ITEMS[item_ids[12]]["name"] in rendered_text
+    assert ITEMS[item_ids[14]]["name"] in rendered_text
+    assert ITEMS[item_ids[0]]["name"] not in rendered_text
+    actions = [
+        button.callback_data
+        for row in markup.inline_keyboard
+        for button in row
+    ]
+    assert f"item:equip:{cid}:1:{item_ids[12]}" in actions
+    assert f"item:page:{cid}:0" in actions
