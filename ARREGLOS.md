@@ -1,7 +1,7 @@
 # ARREGLOS — GAME ANK
 
-**Repositorio:** \`Alejandrokiriatos/MINECRAFT-RUSTANK\`  
-**Rama de trabajo:** \`main\`  
+**Repositorio:** `Alejandrokiriatos/MINECRAFT-RUSTANK`  
+**Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente para corregir y estabilizar el juego tal como existe hoy.  
 **Regla principal:** primero arreglamos lo existente. No empezamos a añadir grandes sistemas nuevos hasta cerrar esta fase.
 
@@ -12,14 +12,14 @@
 Cada vez que se continúe el trabajo, se debe:
 
 1. Leer este documento completo antes de tocar el código.
-2. Revisar el estado real de la rama \`main\`; no asumir que el repositorio sigue igual que en la última sesión.
+2. Revisar el estado real de la rama `main`; no asumir que el repositorio sigue igual que en la última sesión.
 3. Trabajar sobre los elementos pendientes, respetando el orden de prioridad y sin borrar personajes, progreso ni datos.
 4. Añadir pruebas para cada corrección importante.
 5. Después de cada implementación, actualizar aquí el estado, anotar qué cambió, el commit y el resultado de las pruebas.
 6. Marcar algo como **COMPLETADO** solo cuando esté implementado y las pruebas correspondientes pasen. Para el comportamiento de Telegram, separar la prueba automatizada de la prueba real dentro del bot.
 7. No marcar un despliegue como completado sin comprobar que Render está ejecutando esa versión.
 
-**Protección de datos:** no reiniciar, vaciar, reemplazar con una copia antigua ni borrar la base de datos de \`GAME-ANK-DATA\`. Las migraciones deben conservar todos los personajes, inventarios, misiones, oro, experiencia y demás progreso.
+**Protección de datos:** no reiniciar, vaciar, reemplazar con una copia antigua ni borrar la base de datos de `GAME-ANK-DATA`. Las migraciones deben conservar todos los personajes, inventarios, misiones, oro, experiencia y demás progreso.
 
 ### Estados
 
@@ -63,7 +63,7 @@ Cada vez que se continúe el trabajo, se debe:
 ### 2.4 Pruebas automáticas
 **Estado: COMPLETADO PARA EL COMMIT REGISTRADO**
 
-- La ejecución de GitHub Actions asociada al commit \`62b28ea19833e260738f6442bf4e4b15244ebb2e\` terminó correctamente.
+- La ejecución de GitHub Actions asociada al commit `62b28ea19833e260738f6442bf4e4b15244ebb2e` terminó correctamente.
 - Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/48888404955
 
 **Nota:** que GitHub Actions pase no demuestra por sí solo que Render esté desplegado ni que todas las funciones se comporten correctamente en Telegram.
@@ -73,23 +73,27 @@ Cada vez que se continúe el trabajo, se debe:
 ## 3. Arreglos pendientes — prioridad alta
 
 ### 3.1 Reparar los botones de habilidades en combate
-**Estado: PENDIENTE — PRIORIDAD CRÍTICA**
+**Estado: COMPLETADO EN CÓDIGO Y PRUEBAS AUTOMÁTICAS / FALTA PRUEBA REAL EN TELEGRAM**
 
-Se encontró un error concreto:
+**Corrección realizada:**
+- El manejador común de combate ya no intenta extraer el ID del personaje del último segmento del callback.
+- Ahora cada ruta separa explícitamente el ID del personaje de la acción solicitada.
+- El callback de habilidad entrega el ID del personaje y el ID de la habilidad como valores separados.
+- Los callbacks de ataque básico y técnica básica también validan su formato y pasan el ID del personaje por separado.
+- Se mantiene la validación de propiedad del personaje, combate activo, habilidad desbloqueada y recarga.
+- No se modificó el cálculo de daño, las recompensas ni la base de datos.
 
-- El botón de habilidad usa un callback con el formato \`battle:ability:{character_id}:{ability_id}\`.
-- El manejador valida el ID del personaje, pero después llama a la función común de combate.
-- Esa función obtiene el último segmento del callback y trata de convertirlo en el ID del personaje.
-- En un botón de habilidad, el último segmento es el ID de la habilidad. Por eso puede buscar un personaje equivocado o rechazar la acción.
+**Pruebas añadidas:**
+- Se comprueba que una habilidad como `bastion_wallbreak` llega al motor con el ID de personaje correcto.
+- Se comprueba que ataque básico y técnica básica conservan el ID de personaje.
+- Se comprueba que un callback de habilidad mal formado se rechaza.
+- El motor ya tenía una prueba de ejecución por ID de habilidad, incluyendo daño, escudo y recarga.
 
-**Trabajo necesario:**
-- Pasar el ID del personaje y el ID de la habilidad como valores separados.
-- Validar que el personaje pertenece al usuario.
-- Validar que el combate sigue activo y que la habilidad está disponible.
-- Confirmar que el motor de combate ejecuta la habilidad concreta y no la confunde con un ataque normal.
-- Evitar que un mismo turno o recompensa se procese dos veces.
-- Añadir pruebas para cada clase o tipo de habilidad que corresponda.
+**Resultado:** GitHub Actions pasó compilación y toda la suite de pruebas en el commit `c7a6ff9f7d677790a23a513a7a756310050ca694`.
+Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/48890151737
 
+**Prueba todavía pendiente:** entrar en un combate real desde Telegram y pulsar una habilidad desbloqueada. También debe comprobarse que una habilidad bloqueada o en recarga muestra el aviso correcto y no consume el turno.
+ 
 ### 3.2 Verificar y aplicar las ventajas raciales
 **Estado: PENDIENTE**
 
@@ -104,7 +108,7 @@ Las razas muestran ventajas o talentos raciales, pero hay que confirmar que esas
 ### 3.3 Entregar el equipo inicial al crear personajes
 **Estado: PENDIENTE DE VERIFICACIÓN E IMPLEMENTACIÓN**
 
-Existe un catálogo \`STARTER_ITEMS\` en \`item_data.py\`, pero no está confirmado que el flujo de creación entregue esos objetos al personaje.
+Existe un catálogo `STARTER_ITEMS` en `item_data.py`, pero no está confirmado que el flujo de creación entregue esos objetos al personaje.
 
 **Trabajo necesario:**
 - Revisar qué equipo corresponde a cada clase.
@@ -121,10 +125,10 @@ El diseño contempla dos ramas por clase:
 1. **Combate:** mejora al personaje en sus enfrentamientos normales.
 2. **Expedición:** mejora su rendimiento en las mazmorras automáticas.
 
-La base de datos reconoce las ramas \`combat\` y \`expedition\`, pero el método actual de inversión de puntos rechaza cualquier rama distinta de \`combat\`.
+La base de datos reconoce las ramas `combat` y `expedition`, pero el método actual de inversión de puntos rechaza cualquier rama distinta de `combat`.
 
 **Trabajo necesario:**
-- Permitir invertir puntos en la rama \`expedition\`.
+- Permitir invertir puntos en la rama `expedition`.
 - Crear talentos de expedición propios para cada clase, con rangos, requisitos y límites.
 - Hacer que esos talentos cambien de verdad la simulación de las mazmorras: supervivencia, decisiones, eficiencia, consumo de recursos, rendimiento del rol y posibilidades de superar encuentros.
 - Mostrar claramente los puntos disponibles, los puntos gastados y los efectos.
@@ -246,7 +250,7 @@ Las mazmorras automáticas son una de las características centrales del proyect
 
 Esta sección tiene prioridad antes de ampliar el juego.
 
-- Revisar la sincronización y las copias de seguridad de la base de datos con \`GAME-ANK-DATA\`.
+- Revisar la sincronización y las copias de seguridad de la base de datos con `GAME-ANK-DATA`.
 - Impedir que una copia antigua sobrescriba datos más recientes.
 - Verificar que restaurar una copia no elimine personajes ni progreso.
 - Usar migraciones no destructivas y probarlas sobre una copia, nunca sobre la única base de datos real.
@@ -291,27 +295,24 @@ Estos sistemas se conservan como ideas de expansión. No deben desplazar los arr
 
 La secuencia recomendada para cerrar la fase actual es:
 
-1. Corregir los botones de habilidades y añadir pruebas.
-2. Probar en Telegram la lectura de historia, la conservación de personajes y el menú persistente.
-3. Conectar y probar ventajas raciales.
-4. Entregar el equipo inicial correctamente.
-5. Implementar y probar la rama de talentos de expedición.
-6. Corregir límites de nivel, progreso de misiones, objetos, inventario y recompensas existentes.
-7. Auditar la seguridad de la base de datos y las operaciones repetidas.
-8. Probar las funciones existentes de principio a fin y corregir los fallos encontrados.
-9. Actualizar este documento y solo entonces pasar a la siguiente etapa de contenido y sistemas nuevos.
-
----
+1. Probar en Telegram los botones de habilidades ya corregidos y completar la prueba real de navegación e historia.
+2. Conectar y probar ventajas raciales.
+3. Entregar el equipo inicial correctamente.
+4. Implementar y probar la rama de talentos de expedición.
+5. Corregir límites de nivel, progreso de misiones, objetos, inventario y recompensas existentes.
+6. Auditar la seguridad de la base de datos y las operaciones repetidas.
+7. Probar las funciones existentes de principio a fin y corregir los fallos encontrados.
+8. Actualizar este documento y solo entonces pasar a la siguiente etapa de contenido y sistemas nuevos.
 
 ## 10. Registro de cambios
 
 | Fecha | Cambio | Commit / prueba | Estado |
 |---|---|---|---|
-| 2026-12-11 | Menú de creación persistente y referencia al mensaje de reemplazo | Código en \`main\`; revisar en Telegram | COMPLETADO EN CÓDIGO / FALTA PRUEBA REAL |
-| 2026-12-11 | Eliminación del mensaje escrito para evitar saltos del chat | Prueba añadida en \`tests/test_navigation.py\`; Actions correcto en el commit registrado | COMPLETADO EN CÓDIGO / FALTA PRUEBA REAL |
+| 2026-12-11 | Menú de creación persistente y referencia al mensaje de reemplazo | Código en `main`; revisar en Telegram | COMPLETADO EN CÓDIGO / FALTA PRUEBA REAL |
+| 2026-12-11 | Eliminación del mensaje escrito para evitar saltos del chat | Prueba añadida en `tests/test_navigation.py`; Actions correcto en el commit registrado | COMPLETADO EN CÓDIGO / FALTA PRUEBA REAL |
 | 2026-12-11 | Lectura de historia separada de la sesión de creación | Callback actual de solo lectura; falta prueba real de regresión | COMPLETADO EN CÓDIGO / FALTA PRUEBA REAL |
-| 2026-12-11 | Reparar callback de habilidades | Detectado; sin corregir todavía | PENDIENTE |
+| 2026-12-11 | Corregir callbacks de habilidades, ataque y técnica básica | Código: `0fb72bf8f8ec5c4e2d9e7a0d2ceaf80e9f2da48b`; pruebas: `c7a6ff9f7d677790a23a513a7a756310050ca694`; Actions: éxito | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA PRUEBA REAL |
 
 **Última revisión registrada:** 2026-12-11.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** corregir el callback de habilidades de combate (sección 3.1).
+**Siguiente tarea:** comprobar en Telegram los callbacks de combate y las correcciones de navegación/historia; después continuar con las ventajas raciales (sección 3.2).
