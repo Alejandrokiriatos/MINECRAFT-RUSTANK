@@ -67,9 +67,24 @@ def quest_accept_keyboard(character_id: int, quest_id: str) -> InlineKeyboardMar
     ])
 
 
-def quest_board_keyboard(character_id: int, actions: list[tuple[str, str]]) -> InlineKeyboardMarkup:
+def quest_board_keyboard(
+    character_id: int, actions: list[tuple[str, str]], page: int = 0,
+    page_count: int = 1,
+) -> InlineKeyboardMarkup:
     rows = [[InlineKeyboardButton(text=label[:60], callback_data=callback_data)]
             for label, callback_data in actions]
+    if page_count > 1:
+        navigation = []
+        if page > 0:
+            navigation.append(InlineKeyboardButton(
+                text="⬅️ Anterior", callback_data=f"quest:board:{character_id}:{page - 1}"
+            ))
+        navigation.append(InlineKeyboardButton(text=f"Página {page + 1}/{page_count}", callback_data=f"quest:board:{character_id}:{page}"))
+        if page + 1 < page_count:
+            navigation.append(InlineKeyboardButton(
+                text="Siguiente ➡️", callback_data=f"quest:board:{character_id}:{page + 1}"
+            ))
+        rows.append(navigation)
     rows.append([InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
