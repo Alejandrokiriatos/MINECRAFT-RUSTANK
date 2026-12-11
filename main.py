@@ -25,6 +25,22 @@ async def health(_: web.Request) -> web.Response:
 async def prepare_database(store: GitHubStore, database_path: Path) -> None:
     """Restaura o valida la base antes de permitir que el bot arranque."""
     if not store.enabled:
+        if database_path.exists() and not is_valid_sqlite_database(database_path):
+            raise RuntimeError(
+                "GAME ANK no arrancará: la base local existe, pero no pasó la "
+                "validación SQLite. Se conserva para recuperación y no se crea otra vacía."
+            )
+        recovery_artifacts = list(
+            database_path.parent.glob(database_path.name + ".invalid*")
+        )
+        if not database_path.exists() and (
+            database_path.with_name(database_path.name + "-wal").exists()
+            or recovery_artifacts
+        ):
+            raise RuntimeError(
+                "GAME ANK no arrancará: hay archivos de recuperación de una base anterior. "
+                "Se evita iniciar una partida vacía antes de revisar esos datos."
+            )
         return
 
     restored = False
