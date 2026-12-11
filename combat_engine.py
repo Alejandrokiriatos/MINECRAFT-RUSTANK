@@ -3,6 +3,7 @@ from __future__ import annotations
 import random
 from typing import Any
 from combat_data import CLASS_SKILLS
+from ability_data import get_class_abilities, get_locked_class_abilities
 from item_data import get_item
 
 def player_profile(db: Any, character: dict) -> dict:
@@ -15,10 +16,14 @@ def player_profile(db: Any, character: dict) -> dict:
         if item:
             bonus_attack += item["attack"]
             bonus_defense += item["defense"]
+    class_id = character["class_id"]
+    level = int(character["level"])
     return {"hp":int(stats["hp"]),"max_hp":int(stats["max_hp"]),
             "attack":int(stats["attack"])+bonus_attack,
             "defense":int(stats["defense"])+bonus_defense,
-            "skill":CLASS_SKILLS.get(character["class_id"],CLASS_SKILLS["bastion"])}
+            "skill":CLASS_SKILLS.get(class_id,CLASS_SKILLS["bastion"]),
+            "abilities":get_class_abilities(class_id, level),
+            "locked_abilities":get_locked_class_abilities(class_id, level)}
 
 def roll_drop(enemy: dict) -> str | None:
     roll = random.random()
@@ -30,23 +35,48 @@ def roll_drop(enemy: dict) -> str | None:
 
 def resolve_turn(battle: dict, enemy: dict, profile: dict, action: str) -> dict:
     round_number = int(battle["round"])
-    if action not in ("attack","skill"):
-        raise ValueError("Acción de combate desconocida")
-    if action == "skill" and (round_number - 1) % 3 != 0:
-        raise ValueError("La habilidad todavía está recargándose")
+    ability = None
+    if action == "attack":
+        pass
+    elif action == "skill":
+        # Conserva la acción directa de técnica básica y su recarga histórica.
+        ability = {**profile["skill"], "cooldown": 3}
+    else:
+        ability = next(
+            (entry for entry in profile.get("abilities", []) if entry["id"] == action),
+            None,
+        )
+        if ability is None:
+            raise ValueError("Esa habilidad no está desbloqueada para tu personaje.")
+    if ability:
+        cooldown = max(1, int(ability.get("cooldown", 3)))
+        if (round_number - 1) % cooldown != 0:
+            raise ValueError(f"{ability['name']} todavía está recargándose; se activa cada {cooldown} rondas.")
+
     player_hp, enemy_hp = int(battle["player_hp"]), int(battle["enemy_hp"])
+    shield = 0
     if action == "attack":
         damage = max(1,int(profile["attack"])+random.randint(0,2)-int(enemy["defense"]))
         log = f"Atacas y causas {damage} de daño."
     else:
-        skill = profile["skill"]
-        damage = max(1,int(int(profile["attack"])*skill["multiplier"])+random.randint(0,3)-int(enemy["defense"]))
-        healed = min(int(profile["max_hp"])-player_hp,int(skill["heal"]))
+        pierce = max(0, int(ability.get("pierce", 0)))
+        enemy_defense = max(0, int(enemy["defense"]) - pierce)
+        damage = max(1,
+            int(int(profile["attack"]) * float(ability["multiplier"]))
+            + random.randint(0,3) - enemy_defense
+        )
+        healed = min(int(profile["max_hp"]) - player_hp, max(0, int(ability.get("heal", 0))))
         player_hp += healed
-        log = f"✨ {skill['name']}: causas {damage} de daño"
+        shield = max(0, int(ability.get("shield", 0)))
+        log = f"✨ {ability['name']}: causas {damage} de daño"
+        if pierce:
+            log += f" (penetración {pierce})"
         if healed:
             log += f" y recuperas {healed} de salud"
+        if shield:
+            log += f"; levantas un escudo de {shield}"
         log += "."
+
     enemy_hp = max(0,enemy_hp-damage)
     if enemy_hp == 0:
         return {"player_hp":player_hp,"enemy_hp":0,"outcome":"won","log":log+" El enemigo ha caído."}
@@ -60,7 +90,7 @@ def resolve_turn(battle: dict, enemy: dict, profile: dict, action: str) -> dict:
     if special_every > 0 and round_number % special_every == 0:
         incoming_base += int(enemy.get("special_attack_bonus", 0))
         log += " Desata un ataque especial."
-    incoming = max(1, incoming_base - int(profile["defense"]))
+    incoming = max(1, incoming_base - int(profile["defense"]) - shield)
     player_hp = max(0,player_hp-incoming)
     log += f" El enemigo responde y te causa {incoming} de daño."
     if player_hp == 0:
