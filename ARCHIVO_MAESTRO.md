@@ -617,6 +617,19 @@ Archivos modificados o añadidos:
 - Esta entrega no implementa todavía los árboles de talentos. La rama normal de combate y la rama de expediciones automáticas se mantienen como progresiones distintas, según la decisión aprobada.
 - Nombres, efectos, niveles de desbloqueo y valores de las habilidades son provisionales y necesitan balance y aprobación.
 
+### 13.9 Novena entrega — árbol provisional de talentos de combate
+
+**Estado: en integración sobre la versión actual; pendiente de CI final antes de fusionar.**
+
+- Cada una de las diez clases dispone de seis nodos de talentos de combate: dos por tier, con cinco rangos máximos por nodo.
+- Los puntos se obtienen provisionalmente desde nivel 10: uno al nivel 10 y otro cada dos niveles, hasta 26 puntos al nivel 60.
+- Los tiers 2 y 3 exigen inversión acumulada previa de 5 y 10 puntos respectivamente, además de sus requisitos de nivel.
+- Los rangos se guardan en SQLite por personaje y por rama. La inversión valida clase, nivel, puntos disponibles, rango máximo y prerrequisitos dentro de una transacción.
+- Los efectos se aplican al combate: daño de ataques básicos y técnicas, defensa, curación, escudos y penetración.
+- El jugador accede desde el menú del personaje o con `/talentos`.
+- La rama de expediciones automáticas conserva su identificador separado, pero permanece sin inversión habilitada hasta definir con el propietario el flujo de mazmorras y las reglas de simulación.
+- Los puntos no se pueden reiniciar todavía. La distribución de puntos, los valores por rango, los efectos y los requisitos son provisionales y requieren balance y aprobación.
+
 ## 14. Reglas de trabajo del proyecto
 
 1. Este archivo es la referencia principal del alcance y las decisiones.
@@ -672,7 +685,7 @@ Archivos modificados o añadidos:
 | Python 3.11+ + aiogram 3.34.0 + SQLite | Implementado; CI de main superada; despliegue en Render reportado como operativo, pero este último código aún requiere verificación funcional en Telegram |
 | Alojamiento Render | Configuración y estado saludable reportados el 11 de diciembre de 2026; no implica garantía de uptime |
 | Cadena principal de misiones niveles 1–10 | 13 misiones implementadas, con investigación, caza, élites, jefes y recompensas; CI superada |
-| Combate por turnos | Implementado con 12 criaturas, 3 élites, 2 jefes, botín, recompensas y 5 técnicas activas provisionales por clase; balance y más contenido pendiente |
+| Combate por turnos | 32 criaturas, 9 élites, 4 jefes, botín y recompensas; 5 técnicas activas por clase; regiones Aster, Nhalor y Orveth; balance pendiente |
 
 ### Historial
 - Se creó la primera base funcional del bot: inicio narrativo, selección de facción/raza/clase, creación de personajes y persistencia SQLite. El despliegue en Render y el polling de Telegram fueron reportados como operativos el 11 de diciembre de 2026; quedan pruebas funcionales recurrentes y verificación de recuperación de datos.
