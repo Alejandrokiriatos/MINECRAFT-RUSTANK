@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from game_data import is_class_compatible
-from progression import (MAX_LEVEL, HP_PER_LEVEL, ATTACK_PER_LEVEL, DEFENSE_PER_LEVEL, add_experience)
+from progression import MAX_LEVEL, add_experience, growth_for_levels
 from talent_data import get_talent_definition, talent_points_for_level, get_class_talents
 from typing import Any, Iterator
 
@@ -166,7 +166,8 @@ class GameDatabase:
         delta = target_level - int(stats["growth_level"])
         if delta <= 0:
             return
-        hp_gain = delta * HP_PER_LEVEL
+        growth = growth_for_levels(delta)
+        hp_gain = growth["max_hp"]
         conn.execute(
             """UPDATE character_stats
                SET max_hp=max_hp+?,
@@ -175,7 +176,7 @@ class GameDatabase:
                    defense=defense+?,
                    growth_level=?
                WHERE character_id=?""",
-            (hp_gain, hp_gain, hp_gain, delta * ATTACK_PER_LEVEL, delta * DEFENSE_PER_LEVEL, target_level, character_id),
+            (hp_gain, hp_gain, hp_gain, growth["attack"], growth["defense"], target_level, character_id),
         )
 
     def upsert_user(self, telegram_id: int, username: str | None, first_name: str | None) -> None:
