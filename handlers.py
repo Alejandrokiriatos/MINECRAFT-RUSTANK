@@ -113,7 +113,7 @@ async def _show_characters(
         return
     await _show_message(
         message,
-        "<b>Tus personajes</b>\\nSelecciona a quién quieres continuar controlando o crea otro héroe.",
+        "<b>Tus personajes</b>\nSelecciona a quién quieres continuar controlando o crea otro héroe.",
         character_list_keyboard(characters),
         edit=edit,
     )
@@ -142,10 +142,10 @@ async def lore_command(message: Message, db: GameDatabase) -> None:
     if len(characters) == 1:
         keyboard = lore_keyboard(int(characters[0]["id"]))
     elif characters:
-        keyboard = lore_keyboard()
+        keyboard = lore_keyboard(has_characters=True)
     else:
         keyboard = intro_keyboard()
-    await message.answer(PROLOGUE + "\\n\\n" + LORE_NOTE, reply_markup=keyboard)
+    await message.answer(PROLOGUE + "\n\n" + LORE_NOTE, reply_markup=keyboard)
 
 
 @router.message(Command("cancelar"))
@@ -177,8 +177,8 @@ async def lore_callback(callback: CallbackQuery, db: GameDatabase) -> None:
             character_id = int(owned[0]["id"])
     await callback.answer()
     owned_characters = db.list_characters(callback.from_user.id)
-    keyboard = lore_keyboard(character_id) if character_id is not None or owned_characters else intro_keyboard()
-    await _edit_message(callback.message, PROLOGUE + "\\n\\n" + LORE_NOTE, reply_markup=keyboard)
+    keyboard = lore_keyboard(character_id, has_characters=bool(owned_characters)) if owned_characters else intro_keyboard()
+    await _edit_message(callback.message, PROLOGUE + "\n\n" + LORE_NOTE, reply_markup=keyboard)
 
 
 @router.callback_query(F.data == "intro:continue")
@@ -724,7 +724,7 @@ async def _show_bag(
     if not rows:
         await _show_message(message, "🎒 Tu mochila está vacía.", character_actions_keyboard(character_id), edit=edit)
         return
-    text = "🎒 <b>Mochila</b>\\n\\n" + "\\n\\n".join(
+    text = "🎒 <b>Mochila</b>\n\n" + "\n\n".join(
         _item_line(r["item_id"], r["quantity"]) for r in rows
     )
     await _show_message(
@@ -807,10 +807,10 @@ async def equipment_callback_refresh(message: Message, db: GameDatabase, charact
     for row in equipped:
         item = get_item(row["item_id"])
         if item:
-            lines.append(f"\\n<b>{SLOTS[row['slot']]}:</b> {html.escape(item['name'])} · ⚔️ +{item['attack']} · 🛡️ +{item['defense']}")
+            lines.append(f"\n<b>{SLOTS[row['slot']]}:</b> {html.escape(item['name'])} · ⚔️ +{item['attack']} · 🛡️ +{item['defense']}")
     await _edit_message(
         message,
-        "\\n".join(lines),
+        "\n".join(lines),
         reply_markup=equipment_keyboard(character_id, [r["slot"] for r in equipped]),
     )
 
@@ -916,7 +916,12 @@ async def _show_fight_menu(message: Message, db: GameDatabase, character_id: int
             f"   Recompensa: {enemy['xp']} XP · {enemy['gold']} monedas\n"
             f"   🎁 Botín posible: {loot_text}"
         )
-    await _show_message(message, "\n".join(lines), reply_markup=fight_keyboard(character_id, [entry[0] for entry in choices]))
+    await _show_message(
+        message,
+        "\n".join(lines),
+        fight_keyboard(character_id, [entry[0] for entry in choices]),
+        edit=edit,
+    )
 
 
 @router.message(Command("combatir", "explorar"))
@@ -1230,9 +1235,11 @@ async def _show_talent_board(
         "La segunda rama se mantendrá independiente. Sus talentos afectarán únicamente a la simulación de mazmorras y se conectarán cuando se cierre ese flujo.",
         "<i>La asignación de estos puntos es permanente en esta versión de prueba; el sistema de reinicio se definirá junto con el balance.</i>",
     ])
-    await message.answer(
+    await _show_message(
+        message,
         "\n".join(lines),
-        reply_markup=talent_board_keyboard(character_id, actions),
+        talent_board_keyboard(character_id, actions),
+        edit=edit,
     )
 
 
