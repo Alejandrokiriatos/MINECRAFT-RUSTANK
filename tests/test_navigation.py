@@ -5,6 +5,11 @@ from unittest.mock import AsyncMock
 from database import GameDatabase
 from handlers import _edit_screen, lore_callback
 from story import PROLOGUE
+from keyboards import bank_keyboard, character_actions_keyboard
+
+
+def callback_data(markup):
+    return [button.callback_data for row in markup.inline_keyboard for button in row]
 
 
 def create_hero(db, telegram_id=760):
@@ -82,3 +87,22 @@ def test_legacy_world_history_button_returns_to_character_list_not_creation(tmp_
     message.edit_text.assert_awaited_once()
     markup = message.edit_text.await_args.kwargs["reply_markup"]
     assert markup.inline_keyboard[0][0].callback_data == "intro:back"
+
+
+def test_empty_bank_and_equipment_screens_keep_a_return_path():
+    bank_actions = [
+        button.callback_data
+        for row in bank_keyboard(789, []).inline_keyboard
+        for button in row
+    ]
+    equipment_actions = [
+        button.callback_data
+        for row in character_actions_keyboard(789).inline_keyboard
+        for button in row
+    ]
+
+    assert "item:bag:789" in bank_actions
+    assert "char:789" in bank_actions
+    # La pantalla sin equipo muestra el menú del personaje, desde el que se puede navegar a otra sección.
+    assert "quest:board:789" in equipment_actions
+    assert "item:bag:789" in equipment_actions
