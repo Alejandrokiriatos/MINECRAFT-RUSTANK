@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+
 from database import GameDatabase
 from item_data import ITEMS
 from keyboards import inventory_keyboard
@@ -159,3 +161,38 @@ def test_inventory_rejects_unknown_item_ids(tmp_path):
 
     assert not db.add_item(cid, "item_that_does_not_exist")
     assert db.get_items(cid) == []
+
+
+
+def test_bank_moves_are_atomic_under_repeated_concurrent_callbacks(tmp_path):
+    db = GameDatabase(tmp_path / "bank-concurrency.sqlite3")
+    db.initialize()
+    cid = make_character(db, 670)
+    assert db.add_item(cid, "rusty_sword", 1)
+
+    def deposit():
+        return db.move_item(cid, "rusty_sword", 1, True)
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        deposit_results = list(executor.map(lambda _: deposit(), range(8)))
+
+    assert sum(deposit_results) == 1
+    assert db.get_items(cid) == []
+    assert db.get_items(cid, "bank_storage") == [
+        {"item_id": "rusty_sword", "quantity": 1}
+    ]
+
+    def withdraw():
+        return db.move_item(cid, "rusty_sword", 1, False)
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        withdraw_results = list(executor.map(lambda _: withdraw(), range(8)))
+
+    assert sum(withdraw_results) == 1
+    assert db.get_items(cid) == [{"item_id": "rusty_sword", "quantity": 1}]
+    assert db.get_items(cid, "bank_storage") == []
+
+
+def test_every_catalog_item_has_a_positive_shop_reference_price():
+    assert len(ITEMS) == 107
+    assert all(int(item.get("price", 0)) > 0 for item in ITEMS.values())
