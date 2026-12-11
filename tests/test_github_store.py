@@ -218,3 +218,81 @@ def test_push_conflict_blocks_same_snapshot_until_local_database_changes(tmp_pat
     assert asyncio.run(store.push(source)) is True
     assert request_counts == {"get": 2, "put": 2}
     assert not marker.exists()
+
+def test_push_refuses_a_valid_sqlite_file_missing_game_tables_without_calling_github(tmp_path, monkeypatch):
+    source = tmp_path / "incomplete.sqlite3"
+    with sqlite3.connect(source) as conn:
+        conn.execute("CREATE TABLE unrelated (value TEXT)")
+        conn.execute("INSERT INTO unrelated(value) VALUES('not a game backup')")
+
+    def github_must_not_be_called(**kwargs):
+        pytest.fail("An incomplete database snapshot must never reach GitHub")
+
+    monkeypatch.setattr(github_store.aiohttp, "ClientSession", github_must_not_be_called)
+    store = GitHubStore("token", "user/GAME-ANK-DATA", "incomplete.sqlite3")
+
+    assert asyncio.run(store.push(source)) is False
+
+
+def test_conflict_marker_blocks_push_when_remote_sha_changed_even_if_local_changed(tmp_path, monkeypatch):
+    source = tmp_path / "game.sqlite3"
+    make_valid_game_database(source, "Original")
+    marker = tmp_path / "game.sqlite3.sync-conflict"
+    request_counts = {"get": 0, "put": 0}
+    remote_shas = ["sha-before-conflict", "sha-newer-remote"]
+
+    class FakeResponse:
+        def __init__(self, status, payload=None):
+            self.status = status
+            self.payload = payload or {}
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        async def json(self):
+            return self.payload
+
+        async def text(self):
+            return "remote changed during push"
+
+    class FakeSession:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        def get(self, url, params=None):
+            request_counts["get"] += 1
+            return FakeResponse(200, {"sha": remote_shas.pop(0)})
+
+        def put(self, url, json=None):
+            request_counts["put"] += 1
+            return FakeResponse(409)
+
+    monkeypatch.setattr(github_store.aiohttp, "ClientSession", FakeSession)
+    store = GitHubStore("token", "user/GAME-ANK-DATA", "game.sqlite3")
+
+    assert asyncio.run(store.push(source)) is False
+    assert marker.exists()
+    assert request_counts == {"get": 1, "put": 1}
+
+    with sqlite3.connect(source) as conn:
+        conn.execute("INSERT INTO users(name) VALUES('LocalProgress')")
+        conn.commit()
+
+    # Aunque la base local haya cambiado, el SHA remoto también cambió tras
+    # el conflicto: no se autoriza sobrescribirlo automáticamente.
+    assert asyncio.run(store.push(source)) is False
+    assert request_counts == {"get": 2, "put": 1}
+    assert marker.exists()
+    assert marker.read_text(encoding="utf-8").splitlines() == [
+        hashlib.sha256(snapshot_sqlite(source)).hexdigest(),
+        "sha-before-conflict",
+    ]
