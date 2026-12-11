@@ -3,6 +3,7 @@ from __future__ import annotations
 import html
 import re
 import sqlite3
+from datetime import datetime, timezone
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandStart
@@ -22,6 +23,7 @@ from quest_data import QUESTS
 from item_data import ITEMS, RARITIES, SLOTS, STARTER_ITEMS, get_item
 from combat_data import ENEMIES, available_enemies
 from combat_engine import player_profile, resolve_turn, roll_drop, scaled_rewards
+from daily_quest_data import build_daily_contract
 
 router = Router()
 
@@ -264,7 +266,96 @@ async def receive_character_name(message: Message, db: GameDatabase) -> None:
     )
 
 
-# --- Tablón de misiones y cadena de niveles 1–5 ---
+# --- Encargo diario rotativo ---
+@router.callback_query(F.data.startswith("daily:board:"))
+async def daily_quest_board(callback: CallbackQuery, db: GameDatabase) -> None:
+    try:
+        character_id = int(callback.data.rsplit(":", 1)[1])
+    except (TypeError, ValueError):
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    character = db.get_character(character_id, callback.from_user.id)
+    if not character:
+        await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+        return
+    day_key = datetime.now(timezone.utc).date().isoformat()
+    daily = db.get_daily_quest(character_id, day_key)
+    if not daily:
+        contract = build_daily_contract(character["level"], day_key, character_id)
+        if not contract:
+            await callback.answer("Todavía no hay contratos calibrados para este nivel.", show_alert=True)
+            return
+        daily = db.assign_daily_quest(
+            character_id, day_key, contract["quest_id"], contract["enemy_id"],
+            contract["target_count"], contract["xp_reward"], contract["gold_reward"],
+            contract["item_reward"],
+        )
+    if not daily:
+        await callback.answer("No se pudo generar tu encargo de hoy.", show_alert=True)
+        return
+    enemy = ENEMIES[daily["enemy_id"]]
+    await callback.answer()
+    if daily["status"] == "completed":
+        await callback.message.answer(
+            f"🌞 <b>Contrato diario · {day_key}</b>\n\n"
+            f"✅ Ya completaste el encargo de hoy: <b>{html.escape(enemy['name'])}</b>.\n"
+            "El tablón renovará tu contrato al comenzar el próximo día UTC.",
+            reply_markup=character_actions_keyboard(character_id),
+        )
+        return
+    item_text = ""
+    if daily["item_reward"]:
+        item = get_item(daily["item_reward"])
+        if item:
+            item_text = f"\n🎁 Posible recompensa adicional: <b>{html.escape(item['name'])}</b>"
+    complete = int(daily["progress"]) >= int(daily["target_count"])
+    status = "🟢 Objetivo listo: reclama tu recompensa." if complete else "⚔️ Derrota al objetivo para avanzar."
+    await callback.message.answer(
+        f"🌞 <b>Contrato diario · {day_key}</b>\n"
+        f"{enemy['icon']} <b>{html.escape(enemy['name'])}</b> · Nivel {enemy['level']} "
+        f"· {'Élite' if enemy.get('rank') == 'elite' else 'Normal'}\n\n"
+        f"Progreso: <b>{daily['progress']}/{daily['target_count']}</b>\n"
+        f"Recompensa: +{daily['xp_reward']} XP · +{daily['gold_reward']} monedas"
+        f"{item_text}\n\n{status}",
+        reply_markup=daily_quest_keyboard(character_id, daily["enemy_id"], complete),
+    )
+
+
+@router.callback_query(F.data.startswith("daily:claim:"))
+async def daily_quest_claim(callback: CallbackQuery, db: GameDatabase) -> None:
+    try:
+        character_id = int(callback.data.rsplit(":", 1)[1])
+    except (TypeError, ValueError):
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    character = db.get_character(character_id, callback.from_user.id)
+    if not character:
+        await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+        return
+    day_key = datetime.now(timezone.utc).date().isoformat()
+    claimed = db.claim_daily_quest(character_id, day_key)
+    if not claimed:
+        await callback.answer("El objetivo todavía no está completo o ya cobraste hoy.", show_alert=True)
+        return
+    updated = db.get_character(character_id, callback.from_user.id)
+    item_text = ""
+    if claimed["item_reward"]:
+        item = get_item(claimed["item_reward"])
+        if item:
+            item_text = f"\n🎁 Objeto recibido: <b>{html.escape(item['name'])}</b>"
+    level_text = f"\n🎉 ¡Has subido al nivel {updated['level']}!" if updated["level"] > character["level"] else ""
+    await callback.answer("Recompensa diaria recibida.")
+    if callback.message:
+        await callback.message.answer(
+            "✅ <b>Contrato diario completado</b>\n\n"
+            f"🏆 +{claimed['xp_reward']} XP · +{claimed['gold_reward']} monedas"
+            f"{item_text}{level_text}\n"
+            "Vuelve mañana para recibir otro encargo.",
+            reply_markup=character_actions_keyboard(character_id),
+        )
+
+
+# --- Tablón de misiones y cadena de niveles 1–10 ---
 def _quest_is_unlocked(db: GameDatabase, character: dict, quest: dict) -> bool:
     if character["level"] < quest["level"]:
         return False
@@ -853,6 +944,7 @@ async def _handle_battle_action(callback: CallbackQuery, db: GameDatabase, actio
     saved = db.resolve_battle_round(
         character_id, int(battle["round"]), turn["player_hp"], turn["enemy_hp"],
         turn["outcome"], xp_reward, gold_reward, drop, quest_updates,
+        datetime.now(timezone.utc).date().isoformat() if turn["outcome"] == "won" else None,
     )
     if not saved:
         await callback.answer("Ese turno ya se procesó. Abre el combate para ver el estado actual.", show_alert=True)
@@ -881,6 +973,12 @@ async def _handle_battle_action(callback: CallbackQuery, db: GameDatabase, actio
             if dropped:
                 loot_text = f"\n🎁 Botín: <b>{html.escape(dropped['name'])}</b>"
         quest_text = ""
+        today_key = datetime.now(timezone.utc).date().isoformat()
+        daily = db.get_daily_quest(character_id, today_key)
+        if daily and daily["status"] == "active" and daily["enemy_id"] == battle["enemy_id"]:
+            daily_state = f"{daily['progress']}/{daily['target_count']}"
+            daily_text = " · contrato listo para reclamar" if daily["progress"] >= daily["target_count"] else ""
+            quest_text += f"\n🌞 Encargo diario: {daily_state}{daily_text}"
         for quest_id, maximum in quest_updates:
             quest_progress = db.get_quest(character_id, quest_id)
             if quest_progress:
