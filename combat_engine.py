@@ -50,7 +50,17 @@ def resolve_turn(battle: dict, enemy: dict, profile: dict, action: str) -> dict:
     enemy_hp = max(0,enemy_hp-damage)
     if enemy_hp == 0:
         return {"player_hp":player_hp,"enemy_hp":0,"outcome":"won","log":log+" El enemigo ha caído."}
-    incoming = max(1,int(enemy["attack"])+random.randint(0,2)-int(profile["defense"]))
+    incoming_base = int(enemy["attack"]) + random.randint(0, 2)
+    is_enraged = bool(enemy.get("enrage_below") is not None
+                      and enemy_hp <= int(int(enemy["hp"]) * float(enemy["enrage_below"])))
+    if is_enraged:
+        incoming_base += int(enemy.get("enrage_bonus", 0))
+        log += " El enemigo entra en furia."
+    special_every = int(enemy.get("special_attack_every", 0))
+    if special_every > 0 and round_number % special_every == 0:
+        incoming_base += int(enemy.get("special_attack_bonus", 0))
+        log += " Desata un ataque especial."
+    incoming = max(1, incoming_base - int(profile["defense"]))
     player_hp = max(0,player_hp-incoming)
     log += f" El enemigo responde y te causa {incoming} de daño."
     if player_hp == 0:
