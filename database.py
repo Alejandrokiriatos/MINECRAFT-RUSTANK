@@ -1,11 +1,15 @@
 """Persistencia SQLite con operaciones pequeñas y transacciones."""
 from __future__ import annotations
 import sqlite3
+import random
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
 from game_data import is_class_compatible
 from talent_data import get_talent_definition, talent_points_for_level, get_class_talents
+from profession_data import (PROFESSIONS, RESOURCE_NODES, REGIONS,
+                              profession_xp_needed)
 from typing import Any, Iterator
 
 class GameDatabase:
@@ -116,6 +120,29 @@ class GameDatabase:
                     PRIMARY KEY(character_id, branch_id, talent_id),
                     FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
                 );
+                CREATE TABLE IF NOT EXISTS character_professions (
+                    character_id INTEGER NOT NULL,
+                    profession_id TEXT NOT NULL,
+                    skill_level INTEGER NOT NULL DEFAULT 1 CHECK(skill_level BETWEEN 1 AND 300),
+                    xp INTEGER NOT NULL DEFAULT 0 CHECK(xp >= 0),
+                    learned_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY(character_id, profession_id),
+                    FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+                );
+                CREATE TABLE IF NOT EXISTS profession_resource_nodes (
+                    node_id TEXT PRIMARY KEY,
+                    profession_id TEXT NOT NULL,
+                    region_id TEXT NOT NULL,
+                    display_name TEXT NOT NULL,
+                    item_id TEXT NOT NULL,
+                    required_skill INTEGER NOT NULL CHECK(required_skill BETWEEN 1 AND 300),
+                    profession_xp INTEGER NOT NULL CHECK(profession_xp >= 0),
+                    min_yield INTEGER NOT NULL CHECK(min_yield > 0),
+                    max_yield INTEGER NOT NULL CHECK(max_yield >= min_yield),
+                    respawn_seconds INTEGER NOT NULL CHECK(respawn_seconds > 0),
+                    available_at INTEGER NOT NULL DEFAULT 0
+                );
                 CREATE TABLE IF NOT EXISTS daily_quest_progress (
                     character_id INTEGER NOT NULL,
                     day_key TEXT NOT NULL,
@@ -151,6 +178,16 @@ class GameDatabase:
             ).fetchall()
             for row in existing:
                 self._apply_level_growth(conn, int(row["character_id"]), int(row["level"]))
+            for node in RESOURCE_NODES:
+                conn.execute(
+                    """INSERT OR IGNORE INTO profession_resource_nodes(
+                        node_id,profession_id,region_id,display_name,item_id,required_skill,
+                        profession_xp,min_yield,max_yield,respawn_seconds,available_at
+                    ) VALUES(?,?,?,?,?,?,?,?,?,?,0)""",
+                    (node["id"], node["profession_id"], node["region_id"], node["name"],
+                     node["item_id"], node["required_skill"], node["profession_xp"],
+                     node["min_yield"], node["max_yield"], node["respawn_seconds"]),
+                )
 
     @staticmethod
     def _apply_level_growth(conn: sqlite3.Connection, character_id: int, target_level: int) -> None:
@@ -654,3 +691,161 @@ class GameDatabase:
                 (f"character_id={character_id};branch=combat;talent={talent_id};rank={new_rank}",),
             )
             return True
+
+
+    # --- Profesiones y recolección compartida ---
+    def get_character_professions(self, character_id: int) -> list[dict[str, Any]]:
+        with self.connection() as conn:
+            rows = conn.execute(
+                """SELECT profession_id,skill_level,xp
+                   FROM character_professions WHERE character_id=?
+                   ORDER BY profession_id""",
+                (character_id,),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def learn_profession(self, character_id: int, profession_id: str) -> bool:
+        """Permite aprender cualquier combinación de hasta dos profesiones."""
+        if profession_id not in PROFESSIONS:
+            return False
+        with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if not conn.execute("SELECT 1 FROM characters WHERE id=?", (character_id,)).fetchone():
+                return False
+            existing = conn.execute(
+                "SELECT 1 FROM character_professions WHERE character_id=? AND profession_id=?",
+                (character_id, profession_id),
+            ).fetchone()
+            if existing:
+                return False
+            count = conn.execute(
+                "SELECT COUNT(*) AS n FROM character_professions WHERE character_id=?",
+                (character_id,),
+            ).fetchone()
+            if int(count["n"]) >= 2:
+                return False
+            conn.execute(
+                "INSERT INTO character_professions(character_id,profession_id) VALUES(?,?)",
+                (character_id, profession_id),
+            )
+            conn.execute(
+                "INSERT INTO audit_log(event,details) VALUES('profession_learned',?)",
+                (f"character_id={character_id};profession={profession_id}",),
+            )
+            return True
+
+    def get_profession_nodes(
+        self, character_level: int, profession_id: str | None = None
+    ) -> list[dict[str, Any]]:
+        if profession_id is not None and profession_id not in PROFESSIONS:
+            return []
+        with self.connection() as conn:
+            query = (
+                """SELECT n.* FROM profession_resource_nodes n
+                   JOIN characters c ON c.level>=?
+                   WHERE n.region_id IN (%s)
+                """ % ",".join("?" for _ in [
+                    region_id for region_id, region in REGIONS.items()
+                    if character_level >= int(region["min_player_level"])
+                ])
+            )
+            params: list[Any] = [0]
+            params.extend(
+                region_id for region_id, region in REGIONS.items()
+                if character_level >= int(region["min_player_level"])
+            )
+            if profession_id:
+                query += " AND n.profession_id=?"
+                params.append(profession_id)
+            query += " ORDER BY n.region_id,n.required_skill,n.node_id"
+            rows = conn.execute(query, params).fetchall() if len(params) > 1 else []
+            return [dict(row) for row in rows]
+
+    def gather_resource(
+        self, character_id: int, node_id: str, now_ts: int | None = None
+    ) -> dict[str, Any]:
+        """Recolecta un nodo del mundo compartido y paga solo XP profesional."""
+        now_value = int(time.time() if now_ts is None else now_ts)
+        with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            node = conn.execute(
+                "SELECT * FROM profession_resource_nodes WHERE node_id=?",
+                (node_id,),
+            ).fetchone()
+            if not node:
+                return {"status": "not_found"}
+            character = conn.execute(
+                "SELECT level FROM characters WHERE id=?",
+                (character_id,),
+            ).fetchone()
+            if not character:
+                return {"status": "character_not_found"}
+            profession = conn.execute(
+                """SELECT skill_level,xp FROM character_professions
+                   WHERE character_id=? AND profession_id=?""",
+                (character_id, node["profession_id"]),
+            ).fetchone()
+            if not profession:
+                return {"status": "profession_not_learned",
+                        "profession_id": node["profession_id"]}
+            region = REGIONS.get(node["region_id"])
+            if not region or int(character["level"]) < int(region["min_player_level"]):
+                return {"status": "region_locked",
+                        "required_level": int(region["min_player_level"]) if region else 999}
+            skill_level = int(profession["skill_level"])
+            if skill_level < int(node["required_skill"]):
+                return {"status": "skill_too_low",
+                        "required_skill": int(node["required_skill"]),
+                        "skill_level": skill_level}
+            available_at = int(node["available_at"])
+            if available_at > now_value:
+                return {"status": "cooldown", "seconds_left": available_at - now_value}
+            quantity = random.randint(int(node["min_yield"]), int(node["max_yield"]))
+            conn.execute(
+                "UPDATE profession_resource_nodes SET available_at=? WHERE node_id=?",
+                (now_value + int(node["respawn_seconds"]), node_id),
+            )
+            conn.execute(
+                """INSERT INTO inventory(character_id,item_id,quantity) VALUES(?,?,?)
+                   ON CONFLICT(character_id,item_id) DO UPDATE SET quantity=quantity+excluded.quantity""",
+                (character_id, node["item_id"], quantity),
+            )
+            region_cap = int(region["skill_cap"])
+            skill_xp = int(profession["xp"])
+            xp_gained = 0
+            old_level = skill_level
+            if skill_level < region_cap:
+                xp_gained = int(node["profession_xp"])
+                skill_xp += xp_gained
+                while skill_level < region_cap:
+                    needed = profession_xp_needed(skill_level)
+                    if skill_xp < needed:
+                        break
+                    skill_xp -= needed
+                    skill_level += 1
+            else:
+                skill_xp = 0
+            conn.execute(
+                """UPDATE character_professions
+                   SET skill_level=?,xp=?,updated_at=CURRENT_TIMESTAMP
+                   WHERE character_id=? AND profession_id=?""",
+                (skill_level, skill_xp, character_id, node["profession_id"]),
+            )
+            conn.execute(
+                "INSERT INTO audit_log(event,details) VALUES('resource_gathered',?)",
+                (f"character_id={character_id};profession={node['profession_id']};node={node_id};item={node['item_id']};quantity={quantity};skill={skill_level}",),
+            )
+            return {
+                "status": "ok",
+                "profession_id": node["profession_id"],
+                "region_id": node["region_id"],
+                "node_id": node_id,
+                "node_name": node["display_name"],
+                "item_id": node["item_id"],
+                "quantity": quantity,
+                "skill_level": skill_level,
+                "skill_xp": skill_xp,
+                "xp_gained": xp_gained,
+                "leveled": skill_level > old_level,
+                "region_cap": region_cap,
+            }
