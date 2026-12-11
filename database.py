@@ -636,8 +636,8 @@ class GameDatabase:
             return [dict(row) for row in rows]
 
     def invest_talent_point(self, character_id: int, talent_id: str, branch_id: str = "combat") -> bool:
-        """Invierte un punto después de validar nivel, rama, clase, rango y umbral de tier."""
-        if branch_id != "combat":
+        """Invierte un punto en la rama elegida tras validar clase, nivel y requisitos."""
+        if branch_id not in ("combat", "expedition"):
             return False
         with self.connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
@@ -647,12 +647,12 @@ class GameDatabase:
             if not character:
                 return False
             class_id, level = character["class_id"], int(character["level"])
-            node = get_talent_definition(class_id, talent_id)
+            node = get_talent_definition(class_id, talent_id, branch_id)
             if not node or level < int(node["unlock_level"]):
                 return False
             rows = conn.execute(
-                "SELECT talent_id,rank FROM character_talents WHERE character_id=? AND branch_id='combat'",
-                (character_id,),
+                "SELECT talent_id,rank FROM character_talents WHERE character_id=? AND branch_id=?",
+                (character_id, branch_id),
             ).fetchall()
             ranks = {row["talent_id"]: int(row["rank"]) for row in rows}
             spent = sum(ranks.values())
@@ -660,7 +660,7 @@ class GameDatabase:
                 return False
             prior_spent = sum(
                 ranks.get(other["id"], 0)
-                for other in get_class_talents(class_id)
+                for other in get_class_talents(class_id, branch_id)
                 if int(other["tier"]) < int(node["tier"])
             )
             if prior_spent < int(node["required_prior_points"]):
@@ -668,13 +668,13 @@ class GameDatabase:
             new_rank = ranks.get(talent_id, 0) + 1
             conn.execute(
                 """INSERT INTO character_talents(character_id,branch_id,talent_id,rank)
-                   VALUES(?,'combat',?,?)
+                   VALUES(?,?,?,?)
                    ON CONFLICT(character_id,branch_id,talent_id)
                    DO UPDATE SET rank=excluded.rank,updated_at=CURRENT_TIMESTAMP""",
-                (character_id, talent_id, new_rank),
+                (character_id, branch_id, talent_id, new_rank),
             )
             conn.execute(
                 "INSERT INTO audit_log(event,details) VALUES('talent_point_spent',?)",
-                (f"character_id={character_id};branch=combat;talent={talent_id};rank={new_rank}",),
+                (f"character_id={character_id};branch={branch_id};talent={talent_id};rank={new_rank}",),
             )
             return True
