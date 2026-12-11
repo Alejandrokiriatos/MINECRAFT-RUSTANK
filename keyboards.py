@@ -78,3 +78,20 @@ def quest_report_keyboard(character_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="💬 Informar a Ilyra", callback_data=f"quest:report:{character_id}")],
     ])
+
+
+def inventory_keyboard(character_id: int, item_ids: list[str]) -> InlineKeyboardMarkup:
+    rows = [[InlineKeyboardButton(text=f"⚔️ Equipar: {item_id}", callback_data=f"item:equip:{character_id}:{item_id}")]
+            for item_id in item_ids[:12]]
+    rows.append([InlineKeyboardButton(text="🏦 Depositar objetos", callback_data=f"bank:deposit_menu:{character_id}")])
+    rows.append([InlineKeyboardButton(text="🧰 Equipo", callback_data=f"item:equipment:{character_id}")])
+    rows.append([InlineKeyboardButton(text="↩️ Volver", callback_data=f"char:{character_id}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def equipment_keyboard(character_id: int, slots: list[str]) -> InlineKeyboardMarkup:
+    rows = [[InlineKeyboardButton(text=f"Quitar: {slot}", callback_data=f"item:unequip:{character_id}:{slot}")]
+            for slot in slots]
+    rows.append([InlineKeyboardButton(text="🎒 Mochila", callback_data=f"item:bag:{character_id}")])
+    rows.append([InlineKeyboardButton(text="↩️ Volver", callback_data=f"char:{character_id}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
