@@ -1,6 +1,6 @@
-"""Narrativa de apertura de KAME ANK (borrador ampliado)."""
+"""Narrativa de apertura de GAME ANK (borrador ampliado)."""
 
-PROLOGUE = """<b>KAME ANK — La Gema que no debía despertar</b>
+PROLOGUE = """<b>GAME ANK — La Gema que no debía despertar</b>
 
 Mucho antes de que existieran el Pacto y la Legión, los pueblos de Alderyn compartían una misma alianza: la <b>Hermandad del Umbral</b>. No era un reino ni un ejército. Cartógrafos, sanadores, artesanos, estudiosos y guardianes recorrían las fronteras para resolver problemas que ningún pueblo podía afrontar por separado.
 
