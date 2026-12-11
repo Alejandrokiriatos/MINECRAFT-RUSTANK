@@ -1,4 +1,4 @@
-# KAME ANK — primera entrega funcional
+# GAME ANK — primera entrega funcional
 
 Bot MMORPG de Telegram en Python + aiogram 3.34.0. Esta entrega implementa creación de personajes y el primer recorrido de misiones: prólogo, facción, raza, clase, nombre, diario de misiones, investigación con una elección narrativa y recompensa persistente en SQLite. Los personajes y el avance de la misión sobreviven al reinicio siempre que el proveedor conserve el directorio de datos.
 
