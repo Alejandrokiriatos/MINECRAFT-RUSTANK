@@ -95,9 +95,38 @@ def quest_report_keyboard(character_id: int, quest_id: str) -> InlineKeyboardMar
     ])
 
 
-def inventory_keyboard(character_id: int, item_ids: list[str]) -> InlineKeyboardMarkup:
-    rows = [[InlineKeyboardButton(text=f"⚔️ {(get_item(item_id) or {}).get('name', item_id)[:35]}", callback_data=f"item:equip:{character_id}:{item_id}")]
-            for item_id in item_ids[:12]]
+def inventory_keyboard(
+    character_id: int, item_ids: list[str], page: int = 0, page_size: int = 12
+) -> InlineKeyboardMarkup:
+    page_size = max(1, int(page_size))
+    page_count = max(1, (len(item_ids) + page_size - 1) // page_size)
+    page = max(0, min(int(page), page_count - 1))
+    start = page * page_size
+    visible_ids = item_ids[start:start + page_size]
+    rows = [
+        [InlineKeyboardButton(
+            text=f"⚔️ {(get_item(item_id) or {}).get('name', item_id)[:35]}",
+            callback_data=f"item:equip:{character_id}:{page}:{item_id}",
+        )]
+        for item_id in visible_ids
+    ]
+    if page_count > 1:
+        navigation = []
+        if page > 0:
+            navigation.append(InlineKeyboardButton(
+                text="⬅️ Anterior",
+                callback_data=f"item:page:{character_id}:{page - 1}",
+            ))
+        navigation.append(InlineKeyboardButton(
+            text=f"Página {page + 1}/{page_count}",
+            callback_data=f"item:page:{character_id}:{page}",
+        ))
+        if page + 1 < page_count:
+            navigation.append(InlineKeyboardButton(
+                text="Siguiente ➡️",
+                callback_data=f"item:page:{character_id}:{page + 1}",
+            ))
+        rows.append(navigation)
     rows.append([InlineKeyboardButton(text="🏦 Banco", callback_data=f"bank:open:{character_id}")])
     rows.append([InlineKeyboardButton(text="🧰 Equipo", callback_data=f"item:equipment:{character_id}")])
     rows.append([InlineKeyboardButton(text="↩️ Volver", callback_data=f"char:{character_id}")])
