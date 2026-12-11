@@ -6,6 +6,7 @@ from combat_data import CLASS_SKILLS
 from ability_data import get_class_abilities, get_locked_class_abilities
 from item_data import get_item
 from talent_data import calculate_talent_effects
+from game_data import get_racial_combat_effects
 
 def player_profile(db: Any, character: dict) -> dict:
     stats = db.get_character_stats(character["id"])
@@ -28,7 +29,8 @@ def player_profile(db: Any, character: dict) -> dict:
             "skill":CLASS_SKILLS.get(class_id,CLASS_SKILLS["bastion"]),
             "abilities":get_class_abilities(class_id, level),
             "locked_abilities":get_locked_class_abilities(class_id, level),
-            "talent_ranks":talent_ranks,"talent_effects":talent_effects}
+            "talent_ranks":talent_ranks,"talent_effects":talent_effects,
+            "racial_effects":get_racial_combat_effects(character["race_id"])}
 
 def roll_drop(enemy: dict) -> str | None:
     roll = random.random()
@@ -37,6 +39,15 @@ def roll_drop(enemy: dict) -> str | None:
         if roll < 0:
             return item_id
     return None
+
+def _fractional_round(value: float) -> int:
+    """Redondeo probabilístico para que porcentajes pequeños tengan efecto a largo plazo."""
+    whole = int(value)
+    fraction = value - whole
+    if fraction > 0 and random.random() < fraction:
+        whole += 1
+    return whole
+
 
 def resolve_turn(battle: dict, enemy: dict, profile: dict, action: str) -> dict:
     round_number = int(battle["round"])
@@ -61,6 +72,8 @@ def resolve_turn(battle: dict, enemy: dict, profile: dict, action: str) -> dict:
     player_hp, enemy_hp = int(battle["player_hp"]), int(battle["enemy_hp"])
     shield = 0
     talent_effects = profile.get("talent_effects", {})
+    racial_effects = profile.get("racial_effects", {})
+    low_health = player_hp <= int(profile["max_hp"]) * 0.30
     if action == "attack":
         damage = max(1,int(profile["attack"]*(1.0+float(talent_effects.get("basic_damage_pct",0))))
                      +random.randint(0,2)-int(enemy["defense"]))
@@ -73,9 +86,12 @@ def resolve_turn(battle: dict, enemy: dict, profile: dict, action: str) -> dict:
                 * (1.0 + float(talent_effects.get("ability_damage_pct", 0))))
             + random.randint(0,3) - enemy_defense
         )
-        healing = int(int(ability.get("heal", 0))
-                      * (1.0 + float(talent_effects.get("healing_pct", 0)))
-                      + float(talent_effects.get("healing_flat", 0)))
+        healing = _fractional_round(
+            int(ability.get("heal", 0))
+            * (1.0 + float(talent_effects.get("healing_pct", 0))
+               + float(racial_effects.get("healing_bonus_pct", 0)))
+            + float(talent_effects.get("healing_flat", 0))
+        )
         healed = min(int(profile["max_hp"]) - player_hp, max(0, healing))
         player_hp += healed
         shield = max(0, int(float(ability.get("shield", 0)) + float(talent_effects.get("shield_bonus", 0))))
@@ -88,7 +104,32 @@ def resolve_turn(battle: dict, enemy: dict, profile: dict, action: str) -> dict:
             log += f"; levantas un escudo de {shield}"
         log += "."
 
-    enemy_hp = max(0,enemy_hp-damage)
+    if low_health:
+        bonus = max(0.0, float(racial_effects.get("low_health_damage_bonus_pct", 0)))
+        if bonus:
+            previous_damage = damage
+            damage = max(1, _fractional_round(damage * (1.0 + bonus)))
+            if damage != previous_damage:
+                log = log.replace(f"causas {previous_damage} de daño", f"causas {damage} de daño")
+            log += " Tu instinto racial se impone al luchar al límite."
+
+    critical_chance = max(0.0, min(1.0, float(racial_effects.get("critical_chance", 0))))
+    if critical_chance and random.random() < critical_chance:
+        previous_damage = damage
+        damage = max(1, int(damage * 1.5))
+        log = log.replace(f"causas {previous_damage} de daño", f"causas {damage} de daño")
+        log += " ¡Golpe crítico!"
+
+    enemy_hp = max(0, enemy_hp - damage)
+
+    lifesteal_pct = max(0.0, float(racial_effects.get("lifesteal_pct", 0)))
+    if lifesteal_pct and damage > 0:
+        stolen = _fractional_round(damage * lifesteal_pct)
+        stolen = min(max(0, int(profile["max_hp"]) - player_hp), stolen)
+        if stolen:
+            player_hp += stolen
+            log += f" Recuperas {stolen} de salud por Hambre de hierro."
+
     if enemy_hp == 0:
         return {"player_hp":player_hp,"enemy_hp":0,"outcome":"won","log":log+" El enemigo ha caído."}
     incoming_base = int(enemy["attack"]) + random.randint(0, 2)
@@ -102,6 +143,18 @@ def resolve_turn(battle: dict, enemy: dict, profile: dict, action: str) -> dict:
         incoming_base += int(enemy.get("special_attack_bonus", 0))
         log += " Desata un ataque especial."
     incoming = max(1, incoming_base - int(profile["defense"]) - shield)
+    damage_type = enemy.get("damage_type", "physical")
+    physical_resistance = max(
+        0.0, float(racial_effects.get("physical_damage_reduction_pct", 0))
+    )
+    if damage_type == "physical" and physical_resistance:
+        incoming = max(1, _fractional_round(incoming * (1.0 - physical_resistance)))
+
+    evasion_chance = max(0.0, min(1.0, float(racial_effects.get("evasion_chance", 0))))
+    if evasion_chance and random.random() < evasion_chance:
+        log += " Paso velado: esquivas el contraataque."
+        return {"player_hp":player_hp,"enemy_hp":enemy_hp,"outcome":"active","log":log}
+
     player_hp = max(0,player_hp-incoming)
     log += f" El enemigo responde y te causa {incoming} de daño."
     if player_hp == 0:
