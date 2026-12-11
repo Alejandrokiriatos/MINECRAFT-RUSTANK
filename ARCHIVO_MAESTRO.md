@@ -642,6 +642,16 @@ Archivos modificados o añadidos:
 - Los contratos diarios seleccionan objetivos normales o élite de la cuarta región.
 - Los valores de vida, daño, experiencia, oro y botín son provisionales y requieren balance.
 
+### 13.11 Undécima entrega — navegación de pantalla única en Telegram
+
+**Estado: implementación preparada; pendiente de CI e integración.**
+
+- Las acciones de botones actualizan el texto y teclado del mismo mensaje con edición de Telegram; no generan una cadena de mensajes nuevos.
+- Los comandos escritos, como `/start`, `/personajes` y `/combatir`, pueden abrir una nueva pantalla inicial.
+- Historia del mundo dejó de mostrar el teclado de inicio/creación. El botón de historia incluye el ID del personaje y el regreso vuelve exactamente a ese personaje; el callback antiguo sin ID vuelve a la lista de personajes.
+- Personajes, creación, tablón, diarios, mochila, equipo, banco, exploración, turnos de combate, habilidades y talentos usan el mismo panel al navegar con botones.
+- Se añaden retornos para pantallas vacías de equipo y banco, y pruebas para validar el retorno del lore y la edición del mismo mensaje.
+
 ## 14. Reglas de trabajo del proyecto
 
 1. Este archivo es la referencia principal del alcance y las decisiones.
