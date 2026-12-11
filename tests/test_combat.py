@@ -1,4 +1,5 @@
 import pytest
+from concurrent.futures import ThreadPoolExecutor
 from database import GameDatabase
 from combat_data import CLASS_SKILLS, ENEMIES, available_enemies
 from combat_engine import player_profile, resolve_turn, scaled_rewards, roll_drop
@@ -374,3 +375,26 @@ def test_kharvek_lifesteal_uses_fractional_rounding(monkeypatch):
         profile, "attack"
     )
     assert "recuperas 1 de salud por hambre de hierro" in result["log"].lower()
+
+
+
+def test_concurrent_duplicate_battle_victories_pay_and_drop_only_once(tmp_path):
+    db = GameDatabase(tmp_path / "combat-concurrency.sqlite3")
+    db.initialize()
+    cid = make_character(db, 9901)
+    assert db.start_battle(cid, "road_wolf", 1)
+
+    def settle():
+        return db.resolve_battle_round(
+            cid, 1, 80, 0, "won", 22, 4, "wolf_pelt_boots"
+        )
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        results = list(executor.map(lambda _: settle(), range(8)))
+
+    assert sum(results) == 1
+    hero = db.get_character(cid, 9901)
+    assert hero["xp"] == 22
+    assert hero["gold"] == 4
+    assert {"item_id": "wolf_pelt_boots", "quantity": 1} in db.get_items(cid)
+    assert db.get_battle(cid)["status"] == "won"
