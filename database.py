@@ -281,6 +281,10 @@ class GameDatabase:
         item_rewards: list[str] | None = None,
     ) -> bool:
         """Marca y paga una misión y sus objetos en una transacción idempotente."""
+        if min(xp_reward, gold_reward) < 0:
+            return False
+        if any(not get_item(item_id) for item_id in (item_rewards or [])):
+            return False
         with self.connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
             cursor = conn.execute(
@@ -474,6 +478,8 @@ class GameDatabase:
         """Guarda el turno y liquida una victoria en una sola transacción idempotente."""
         if outcome not in ("active", "won", "defeated") or min(player_hp, enemy_hp, xp_reward, gold_reward) < 0:
             return False
+        if item_drop is not None and not get_item(item_drop):
+            return False
         with self.connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
             battle = conn.execute("SELECT round,status,enemy_id FROM active_battles WHERE character_id=?", (character_id,)).fetchone()
@@ -566,6 +572,8 @@ class GameDatabase:
     ) -> dict[str, Any] | None:
         if target_count <= 0 or min(xp_reward, gold_reward) < 0:
             return None
+        if item_reward is not None and not get_item(item_reward):
+            return None
         with self.connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
             if not conn.execute("SELECT 1 FROM characters WHERE id=?", (character_id,)).fetchone():
@@ -595,6 +603,10 @@ class GameDatabase:
                 (character_id, day_key),
             ).fetchone()
             if not row:
+                return None
+            if min(int(row["xp_reward"]), int(row["gold_reward"])) < 0:
+                return None
+            if row["item_reward"] is not None and not get_item(row["item_reward"]):
                 return None
             cursor = conn.execute(
                 """UPDATE daily_quest_progress SET status='completed',claimed_at=CURRENT_TIMESTAMP
