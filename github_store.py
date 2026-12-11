@@ -257,10 +257,6 @@ class GitHubStore:
                     "respaldo automático para evitar sobrescribir datos remotos más nuevos."
                 )
                 return False
-            if marker_exists:
-                # El marcador se conserva hasta que la publicación tenga éxito.
-                # Así, un error de red no elimina la protección de conflicto.
-                pass
             if sha:
                 body["sha"] = sha
             else:
