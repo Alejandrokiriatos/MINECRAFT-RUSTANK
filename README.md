@@ -41,7 +41,8 @@ La base **no** se guarda en el repositorio del código: el código puede ser pú
 - Desde el menú del personaje, abre **Misiones** para consultar el tablón, aceptar encargos, seguir el progreso de caza y entregar recompensas.
 - **Encargo diario**: ofrece una cacería rotativa por personaje y día UTC, con progreso automático al vencer al enemigo indicado y una recompensa reclamable de XP/oro y, cuando la tabla lo determina, un objeto. La cadena contiene treinta y cinco misiones entre los niveles 1 y 30, repartidas entre Aster, la Cuenca de Nhalor y las Salinas de Orveth, con encargos para élites y jefes.
 - `/mochila`: consulta el inventario del primer personaje de la cuenta; desde ahí puedes equipar objetos y abrir el equipo.
-- `/combatir` o `/explorar`: abre los encuentros disponibles por nivel. También está en el menú del personaje.\n- `/talentos`: muestra el árbol de talentos de combate del primer personaje.
+- `/combatir` o `/explorar`: abre los encuentros disponibles por nivel. También está en el menú del personaje.
+- `/talentos`: muestra el árbol de talentos de combate del primer personaje.
 
 ## Seguridad
 
