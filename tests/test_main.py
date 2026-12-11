@@ -1,0 +1,98 @@
+from __future__ import annotations
+
+import asyncio
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from main import prepare_database
+
+
+def make_valid_database(path: Path) -> None:
+    with sqlite3.connect(path) as conn:
+        conn.execute("CREATE TABLE users (id INTEGER PRIMARY KEY)")
+        conn.execute("CREATE TABLE characters (id INTEGER PRIMARY KEY)")
+        conn.execute("CREATE TABLE character_stats (character_id INTEGER PRIMARY KEY)")
+        conn.commit()
+
+
+def test_startup_stops_when_remote_restore_fails_and_no_local_database_exists(tmp_path):
+    database_path = tmp_path / "kame_ank.sqlite3"
+
+    class UnavailableStore:
+        enabled = True
+
+        async def pull(self, destination):
+            raise OSError("GitHub unavailable")
+
+    with pytest.raises(RuntimeError, match="no existe una base local íntegra"):
+        asyncio.run(prepare_database(UnavailableStore(), database_path))
+
+    assert not database_path.exists()
+
+
+def test_startup_keeps_a_valid_local_database_when_remote_restore_fails(tmp_path):
+    database_path = tmp_path / "kame_ank.sqlite3"
+    make_valid_database(database_path)
+
+    class UnavailableStore:
+        enabled = True
+
+        async def pull(self, destination):
+            raise OSError("GitHub unavailable")
+
+    asyncio.run(prepare_database(UnavailableStore(), database_path))
+
+    with sqlite3.connect(database_path) as conn:
+        assert conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+
+
+def test_startup_stops_when_remote_backup_is_missing_and_no_local_database_exists(tmp_path):
+    database_path = tmp_path / "kame_ank.sqlite3"
+
+    class MissingBackupStore:
+        enabled = True
+
+        async def pull(self, destination):
+            return False
+
+    with pytest.raises(RuntimeError, match="no existe una base local íntegra"):
+        asyncio.run(prepare_database(MissingBackupStore(), database_path))
+
+    assert not database_path.exists()
+
+
+def test_startup_removes_old_sidecars_after_verified_restore(tmp_path):
+    database_path = tmp_path / "kame_ank.sqlite3"
+    wal_path = tmp_path / "kame_ank.sqlite3-wal"
+    shm_path = tmp_path / "kame_ank.sqlite3-shm"
+
+    class RestoringStore:
+        enabled = True
+
+        async def pull(self, destination):
+            make_valid_database(destination)
+            wal_path.write_bytes(b"stale wal")
+            shm_path.write_bytes(b"stale shm")
+            return True
+
+    asyncio.run(prepare_database(RestoringStore(), database_path))
+
+    assert database_path.exists()
+    assert not wal_path.exists()
+    assert not shm_path.exists()
+
+
+def test_startup_allows_first_run_without_configured_remote_store(tmp_path):
+    database_path = tmp_path / "new-game.sqlite3"
+
+    class DisabledStore:
+        enabled = False
+
+        async def pull(self, destination):
+            pytest.fail("Disabled store must not be contacted")
+
+    asyncio.run(prepare_database(DisabledStore(), database_path))
+
+    assert not database_path.exists()
