@@ -238,6 +238,7 @@ def test_push_refuses_a_valid_sqlite_file_missing_game_tables_without_calling_gi
 def test_conflict_marker_blocks_push_when_remote_sha_changed_even_if_local_changed(tmp_path, monkeypatch):
     source = tmp_path / "game.sqlite3"
     make_valid_game_database(source, "Original")
+    original_digest = hashlib.sha256(snapshot_sqlite(source)).hexdigest()
     marker = tmp_path / "game.sqlite3.sync-conflict"
     request_counts = {"get": 0, "put": 0}
     remote_shas = ["sha-before-conflict", "sha-newer-remote"]
@@ -294,6 +295,6 @@ def test_conflict_marker_blocks_push_when_remote_sha_changed_even_if_local_chang
     assert request_counts == {"get": 2, "put": 1}
     assert marker.exists()
     assert marker.read_text(encoding="utf-8").splitlines() == [
-        hashlib.sha256(snapshot_sqlite(source)).hexdigest(),
+        original_digest,
         "sha-before-conflict",
     ]
