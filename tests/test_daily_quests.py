@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+
 from database import GameDatabase
 from combat_data import ENEMIES, available_enemies
 from daily_quest_data import build_daily_contract
@@ -116,3 +118,32 @@ def test_daily_contracts_cover_bosque_vaelora_levels_31_to_40():
         assert enemy.get("zone") == "bosque_vaelora"
         assert enemy["rank"] != "boss"
         assert contract["target_count"] in (1, 2)
+
+
+
+def test_concurrent_daily_claims_pay_and_grant_item_once(tmp_path):
+    db = GameDatabase(tmp_path / "daily-concurrency.sqlite3")
+    db.initialize()
+    cid = make_character(db, 9903)
+    db.assign_daily_quest(
+        cid, "2026-12-11", "daily_road_wolf", "road_wolf",
+        1, 50, 10, "wolf_pelt_boots"
+    )
+    assert db.start_battle(cid, "road_wolf", 1)
+    assert db.resolve_battle_round(
+        cid, 1, 80, 0, "won", 22, 4, None, [], "2026-12-11"
+    )
+
+    def claim():
+        return db.claim_daily_quest(cid, "2026-12-11")
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        results = list(executor.map(lambda _: claim(), range(8)))
+
+    successful = [result for result in results if result is not None]
+    assert len(successful) == 1
+    hero = db.get_character(cid, 9903)
+    assert hero["xp"] == 72
+    assert hero["gold"] == 14
+    assert {"item_id": "wolf_pelt_boots", "quantity": 1} in db.get_items(cid)
+    assert db.get_daily_quest(cid, "2026-12-11")["status"] == "completed"
