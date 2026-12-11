@@ -130,5 +130,5 @@ def test_show_bag_renders_only_selected_inventory_page(tmp_path):
         for row in markup.inline_keyboard
         for button in row
     ]
-    assert f"item:equip:{cid}:1:{item_ids[12]}" in actions
+    assert f"item:equip:{cid}:1:{ordered_ids[12]}" in actions
     assert f"item:page:{cid}:0" in actions
