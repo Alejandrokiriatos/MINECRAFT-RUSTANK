@@ -49,6 +49,11 @@ def _is_valid_sqlite(path: Path) -> bool:
         return False
 
 
+def is_valid_sqlite_database(path: Path) -> bool:
+    """Indica si existe una base local íntegra con las tablas esenciales del juego."""
+    return _is_valid_sqlite(path)
+
+
 def _is_valid_sqlite_bytes(data: bytes) -> bool:
     """Valida un respaldo descargado antes de permitir que reemplace un archivo."""
     if not data.startswith(b"SQLite format 3\x00"):
