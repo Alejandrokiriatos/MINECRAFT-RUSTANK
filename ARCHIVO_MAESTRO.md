@@ -490,7 +490,43 @@ Todos los nombres y detalles añadidos en esta lista son borradores de trabajo y
 - [ ] Probar el intercambio real con Telegram.
 - [ ] Confirmar almacenamiento persistente del proveedor y reinicio sin pérdida de personajes.
 
-**Límite actual:** todavía no están implementados combate, misiones activas, experiencia, profesiones, subastas, equipo, grupos, mazmorras ni talentos funcionales. La primera entrega no debe presentarse como MMORPG completo hasta implementar y probar esos sistemas.
+**Límite actual tras la segunda entrega:** la primera misión narrativa ya está implementada con XP/oro de prueba y progreso persistente. Todavía no están implementados combate, profesiones, subastas, equipo, grupos, mazmorras ni talentos funcionales. La primera entrega no debe presentarse como MMORPG completo hasta implementar y probar esos sistemas.
+
+
+## 13.2 Segunda entrega — primer arco de misiones
+
+**Estado: implementado en código; ejecución automática de pruebas y prueba real en Telegram pendientes.**
+
+Se añadió el primer encargo persistente del Refugio de los Caminos:
+
+- **Misión:** «La caravana que no llegó», recomendada para nivel 1.
+- **NPC:** Ilyra Sen, encargada del refugio.
+- **Contexto:** una caravana de medicinas, herramientas y alimentos desaparece junto al viejo camino de Aster. Las señales encontradas muestran rastros relacionados con la antigua Hermandad.
+- **Desarrollo:** aceptar el encargo, investigar el camino, escoger entre seguir las huellas o examinar la mercancía y regresar a informar a Ilyra.
+- **Consecuencias narrativas:** ambas pistas permiten completar la misión, pero revelan detalles distintos. La elección prepara futuras variantes de diálogo y pistas; todavía no cambia reputación ni la historia global.
+- **Recompensa de prueba:** 45 XP y 12 monedas. Son cifras experimentales y no constituyen la curva definitiva.
+- **Persistencia:** la tabla `quest_progress` guarda etapa y estado. La entrega de recompensa se realiza en una transacción que impide cobrar dos veces.
+- **Estadísticas iniciales:** se crea una fila de atributos básicos por personaje para preparar el sistema de combate.
+- **Migración:** se incorpora el campo `gold` de forma compatible con bases SQLite anteriores.
+
+Archivos modificados o añadidos:
+- `database.py`: estadísticas, progreso de misiones, oro y pago transaccional.
+- `quest_data.py`: texto y configuración del primer encargo.
+- `keyboards.py`: botones de tablón, investigación, elección e informe.
+- `handlers.py`: flujo de misión y validación de propiedad del personaje.
+- `tests/test_quests.py`: pruebas de persistencia, recompensa única y límite de nivel.
+- `.github/workflows/tests.yml`: compilación Python y pytest automáticos en cada push y pull request.
+
+### Próxima fase
+
+1. Implementar combate por turnos con enemigo, vida, ataque, defensa y registro de resultados.
+2. Completar el primer arco de misiones de cada facción y el contenido de zona inicial hasta nivel 5.
+3. Definir y probar la curva de experiencia del 1 al 60 antes de aprobar valores definitivos.
+4. Añadir inventario, equipo y botín.
+5. Construir profesiones y subasta respetando la elección libre de dos profesiones por personaje.
+6. Diseñar y probar la simulación de mazmorras automáticas y sus talentos específicos.
+
+**Límite actual:** la primera misión es narrativa y no contiene todavía combate. El bot aún no está conectado a un token nuevo ni se ha validado en un despliegue real.
 
 ## 14. Reglas de trabajo del proyecto
 
@@ -544,11 +580,13 @@ Todos los nombres y detalles añadidos en esta lista son borradores de trabajo y
 | Entidad del Devorador y secreto de los fragmentos | Propuesta narrativa pendiente de aprobación |
 | Python 3.11+ + aiogram 3.34.0 + SQLite | Implementado como primera base del bot; despliegue pendiente |
 | Alojamiento Botkeep | Pendiente de verificación |
-| Primera zona y misiones | Pendientes |
+| Primera misión narrativa persistente: La caravana que no llegó | Implementada en código; CI pendiente |
+| Combate por turnos y cadena completa de misiones de zona | Pendientes |
 
 ### Historial
 - Se creó la primera base funcional del bot: inicio narrativo, selección de facción/raza/clase, creación de personajes y persistencia SQLite. El código y sus límites están descritos en la sección 13.1; todavía no se ha desplegado ni conectado a Telegram en producción.
 - Se amplió la historia en `LORE_DEL_MUNDO.md` con una crónica de Alderyn y el origen de la fractura. Los nombres y acontecimientos nuevos se mantienen como borradores pendientes de aprobación.
+- Se implementó la primera misión narrativa persistente, con dos pistas alternativas, registro de etapa y recompensa transaccional de prueba. Se añadieron pruebas automáticas para impedir el doble cobro.
 
 - Se confirmó que cada personaje podrá elegir libremente dos profesiones de cualquier tipo: dos recolectoras, dos normales o una de cada tipo. Quien no elija recolección podrá comprar materiales a otros jugadores mediante la subasta.
 - Inicio del proyecto: se seleccionó el repositorio MINECRAFT-RUSTANK para reutilizarlo como base vacía del MMORPG de Telegram.
