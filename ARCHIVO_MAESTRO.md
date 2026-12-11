@@ -605,6 +605,18 @@ Archivos modificados o añadidos:
 
 **Pendiente inmediato:** ampliar los poderes activos de las clases (máximo inicial aprobado de cinco por clase), después concretar el árbol de talentos de combate. La rama de talentos para mazmorras automáticas se mantendrá separada y no se implementará la simulación definitiva hasta cerrar su flujo de juego con el propietario.
  
+### 13.7 Séptima entrega — cinco técnicas activas por clase
+
+**Estado: integrado en main; compileall y pytest superados en GitHub Actions.**
+
+- Cada una de las diez clases dispone de cinco técnicas activas originales.
+- Las técnicas se desbloquean provisionalmente en niveles 1, 5, 10, 20 y 30.
+- El jugador puede abrir el selector de habilidades durante el combate y elegir una técnica desbloqueada.
+- Las técnicas usan recargas por rondas y pueden especializarse en daño, curación, escudos temporales o penetración de armadura.
+- El selector muestra las técnicas futuras y el nivel necesario para desbloquearlas.
+- Esta entrega no implementa todavía los árboles de talentos. La rama normal de combate y la rama de expediciones automáticas se mantienen como progresiones distintas, según la decisión aprobada.
+- Nombres, efectos, niveles de desbloqueo y valores de las habilidades son provisionales y necesitan balance y aprobación.
+
 ## 14. Reglas de trabajo del proyecto
 
 1. Este archivo es la referencia principal del alcance y las decisiones.
@@ -654,13 +666,13 @@ Archivos modificados o añadidos:
 | Comprar materiales en la subasta si el personaje no tiene profesión recolectora | Confirmado |
 | Control de existencias, reaparición y rendimiento de recursos para evitar farmeo abusivo | Propuesta de diseño en estudio |
 | Nombres y talentos de las razas | Borradores creados para probar el flujo; pendientes de aprobación y balance |
-| Clases de lanzamiento y cinco poderes de cada una | Diez nombres candidatos creados; selección final y poderes pendientes |
+| Clases de lanzamiento y cinco poderes de cada una | Diez clases candidatas; cinco técnicas activas provisionales implementadas por clase, pendientes de aprobación y balance |
 | Balance de combate, atributos y progresión | Pendiente |
 | Entidad del Devorador y secreto de los fragmentos | Propuesta narrativa pendiente de aprobación |
 | Python 3.11+ + aiogram 3.34.0 + SQLite | Implementado; CI de main superada; despliegue en Render reportado como operativo, pero este último código aún requiere verificación funcional en Telegram |
 | Alojamiento Render | Configuración y estado saludable reportados el 11 de diciembre de 2026; no implica garantía de uptime |
 | Cadena principal de misiones niveles 1–10 | 13 misiones implementadas, con investigación, caza, élites, jefes y recompensas; CI superada |
-| Combate por turnos | Implementado con 12 criaturas, 3 élites, 2 jefes, botín, recompensas y 1 técnica inicial por clase; ampliar poderes y balance pendiente |
+| Combate por turnos | Implementado con 12 criaturas, 3 élites, 2 jefes, botín, recompensas y 5 técnicas activas provisionales por clase; balance y más contenido pendiente |
 
 ### Historial
 - Se creó la primera base funcional del bot: inicio narrativo, selección de facción/raza/clase, creación de personajes y persistencia SQLite. El despliegue en Render y el polling de Telegram fueron reportados como operativos el 11 de diciembre de 2026; quedan pruebas funcionales recurrentes y verificación de recuperación de datos.
