@@ -62,7 +62,7 @@ def test_class_skill_has_cooldown_and_restores_health(monkeypatch):
         resolve_turn({"round":2,"player_hp":87,"enemy_hp":50}, ENEMIES["road_wolf"], profile, "skill")
 
 def test_enemy_catalog_is_levelled_and_every_loot_entry_exists():
-    assert len(ENEMIES) >= 12
+    assert len(ENEMIES) >= 22
     assert any(enemy.get("rank") == "elite" for enemy in ENEMIES.values())
     assert any(enemy.get("rank") == "boss" for enemy in ENEMIES.values())
     for enemy_id, enemy in ENEMIES.items():
@@ -138,3 +138,30 @@ def test_locked_ability_cannot_be_called_directly(tmp_path):
     with pytest.raises(ValueError):
         resolve_turn({"round":1,"player_hp":100,"enemy_hp":100},
                      ENEMIES["road_wolf"], profile, "arcanista_prism_guard")
+
+
+def test_character_levels_are_separated_between_aster_and_nhalor():
+    level_10 = dict(available_enemies(10))
+    level_11 = dict(available_enemies(11))
+    level_20 = dict(available_enemies(20))
+    assert "ancient_cartographer" in level_10
+    assert "rift_leaper" not in level_10
+    assert "ancient_cartographer" not in level_11
+    assert "rift_leaper" in level_11
+    assert all(enemy.get("zone") == "cuenca_nhalor" for enemy in level_11.values())
+    assert "cuenca_chronicler" in level_20
+    assert all(enemy.get("zone") == "cuenca_nhalor" for enemy in level_20.values())
+    assert available_enemies(21) == []
+
+def test_second_region_has_three_elites_and_one_new_boss():
+    from combat_data import ENEMIES
+    second_region = {enemy_id: enemy for enemy_id, enemy in ENEMIES.items()
+                     if enemy.get("zone") == "cuenca_nhalor"}
+    assert len(second_region) == 10
+    assert sum(enemy["rank"] == "elite" for enemy in second_region.values()) == 3
+    assert sum(enemy["rank"] == "boss" for enemy in second_region.values()) == 1
+    for enemy_id, enemy in second_region.items():
+        assert 0 < sum(chance for _, chance in enemy["drops"]) <= 1
+        for item_id, chance in enemy["drops"]:
+            assert get_item(item_id), (enemy_id, item_id)
+            assert 0 < chance <= 1

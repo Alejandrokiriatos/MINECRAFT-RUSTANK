@@ -81,7 +81,19 @@ El primer arco de misiones deberá presentar problemas concretos antes de grande
 
 Estos puntos son semillas narrativas, no misiones implementadas ni decisiones de historia definitivas.
 
-## 10. ✍️ Reglas para escribir la historia dentro del juego
+## 10. 🛎️ La Cuenca de Nhalor
+
+> Región añadida como borrador de contenido para los niveles 11–20. Su canon definitivo y los detalles geográficos quedan pendientes de aprobación.
+
+El mapa del Primer Umbral muestra una ruta que no aparece en los registros públicos: la **Cuenca de Nhalor**, un valle de terrazas de piedra, acequias secas y torres de señales. No fue un asentamiento ordinario. La Hermandad del Umbral utilizó sus estaciones para custodiar mensajes que no debían llegar a la cámara de Ankara sin revisión.
+
+El puesto de señales está a cargo de **Darel Venn**, cartógrafo que conserva copias incompletas de las rutas de la Hermandad. Darel no conoce toda la verdad: sus mapas tienen nombres raspados y distancias que cambian cuando las campanas de la cuenca responden a los pulsos azules.
+
+La región contiene defensas antiguas que todavía cumplen órdenes, criaturas atraídas por las señales y grupos que buscan los registros por motivos distintos. El Pacto teme que el archivo revele cómo contener Ankara; la Legión cree que puede mostrar cómo dirigir sus fragmentos. Ninguna facción posee la historia completa.
+
+El arco de Nhalor debe revelar que la Hermandad ocultó rutas y mensajes, no explicar todavía el origen último de Ankara ni confirmar la existencia del Devorador. El Cronista de la Cuenca conserva una página que apunta a nuevas rutas, pero no entrega todas las respuestas.
+
+## 11. ✍️ Reglas para escribir la historia dentro del juego
 
 - No explicar todo el lore en `/start`; el prólogo debe abrir preguntas.
 - No escribir una facción como buena y otra como malvada por naturaleza.

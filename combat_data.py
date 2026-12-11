@@ -50,11 +50,56 @@ ENEMIES = {
         "hp":208,"attack":25,"defense":9,"xp":205,"gold":56,
         "special_attack_every":3,"special_attack_bonus":6,
         "drops":[("howler_bow",0.14),("thunder_girdle",0.13),("north_star_cloak",0.11),("moon_ring",0.07)]},
-    "ancient_cartographer": {"name":"Cartógrafo del Primer Umbral","icon":"🌌","level":10,"min_player_level":10,"rank":"boss",
+    "ancient_cartographer": {"name":"Cartógrafo del Primer Umbral","icon":"🌌","level":10,"min_player_level":10,"rank":"boss","zone":"aster",
         "description":"Una figura de piedra y luz conserva el mapa anterior a la división de Ankara. Cada paso suyo altera las rutas de la cámara.",
         "hp":310,"attack":27,"defense":10,"xp":360,"gold":110,
         "enrage_below":0.35,"enrage_bonus":8,"special_attack_every":3,"special_attack_bonus":7,
         "drops":[("cartographer_staff",0.15),("fractured_ankara_ring",0.13),("treaty_sentinel_plate",0.12),("gem_of_first_route",0.06)]},
+
+    "rift_leaper": {"name":"Saltador de grieta","icon":"🌀","level":11,"rank":"normal","zone":"cuenca_nhalor",
+        "description":"Una criatura que aparece y desaparece entre pliegues de luz, atraída por las señales de la Cuenca.",
+        "hp":242,"attack":29,"defense":11,"xp":260,"gold":70,
+        "drops":[("riftglass_blade",0.16),("cuenca_scout_hood",0.14),("echo_compass",0.08)]},
+    "dust_watchman": {"name":"Vigía del polvo","icon":"🏺","level":12,"rank":"normal","zone":"cuenca_nhalor",
+        "description":"Una figura de barro endurecido que patrulla las antiguas acequias del valle.",
+        "hp":270,"attack":31,"defense":12,"xp":285,"gold":78,
+        "drops":[("dustweave_coat",0.17),("tunnel_claws",0.13),("echo_compass",0.07)]},
+    "echo_raider": {"name":"Saqueador del eco","icon":"🗡️","level":13,"rank":"normal","zone":"cuenca_nhalor",
+        "description":"Un saqueador que imita movimientos que escucha en las paredes de piedra.",
+        "hp":300,"attack":33,"defense":13,"xp":320,"gold":86,
+        "drops":[("tunnel_claws",0.16),("echo_compass",0.12),("riftglass_blade",0.08)]},
+    "obsidian_spider": {"name":"Arácnido de obsidiana","icon":"🕷️","level":14,"rank":"normal","zone":"cuenca_nhalor",
+        "description":"Teje filamentos negros entre las columnas del antiguo sistema de señales.",
+        "hp":335,"attack":36,"defense":14,"xp":355,"gold":95,
+        "drops":[("obsidian_legguards",0.17),("dustweave_coat",0.11),("chime_ring",0.06)]},
+    "mist_sentinel": {"name":"Centinela de bruma","icon":"🌫️","level":15,"rank":"elite","zone":"cuenca_nhalor",
+        "description":"Un guardián de la Hermandad que se oculta y reaparece dentro de una niebla azul.",
+        "hp":440,"attack":40,"defense":16,"xp":500,"gold":130,
+        "special_attack_every":3,"special_attack_bonus":8,
+        "drops":[("mist_sentinel_crest",0.16),("signal_buckler",0.13),("obsidian_legguards",0.09)]},
+    "faceless_halberdier": {"name":"Alabardero sin rostro","icon":"🛡️","level":16,"rank":"normal","zone":"cuenca_nhalor",
+        "description":"Una armadura vacía conserva la postura de guardia de los antiguos vigías.",
+        "hp":390,"attack":41,"defense":16,"xp":420,"gold":110,
+        "drops":[("faceless_glaive",0.17),("signal_buckler",0.11),("crystal_hide_vest",0.08)]},
+    "crystal_wolf": {"name":"Lobo de cristal","icon":"🐺","level":17,"rank":"normal","zone":"cuenca_nhalor",
+        "description":"Un depredador de las terrazas altas con placas cristalinas que reflejan los pulsos del valle.",
+        "hp":430,"attack":43,"defense":17,"xp":450,"gold":118,
+        "drops":[("crystal_hide_vest",0.17),("faceless_glaive",0.10),("bellkeeper_cloak",0.07)]},
+    "bell_warden": {"name":"Custodio de las campanas","icon":"🔔","level":18,"rank":"elite","zone":"cuenca_nhalor",
+        "description":"Una criatura de bronce despierta cada vez que una campana olvidada repite el nombre de Ankara.",
+        "hp":550,"attack":48,"defense":19,"xp":620,"gold":155,
+        "special_attack_every":3,"special_attack_bonus":9,
+        "drops":[("bellkeeper_cloak",0.15),("resonance_staff",0.14),("chime_ring",0.10)]},
+    "glass_serpent": {"name":"Serpiente de vidrio","icon":"🐍","level":19,"rank":"elite","zone":"cuenca_nhalor",
+        "description":"Se desliza entre las láminas de cristal y golpea desde ángulos imposibles.",
+        "hp":610,"attack":51,"defense":20,"xp":680,"gold":170,
+        "special_attack_every":3,"special_attack_bonus":10,
+        "drops":[("glass_serpent_diadem",0.15),("chime_ring",0.14),("chronicle_cape",0.07)]},
+    "cuenca_chronicler": {"name":"Cronista de la Cuenca","icon":"📜","level":20,"min_player_level":20,"rank":"boss","zone":"cuenca_nhalor",
+        "description":"Una entidad de piedra y tinta conserva los registros que la Hermandad decidió ocultar bajo Nhalor. Sus páginas se agitan antes de cada golpe.",
+        "hp":850,"attack":57,"defense":22,"xp":1100,"gold":300,
+        "enrage_below":0.40,"enrage_bonus":12,"special_attack_every":3,"special_attack_bonus":12,
+        "drops":[("chronicle_cape",0.16),("resonance_staff",0.14),("glass_serpent_diadem",0.12),("inverse_route_seal",0.055)]},
 }
 
 CLASS_SKILLS = {
@@ -73,11 +118,15 @@ CLASS_SKILLS = {
 RANK_LABELS = {"normal":"Normal","elite":"Élite","boss":"Jefe"}
 
 def available_enemies(level: int) -> list[tuple[str, dict]]:
-    """Devuelve criaturas hasta un nivel por encima y conserva rivales recientes."""
+    """Solo muestra enemigos de la región correspondiente al nivel del personaje."""
+    if level < 1 or level > 20:
+        return []
+    zone = "aster" if level <= 10 else "cuenca_nhalor"
     minimum = max(1, level - 3)
     maximum = level + 1
     return [
         (enemy_id, enemy) for enemy_id, enemy in ENEMIES.items()
-        if minimum <= enemy["level"] <= maximum
+        if enemy.get("zone", "aster") == zone
+        and minimum <= enemy["level"] <= maximum
         and level >= enemy.get("min_player_level", 1)
     ]

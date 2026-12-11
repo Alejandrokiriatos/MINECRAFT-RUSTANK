@@ -382,8 +382,9 @@ async def quest_board(callback: CallbackQuery, db: GameDatabase) -> None:
     if not character:
         await callback.answer("Ese personaje no te pertenece.", show_alert=True)
         return
+    quest_hub = "Puesto de señales · Cuenca de Nhalor" if character["level"] >= 11 else "Refugio de los Caminos · Rutas de Aster"
     lines = [
-        f"📜 <b>Tablón de encargos · Refugio de los Caminos</b>",
+        f"📜 <b>Tablón de encargos · {quest_hub}</b>",
         f"Héroe: {html.escape(character['name'])} · Nivel {character['level']}",
         "Los encargos se abren al cumplir el nivel y los capítulos previos.",
     ]
@@ -818,7 +819,8 @@ async def _show_fight_menu(message: Message, db: GameDatabase, character_id: int
     if not choices:
         await message.answer("No hay criaturas disponibles en esta zona para tu nivel.")
         return
-    lines = ["🗺️ <b>Senderos del Refugio · Explorar</b>",
+    zone_title = "Cuenca de Nhalor · Explorar" if character["level"] >= 11 else "Senderos de Aster · Explorar"
+    lines = [f"🗺️ <b>{zone_title}</b>",
              "Elige un encuentro. Los enemigos cercanos a tu nivel ofrecen mejores recompensas."]
     for _, enemy in choices:
         rank = enemy.get("rank", "normal")

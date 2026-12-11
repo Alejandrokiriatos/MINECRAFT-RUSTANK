@@ -46,9 +46,9 @@ def test_quest_report_awards_item_once(tmp_path):
     assert not db.complete_quest(character_id, "wolf_pelts_02", 70, 15, ["wolf_pelt_boots"])
     assert db.get_items(character_id) == [{"item_id": "wolf_pelt_boots", "quantity": 1}]
 
-def test_level_1_through_10_each_has_mission_and_prerequisites_are_defined():
+def test_level_1_through_20_each_has_mission_and_prerequisites_are_defined():
     from combat_data import ENEMIES
-    for level in range(1, 11):
+    for level in range(1, 21):
         assert any(quest["level"] == level for quest in QUESTS.values())
     for quest in QUESTS.values():
         assert quest["type"] in ("investigate", "hunt")
@@ -84,3 +84,31 @@ def test_late_quest_rewards_are_present_in_item_catalog():
     for quest in QUESTS.values():
         for item_id in quest.get("items", []):
             assert get_item(item_id), item_id
+
+
+def test_nhalor_campaign_is_chained_to_the_first_threshold_and_each_level():
+    from combat_data import ENEMIES
+    chain = [
+        "nhalor_entry_14", "rift_leapers_15", "dust_watchers_16",
+        "echo_raiders_17", "obsidian_spiders_18", "mist_sentinel_19",
+        "faceless_guard_20", "crystal_wolves_21", "bell_warden_22",
+        "glass_serpent_23", "cuenca_chronicler_24",
+    ]
+    for quest_id in chain:
+        assert QUESTS[quest_id]["level"] in range(11, 21)
+        assert QUESTS[quest_id]["prerequisites"]
+    assert QUESTS[chain[0]]["prerequisites"] == ["first_threshold_13"]
+    for quest_id in chain[1:]:
+        assert len(QUESTS[quest_id]["prerequisites"]) == 1
+    for quest_id in chain[1:]:
+        quest = QUESTS[quest_id]
+        assert quest["enemy_id"] in ENEMIES
+        assert ENEMIES[quest["enemy_id"]].get("zone") == "cuenca_nhalor"
+        assert quest["type"] == "hunt"
+
+def test_all_nhalor_quest_rewards_exist_in_equipment_catalog():
+    from item_data import get_item
+    for quest_id, quest in QUESTS.items():
+        if quest.get("level", 0) >= 11:
+            for item_id in quest.get("items", []):
+                assert get_item(item_id), (quest_id, item_id)
