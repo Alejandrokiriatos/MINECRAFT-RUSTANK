@@ -53,6 +53,23 @@ async def _render_screen(
         await message.answer(text, reply_markup=reply_markup)
 
 
+async def _edit_creation_prompt(message: Message, session: dict, text: str, reply_markup=None) -> None:
+    """Actualiza el mensaje original del bot asociado a la creación."""
+    chat_id = session.get("menu_chat_id")
+    message_id = session.get("menu_message_id")
+    if chat_id and message_id:
+        try:
+            await message.bot.edit_message_text(
+                chat_id=chat_id, message_id=message_id,
+                text=text, reply_markup=reply_markup,
+            )
+            return
+        except TelegramBadRequest as exc:
+            if "message is not modified" in str(exc).lower():
+                return
+    await message.answer(text, reply_markup=reply_markup)
+
+
 def _faction_race_text(faction_id: str) -> str:
     faction = FACTIONS[faction_id]
     lines = [
@@ -245,6 +262,9 @@ async def choose_class(callback: CallbackQuery, db: GameDatabase) -> None:
         "<b>✍️ Elige el nombre de tu héroe</b>\nEscribe un nombre de 3 a 20 caracteres. "
         "Puedes usar letras, números, espacios y guiones.\n\nUsa /cancelar para detener la creación."
     )
+    db.set_session_menu_message(
+        callback.from_user.id, callback.message.chat.id, callback.message.message_id
+    )
 
 
 @router.callback_query(F.data == "creation:cancel")
@@ -312,11 +332,11 @@ async def receive_character_name(message: Message, db: GameDatabase) -> None:
         return
     name = message.text.strip()
     if not 3 <= len(name) <= 20 or not re.fullmatch(r"[\wÀ-ÿ -]+", name, flags=re.UNICODE) or not any(ch.isalnum() for ch in name):
-        await message.answer("Ese nombre no es válido. Usa entre 3 y 20 caracteres: letras, números, espacios o guiones.")
+        await _edit_creation_prompt(message, session, "Ese nombre no es válido. Usa entre 3 y 20 caracteres: letras, números, espacios o guiones.")
         return
     if not all(session.get(key) for key in ("faction_id", "race_id", "class_id")):
         db.cancel_session(message.from_user.id)
-        await message.answer("La creación se había quedado incompleta. Comienza de nuevo con /start.")
+        await _edit_creation_prompt(message, session, "La creación se había quedado incompleta. Comienza de nuevo con /start.")
         return
     try:
         character_id = db.create_character(
@@ -324,16 +344,21 @@ async def receive_character_name(message: Message, db: GameDatabase) -> None:
         )
     except ValueError:
         db.cancel_session(message.from_user.id)
-        await message.answer("La clase ya no es compatible con la raza seleccionada. Comienza de nuevo con /start.")
+        await _edit_creation_prompt(message, session, "La clase ya no es compatible con la raza seleccionada. Comienza de nuevo con /start.")
         return
     except sqlite3.IntegrityError:
-        await message.answer("Ese nombre ya está ocupado. Prueba con otro.")
+        await _edit_creation_prompt(message, session, "Ese nombre ya está ocupado. Prueba con otro.")
         return
     character = db.get_character(character_id, message.from_user.id)
-    await message.answer(
+    await _edit_creation_prompt(
+        message, session,
         "<b>Tu historia ha comenzado.</b>\n\n" + _character_text(character),
         reply_markup=character_actions_keyboard(character_id),
     )
+    try:
+        await message.delete()
+    except TelegramBadRequest:
+        pass
 
 
 # --- Encargo diario rotativo ---
