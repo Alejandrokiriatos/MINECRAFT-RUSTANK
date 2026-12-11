@@ -136,7 +136,8 @@ def fight_keyboard(character_id: int, enemy_ids: list[str]) -> InlineKeyboardMar
 def battle_keyboard(character_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="⚔️ Ataque básico", callback_data=f"battle:attack:{character_id}")],
-        [InlineKeyboardButton(text="✨ Técnica de clase", callback_data=f"battle:skill:{character_id}")],
+        [InlineKeyboardButton(text="✨ Técnica básica", callback_data=f"battle:skill:{character_id}")],
+        [InlineKeyboardButton(text="📖 Habilidades de clase", callback_data=f"battle:abilities:{character_id}")],
         [InlineKeyboardButton(text="🏃 Huir del combate", callback_data=f"battle:flee:{character_id}")],
     ])
 
@@ -153,4 +154,19 @@ def daily_quest_keyboard(character_id: int, enemy_id: str, ready_to_claim: bool)
             callback_data=f"fight:start:{character_id}:{enemy_id}",
         )])
     rows.append([InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def ability_keyboard(character_id: int, abilities: list[dict]) -> InlineKeyboardMarkup:
+    rows = [
+        [InlineKeyboardButton(
+            text=f"✨ {ability['name'][:32]} · {ability['cooldown']}r",
+            callback_data=f"battle:ability:{character_id}:{ability['id']}",
+        )]
+        for ability in abilities
+    ]
+    rows.append([InlineKeyboardButton(
+        text="↩️ Volver al combate",
+        callback_data=f"fight:list:{character_id}",
+    )])
     return InlineKeyboardMarkup(inline_keyboard=rows)

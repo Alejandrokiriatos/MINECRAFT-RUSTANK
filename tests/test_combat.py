@@ -3,6 +3,7 @@ from database import GameDatabase
 from combat_data import CLASS_SKILLS, ENEMIES, available_enemies
 from combat_engine import player_profile, resolve_turn, scaled_rewards, roll_drop
 from item_data import ITEMS, RARITIES, get_item
+from ability_data import CLASS_ABILITIES
 
 def make_character(db, user_id=700, class_id="bastion"):
     db.upsert_user(user_id, "fighter", "Fighter")
@@ -87,3 +88,53 @@ def test_elite_special_attack_and_boss_enrage_are_logged(monkeypatch):
 def test_drop_tables_have_a_no_drop_window(monkeypatch):
     monkeypatch.setattr("combat_engine.random.random",lambda:0.99)
     assert roll_drop(ENEMIES["road_wolf"]) is None
+
+
+def test_each_class_has_five_powers_with_progressive_unlocks():
+    expected_unlocks = [1, 5, 10, 20, 30]
+    assert set(CLASS_ABILITIES) == set(CLASS_SKILLS)
+    for class_id, abilities in CLASS_ABILITIES.items():
+        assert len(abilities) == 5
+        assert [ability["unlock_level"] for ability in abilities] == expected_unlocks
+        assert len({ability["id"] for ability in abilities}) == 5
+        assert all(ability["cooldown"] >= 2 for ability in abilities)
+
+def test_character_only_sees_abilities_unlocked_by_level(tmp_path):
+    db = GameDatabase(tmp_path / "game.sqlite3")
+    db.initialize()
+    cid = make_character(db, 705, "bastion")
+    character = db.get_character(cid, 705)
+    profile = player_profile(db, character)
+    assert [ability["id"] for ability in profile["abilities"]] == ["bastion_wallbreak"]
+    assert profile["locked_abilities"][0]["unlock_level"] == 5
+    with db.connection() as conn:
+        conn.execute("UPDATE characters SET level=10 WHERE id=?", (cid,))
+    profile = player_profile(db, db.get_character(cid, 705))
+    assert [ability["unlock_level"] for ability in profile["abilities"]] == [1, 5, 10]
+    assert profile["locked_abilities"][0]["unlock_level"] == 20
+
+def test_selected_class_ability_deals_damage_uses_shield_and_has_cooldown(tmp_path, monkeypatch):
+    db = GameDatabase(tmp_path / "game.sqlite3")
+    db.initialize()
+    cid = make_character(db, 706, "bastion")
+    with db.connection() as conn:
+        conn.execute("UPDATE characters SET level=5 WHERE id=?", (cid,))
+    profile = player_profile(db, db.get_character(cid, 706))
+    monkeypatch.setattr("combat_engine.random.randint", lambda low, high: 0)
+    enemy = {"hp":100,"attack":13,"defense":0}
+    battle = {"round":1,"player_hp":100,"enemy_hp":100}
+    result = resolve_turn(battle, enemy, profile, "bastion_iron_guard")
+    assert result["enemy_hp"] == 88
+    assert result["player_hp"] == 97
+    assert "escudo de 7" in result["log"]
+    with pytest.raises(ValueError):
+        resolve_turn({"round":2,"player_hp":97,"enemy_hp":88}, enemy, profile, "bastion_iron_guard")
+
+def test_locked_ability_cannot_be_called_directly(tmp_path):
+    db = GameDatabase(tmp_path / "game.sqlite3")
+    db.initialize()
+    cid = make_character(db, 707, "arcanista")
+    profile = player_profile(db, db.get_character(cid, 707))
+    with pytest.raises(ValueError):
+        resolve_turn({"round":1,"player_hp":100,"enemy_hp":100},
+                     ENEMIES["road_wolf"], profile, "arcanista_prism_guard")

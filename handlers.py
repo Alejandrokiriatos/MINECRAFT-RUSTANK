@@ -16,7 +16,7 @@ from keyboards import (
     faction_keyboard, intro_keyboard, race_keyboard, quest_accept_keyboard,
     quest_choice_keyboard, quest_investigate_keyboard, quest_report_keyboard,
     inventory_keyboard, equipment_keyboard, bank_keyboard, fight_keyboard, battle_keyboard,
-    quest_board_keyboard, daily_quest_keyboard,
+    quest_board_keyboard, daily_quest_keyboard, ability_keyboard,
 )
 from story import FACTION_PROMPT, LORE_NOTE, PROLOGUE
 from quest_data import QUESTS
@@ -1001,6 +1001,54 @@ async def _handle_battle_action(callback: CallbackQuery, db: GameDatabase, actio
             "Has recuperado toda tu salud, pero no recibes recompensas por esta derrota.",
             reply_markup=character_actions_keyboard(character_id),
         )
+
+
+@router.callback_query(F.data.startswith("battle:abilities:"))
+async def battle_abilities_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    try:
+        character_id = int(callback.data.rsplit(":", 1)[1])
+    except (TypeError, ValueError):
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    character = db.get_character(character_id, callback.from_user.id)
+    battle = db.get_battle(character_id)
+    if not character or not battle or battle["status"] != "active":
+        await callback.answer("No tienes un combate activo.", show_alert=True)
+        return
+    profile = player_profile(db, character)
+    available = profile["abilities"]
+    locked = profile["locked_abilities"]
+    lines = ["📖 <b>Habilidades de clase</b>"]
+    for ability in available:
+        lines.append(
+            f"\n✨ <b>{html.escape(ability['name'])}</b> · desbloqueada"
+            f"\n   {html.escape(ability['description'])}"
+            f"\n   Recarga: cada {ability['cooldown']} rondas"
+        )
+    for ability in locked:
+        lines.append(
+            f"\n🔒 <b>{html.escape(ability['name'])}</b> · requiere nivel {ability['unlock_level']}"
+        )
+    await callback.answer()
+    if callback.message:
+        await callback.message.answer(
+            "\n".join(lines),
+            reply_markup=ability_keyboard(character_id, available),
+        )
+
+
+@router.callback_query(F.data.startswith("battle:ability:"))
+async def battle_ability_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    parts = callback.data.split(":")
+    if len(parts) != 4:
+        await callback.answer("Habilidad inválida.", show_alert=True)
+        return
+    try:
+        int(parts[2])
+    except ValueError:
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    await _handle_battle_action(callback, db, parts[3])
 
 
 @router.callback_query(F.data.startswith("battle:attack:"))
