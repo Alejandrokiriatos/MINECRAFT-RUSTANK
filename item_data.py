@@ -4,7 +4,7 @@ from __future__ import annotations
 SLOTS = {
     "weapon": "Arma", "head": "Cabeza", "chest": "Pecho", "hands": "Manos",
     "legs": "Piernas", "feet": "Pies", "offhand": "Mano secundaria",
-    "ring": "Anillo", "amulet": "Amuleto", "cloak": "Capa",
+    "ring": "Anillo", "amulet": "Amuleto", "cloak": "Capa", "material": "Material",
 }
 
 RARITIES = {
@@ -105,6 +105,33 @@ ITEMS = {
     "veiled_waykeeper_hood": {"name":"Capucha del guardarrutas velado","slot":"head","rarity":"epic","level":29,"attack":20,"defense":32,"price":1320,"kind":"armor"},
     "inverse_archivist_mantle": {"name":"Manto del archivista inverso","slot":"cloak","rarity":"legendary","level":30,"attack":28,"defense":42,"price":1950,"kind":"armor"},
     "heart_of_reverse_route": {"name":"Corazón de la ruta inversa","slot":"amulet","rarity":"legendary","level":30,"attack":42,"defense":34,"price":2300,"kind":"accessory"},
+    "aster_copper_ore": {"name":"Mineral de cobre de Aster","slot":"material","rarity":"common","level":1,"attack":0,"defense":0,"price":3,"kind":"material"},
+    "aster_blue_quartz": {"name":"Cuarzo azulado","slot":"material","rarity":"uncommon","level":1,"attack":0,"defense":0,"price":7,"kind":"material"},
+    "aster_ironstone": {"name":"Piedra férrea","slot":"material","rarity":"uncommon","level":1,"attack":0,"defense":0,"price":9,"kind":"material"},
+    "wayfarer_herb": {"name":"Hierba del caminante","slot":"material","rarity":"common","level":1,"attack":0,"defense":0,"price":2,"kind":"material"},
+    "blue_aster_bloom": {"name":"Flor azul de Aster","slot":"material","rarity":"uncommon","level":1,"attack":0,"defense":0,"price":6,"kind":"material"},
+    "ashroot": {"name":"Raíz de ceniza","slot":"material","rarity":"uncommon","level":1,"attack":0,"defense":0,"price":8,"kind":"material"},
+    "road_wolf_pelt_material": {"name":"Piel de lobo del camino","slot":"material","rarity":"common","level":1,"attack":0,"defense":0,"price":4,"kind":"material"},
+    "beetle_carapace_fragment": {"name":"Fragmento de caparazón de escarabajo","slot":"material","rarity":"uncommon","level":1,"attack":0,"defense":0,"price":7,"kind":"material"},
+    "goblin_ash_hide": {"name":"Piel de goblin de ceniza","slot":"material","rarity":"uncommon","level":1,"attack":0,"defense":0,"price":8,"kind":"material"},
+    "nhalor_salt_ore": {"name":"Mineral salino de Nhalor","slot":"material","rarity":"uncommon","level":11,"attack":0,"defense":0,"price":11,"kind":"material"},
+    "echo_crystal_fragment": {"name":"Fragmento de cristal de eco","slot":"material","rarity":"rare","level":11,"attack":0,"defense":0,"price":18,"kind":"material"},
+    "brume_silver": {"name":"Plata de bruma","slot":"material","rarity":"rare","level":11,"attack":0,"defense":0,"price":22,"kind":"material"},
+    "mist_lotus": {"name":"Loto de niebla","slot":"material","rarity":"uncommon","level":11,"attack":0,"defense":0,"price":10,"kind":"material"},
+    "signal_moss": {"name":"Musgo de señales","slot":"material","rarity":"rare","level":11,"attack":0,"defense":0,"price":17,"kind":"material"},
+    "echo_mint": {"name":"Menta de eco","slot":"material","rarity":"rare","level":11,"attack":0,"defense":0,"price":20,"kind":"material"},
+    "rift_leaper_hide": {"name":"Piel de saltador de grieta","slot":"material","rarity":"uncommon","level":11,"attack":0,"defense":0,"price":12,"kind":"material"},
+    "dust_guardian_clay": {"name":"Arcilla de vigía de polvo","slot":"material","rarity":"rare","level":11,"attack":0,"defense":0,"price":16,"kind":"material"},
+    "obsidian_silk": {"name":"Seda de obsidiana","slot":"material","rarity":"rare","level":11,"attack":0,"defense":0,"price":21,"kind":"material"},
+    "orveth_saltglass": {"name":"Salvidrio de Orveth","slot":"material","rarity":"rare","level":21,"attack":0,"defense":0,"price":27,"kind":"material"},
+    "mirror_ore": {"name":"Mineral espejo","slot":"material","rarity":"epic","level":21,"attack":0,"defense":0,"price":42,"kind":"material"},
+    "inverted_crystal": {"name":"Cristal invertido","slot":"material","rarity":"epic","level":21,"attack":0,"defense":0,"price":50,"kind":"material"},
+    "saltbloom": {"name":"Flor salina","slot":"material","rarity":"rare","level":21,"attack":0,"defense":0,"price":25,"kind":"material"},
+    "tidegrass": {"name":"Hierba de marea","slot":"material","rarity":"epic","level":21,"attack":0,"defense":0,"price":38,"kind":"material"},
+    "mirror_thistle": {"name":"Cardo espejo","slot":"material","rarity":"epic","level":21,"attack":0,"defense":0,"price":46,"kind":"material"},
+    "saltcrawler_chitin": {"name":"Quitina de reptador salino","slot":"material","rarity":"rare","level":21,"attack":0,"defense":0,"price":29,"kind":"material"},
+    "mirror_jackal_hide": {"name":"Piel de chacal espejo","slot":"material","rarity":"epic","level":21,"attack":0,"defense":0,"price":43,"kind":"material"},
+    "drowned_echo_fiber": {"name":"Fibra de eco sumergido","slot":"material","rarity":"epic","level":21,"attack":0,"defense":0,"price":52,"kind":"material"},
 }
 
 STARTER_ITEMS = ["rusty_sword", "oak_staff", "hunter_bow", "traveler_hood", "patched_vest",
