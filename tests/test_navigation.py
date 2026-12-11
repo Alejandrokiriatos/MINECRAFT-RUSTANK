@@ -7,7 +7,7 @@ import handlers
 from handlers import (
     _edit_screen, _remove_name_input, _character_text, lore_callback,
     battle_ability_callback, battle_attack_callback, battle_skill_callback,
-    talent_board_callback, talent_invest_callback,
+    talent_board_callback, talent_invest_callback, bank_page_callback,
 )
 from story import PROLOGUE
 from keyboards import bank_keyboard, character_actions_keyboard, talent_board_keyboard
@@ -318,3 +318,63 @@ def test_character_screen_keeps_normal_experience_before_level_cap():
 
     assert "Nivel 12 · Experiencia 340" in rendered
     assert "Límite actual alcanzado" not in rendered
+
+
+
+def test_character_screen_displays_current_gold_balance():
+    character = {
+        "name": "GoldHero", "faction_id": "pacto", "race_id": "auralis",
+        "class_id": "bastion", "level": 8, "xp": 90, "gold": 12345,
+    }
+
+    rendered = _character_text(character)
+
+    assert "💰 Oro disponible: <b>12.345</b>" in rendered
+
+
+def test_bank_keyboard_paginates_deposits_and_withdrawals():
+    rows = [{"item_id": f"item_{index:02d}", "quantity": index + 1} for index in range(27)]
+
+    first_deposit = callback_data(bank_keyboard(789, rows, page=0))
+    second_deposit = callback_data(bank_keyboard(789, rows, page=1))
+    third_deposit = callback_data(bank_keyboard(789, rows, page=2))
+    second_withdraw = callback_data(bank_keyboard(789, rows, in_bank=True, page=1))
+
+    assert "bank:deposit:789:0:item_00:1" in first_deposit
+    assert "bank:deposit:789:0:item_11:12" in first_deposit
+    assert "bank:deposit:789:0:item_12:13" not in first_deposit
+    assert "bank:page:789:deposit:1" in first_deposit
+
+    assert "bank:deposit:789:1:item_12:13" in second_deposit
+    assert "bank:page:789:deposit:0" in second_deposit
+    assert "bank:page:789:deposit:2" in second_deposit
+
+    assert "bank:deposit:789:2:item_24:25" in third_deposit
+    assert "bank:page:789:deposit:1" in third_deposit
+
+    assert "bank:withdraw:789:1:item_12:13" in second_withdraw
+    assert "bank:page:789:withdraw:0" in second_withdraw
+
+
+def test_bank_page_callback_edits_existing_screen_for_requested_page():
+    rows = [{"item_id": f"item_{index:02d}", "quantity": 1} for index in range(15)]
+    db = SimpleNamespace(
+        get_character=lambda character_id, user_id: {"id": character_id},
+        get_items=lambda character_id, location="inventory": rows,
+    )
+    message = SimpleNamespace(edit_text=AsyncMock())
+    callback = SimpleNamespace(
+        data="bank:page:789:deposit:1",
+        from_user=SimpleNamespace(id=456),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(bank_page_callback(callback, db))
+
+    callback.answer.assert_awaited_once()
+    message.edit_text.assert_awaited_once()
+    rendered = message.edit_text.await_args.args[0]
+    assert "Página 2/2" in rendered
+    assert "item_12" in rendered and "item_14" in rendered
+    assert "item_00" not in rendered
