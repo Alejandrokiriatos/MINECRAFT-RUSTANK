@@ -630,6 +630,18 @@ Archivos modificados o añadidos:
 - La rama de expediciones automáticas conserva su identificador separado, pero permanece sin inversión habilitada hasta definir con el propietario el flujo de mazmorras y las reglas de simulación.
 - Los puntos no se pueden reiniciar todavía. La distribución de puntos, los valores por rango, los efectos y los requisitos son provisionales y requieren balance y aprobación.
 
+### 13.10 Décima entrega — cuarta región: Bosque de Vaelora
+
+**Estado: implementación en rama; pendiente de CI y revisión antes de integrar.**
+
+- Amplía el contenido jugable hasta nivel 40 con el Bosque de Vaelora.
+- Añade diez criaturas nuevas, incluidas tres élites y un jefe de región, con ataques especiales, furia y tablas de botín propias.
+- Añade 17 piezas de equipo de nivel 31–40, con objetos épicos y tres recompensas legendarias posibles.
+- Añade once misiones enlazadas a la derrota del Archivista de la ruta inversa: una investigación con dos caminos narrativos y diez objetivos de caza.
+- Los menús de exploración y tablón cambian al puesto de raíces de Vaelora desde nivel 31.
+- Los contratos diarios seleccionan objetivos normales o élite de la cuarta región.
+- Los valores de vida, daño, experiencia, oro y botín son provisionales y requieren balance.
+
 ## 14. Reglas de trabajo del proyecto
 
 1. Este archivo es la referencia principal del alcance y las decisiones.
@@ -669,7 +681,7 @@ Archivos modificados o añadidos:
 | Mazmorras repetibles con distintas dificultades y mejor botín en dificultades superiores | Confirmado; escalones, requisitos y recompensas pendientes |
 | Desbloqueo de arena desde nivel 15 | Confirmado como nivel mínimo de desbloqueo |
 | Mochila mejorable y banco separado | Confirmado como dirección; capacidades, mejoras y costes pendientes |
-| Misiones organizadas por zona, suficientes para la progresión de cada región | Confirmado como principio de diseño |
+| Misiones organizadas por zona, suficientes para la progresión de cada región | Cuatro regiones con 46 misiones principales hasta nivel 40 implementadas; ampliar hacia el nivel 60 |
 | Misiones diarias y mazmorras como vías para obtener objetos | Misiones diarias implementadas para los niveles 1–10; mazmorras pendientes |
 | Curva de experiencia progresiva hasta nivel 60, primeros niveles más fáciles y niveles posteriores más exigentes | Confirmado; estudio y cifras pendientes |
 | Separar experiencia de personaje y experiencia profesional | Propuesta de diseño en estudio |
