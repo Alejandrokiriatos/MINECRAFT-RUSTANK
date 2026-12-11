@@ -30,9 +30,15 @@ async def prepare_database(store: GitHubStore, database_path: Path) -> None:
                 "GAME ANK no arrancará: la base local existe, pero no pasó la "
                 "validación SQLite. Se conserva para recuperación y no se crea otra vacía."
             )
-        recovery_artifacts = list(
-            database_path.parent.glob(database_path.name + ".invalid*")
-        )
+        recovery_artifacts = [
+            artifact
+            for pattern in (
+                database_path.name + ".invalid*",
+                database_path.name + ".restore.tmp",
+                database_path.name + ".sync-conflict",
+            )
+            for artifact in database_path.parent.glob(pattern)
+        ]
         if not database_path.exists() and (
             database_path.with_name(database_path.name + "-wal").exists()
             or recovery_artifacts
