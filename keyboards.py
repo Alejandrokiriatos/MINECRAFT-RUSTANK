@@ -50,6 +50,7 @@ def character_list_keyboard(characters: list[dict]) -> InlineKeyboardMarkup:
 def character_actions_keyboard(character_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📜 Misiones", callback_data=f"quest:board:{character_id}")],
+        [InlineKeyboardButton(text="🌞 Encargo diario", callback_data=f"daily:board:{character_id}")],
         [InlineKeyboardButton(text="⚔️ Explorar y combatir", callback_data=f"fight:list:{character_id}")],
         [InlineKeyboardButton(text="🎒 Mochila", callback_data=f"item:bag:{character_id}")],
         [InlineKeyboardButton(text="🧰 Equipo", callback_data=f"item:equipment:{character_id}")],
@@ -138,3 +139,18 @@ def battle_keyboard(character_id: int) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="✨ Técnica de clase", callback_data=f"battle:skill:{character_id}")],
         [InlineKeyboardButton(text="🏃 Huir del combate", callback_data=f"battle:flee:{character_id}")],
     ])
+
+
+def daily_quest_keyboard(character_id: int, enemy_id: str, ready_to_claim: bool):
+    rows = []
+    if ready_to_claim:
+        rows.append([InlineKeyboardButton(text="🎁 Reclamar recompensa", callback_data=f"daily:claim:{character_id}")])
+    else:
+        from combat_data import ENEMIES
+        enemy = ENEMIES[enemy_id]
+        rows.append([InlineKeyboardButton(
+            text=f"⚔️ Cazar {enemy['name'][:30]}",
+            callback_data=f"fight:start:{character_id}:{enemy_id}",
+        )])
+    rows.append([InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)

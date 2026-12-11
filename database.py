@@ -106,6 +106,22 @@ class GameDatabase:
                     started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, finished_at TEXT,
                     FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
                 );
+                CREATE TABLE IF NOT EXISTS daily_quest_progress (
+                    character_id INTEGER NOT NULL,
+                    day_key TEXT NOT NULL,
+                    quest_id TEXT NOT NULL,
+                    enemy_id TEXT NOT NULL,
+                    target_count INTEGER NOT NULL CHECK(target_count > 0),
+                    progress INTEGER NOT NULL DEFAULT 0 CHECK(progress >= 0),
+                    status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','completed')),
+                    xp_reward INTEGER NOT NULL CHECK(xp_reward >= 0),
+                    gold_reward INTEGER NOT NULL CHECK(gold_reward >= 0),
+                    item_reward TEXT,
+                    started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    claimed_at TEXT,
+                    PRIMARY KEY(character_id, day_key),
+                    FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+                );
             """)
             # Migración segura para bases de datos creadas antes de introducir oro.
             columns = {row["name"] for row in conn.execute("PRAGMA table_info(characters)").fetchall()}
@@ -370,13 +386,14 @@ class GameDatabase:
         outcome: str = "active", xp_reward: int = 0, gold_reward: int = 0,
         item_drop: str | None = None,
         quest_progress_updates: list[tuple[str, int]] | None = None,
+        daily_quest_day: str | None = None,
     ) -> bool:
         """Guarda el turno y liquida una victoria en una sola transacción idempotente."""
         if outcome not in ("active", "won", "defeated") or min(player_hp, enemy_hp, xp_reward, gold_reward) < 0:
             return False
         with self.connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
-            battle = conn.execute("SELECT round,status FROM active_battles WHERE character_id=?", (character_id,)).fetchone()
+            battle = conn.execute("SELECT round,status,enemy_id FROM active_battles WHERE character_id=?", (character_id,)).fetchone()
             if not battle or battle["status"] != "active" or int(battle["round"]) != expected_round:
                 return False
             if outcome == "active":
@@ -424,6 +441,13 @@ class GameDatabase:
                            WHERE character_id=? AND quest_id=? AND status='active'""",
                         (maximum, character_id, quest_id),
                     )
+            if daily_quest_day:
+                conn.execute(
+                    """UPDATE daily_quest_progress
+                       SET progress=MIN(target_count,progress+1)
+                       WHERE character_id=? AND day_key=? AND enemy_id=? AND status='active'""",
+                    (character_id, daily_quest_day, battle["enemy_id"]),
+                )
             conn.execute("INSERT INTO audit_log(event,details) VALUES('combat_victory',?)",
                          (f"character_id={character_id};xp={xp_reward};gold={gold_reward};drop={item_drop or ''}",))
             return True
@@ -441,3 +465,87 @@ class GameDatabase:
             conn.execute("UPDATE character_stats SET hp=? WHERE character_id=?",
                          (int(battle["player_hp"]), character_id))
             return True
+
+
+    # --- Encargos diarios ---
+    def get_daily_quest(self, character_id: int, day_key: str) -> dict[str, Any] | None:
+        with self.connection() as conn:
+            row = conn.execute(
+                "SELECT * FROM daily_quest_progress WHERE character_id=? AND day_key=?",
+                (character_id, day_key),
+            ).fetchone()
+            return dict(row) if row else None
+
+    def assign_daily_quest(
+        self, character_id: int, day_key: str, quest_id: str, enemy_id: str,
+        target_count: int, xp_reward: int, gold_reward: int, item_reward: str | None,
+    ) -> dict[str, Any] | None:
+        if target_count <= 0 or min(xp_reward, gold_reward) < 0:
+            return None
+        with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if not conn.execute("SELECT 1 FROM characters WHERE id=?", (character_id,)).fetchone():
+                return None
+            conn.execute(
+                """INSERT OR IGNORE INTO daily_quest_progress(
+                    character_id,day_key,quest_id,enemy_id,target_count,progress,status,
+                    xp_reward,gold_reward,item_reward
+                ) VALUES(?,?,?,?,?,0,'active',?,?,?)""",
+                (character_id, day_key, quest_id, enemy_id, target_count,
+                 xp_reward, gold_reward, item_reward),
+            )
+            row = conn.execute(
+                "SELECT * FROM daily_quest_progress WHERE character_id=? AND day_key=?",
+                (character_id, day_key),
+            ).fetchone()
+            return dict(row) if row else None
+
+    def claim_daily_quest(self, character_id: int, day_key: str) -> dict[str, Any] | None:
+        """Entrega la recompensa diaria una sola vez y guarda el cambio de nivel/objeto."""
+        with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                """SELECT * FROM daily_quest_progress
+                   WHERE character_id=? AND day_key=? AND status='active'
+                   AND progress>=target_count""",
+                (character_id, day_key),
+            ).fetchone()
+            if not row:
+                return None
+            cursor = conn.execute(
+                """UPDATE daily_quest_progress SET status='completed',claimed_at=CURRENT_TIMESTAMP
+                   WHERE character_id=? AND day_key=? AND status='active'
+                   AND progress>=target_count""",
+                (character_id, day_key),
+            )
+            if cursor.rowcount != 1:
+                return None
+            character = conn.execute(
+                "SELECT level,xp FROM characters WHERE id=?", (character_id,)
+            ).fetchone()
+            if not character:
+                raise ValueError("Personaje inexistente")
+            level = int(character["level"])
+            xp = int(character["xp"]) + int(row["xp_reward"])
+            while level < 60:
+                needed = 100 + (level - 1) * 45 + (level - 1) ** 2 * 8
+                if xp < needed:
+                    break
+                xp -= needed
+                level += 1
+            conn.execute(
+                "UPDATE characters SET level=?,xp=?,gold=gold+? WHERE id=?",
+                (level, xp, int(row["gold_reward"]), character_id),
+            )
+            item_reward = row["item_reward"]
+            if item_reward:
+                conn.execute(
+                    """INSERT INTO inventory(character_id,item_id,quantity) VALUES(?,?,1)
+                       ON CONFLICT(character_id,item_id) DO UPDATE SET quantity=quantity+1""",
+                    (character_id, item_reward),
+                )
+            conn.execute(
+                "INSERT INTO audit_log(event,details) VALUES('daily_quest_claimed',?)",
+                (f"character_id={character_id};day={day_key};quest={row['quest_id']}",),
+            )
+            return dict(row)
