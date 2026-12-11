@@ -194,6 +194,7 @@ Antes de implementarla, documentar:
 
 ### 8.6 Mazmorras, grupos y jefes
 - **Desbloqueo de mazmorras desde el nivel 5.** El acceso a cada instancia podrá exigir además nivel, misión, grupo u otros requisitos concretos que se definirán por mazmorra.
+- Las mazmorras tendrán **distintos niveles de dificultad** y podrán repetirse al progresar. Las dificultades superiores deberán ofrecer desafíos y botín de mayor calidad, con requisitos y recompensas equilibrados. Quedan pendientes el número de dificultades, sus nombres, requisitos y tablas de botín.
 - Instancias con encuentros y jefes de varias fases.
 - Grupos con líder, invitaciones, roles y salida segura.
 - Las mazmorras serán otra vía principal para conseguir objetos y equipo mediante botín; se definirán tablas, probabilidades, límites y reglas de reparto.
@@ -387,6 +388,7 @@ Usar claves foráneas, restricciones únicas e índices. Las operaciones que ent
 | Máximo inicial de cinco poderes por clase | Confirmado |
 | Nivel máximo del personaje: 60 | Confirmado |
 | Acceso a mazmorras desde nivel 5 | Confirmado como nivel mínimo de desbloqueo |
+| Mazmorras repetibles con distintas dificultades y mejor botín en dificultades superiores | Confirmado; escalones, requisitos y recompensas pendientes |
 | Desbloqueo de arena desde nivel 15 | Confirmado como nivel mínimo de desbloqueo |
 | Mochila mejorable y banco separado | Confirmado como dirección; capacidades, mejoras y costes pendientes |
 | Misiones organizadas por zona, suficientes para la progresión de cada región | Confirmado como principio de diseño |
@@ -417,3 +419,5 @@ Usar claves foráneas, restricciones únicas e índices. Las operaciones que ent
 - Se estableció que las misiones estarán organizadas por zonas y que cada zona tendrá contenido suficiente para la progresión prevista; la zona inicial deberá permitir avanzar aproximadamente hasta nivel 5.
 - Se definieron las misiones diarias y las mazmorras como vías para conseguir objetos y equipo.
 - Se estableció que la progresión hasta el nivel 60 requiera dedicación: los primeros niveles serán más fáciles y el requisito de experiencia aumentará progresivamente. Se estudiará la curva oficial de WoW como referencia, pero se diseñará y balanceará una curva propia; las cifras aún no están definidas.
+
+- Se confirmó que las mazmorras tendrán varias dificultades y podrán repetirse al avanzar de nivel; las dificultades superiores ofrecerán retos mayores y posibilidad de obtener equipo de mayor calidad. El número de dificultades, requisitos y botín exacto quedan pendientes de diseño y balance.
