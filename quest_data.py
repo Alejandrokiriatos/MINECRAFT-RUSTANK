@@ -204,4 +204,166 @@ QUESTS = {
         ),
         "xp": 470, "gold": 135, "items": ["gem_of_first_route"],
     },
+
+    "nhalor_entry_14": {
+        "title": "La cuenca que no figura", "level": 11, "type": "investigate",
+        "prerequisites": ["first_threshold_13"],
+        "summary": "El mapa del Primer Umbral revela una cuenca borrada de los registros: Nhalor.",
+        "accept": (
+            "Ilyra compara el mapa nuevo con los planos del refugio. «Esta cuenca no aparece "
+            "en ninguno de nuestros registros. Darel Venn mantiene un puesto de señales al "
+            "norte; llévale el mapa y averigua por qué alguien borró toda una región»."
+        ),
+        "investigate": (
+            "Darel Venn despliega el mapa sobre una mesa llena de campanillas de cobre. "
+            "En la entrada de la cuenca hay dos mecanismos: una rueda que repite el último "
+            "pulso y un muro cubierto de nombres raspados."
+        ),
+        "choices": {
+            "wheel": "Giras la rueda. Una señal recorre la cuenca y las campanas responden una por una, aunque algunas suenan desde lugares enterrados.",
+            "wall": "Lees el muro. Bajo los nombres raspados aparece una frase: «Los caminos no desaparecen; alguien aprende a caminar por ellos al revés».",
+        },
+        "choice_labels": {"wheel": "Activar la rueda de señales", "wall": "Leer el muro borrado"},
+        "report": (
+            "Darel escucha tu relato y baja la voz. «Nhalor fue un archivo de rutas, no una "
+            "ciudad. La Hermandad guardaba aquí los mensajes que no debían llegar a Ankara. "
+            "Y alguien ha vuelto a encender las señales»."
+        ),
+        "xp": 240, "gold": 55, "items": ["echo_compass"],
+    },
+    "rift_leapers_15": {
+        "title": "Saltos entre grietas", "level": 12, "type": "hunt",
+        "prerequisites": ["nhalor_entry_14"], "enemy_id": "rift_leaper", "count": 2,
+        "summary": "Las grietas de luz atraen criaturas que aparecen en medio de los caminos.",
+        "accept": (
+            "Darel señala tres destellos junto a la calzada. «Los saltadores cruzan los "
+            "pliegues y desorientan a los viajeros. Derriba dos antes de que las señales "
+            "vuelvan a cambiar de lugar»."
+        ),
+        "objective": "Derrota a 2 saltadores de grieta.",
+        "report": "Los destellos se apagan. Entre los restos hay fragmentos de vidrio que apuntan hacia las acequias del este.",
+        "xp": 310, "gold": 72, "items": ["riftglass_blade"],
+    },
+    "dust_watchers_16": {
+        "title": "Guardias de barro", "level": 13, "type": "hunt",
+        "prerequisites": ["rift_leapers_15"], "enemy_id": "dust_watchman", "count": 2,
+        "summary": "Los vigías de polvo bloquean las acequias que conducen al centro de Nhalor.",
+        "accept": (
+            "Darel muestra una marca en el mapa. «Esos guardianes no son bandidos: "
+            "fueron construidos para vigilar el agua y las rutas. Si siguen activos, "
+            "alguien los ha despertado. Desactiva dos»."
+        ),
+        "objective": "Derrota a 2 vigías del polvo.",
+        "report": "En el barro endurecido encuentras una clave de cobre. La señal conduce a un antiguo puesto de intercambio.",
+        "xp": 350, "gold": 82, "items": ["dustweave_coat"],
+    },
+    "echo_raiders_17": {
+        "title": "Voces en la piedra", "level": 14, "type": "hunt",
+        "prerequisites": ["dust_watchers_16"], "enemy_id": "echo_raider", "count": 2,
+        "summary": "Los saqueadores del eco imitan las voces de los viajeros para atraerlos fuera de la ruta.",
+        "accept": (
+            "Una voz conocida te llama desde un corredor vacío. Darel niega con la cabeza. "
+            "«No sigas las voces. Son saqueadores que aprendieron a repetir conversaciones "
+            "grabadas en las paredes. Encuentra su escondite»."
+        ),
+        "objective": "Derrota a 2 saqueadores del eco.",
+        "report": "Las paredes dejan de repetir voces ajenas. Recuperas una brújula que señala hacia las columnas negras.",
+        "xp": 390, "gold": 92, "items": ["tunnel_claws"],
+    },
+    "obsidian_spiders_18": {
+        "title": "La red de las columnas negras", "level": 15, "type": "hunt",
+        "prerequisites": ["echo_raiders_17"], "enemy_id": "obsidian_spider", "count": 2,
+        "summary": "Los arácnidos de obsidiana han cubierto de filamentos el antiguo paso de la cuenca.",
+        "accept": (
+            "Los filamentos cortan el paso y vibran cuando una campana suena a lo lejos. "
+            "«Limpia el corredor», pide Darel. «Necesitamos llegar al centinela de bruma "
+            "que protege la siguiente estación»."
+        ),
+        "objective": "Derrota a 2 arácnidos de obsidiana.",
+        "report": "La red se desploma y deja libre una puerta de piedra con el emblema de una campana.",
+        "xp": 430, "gold": 104, "items": ["obsidian_legguards"],
+    },
+    "mist_sentinel_19": {
+        "title": "El centinela que se desvanece", "level": 16, "type": "hunt",
+        "prerequisites": ["obsidian_spiders_18"], "enemy_id": "mist_sentinel", "count": 1,
+        "summary": "Un guardián de élite protege la puerta de la estación de señales.",
+        "accept": (
+            "La bruma se reúne con cada golpe de campana. «Ese centinela conserva el sello "
+            "de entrada», explica Darel. «No bastará con apartarlo: tendrás que resistir "
+            "sus embestidas y recuperar la cimera que lleva»."
+        ),
+        "objective": "Derrota al Centinela de bruma.",
+        "report": "La niebla se disipa y la puerta se abre. Detrás hay una galería de armaduras sin rostro.",
+        "xp": 560, "gold": 145, "items": ["mist_sentinel_crest"],
+    },
+    "faceless_guard_20": {
+        "title": "La guardia sin rostro", "level": 17, "type": "hunt",
+        "prerequisites": ["mist_sentinel_19"], "enemy_id": "faceless_halberdier", "count": 2,
+        "summary": "Los alabarderos vacíos mantienen una formación aunque ya no haya nadie a quien proteger.",
+        "accept": (
+            "Las armaduras se mueven al mismo ritmo que las campanas. «Eran la guardia "
+            "del archivo», dice Darel. «Rompe la formación antes de que la estación "
+            "active todas sus defensas»."
+        ),
+        "objective": "Derrota a 2 alabarderos sin rostro.",
+        "report": "Una de las armaduras cae sosteniendo un fragmento de cristal grabado con rutas.",
+        "xp": 510, "gold": 128, "items": ["faceless_glaive"],
+    },
+    "crystal_wolves_21": {
+        "title": "Huellas de cristal", "level": 18, "type": "hunt",
+        "prerequisites": ["faceless_guard_20"], "enemy_id": "crystal_wolf", "count": 2,
+        "summary": "Los lobos de cristal siguen las vibraciones de una campana que nadie ha tocado.",
+        "accept": (
+            "Darel observa las huellas brillantes. «Estas bestias no cazan por hambre; "
+            "siguen el pulso de la estación. Derriba dos y podremos medir la frecuencia "
+            "sin que nos ataquen»."
+        ),
+        "objective": "Derrota a 2 lobos de cristal.",
+        "report": "Las huellas se apagan. La frecuencia coincide con una torre de campanas al otro lado de la cuenca.",
+        "xp": 560, "gold": 142, "items": ["crystal_hide_vest"],
+    },
+    "bell_warden_22": {
+        "title": "La campana que responde", "level": 19, "type": "hunt",
+        "prerequisites": ["crystal_wolves_21"], "enemy_id": "bell_warden", "count": 1,
+        "summary": "El custodio de las campanas protege el mecanismo que envía las señales a Nhalor.",
+        "accept": (
+            "La torre responde incluso antes de que Darel toque la campana. «Ese custodio "
+            "controla el ritmo de toda la cuenca. Si lo derrotas, podremos escuchar el "
+            "mensaje completo que ha estado repitiéndose bajo tierra»."
+        ),
+        "objective": "Derrota al Custodio de las campanas.",
+        "report": "El mecanismo deja de sonar. Una voz grabada pronuncia una coordenada y el nombre de la antigua Cámara.",
+        "xp": 710, "gold": 180, "items": ["bellkeeper_cloak"],
+    },
+    "glass_serpent_23": {
+        "title": "El último reflejo", "level": 20, "type": "hunt",
+        "prerequisites": ["bell_warden_22"], "enemy_id": "glass_serpent", "count": 1,
+        "summary": "La serpiente de vidrio custodia el acceso a la cámara central de Nhalor.",
+        "accept": (
+            "La coordenada conduce a una galería de espejos. La serpiente se mueve entre "
+            "los reflejos y cada golpe de su cola altera el camino. «No pierdas de vista "
+            "la marca verdadera», advierte Darel."
+        ),
+        "objective": "Derrota a la Serpiente de vidrio.",
+        "report": "Los espejos se apagan y dejan ver una escalera que baja al archivo profundo.",
+        "xp": 760, "gold": 205, "items": ["glass_serpent_diadem"],
+    },
+    "cuenca_chronicler_24": {
+        "title": "El cronista de Nhalor", "level": 20, "type": "hunt",
+        "prerequisites": ["glass_serpent_23"], "enemy_id": "cuenca_chronicler", "count": 1,
+        "summary": "El Cronista conserva el registro que explica por qué la Hermandad borró Nhalor.",
+        "accept": (
+            "En el archivo profundo, un ser de piedra y tinta pasa páginas sin tocarlas. "
+            "Darel se queda en la entrada. «No destruyas los registros si puedes evitarlo. "
+            "Necesitamos saber por qué la Hermandad ocultó esta región y quién ha vuelto "
+            "a activar sus señales»."
+        ),
+        "objective": "Derrota al Cronista de la Cuenca.",
+        "report": (
+            "El Cronista cae y una página queda suspendida en el aire. No revela una "
+            "respuesta completa, pero confirma que la Hermandad envió aquí mensajes "
+            "sobre una ruta que invertía las señales. El archivo guarda más secretos."
+        ),
+        "xp": 1250, "gold": 340, "items": ["inverse_route_seal"],
+    },
 }
