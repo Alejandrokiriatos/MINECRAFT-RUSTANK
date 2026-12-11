@@ -51,6 +51,25 @@ CLASSES = [
 ]
 
 
+
+# Pasivas raciales que ya se pueden aplicar con las mecánicas actuales.
+# Las demás descripciones se mantienen pendientes hasta tener su sistema de combate
+# correspondiente (recurso de clase, daño elemental, control, sangrado, iniciativa).
+RACIAL_COMBAT_EFFECTS = {
+    "auralis": {"healing_bonus_pct": 0.01},
+    "brumarios": {"evasion_chance": 0.01},
+    "keldran": {"physical_damage_reduction_pct": 0.01},
+    "varkh": {"low_health_damage_bonus_pct": 0.01},
+    "umbrios": {"critical_chance": 0.01},
+    "kharvek": {"lifesteal_pct": 0.005},
+}
+
+
+def get_racial_combat_effects(race_id: str) -> dict[str, float]:
+    """Devuelve una copia de las pasivas raciales soportadas por el combate actual."""
+    return dict(RACIAL_COMBAT_EFFECTS.get(race_id, {}))
+
+
 def get_race(faction_id: str, race_id: str) -> dict | None:
     return next((race for race in RACES.get(faction_id, []) if race["id"] == race_id), None)
 
