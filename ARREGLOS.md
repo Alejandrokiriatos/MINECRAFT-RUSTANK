@@ -4,6 +4,7 @@
 **Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente para corregir y estabilizar el juego tal como existe hoy.  
 **Regla principal:** primero arreglamos lo existente. No empezamos a añadir grandes sistemas nuevos hasta cerrar esta fase.
+**Avance estimado de la fase: 49%** (aproximado; no significa que Telegram o Render estén ya verificados).
 
 ---
 
@@ -184,14 +185,14 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 - La actualización se realiza con una condición SQL sobre la etapa esperada. Si el jugador pulsa dos veces, reutiliza un botón antiguo o dos callbacks compiten, solo el primero puede avanzar.
 - Los manejadores comprueban el resultado y avisan cuando la etapa ya cambió, en lugar de mostrar una confirmación falsa.
 - Se añadieron pruebas para impedir saltos de etapa, retrocesos, etapas inválidas y repetición de botones antiguos.
-- Commits: `e9d5a785b370bc870ae9039aa3f173e03b498261` (base de datos), `04b91d4a5b8a7000959802819b0c292067c06976` (manejadores), `734a956684700577173e86f55e252afb5f80dc6c` (pruebas). La ejecución de CI de estos cambios debe confirmarse antes de marcar la corrección como validada.
+- Commits: `e9d5a785b370bc870ae9039aa3f173e03b498261` (base de datos), `04b91d4a5b8a7000959802819b0c292067c06976` (manejadores), `734a956684700577173e86f55e252afb5f80dc6c` (pruebas). La ejecución de GitHub Actions quedó confirmada como exitosa (run `48897504477`, compilación y suite completa).
 
 **Mejora de navegación del diario de misiones (2026-12-11):**
 - El tablón ahora muestra 8 misiones por página, en lugar de cargar todo el diario en una sola pantalla.
 - Añadida navegación anterior/siguiente y compatibilidad con los botones antiguos que abren la primera página.
 - Se limita el número de botones mostrados por pantalla y se valida el número de página.
 - Se añadieron pruebas para navegación entre páginas y compatibilidad del callback.
-- Commits: `a8f5d1e` (handler), `ecdd501` (teclado), `affe85f` (pruebas). CI en ejecución al registrar este cambio.
+- Commits: `a8f5d1e` (handler), `ecdd501` (teclado), `affe85f` (pruebas). GitHub Actions terminó correctamente (run `48898094332`, compilación y suite completa).
 
 **Pendiente:** comprobar el ritmo real, revisar el balance de XP/oro y verificar manualmente la secuencia en Telegram. La variedad nueva de misiones (escolta, rescate, acertijos, etc.) queda para después.
 ### 4.2 Objetos, equipo y botín
@@ -248,9 +249,14 @@ Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions
 **Para una fase posterior:** vendedor con compra/venta, reparación de equipo y otros sumideros de oro. Fabricación, comercio entre jugadores y subastas seguirán después de definir las reglas de economía.
 
 ### 4.5 Combate y diferencias entre clases
-**Estado: PENDIENTE DE REVISIÓN Y BALANCE**
+**Estado: REVISIÓN PARCIAL; CORRECCIÓN DE ROBO DE VIDA VALIDADA; BALANCE Y PRUEBA REAL PENDIENTES**
 
 Ya existe combate por turnos, enemigos, élites, jefes, habilidades y talentos. Primero se deben reparar y equilibrar esas funciones.
+
+**Corrección de cálculo (2026-12-11):**
+- El robo de vida de Kharvek ahora se calcula con el daño que realmente recibió el enemigo, limitado a su salud restante; el exceso de daño de un golpe final no produce curación adicional.
+- Se añadió una prueba de regresión con un enemigo a 1 HP y un golpe de 100 de daño. Comprueba que solo se considera 1 punto efectivo para el robo de vida.
+- GitHub Actions pasó compilación y suite completa en el commit de prueba `e7c145740f644e76abda5e0cf9a59145f7096e82` (run `48899674573`).
 
 **Trabajo necesario en esta fase:**
 - Probar ataques, habilidades, defensa, victoria, derrota y huida.
@@ -395,6 +401,8 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-11 | Añadir selector de ramas y navegación de talentos de expedición | `keyboards.py`, `handlers.py`, pruebas de navegación; Actions: éxito (`c8bf1d7d2e99c6045290273230a76c15e9644913`) | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA SIMULADOR Y PRUEBA REAL |
 
 | 2026-12-11 | Rechazar callbacks mal formados en mochila y equipo y validar la ranura antes de retirar objetos | `handlers.py`, `tests/test_navigation.py`; Actions: éxito (runs `48899463009`, `48899473721`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
+
+| 2026-12-11 | Corregir el robo de vida para contar solo el daño efectivo y no el sobre-daño | `combat_engine.py`, `tests/test_combat.py`; commit `4e5736d`, regresión `e7c1457`; Actions: éxito (run `48899674573`) | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA PRUEBA REAL |
 
 **Última revisión registrada:** 2026-12-11.  
 **Estado general de la fase:** en curso.  
