@@ -131,3 +131,35 @@ STARTER_ITEMS = ["rusty_sword", "oak_staff", "hunter_bow", "traveler_hood", "pat
 def get_item(item_id: str) -> dict | None:
     item = ITEMS.get(item_id)
     return {"id": item_id, **item} if item else None
+
+
+# Cada clase recibe un arma inicial apropiada y el mismo equipo básico de viaje.
+STARTER_WEAPON_BY_CLASS = {
+    "bastion": "rusty_sword",
+    "juramentado": "rusty_sword",
+    "rastreador": "hunter_bow",
+    "duelista": "rusty_sword",
+    "luminar": "oak_staff",
+    "tempestario": "oak_staff",
+    "arcanista": "oak_staff",
+    "vinculador": "oak_staff",
+    "guardaverde": "oak_staff",
+    "sepulcral": "oak_staff",
+}
+
+
+def get_starter_items_for_class(class_id: str) -> list[str]:
+    """Devuelve el kit inicial sin armas duplicadas y adaptado a la clase."""
+    weapon_id = STARTER_WEAPON_BY_CLASS.get(class_id)
+    if not weapon_id:
+        raise ValueError("No existe un arma inicial para esa clase.")
+    gear_ids = [
+        item_id for item_id in STARTER_ITEMS
+        if item_id in ITEMS and ITEMS[item_id]["slot"] != "weapon"
+    ]
+    starter_ids = [weapon_id, *gear_ids]
+    if len(starter_ids) != len(set(starter_ids)):
+        raise ValueError("El equipo inicial contiene objetos duplicados.")
+    if any(item_id not in ITEMS for item_id in starter_ids):
+        raise ValueError("El equipo inicial contiene un objeto inexistente.")
+    return starter_ids
