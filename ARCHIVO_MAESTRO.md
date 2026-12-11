@@ -571,6 +571,40 @@ Archivos modificados o añadidos:
 
 **Pendiente de aprobación:** revisar cada combinación de la matriz raza-clase. Los nombres de razas, clases y talentos continúan siendo candidatos. Los emojis son presentación y no alteran reglas ni balance.
 
+### 13.4 Cuarta entrega — combate, objetos y botín
+
+**Estado: integrado en main; compileall y pytest superados en GitHub Actions. La verificación funcional en Telegram sigue pendiente.**
+
+- Se implementó combate por turnos con persistencia SQLite, ataque básico, técnica inicial de clase, victoria, derrota y huida.
+- Las victorias entregan XP y monedas y pueden añadir objetos a la mochila. La liquidación del combate usa una transacción que impide recompensas duplicadas por pulsaciones repetidas.
+- El equipo equipado modifica ataque y defensa. Se amplió el catálogo de objetos con piezas específicas de enemigos, diferentes ranuras y calidades.
+- Se añadieron doce criaturas para niveles 1–10, incluyendo tres élites y dos jefes. Los élites tienen ataques especiales; los jefes combinan ataques especiales y fase de furia.
+- Cada criatura tiene su propia tabla de botín con probabilidades y posibilidad de no obtener objeto.
+- Los valores de daño, XP, oro, rarezas y probabilidades siguen siendo cifras de prototipo pendientes de balance.
+
+### 13.5 Quinta entrega — cadena principal de misiones hasta nivel 10
+
+**Estado: integrado en main; compileall y pytest superados en GitHub Actions.**
+
+- El tablón pasó de una misión a trece misiones principales encadenadas entre niveles 1 y 10.
+- La cadena combina dos investigaciones narrativas con decisiones y once objetivos de caza, incluidos encargos para élites y jefes.
+- Las victorias contra el enemigo objetivo actualizan el progreso en la misma transacción que liquida el combate.
+- Las misiones tienen requisitos de nivel y prerrequisitos; sus recompensas pueden incluir piezas concretas del catálogo.
+- La experiencia otorgada y la curva actual son provisionales. Se necesita una simulación global antes de aprobar el ritmo de avance.
+
+### 13.6 Sexta entrega — contratos diarios
+
+**Estado: integrado en main; compileall y pytest superados en GitHub Actions.**
+
+- Cada personaje puede recibir un contrato diario rotativo, asignado por fecha UTC.
+- La misión se mantiene igual durante ese día aunque el proceso se reinicie.
+- El objetivo se elige entre enemigos normales o élite disponibles para el nivel del personaje; el contenido diario actual está calibrado para niveles 1–10.
+- Solo vencer al enemigo asignado suma progreso. El contador se actualiza dentro de la misma transacción que la victoria.
+- Al completar el objetivo, el jugador reclama una vez XP, monedas y, cuando la tirada asignada lo concede, un objeto del botín asociado.
+- Un nuevo contrato se genera al cambiar el día UTC. Los límites y recompensas siguen sujetos a balance.
+
+**Pendiente inmediato:** ampliar los poderes activos de las clases (máximo inicial aprobado de cinco por clase), después concretar el árbol de talentos de combate. La rama de talentos para mazmorras automáticas se mantendrá separada y no se implementará la simulación definitiva hasta cerrar su flujo de juego con el propietario.
+ 
 ## 14. Reglas de trabajo del proyecto
 
 1. Este archivo es la referencia principal del alcance y las decisiones.
@@ -611,7 +645,7 @@ Archivos modificados o añadidos:
 | Desbloqueo de arena desde nivel 15 | Confirmado como nivel mínimo de desbloqueo |
 | Mochila mejorable y banco separado | Confirmado como dirección; capacidades, mejoras y costes pendientes |
 | Misiones organizadas por zona, suficientes para la progresión de cada región | Confirmado como principio de diseño |
-| Misiones diarias y mazmorras como vías para obtener objetos | Confirmado; recompensas y tablas pendientes |
+| Misiones diarias y mazmorras como vías para obtener objetos | Misiones diarias implementadas para los niveles 1–10; mazmorras pendientes |
 | Curva de experiencia progresiva hasta nivel 60, primeros niveles más fáciles y niveles posteriores más exigentes | Confirmado; estudio y cifras pendientes |
 | Separar experiencia de personaje y experiencia profesional | Propuesta de diseño en estudio |
 | Profesiones recolectoras con techos de habilidad por zona | Propuesta de diseño en estudio |
@@ -623,10 +657,10 @@ Archivos modificados o añadidos:
 | Clases de lanzamiento y cinco poderes de cada una | Diez nombres candidatos creados; selección final y poderes pendientes |
 | Balance de combate, atributos y progresión | Pendiente |
 | Entidad del Devorador y secreto de los fragmentos | Propuesta narrativa pendiente de aprobación |
-| Python 3.11+ + aiogram 3.34.0 + SQLite | Implementado; despliegue en Render reportado como operativo el 11 de diciembre de 2026; smoke tests funcionales y verificación continua pendientes |
+| Python 3.11+ + aiogram 3.34.0 + SQLite | Implementado; CI de main superada; despliegue en Render reportado como operativo, pero este último código aún requiere verificación funcional en Telegram |
 | Alojamiento Render | Configuración y estado saludable reportados el 11 de diciembre de 2026; no implica garantía de uptime |
-| Primera misión narrativa persistente: La caravana que no llegó | Implementada en código; CI superada: compilación y 8 pruebas automáticas |
-| Combate por turnos y cadena completa de misiones de zona | Pendientes |
+| Cadena principal de misiones niveles 1–10 | 13 misiones implementadas, con investigación, caza, élites, jefes y recompensas; CI superada |
+| Combate por turnos | Implementado con 12 criaturas, 3 élites, 2 jefes, botín, recompensas y 1 técnica inicial por clase; ampliar poderes y balance pendiente |
 
 ### Historial
 - Se creó la primera base funcional del bot: inicio narrativo, selección de facción/raza/clase, creación de personajes y persistencia SQLite. El despliegue en Render y el polling de Telegram fueron reportados como operativos el 11 de diciembre de 2026; quedan pruebas funcionales recurrentes y verificación de recuperación de datos.
