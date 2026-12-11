@@ -1,0 +1,82 @@
+import asyncio
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+from database import GameDatabase
+from handlers import _edit_screen, lore_callback
+from story import PROLOGUE
+
+
+def create_hero(db, telegram_id=760):
+    db.upsert_user(telegram_id, "history_test", "History Test")
+    return db.create_character(
+        telegram_id, f"HistoryHero{telegram_id}", "pacto", "auralis", "bastion"
+    )
+
+
+def test_edit_screen_updates_existing_message_without_sending_another():
+    message = SimpleNamespace(
+        edit_text=AsyncMock(),
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(_edit_screen(message, "Pantalla actualizada", reply_markup=None))
+
+    message.edit_text.assert_awaited_once_with("Pantalla actualizada", reply_markup=None)
+    message.answer.assert_not_awaited()
+
+
+def test_opening_world_history_does_not_delete_character_or_reset_creation_session(tmp_path):
+    db = GameDatabase(tmp_path / "history.sqlite3")
+    db.initialize()
+    telegram_id = 761
+    character_id = create_hero(db, telegram_id)
+
+    # Incluso una sesión de creación temporal debe permanecer intacta.
+    db.set_session(
+        telegram_id, "name",
+        faction_id="pacto", race_id="auralis", class_id="bastion",
+    )
+    session_before = db.get_session(telegram_id)
+
+    message = SimpleNamespace(edit_text=AsyncMock())
+    callback = SimpleNamespace(
+        data=f"lore:show:{character_id}",
+        from_user=SimpleNamespace(id=telegram_id),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(lore_callback(callback, db))
+
+    assert db.get_character(character_id, telegram_id) is not None
+    assert [entry["id"] for entry in db.list_characters(telegram_id)] == [character_id]
+    assert db.get_session(telegram_id) == session_before
+    message.edit_text.assert_awaited_once()
+    rendered_text = message.edit_text.await_args.args[0]
+    rendered_keyboard = message.edit_text.await_args.kwargs["reply_markup"]
+    assert PROLOGUE in rendered_text
+    assert rendered_keyboard.inline_keyboard[0][0].callback_data == f"char:{character_id}"
+    assert "intro:continue" not in [
+        button.callback_data
+        for row in rendered_keyboard.inline_keyboard
+        for button in row
+    ]
+
+
+def test_legacy_world_history_button_returns_to_character_list_not_creation(tmp_path):
+    db = GameDatabase(tmp_path / "history-legacy.sqlite3")
+    db.initialize()
+    message = SimpleNamespace(edit_text=AsyncMock())
+    callback = SimpleNamespace(
+        data="lore:show",
+        from_user=SimpleNamespace(id=762),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(lore_callback(callback, db))
+
+    message.edit_text.assert_awaited_once()
+    markup = message.edit_text.await_args.kwargs["reply_markup"]
+    assert markup.inline_keyboard[0][0].callback_data == "intro:back"
