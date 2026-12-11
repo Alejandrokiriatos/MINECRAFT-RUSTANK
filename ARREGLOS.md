@@ -186,6 +186,13 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 - Se añadieron pruebas para impedir saltos de etapa, retrocesos, etapas inválidas y repetición de botones antiguos.
 - Commits: `e9d5a785b370bc870ae9039aa3f173e03b498261` (base de datos), `04b91d4a5b8a7000959802819b0c292067c06976` (manejadores), `734a956684700577173e86f55e252afb5f80dc6c` (pruebas). La ejecución de CI de estos cambios debe confirmarse antes de marcar la corrección como validada.
 
+**Mejora de navegación del diario de misiones (2026-12-11):**
+- El tablón ahora muestra 8 misiones por página, en lugar de cargar todo el diario en una sola pantalla.
+- Añadida navegación anterior/siguiente y compatibilidad con los botones antiguos que abren la primera página.
+- Se limita el número de botones mostrados por pantalla y se valida el número de página.
+- Se añadieron pruebas para navegación entre páginas y compatibilidad del callback.
+- Commits: `a8f5d1e` (handler), `ecdd501` (teclado), `affe85f` (pruebas). CI en ejecución al registrar este cambio.
+
 **Pendiente:** comprobar el ritmo real, revisar el balance de XP/oro y verificar manualmente la secuencia en Telegram. La variedad nueva de misiones (escolta, rescate, acertijos, etc.) queda para después.
 ### 4.2 Objetos, equipo y botín
 **Estado: VALIDACIONES BÁSICAS COMPLETADAS; REVISIÓN DE EFECTOS Y BALANCE PENDIENTE**
