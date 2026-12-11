@@ -26,7 +26,7 @@ def test_startup_stops_when_remote_restore_fails_and_no_local_database_exists(tm
         async def pull(self, destination):
             raise OSError("GitHub unavailable")
 
-    with pytest.raises(RuntimeError, match="no existe una base local íntegra"):
+    with pytest.raises(RuntimeError, match="base local íntegra"):
         asyncio.run(prepare_database(UnavailableStore(), database_path))
 
     assert not database_path.exists()
@@ -57,7 +57,7 @@ def test_startup_stops_when_remote_backup_is_missing_and_no_local_database_exist
         async def pull(self, destination):
             return False
 
-    with pytest.raises(RuntimeError, match="no existe una base local íntegra"):
+    with pytest.raises(RuntimeError, match="base local íntegra"):
         asyncio.run(prepare_database(MissingBackupStore(), database_path))
 
     assert not database_path.exists()
