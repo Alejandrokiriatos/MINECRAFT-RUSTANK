@@ -642,6 +642,17 @@ Archivos modificados o añadidos:
 - Los contratos diarios seleccionan objetivos normales o élite de la cuarta región.
 - Los valores de vida, daño, experiencia, oro y botín son provisionales y requieren balance.
 
+### 13.11 — Persistencia de la pantalla de creación y lectura del lore
+
+**Estado: implementado en rama de corrección; pendiente de CI y despliegue.**
+
+- Volver a leer la historia es una consulta narrativa: no borra personajes ni modifica la sesión de creación. La pantalla de historia conserva un botón de regreso al personaje o a la lista.
+- La navegación con botones inline actualiza el mensaje del menú en lugar de enviar una pantalla nueva.
+- La sesión de creación guarda el identificador del mensaje del bot que muestra el campo del nombre. Al recibir el nombre, el bot actualiza ese mismo mensaje con el resultado o con el error, en vez de publicar otra pantalla.
+- Las bases SQLite existentes reciben una migración compatible para guardar el identificador de pantalla; no se eliminan ni reinician personajes.
+- Los mensajes de nombre ya procesados se intentan borrar para evitar que el historial se llene con entradas de formulario.
+- **Pendiente:** el código actual no contiene módulos ni handlers de chat global, chat de facción o chat de amigos. No se debe presentar esa función como implementada ni atribuirle el comportamiento del menú hasta construir y probar esos sistemas.
+
 ## 14. Reglas de trabajo del proyecto
 
 1. Este archivo es la referencia principal del alcance y las decisiones.
