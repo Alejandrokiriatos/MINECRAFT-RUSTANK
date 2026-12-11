@@ -56,7 +56,8 @@ class GameDatabase:
                 CREATE INDEX IF NOT EXISTS idx_characters_owner ON characters(telegram_id);
                 CREATE TABLE IF NOT EXISTS creation_sessions (
                     telegram_id INTEGER PRIMARY KEY, faction_id TEXT, race_id TEXT, class_id TEXT,
-                    step TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    step TEXT NOT NULL, menu_chat_id INTEGER, menu_message_id INTEGER,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     FOREIGN KEY(telegram_id) REFERENCES users(telegram_id) ON DELETE CASCADE
                 );
                 CREATE TABLE IF NOT EXISTS audit_log (
@@ -133,6 +134,13 @@ class GameDatabase:
                     FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
                 );
             """)
+            # Migración segura para sesiones de creación antiguas.
+            session_columns = {row["name"] for row in conn.execute("PRAGMA table_info(creation_sessions)").fetchall()}
+            if "menu_chat_id" not in session_columns:
+                conn.execute("ALTER TABLE creation_sessions ADD COLUMN menu_chat_id INTEGER")
+            if "menu_message_id" not in session_columns:
+                conn.execute("ALTER TABLE creation_sessions ADD COLUMN menu_message_id INTEGER")
+
             # Migración segura para bases de datos creadas antes de introducir oro.
             columns = {row["name"] for row in conn.execute("PRAGMA table_info(characters)").fetchall()}
             if "gold" not in columns:
@@ -194,6 +202,14 @@ class GameDatabase:
                 class_id=COALESCE(excluded.class_id, creation_sessions.class_id),
                 step=excluded.step, updated_at=CURRENT_TIMESTAMP""",
                 (telegram_id, faction_id, race_id, class_id, step))
+
+    def set_session_menu_message(self, telegram_id: int, chat_id: int, message_id: int) -> None:
+        """Asocia la sesión al mensaje de Telegram que se debe actualizar."""
+        with self.connection() as conn:
+            conn.execute(
+                "UPDATE creation_sessions SET menu_chat_id=?, menu_message_id=?, updated_at=CURRENT_TIMESTAMP WHERE telegram_id=?",
+                (chat_id, message_id, telegram_id),
+            )
 
     def get_session(self, telegram_id: int) -> dict[str, Any] | None:
         with self.connection() as conn:
