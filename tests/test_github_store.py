@@ -152,3 +152,69 @@ def test_pull_rejects_invalid_remote_snapshot_without_replacing_local(tmp_path, 
     with pytest.raises(GitHubStoreError):
         asyncio.run(store.pull(local))
     assert local.read_bytes() == b"local file that needs recovery"
+
+
+
+def test_push_conflict_blocks_same_snapshot_until_local_database_changes(tmp_path, monkeypatch):
+    source = tmp_path / "game.sqlite3"
+    make_valid_game_database(source, "Original")
+    marker = tmp_path / "game.sqlite3.sync-conflict"
+    request_counts = {"get": 0, "put": 0}
+    put_statuses = [409, 201]
+
+    class FakeResponse:
+        def __init__(self, status, payload=None):
+            self.status = status
+            self.payload = payload or {}
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        async def json(self):
+            return self.payload
+
+        async def text(self):
+            return "remote file changed"
+
+    class FakeSession:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        def get(self, url, params=None):
+            request_counts["get"] += 1
+            return FakeResponse(200, {"sha": "remote-sha"})
+
+        def put(self, url, json=None):
+            request_counts["put"] += 1
+            return FakeResponse(put_statuses.pop(0))
+
+    monkeypatch.setattr(github_store.aiohttp, "ClientSession", FakeSession)
+    store = GitHubStore("token", "user/GAME-ANK-DATA", "game.sqlite3")
+
+    # El primer conflicto se registra y no se reintenta con el nuevo SHA.
+    assert asyncio.run(store.push(source)) is False
+    assert marker.exists()
+    assert len(marker.read_text(encoding="utf-8").splitlines()) == 2
+    assert request_counts == {"get": 1, "put": 1}
+
+    # La misma fotografía local no vuelve a intentar sobrescribir el respaldo remoto.
+    assert asyncio.run(store.push(source)) is False
+    assert request_counts == {"get": 1, "put": 1}
+
+    # Si la base local cambia, se permite una nueva sincronización.
+    with sqlite3.connect(source) as conn:
+        conn.execute("INSERT INTO users(name) VALUES('Changed')")
+        conn.commit()
+
+    assert asyncio.run(store.push(source)) is True
+    assert request_counts == {"get": 2, "put": 2}
+    assert not marker.exists()
