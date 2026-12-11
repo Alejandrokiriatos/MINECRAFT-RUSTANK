@@ -173,11 +173,11 @@ def ability_keyboard(character_id: int, abilities: list[dict]) -> InlineKeyboard
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def talent_keyboard(character_id: int, talent_ids: list[str]) -> InlineKeyboardMarkup:
+def talent_keyboard(character_id: int, nodes: list[dict]) -> InlineKeyboardMarkup:
     rows = [
-        [InlineKeyboardButton(text=f"⬆️ Mejorar: {talent_id.replace('_', ' ').title()}"[:58],
-                              callback_data=f"talent:spend:{character_id}:{talent_id}")]
-        for talent_id in talent_ids
+        [InlineKeyboardButton(text=f"⬆️ Mejorar: {node['name']}"[:58],
+                              callback_data=f"talent:spend:{character_id}:{node['id']}")]
+        for node in nodes
     ]
     rows.append([InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
