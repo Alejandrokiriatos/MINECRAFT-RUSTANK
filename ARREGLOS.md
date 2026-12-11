@@ -95,28 +95,34 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 **Prueba todavía pendiente:** entrar en un combate real desde Telegram y pulsar una habilidad desbloqueada. También debe comprobarse que una habilidad bloqueada o en recarga muestra el aviso correcto y no consume el turno.
  
 ### 3.2 Verificar y aplicar las ventajas raciales
-**Estado: PENDIENTE**
+**Estado: PARCIALMENTE COMPLETADO — 6 DE 14 PASIVAS APLICADAS**
 
-Las razas muestran ventajas o talentos raciales, pero hay que confirmar que esas ventajas se aplican realmente a las estadísticas y a los cálculos del juego.
+Se han conectado seis pasivas que el motor de combate actual ya puede representar sin inventar sistemas nuevos:
 
-**Trabajo necesario:**
-- Conectar cada ventaja racial con el perfil del personaje y el sistema que corresponda.
-- Comprobar su efecto en combate y en las estadísticas visibles.
-- Evitar que una ventaja se aplique dos veces.
-- Añadir pruebas comparando personajes equivalentes de distintas razas.
+- **Auralis:** 1% más de sanación, con redondeo probabilístico para que el porcentaje se conserve a largo plazo.
+- **Brumarios:** 1% de posibilidad de esquivar el contraataque.
+- **Keldran:** 1% de reducción del daño físico recibido.
+- **Varkh:** 1% más de daño cuando la salud está al 30% o menos.
+- **Umbríos de Khar:** 1% de probabilidad de golpe crítico; el crítico causa 50% más de daño.
+- **Kharvek:** roba 0,5% del daño infligido como salud, con redondeo probabilístico.
 
+Las pasivas están conectadas al perfil del personaje y se aplican en el motor de combate. Se añadieron pruebas para comprobar que cada perfil recibe su efecto y que los seis efectos funcionan.
+
+**Pendientes para las otras ocho razas:** Nymari (recurso de clase), Odrakai (precisión a distancia), Silvar (resistencia natural), Thaleri (resistencia mágica), Dravari (resistencia al fuego), Xelkar (duración de controles), Morvani (sangrado) y Zhurai (velocidad de acción). El combate todavía no tiene esos recursos, tipos de daño, estados o iniciativa; no se les asignará un efecto ficticio. Se implementarán cuando exista la mecánica que deben modificar.
+
+**Pruebas:** GitHub Actions pasó en el commit `df987855c7c86ddd259c714696d0037eae2ca306`, con compilación y suite completa.
 ### 3.3 Entregar el equipo inicial al crear personajes
-**Estado: PENDIENTE DE VERIFICACIÓN E IMPLEMENTACIÓN**
+**Estado: COMPLETADO EN CÓDIGO Y PRUEBAS AUTOMÁTICAS / FALTA PRUEBA REAL**
 
-Existe un catálogo `STARTER_ITEMS` en `item_data.py`, pero no está confirmado que el flujo de creación entregue esos objetos al personaje.
+- Se definió un arma inicial según la clase: espada, arco o bastón.
+- Cada personaje nuevo recibe esa arma y las ocho piezas básicas de viaje (cabeza, pecho, manos, piernas, pies, mano secundaria, anillo y amuleto).
+- El kit se agrega al inventario dentro de la misma transacción que crea al personaje; si algo falla, no queda un personaje creado a medias.
+- No se entregan las tres armas a la vez ni se duplican los objetos del kit.
+- No se han modificado ni regalado objetos a personajes antiguos; no se tocó la base de datos real.
 
-**Trabajo necesario:**
-- Revisar qué equipo corresponde a cada clase.
-- Entregar el equipo inicial una sola vez, al completar la creación.
-- Confirmar que cada personaje recibe objetos compatibles con su clase.
-- Asegurar que volver a abrir la historia o el menú no vuelva a entregar el equipo.
-- Probar que el inventario y el equipo se conservan al salir y volver al bot.
+**Pruebas:** se comprueba el kit, sus nueve objetos únicos y las asignaciones para las diez clases. Los tests de botín se ajustaron para convivir con el equipo inicial. GitHub Actions pasó compilación y suite completa en el commit `6fcfbd6baede3823b011c352fd20291af3ab4485`.
 
+**Prueba pendiente:** crear un personaje nuevo en Telegram, abrir su mochila, comprobar que aparecen los nueve objetos y equipar varias piezas. Los personajes existentes mantienen su inventario.
 ### 3.4 Implementar la segunda rama de talentos: expediciones
 **Estado: PENDIENTE — PRIORIDAD ALTA**
 
@@ -135,18 +141,17 @@ La base de datos reconoce las ramas `combat` y `expedition`, pero el método act
 - Añadir pruebas para impedir inversiones inválidas y comprobar que los talentos sí afectan los resultados automáticos.
 
 ### 3.5 Revisar la progresión de niveles y el contenido disponible
-**Estado: PENDIENTE**
+**Estado: COMPLETADO EN CÓDIGO Y PRUEBAS AUTOMÁTICAS / FALTA REVISIÓN EN JUEGO**
 
-Hay una diferencia entre los límites actuales: los enemigos y el sistema de combate llegan al nivel 40, mientras que el cálculo de puntos de talento contempla niveles hasta 60.
+- Se fijó el límite jugable actual en nivel 40, que coincide con el último nivel de enemigos disponible.
+- La obtención de experiencia en combate, misiones principales y encargos diarios ya no sube personajes por encima de nivel 40.
+- Los puntos de talento también se calculan con ese límite: 16 puntos máximos en la curva actual.
+- Los personajes que ya estuvieran por encima de nivel 40 no se rebajaron ni se modificaron.
+- Se conservó la restricción antigua de la tabla SQLite hasta nivel 60 para evitar una migración destructiva; las rutas de progresión del código aplican el límite 40.
 
-**Trabajo necesario ahora:**
-- Revisar todos los límites reales de nivel, experiencia, enemigos, misiones y talentos.
-- Mantener una progresión coherente y evitar que el personaje pueda invertir puntos en niveles para los que no existe contenido.
-- Hasta que se cree contenido superior, dejar claro y coherente cuál es el límite de nivel realmente jugable.
-- No anunciar ni habilitar niveles 41–60 como contenido jugable sin enemigos, misiones, recompensas y zonas correspondientes.
+**Pruebas:** se añadió una prueba de victoria con experiencia abundante que verifica que el personaje termina en nivel 40. GitHub Actions pasó compilación y suite completa en el commit `e6cfe08c6f64d9a53c038ffe38a9cfedc0a8b4f8`.
 
-**Para después:** ampliar el mundo con regiones y enemigos de nivel 41–50 y 51–60, sus jefes y cadenas de misiones.
-
+**Pendiente:** confirmar en Telegram que la curva y el límite se muestran de forma clara. No crear contenido 41–60 hasta que existan regiones, enemigos, misiones y recompensas para esos niveles.
 ---
 
 ## 4. Arreglos pendientes — sistemas que ya existen
@@ -295,14 +300,13 @@ Estos sistemas se conservan como ideas de expansión. No deben desplazar los arr
 
 La secuencia recomendada para cerrar la fase actual es:
 
-1. Probar en Telegram los botones de habilidades ya corregidos y completar la prueba real de navegación e historia.
-2. Conectar y probar ventajas raciales.
-3. Entregar el equipo inicial correctamente.
-4. Implementar y probar la rama de talentos de expedición.
-5. Corregir límites de nivel, progreso de misiones, objetos, inventario y recompensas existentes.
-6. Auditar la seguridad de la base de datos y las operaciones repetidas.
-7. Probar las funciones existentes de principio a fin y corregir los fallos encontrados.
-8. Actualizar este documento y solo entonces pasar a la siguiente etapa de contenido y sistemas nuevos.
+1. Hacer pruebas reales en Telegram de los callbacks de combate, historia, menú persistente y equipo inicial.
+2. Diseñar los efectos que faltan para las ocho pasivas raciales, cuando existan daño elemental, recursos de clase, estados e iniciativa.
+3. Implementar la rama de talentos de expedición y conectarla al simulador de mazmorras automáticas; no dar por terminado el árbol mientras sus efectos no cambien resultados.
+4. Revisar y corregir progreso de misiones, objetos, inventario y recompensas existentes.
+5. Auditar la seguridad de la base de datos y las operaciones repetidas.
+6. Probar las funciones existentes de principio a fin y corregir los fallos encontrados.
+7. Actualizar este documento y solo entonces pasar a la siguiente etapa de contenido y sistemas nuevos.
 
 ## 10. Registro de cambios
 
@@ -312,7 +316,10 @@ La secuencia recomendada para cerrar la fase actual es:
 | 2026-12-11 | Eliminación del mensaje escrito para evitar saltos del chat | Prueba añadida en `tests/test_navigation.py`; Actions correcto en el commit registrado | COMPLETADO EN CÓDIGO / FALTA PRUEBA REAL |
 | 2026-12-11 | Lectura de historia separada de la sesión de creación | Callback actual de solo lectura; falta prueba real de regresión | COMPLETADO EN CÓDIGO / FALTA PRUEBA REAL |
 | 2026-12-11 | Corregir callbacks de habilidades, ataque y técnica básica | Código: `0fb72bf8f8ec5c4e2d9e7a0d2ceaf80e9f2da48b`; pruebas: `c7a6ff9f7d677790a23a513a7a756310050ca694`; Actions: éxito | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA PRUEBA REAL |
+| 2026-12-11 | Aplicar seis pasivas raciales compatibles con el combate actual | `game_data.py`, `combat_engine.py`, pruebas de combate; Actions: éxito (`df987855c7c86ddd259c714696d0037eae2ca306`) | PARCIAL: 6/14 |
+| 2026-12-11 | Entregar kit inicial por clase en la creación del personaje | `item_data.py`, `database.py`, pruebas de inventario; Actions: éxito (`6fcfbd6baede3823b011c352fd20291af3ab4485`) | COMPLETADO EN CÓDIGO / FALTA PRUEBA REAL |
+| 2026-12-11 | Limitar progresión jugable al nivel 40 | `game_data.py`, `talent_data.py`, `database.py`, prueba de XP; Actions: éxito (`e6cfe08c6f64d9a53c038ffe38a9cfedc0a8b4f8`) | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA PRUEBA REAL |
 
 **Última revisión registrada:** 2026-12-11.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** comprobar en Telegram los callbacks de combate y las correcciones de navegación/historia; después continuar con las ventajas raciales (sección 3.2).
+**Siguiente tarea:** probar los cambios en Telegram; después completar el diseño de pasivas raciales y trabajar en talentos de expedición (secciones 3.2 y 3.4).
