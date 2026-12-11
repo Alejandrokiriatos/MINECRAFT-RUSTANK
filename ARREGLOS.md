@@ -4,7 +4,7 @@
 **Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente para corregir y estabilizar el juego tal como existe hoy.  
 **Regla principal:** primero arreglamos lo existente. No empezamos a añadir grandes sistemas nuevos hasta cerrar esta fase.
-**Avance estimado de la fase: 50%** (aproximado; no significa que Telegram o Render estén ya verificados).
+**Avance estimado de la fase: 51%** (aproximado; no significa que Telegram o Render estén ya verificados).
 
 ---
 
@@ -328,17 +328,21 @@ Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions
 
 **Ampliación de la auditoría (2026-12-11):**
 - Antes de publicar, `push` crea una instantánea SQLite consistente y verifica `quick_check` y las tres tablas esenciales. Una base SQLite incompleta o inválida se rechaza sin llamar a la API de GitHub.
-- Tras un conflicto 409/422, la marca local conserva la huella de la base y el SHA remoto observado. Si el SHA remoto cambia, una nueva modificación local no autoriza sobrescribir ese respaldo.
+- Cada instancia fija el SHA de la copia remota desde la que partió. Antes de publicar vuelve a comprobarlo y solo actualiza si sigue siendo exactamente el mismo; no adopta silenciosamente el SHA más nuevo de otra instancia.
+- Cuando la base local es válida, se compara con el respaldo remoto. Si difieren, ninguna copia reemplaza a la otra: se conserva la local y se crea una marca de reconciliación manual que bloquea las publicaciones automáticas.
+- Tras una publicación correcta, se adopta el SHA devuelto por GitHub como nueva base de la siguiente sincronización.
+- Tras un conflicto 409/422, la marca local conserva la huella de la base y el SHA de partida. Si el remoto cambió, una nueva modificación local no autoriza sobrescribir ese respaldo.
 - La marca de conflicto permanece hasta que una publicación termine correctamente; un error HTTP temporal ya no elimina la protección.
 - El arranque valida la base antes de inicializar el juego. Si el repositorio remoto no se puede consultar o no contiene respaldo y tampoco hay una base local válida, el proceso se detiene en lugar de crear una base vacía.
 - Si la sincronización está desactivada, una base local inválida o archivos de recuperación (WAL/copia `.invalid`) también detienen el arranque. Una primera instalación sin base local y sin sincronización configurada puede crear su base normalmente.
 - Se añadieron reglas `.gitignore` para no subir accidentalmente las marcas de conflicto, archivos temporales y copias SQLite de recuperación.
 - Se añadieron pruebas para rechazar instantáneas incompletas, impedir sobrescrituras después de que cambie el SHA remoto, mantener la protección ante fallos HTTP y comprobar el arranque con respaldo ausente, remoto inaccesible, base local válida e inválida.
-- GitHub Actions terminó correctamente en el commit `0911fb42fc9de81396814cda2befa13a89ac22f0`: compilación correcta y **139 pruebas superadas** (run `48901007607`).
+- Se añadió una prueba con dos instancias independientes: la primera publica una actualización y la segunda, que conserva el SHA anterior, queda bloqueada antes de enviar un segundo `PUT`.
+- GitHub Actions terminó correctamente en el commit `ee418b3d237dafd83c6b0a3ad6a20b60b5b640d8`: compilación correcta y **142 pruebas superadas** (run `48901477078`).
 
 **Pendiente:**
 - Comprobar la sincronización real con el repositorio privado `GAME-ANK-DATA` mediante una copia de prueba, sin modificar la base real de los jugadores.
-- Revisar cómo se comportan dos instancias simultáneas y definir una protección contra dos procesos que intenten publicar copias distintas.
+- La protección de SHA entre instancias ya está cubierta por pruebas automatizadas. Falta comprobar el comportamiento real con dos instancias separadas y revisar cómo reconciliar de forma segura una divergencia detectada.
 - Probar interrupciones durante descarga, instantánea y publicación; comprobar recuperación posterior.
 - Revisar registros y alertas cuando el conflicto bloquea la sincronización para que el responsable sepa que requiere reconciliación manual.
 
@@ -414,7 +418,8 @@ La secuencia para terminar los arreglos de la versión actual es:
 
 | 2026-12-11 | Corregir el robo de vida para contar solo el daño efectivo y no el sobre-daño | `combat_engine.py`, `tests/test_combat.py`; commit `4e5736d`, regresión `e7c1457`; Actions: éxito (run `48899674573`) | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA PRUEBA REAL |
 | 2026-12-11 | Validar instantáneas antes de publicarlas, bloquear conflictos remotos y evitar arranque con base vacía cuando falla la recuperación | `github_store.py`, `main.py`, `tests/test_github_store.py`, `tests/test_main.py`, `.gitignore`; Actions: éxito, 139 pruebas (`48901007607`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL Y MULTIINSTANCIA PENDIENTES |
+| 2026-12-11 | Fijar el SHA remoto de partida y bloquear una segunda instancia que intente publicar sobre una copia desactualizada | `github_store.py`, `tests/test_github_store.py`; Actions: éxito, 142 pruebas (`48901477078`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 
 **Última revisión registrada:** 2026-12-11.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** terminar la auditoría de sincronización con énfasis en concurrencia entre instancias y recuperación tras interrupciones; luego continuar con balance de XP/oro y revisión de las funciones en Telegram. La tienda y el simulador de mazmorras quedan para fases posteriores.
+**Siguiente tarea:** probar la descarga y publicación con una copia aislada del respaldo, revisar recuperación ante interrupciones y confirmar la sincronización real sin tocar el archivo de los jugadores; luego continuar con balance de XP/oro y revisión en Telegram. La tienda y el simulador de mazmorras quedan para fases posteriores.
