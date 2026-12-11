@@ -1,12 +1,13 @@
 # ARCHIVO MAESTRO — MMORPG DE TELEGRAM
 
-> Documento central del proyecto. Toda decisión, sistema, regla, contenido y avance aprobado del juego debe quedar registrado aquí. Antes de implementar una función, actualizar este archivo; después de implementarla, marcar su estado y anotar cómo se probó.
+> Documento central del proyecto. Toda decisión, regla, contenido y avance aprobado del juego debe quedar registrado aquí. Antes de implementar una función, actualizar este archivo; después de implementarla, marcar su estado y anotar cómo se probó.
 
 ## 1. Identidad y visión
 
+- **Nombre de trabajo:** KAME ANK (nombre provisional; confirmar escritura y nombre comercial definitivo).
 - **Tipo:** MMORPG de texto e interfaz interactiva dentro de Telegram.
-- **Inspiración:** estructura de progresión, clases, mazmorras, equipo, talentos, facciones y mundo persistente de los MMORPG clásicos, especialmente la experiencia de WoW: Wrath of the Lich King 3.3.5a.
-- **Originalidad:** crear universo, nombres, personajes, mapas, textos, iconos y contenido propios. No copiar archivos, recursos, marcas ni contenido protegido de World of Warcraft.
+- **Inspiración:** estructura de progresión, clases, mazmorras, equipo, talentos, facciones y mundo persistente de los MMORPG clásicos, tomando como referencia WoW 3.3.5a y estudiando también clases de versiones posteriores.
+- **Originalidad:** crear universo, nombres, personajes, mapas, textos, iconos, razas, habilidades y contenido propios. No copiar archivos, recursos, marcas ni contenido protegido de World of Warcraft.
 - **Objetivo:** que los jugadores creen un héroe, exploren un mundo compartido, suban de nivel, consigan equipo, formen grupos y gremios, completen misiones y se enfrenten a jefes.
 - **Plataforma inicial:** bot de Telegram. No requiere instalar un cliente de juego.
 - **Idioma inicial:** español.
@@ -20,34 +21,91 @@
 5. Las reglas de combate, recompensas y economía deben ser reproducibles y comprobables.
 6. No introducir sistemas a medias como si estuvieran terminados.
 7. Mantener el proyecto modular para poder ampliar el mundo sin reescribirlo entero.
+8. Las dos facciones tendrán motivaciones e ideales propios; la narrativa no presentará automáticamente a una como buena y a la otra como malvada.
 
-## 3. Bucle principal de juego
+## 3. Historia y universo
 
-1. El jugador abre el bot y acepta las reglas.
-2. Crea su cuenta de juego y su primer personaje.
-3. Elige raza, clase y nombre, según las opciones que se definan.
-4. Recibe una misión inicial y conoce la zona de comienzo.
-5. Combate criaturas, gana experiencia y obtiene botín.
-6. Sube de nivel, aprende habilidades y mejora su equipo.
-7. Explora nuevas zonas, completa cadenas de misiones y entra en mazmorras.
-8. Se une a grupos y gremios, participa en eventos y PvP cuando esté desbloqueado.
+### 3.1 La antigua Hermandad
 
-## 4. Sistemas previstos
+Antes de la guerra existía una sola hermandad que reunía a los pueblos del mundo. Sus miembros descubrieron una gema de poder extraordinario, conocida provisionalmente como **Ankara, la Gema Primordial**.
 
-### 4.1 Cuenta y personajes
-- Vincular la cuenta al identificador numérico de Telegram.
-- Permitir varios personajes por cuenta si el balance y el almacenamiento lo permiten.
-- Nombre único de personaje, clase, raza, nivel, experiencia y ubicación.
-- Estado de salud, recursos de clase, atributos y fecha de última actividad.
-- Protección frente a duplicados y creación repetida por doble pulsación.
+La gema podía amplificar capacidades, alimentar magia y crear artefactos de enorme poder, pero su energía también podía consumir y destruir aquello que la rodeaba. La hermandad se dividió por el destino que debía darse a la gema.
 
-### 4.2 Razas y facciones
-- Diseñar varias razas originales agrupadas en dos facciones rivales.
-- Cada raza tendrá trasfondo, zona inicial y rasgos equilibrados.
-- Las razas, bonificaciones y restricciones exactas quedan **pendientes de diseño**.
+### 3.2 Nacimiento de las facciones
 
-### 4.3 Clases
-Clases candidatas inspiradas en arquetipos clásicos:
+- **El Pacto:** sostiene que el poder de la gema debe ser contenido y protegido porque utilizarlo sin control podría destruir el mundo.
+- **La Legión:** considera que la gema debe utilizarse para fortalecer a su pueblo, defenderlo de amenazas y expandir su influencia y territorio.
+- Ambas facciones nacieron de la misma hermandad. Ninguna debe escribirse como inherentemente buena o malvada: sus miembros pueden tener héroes, villanos, dudas, disidentes y conflictos internos.
+
+### 3.3 La fractura de Ankara
+
+Los dos grandes líderes de la antigua hermandad se enfrentaron por el control de la gema. Ambos murieron durante el enfrentamiento y la gema se partió en dos. El Pacto consiguió una mitad y la Legión la otra.
+
+Desde entonces, cada facción busca el fragmento contrario: el Pacto pretende reunirlos para sellar o contener su poder; la Legión quiere reunirlos para liberar y aprovechar toda su energía.
+
+### 3.4 Misterio de fondo
+
+Se propone que los fragmentos formen parte de un sello que mantiene encerrada una entidad antigua, llamada provisionalmente **el Devorador**. El uso de la energía de los fragmentos podría debilitar ese sello. Este misterio se revelará gradualmente mediante misiones, ruinas, personajes y acontecimientos del mundo. **Pendiente:** aprobar el nombre, naturaleza, historia y papel definitivo de esta entidad.
+
+### 3.5 Regla narrativa
+
+La introducción inicial debe explicar el origen de la hermandad, el descubrimiento de la gema, la división y la guerra de manera breve y neutral. No debe revelar todos los secretos ni decirle al jugador qué facción tiene razón. La historia completa se descubrirá progresivamente durante el juego.
+
+## 4. Inicio del jugador y creación de personaje
+
+Flujo aprobado para la primera entrada:
+
+1. El jugador envía **/start** al bot.
+2. El bot presenta una introducción breve y neutral al universo y al conflicto entre el Pacto y la Legión.
+3. El bot muestra las dos facciones y permite que el jugador elija libremente a cuál pertenecer.
+4. Después de elegir facción, el jugador selecciona una raza entre las siete exclusivas de esa facción.
+5. El jugador selecciona una clase de la lista disponible.
+6. El jugador completa los datos de su personaje (por ejemplo, nombre) y confirma la creación.
+7. El bot guarda la elección y presenta al personaje y su primera misión.
+
+La selección de facción, raza y clase debe explicarse con textos breves, ventajas, trasfondo y botones de Telegram. No se debe asignar automáticamente una facción.
+
+**Pendiente de diseño:** definir si la elección de facción será permanente, si habrá cambios de facción y bajo qué condiciones; definir límites de personajes por cuenta y reglas para evitar ventajas entre facciones.
+
+## 5. Facciones y razas
+
+### 5.1 Estructura aprobada
+
+- Existirán exactamente **dos facciones jugables**: el Pacto y la Legión.
+- Cada facción tendrá **siete razas propias y exclusivas**: 7 para el Pacto y 7 para la Legión, 14 razas en total.
+- No se repetirá una misma raza en ambas facciones.
+- Las razas serán originales. Se permite tomar inspiración general de arquetipos de fantasía conocidos, pero no copiar literalmente razas, nombres, diseños ni trasfondos de World of Warcraft.
+- Cada raza tendrá identidad visual y cultural, historia, descripción y rasgos propios.
+- Cada raza tendrá al menos un **talento racial especial** que otorgue una ventaja pequeña y concreta en combate (un buff o efecto racial).
+- Los talentos raciales deben ser útiles sin hacer que una raza sea claramente superior. El balance debe considerar frecuencia, duración, enfriamiento, condiciones y utilidad en PvE y PvP.
+
+### 5.2 Catálogo de razas
+
+Los nombres y características de las 14 razas todavía no están aprobados. Se diseñarán siete para cada facción y se registrarán aquí con:
+- Nombre y descripción.
+- Apariencia, cultura y trasfondo.
+- Zona o lugar de origen.
+- Talento racial y efecto exacto.
+- Límites, duración y enfriamiento del talento.
+- Justificación de balance frente a las otras razas.
+
+**Estado:** estructura de 7 + 7 aprobada; nombres y talentos pendientes.
+
+## 6. Clases y habilidades
+
+### 6.1 Dirección aprobada
+
+- El juego utilizará arquetipos de clases reconocibles de los MMORPG de fantasía, tomando como referencia el repertorio de clases de World of Warcraft, incluidas sus clases incorporadas en expansiones posteriores.
+- La lista definitiva se verificará y aprobará antes de implementarla. Los nombres, lore, habilidades, textos y funcionamiento se adaptarán al universo original de KAME ANK.
+- Las clases no deben confundirse con las razas: el jugador elige una raza de su facción y después una clase disponible.
+- En la primera versión jugable, cada clase tendrá **un máximo inicial de cinco poderes/habilidades**.
+- Esas cinco habilidades deberán ofrecer decisiones y funciones distintas; no serán cinco ataques casi idénticos.
+- Las habilidades tendrán costes, daño o curación, efectos, duración y enfriamiento definidos en datos configurables.
+- Se podrán añadir más habilidades en futuras actualizaciones sin romper personajes existentes.
+
+### 6.2 Clases candidatas iniciales
+
+Como punto de partida, evaluar:
 - Guerrero
 - Paladín
 - Cazador
@@ -57,56 +115,93 @@ Clases candidatas inspiradas en arquetipos clásicos:
 - Mago
 - Brujo
 - Druida
+- Caballero de la Muerte
+- Otras clases de versiones posteriores, si se confirma que encajan en el alcance y el balance.
 
-La lista final, recursos, roles, habilidades y especializaciones se aprobarán antes de implementarlos. Evitar copiar literalmente textos o nombres distintivos protegidos.
+Esta lista es una **lista de investigación**, no una aprobación definitiva ni una promesa de que todas estarán disponibles en la primera versión.
 
-### 4.4 Atributos y progresión
+### 6.3 Ficha obligatoria por clase
+
+Antes de implementarla, documentar:
+- Fantasía y papel de la clase.
+- Roles posibles (daño, tanque, sanación o híbrido).
+- Recurso de clase, si corresponde.
+- Estadísticas principales.
+- Las cinco habilidades iniciales: nombre original, descripción, objetivo, efecto, coste, enfriamiento y restricciones.
+- Sinergias y debilidades.
+- Balance en PvE y PvP.
+
+## 7. Bucle principal de juego
+
+1. El jugador abre el bot y envía /start.
+2. Lee la introducción y elige facción.
+3. Elige una de las siete razas exclusivas de esa facción.
+4. Elige clase y crea su personaje.
+5. Recibe una misión inicial y conoce la zona de comienzo.
+6. Combate criaturas, gana experiencia y obtiene botín.
+7. Sube de nivel, aprende habilidades y mejora su equipo.
+8. Explora nuevas zonas, completa cadenas de misiones y entra en mazmorras.
+9. Se une a grupos y gremios, participa en eventos y PvP cuando esté desbloqueado.
+
+## 8. Sistemas previstos
+
+### 8.1 Cuenta y personajes
+- Vincular la cuenta al identificador numérico de Telegram.
+- Permitir varios personajes por cuenta si el balance y el almacenamiento lo permiten.
+- Nombre único de personaje, clase, raza, facción, nivel, experiencia y ubicación.
+- Estado de salud, recursos de clase, atributos y fecha de última actividad.
+- Protección frente a duplicados y creación repetida por doble pulsación.
+
+### 8.2 Atributos y progresión
 - Nivel, experiencia actual y experiencia necesaria para el siguiente nivel.
 - Atributos primarios y secundarios definidos en una tabla de balance.
 - Puntos de talento o progresión, si se aprueban.
 - Fórmulas centralizadas en módulos de reglas, nunca dispersas por los comandos.
 - Límites y recompensas configurables.
 
-### 4.5 Combate
+### 8.3 Combate
 - Combate por turnos, adaptado a Telegram.
 - Acciones: atacar, usar habilidad, usar objeto, defenderse y huir cuando proceda.
 - Turnos, enfriamientos, costes de recursos, efectos, estados y duración.
 - Enemigos con estadísticas, habilidades, dificultad y tablas de botín.
 - El servidor comprueba cada acción y evita que un jugador actúe dos veces en el mismo turno.
 - Registro resumido del combate para que el jugador entienda qué ocurrió.
+- Los talentos raciales y las habilidades de clase se aplican mediante reglas centralizadas y comprobables.
 
-### 4.6 Equipo e inventario
+### 8.4 Equipo e inventario
 - Ranuras de equipo definidas por el diseño.
 - Objetos con identificador estable, nombre, calidad, nivel requerido, estadísticas y descripción.
 - Inventario con límites claros y posibilidad futura de banco.
 - Equipar, desequipar, comparar, vender, comerciar y destruir con confirmación.
 - Evitar pérdida accidental de objetos valiosos.
 - Botín generado en servidor y registrado en una transacción persistente.
+- En el futuro, los fragmentos o residuos de energía de Ankara podrán utilizarse en la fabricación de equipo, sujeto a reglas de historia y balance todavía pendientes.
 
-### 4.7 Misiones y mundo
+### 8.5 Misiones y mundo
 - Zonas conectadas mediante rutas y requisitos de nivel.
 - NPC, criaturas, puntos de interés y vendedores.
 - Misiones de historia, exploración, recolección y derrota de enemigos.
 - Objetivos, progreso, requisitos, recompensas y estados de misión.
 - El contenido se guardará en archivos de datos para añadir zonas sin modificar el motor.
 
-### 4.8 Mazmorras, grupos y jefes
+### 8.6 Mazmorras, grupos y jefes
 - Instancias con encuentros y jefes de varias fases.
 - Grupos con líder, invitaciones, roles y salida segura.
 - Botín individual o reglas de reparto aprobadas.
 - Dificultad escalable con límites definidos.
 - Recuperación ante desconexión o reinicio sin duplicar recompensas.
 
-### 4.9 Gremios, economía y PvP
+### 8.7 Gremios, economía y PvP
 - Gremios con nombre, miembros, rangos, permisos y registro de actividad.
 - Moneda del juego y precios configurables.
 - Comercio y subastas solo cuando existan controles contra duplicación y abuso.
 - PvP, arenas y campos de batalla como fases posteriores.
 - Registro de operaciones económicas para detectar exploits.
 
-## 5. Interfaz de Telegram
+## 9. Interfaz de Telegram
 
 - Comando /start para entrada y registro.
+- Introducción narrativa breve, seguida de selección de facción, raza y clase.
 - Menú principal con botones: Personaje, Inventario, Habilidades, Misiones, Mundo, Grupo y Ayuda.
 - Mensajes editables cuando sea posible para reducir spam.
 - Paginación para inventario, misiones y listas largas.
@@ -115,7 +210,7 @@ La lista final, recursos, roles, habilidades y especializaciones se aprobarán a
 - Comandos administrativos separados y protegidos por una lista de administradores.
 - No publicar tokens, claves ni datos privados en mensajes o repositorio.
 
-## 6. Arquitectura técnica inicial
+## 10. Arquitectura técnica inicial
 
 ### Stack propuesto
 - **Lenguaje:** Python 3.
@@ -165,11 +260,11 @@ ARCHIVO_MAESTRO.md
 
 La estructura es una propuesta, no significa que todos esos módulos ya existan.
 
-## 7. Modelo de datos inicial
+## 11. Modelo de datos inicial
 
 Entidades previstas:
 - users: identidad de Telegram y fechas de registro.
-- characters: propietario, nombre, raza, clase, nivel, experiencia, ubicación y estado.
+- characters: propietario, nombre, facción, raza, clase, nivel, experiencia, ubicación y estado.
 - character_stats: atributos y recursos.
 - inventory_items: objetos y cantidades por personaje.
 - equipment: objeto equipado por ranura.
@@ -183,7 +278,7 @@ Entidades previstas:
 
 Usar claves foráneas, restricciones únicas e índices. Las operaciones que entregan recompensas deben ser atómicas e idempotentes.
 
-## 8. Seguridad y fiabilidad
+## 12. Seguridad y fiabilidad
 
 - Token de Telegram solo en variables secretas del proveedor.
 - No guardar secretos en GitHub, logs, capturas ni mensajes.
@@ -194,7 +289,7 @@ Usar claves foráneas, restricciones únicas e índices. Las operaciones que ent
 - Copias de seguridad periódicas y procedimiento probado de restauración.
 - La base de datos debe sobrevivir a reinicios y despliegues; confirmar que el almacenamiento del proveedor es persistente antes de confiarle datos reales.
 
-## 9. Plan de desarrollo y criterios de aceptación
+## 13. Plan de desarrollo y criterios de aceptación
 
 ### Fase 0 — Preparación del alojamiento
 - [ ] Crear cuenta y comprobar que el usuario puede acceder al proveedor desde su ubicación.
@@ -205,29 +300,32 @@ Usar claves foráneas, restricciones únicas e índices. Las operaciones que ent
 
 **Aceptación:** un bot de prueba responde a /start después de desplegarse y sobrevive a un reinicio sin perder los datos de prueba.
 
-### Fase 1 — Esqueleto funcional
+### Fase 1 — Diseño y esqueleto funcional
+- [ ] Aprobar nombres y trasfondo definitivo de las 14 razas.
+- [ ] Aprobar talentos raciales y comprobar su balance.
+- [ ] Verificar y aprobar la lista definitiva de clases.
+- [ ] Diseñar las cinco habilidades iniciales de cada clase incluida en la primera versión.
+- [ ] Definir atributos, recursos, fórmulas y límites iniciales.
 - [ ] Configuración y arranque.
 - [ ] Conexión a Telegram.
 - [ ] Base de datos y migraciones.
-- [ ] Registro de usuario.
+- [ ] Registro de usuario y flujo /start.
 - [ ] Menú principal.
 - [ ] Pruebas automatizadas básicas.
 
-**Aceptación:** un usuario puede abrir el bot, registrarse y volver a entrar conservando su cuenta.
+**Aceptación:** un usuario puede abrir el bot, leer la introducción, elegir facción, raza y clase, crear su personaje y volver a entrar conservando su cuenta.
 
 ### Fase 2 — Primer personaje jugable
-- [ ] Creación de personaje.
 - [ ] Estadísticas y progresión.
 - [ ] Inventario inicial.
-- [ ] Una zona inicial y NPC.
+- [ ] Una zona inicial por facción y NPC.
 - [ ] Primeras misiones.
 - [ ] Enemigos y combate por turnos.
 
 **Aceptación:** un jugador completa el ciclo de misión, combate, recompensa y subida de nivel; el progreso permanece tras reiniciar.
 
 ### Fase 3 — Contenido y profundidad
-- [ ] Más razas y clases.
-- [ ] Habilidades y especializaciones.
+- [ ] Habilidades y especializaciones ampliadas.
 - [ ] Equipo, calidades y botín.
 - [ ] Nuevas zonas y cadenas de misiones.
 - [ ] Vendedores y economía básica.
@@ -246,7 +344,7 @@ Usar claves foráneas, restricciones únicas e índices. Las operaciones que ent
 - [ ] Nuevas regiones y temporadas.
 - [ ] Herramientas de administración y moderación.
 
-## 10. Reglas de trabajo del proyecto
+## 14. Reglas de trabajo del proyecto
 
 1. Este archivo es la referencia principal del alcance y las decisiones.
 2. No borrar ni reemplazar este archivo sin autorización expresa del propietario.
@@ -256,23 +354,38 @@ Usar claves foráneas, restricciones únicas e índices. Las operaciones que ent
 6. Mantener compatibilidad con los recursos limitados del alojamiento gratuito.
 7. Si una limitación del proveedor obliga a cambiar arquitectura, documentar el motivo y las consecuencias.
 8. Priorizar primero una experiencia pequeña, estable y divertida; después ampliar el mundo.
+9. Distinguir siempre las decisiones aprobadas de las ideas provisionales y las tareas pendientes.
 
-## 11. Registro de decisiones y estado
+## 15. Registro de decisiones y estado
 
 | Elemento | Estado |
 |---|---|
 | Repositorio elegido: MINECRAFT-RUSTANK | Confirmado |
 | Rama de trabajo: main | Confirmada |
 | Plataforma: bot de Telegram | Confirmada |
-| Inspiración: MMORPG clásico estilo WotLK 3.3.5a | Confirmada |
+| Nombre de trabajo: KAME ANK | Provisional |
+| Inspiración: MMORPG clásico estilo WotLK 3.3.5a y clases posteriores | Confirmada como referencia |
 | Universo y contenido originales | Regla del proyecto |
+| Dos facciones: Pacto y Legión | Confirmadas |
+| Historia: antigua hermandad dividida por el destino de una gema | Confirmada como base narrativa |
+| Gema partida en dos; cada facción conserva un fragmento | Confirmado |
+| /start presenta introducción neutral y elección de facción | Confirmado |
+| Siete razas exclusivas para cada facción (14 en total) | Confirmado |
+| Cada raza tendrá un talento racial con ventaja pequeña en combate | Confirmado |
+| Clases inspiradas en el repertorio de WoW, incluidas posteriores | Dirección confirmada; lista final pendiente |
+| Máximo inicial de cinco poderes por clase | Confirmado |
+| Nombres y talentos de las razas | Pendientes |
+| Clases de lanzamiento y cinco poderes de cada una | Pendientes |
+| Balance de combate, atributos y progresión | Pendiente |
+| Entidad del Devorador y secreto de los fragmentos | Propuesta narrativa pendiente de aprobación |
 | Python + aiogram + SQLite | Propuesta técnica |
 | Alojamiento Botkeep | Pendiente de verificación |
-| Razas y facciones definitivas | Pendiente |
-| Clases y balance definitivos | Pendiente |
-| Fórmulas de progresión y combate | Pendiente |
-| Primera zona y argumento | Pendiente |
+| Primera zona y misiones | Pendientes |
 
 ### Historial
 - Inicio del proyecto: se seleccionó el repositorio MINECRAFT-RUSTANK para reutilizarlo como base vacía del MMORPG de Telegram.
-- Se definió este archivo como documento maestro de alcance, arquitectura, decisiones y progreso.
+- Se creó este archivo como documento maestro de alcance, arquitectura, decisiones y progreso.
+- Se registró la visión de KAME ANK: dos facciones nacidas de una antigua hermandad, enfrentadas por los dos fragmentos de una gema primordial.
+- Se aprobó el flujo inicial /start → introducción neutral → elección de facción → elección de raza → elección de clase → creación del personaje.
+- Se aprobó que cada facción tenga siete razas exclusivas (14 en total), cada una con un talento racial de ventaja pequeña en combate.
+- Se aprobó comenzar con un máximo de cinco poderes por clase y estudiar clases de distintas etapas de World of Warcraft para definir la lista original de lanzamiento.
