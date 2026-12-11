@@ -82,3 +82,12 @@ def test_legacy_world_history_button_returns_to_character_list_not_creation(tmp_
     message.edit_text.assert_awaited_once()
     markup = message.edit_text.await_args.kwargs["reply_markup"]
     assert markup.inline_keyboard[0][0].callback_data == "intro:back"
+
+
+def test_empty_bank_and_equipment_screens_keep_a_return_path():
+    bank_actions = callback_data(bank_keyboard(789, []))
+    equipment_actions = callback_data(character_actions_keyboard(789))
+
+    assert "item:bag:789" in bank_actions
+    assert "char:789" in bank_actions
+    assert "char:789" in equipment_actions
