@@ -52,6 +52,7 @@ def character_actions_keyboard(character_id: int) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="📜 Misiones", callback_data=f"quest:board:{character_id}")],
         [InlineKeyboardButton(text="🌞 Encargo diario", callback_data=f"daily:board:{character_id}")],
         [InlineKeyboardButton(text="✨ Árbol de talentos", callback_data=f"talent:board:{character_id}")],
+        [InlineKeyboardButton(text="🧺 Profesiones", callback_data=f"profession:menu:{character_id}")],
         [InlineKeyboardButton(text="⚔️ Explorar y combatir", callback_data=f"fight:list:{character_id}")],
         [InlineKeyboardButton(text="🎒 Mochila", callback_data=f"item:bag:{character_id}")],
         [InlineKeyboardButton(text="🧰 Equipo", callback_data=f"item:equipment:{character_id}")],
@@ -96,11 +97,49 @@ def quest_report_keyboard(character_id: int, quest_id: str) -> InlineKeyboardMar
 
 
 def inventory_keyboard(character_id: int, item_ids: list[str]) -> InlineKeyboardMarkup:
-    rows = [[InlineKeyboardButton(text=f"⚔️ {(get_item(item_id) or {}).get('name', item_id)[:35]}", callback_data=f"item:equip:{character_id}:{item_id}")]
-            for item_id in item_ids[:12]]
+    rows = []
+    for item_id in item_ids[:30]:
+        item = get_item(item_id)
+        if item and item.get("kind") != "material":
+            rows.append([InlineKeyboardButton(
+                text=f"⚔️ {item.get('name', item_id)[:35]}",
+                callback_data=f"item:equip:{character_id}:{item_id}",
+            )])
     rows.append([InlineKeyboardButton(text="🏦 Banco", callback_data=f"bank:open:{character_id}")])
     rows.append([InlineKeyboardButton(text="🧰 Equipo", callback_data=f"item:equipment:{character_id}")])
     rows.append([InlineKeyboardButton(text="↩️ Volver", callback_data=f"char:{character_id}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def profession_menu_keyboard(character_id: int, learned_ids: list[str], available_ids: list[str]) -> InlineKeyboardMarkup:
+    rows = [
+        [InlineKeyboardButton(
+            text=f"📖 {PROFESSIONS[profession_id]['name']}",
+            callback_data=f"profession:view:{character_id}:{profession_id}",
+        )]
+        for profession_id in learned_ids if profession_id in PROFESSIONS
+    ]
+    rows.extend(
+        [[InlineKeyboardButton(
+            text=f"➕ Aprender {PROFESSIONS[profession_id]['name']}",
+            callback_data=f"profession:learn:{character_id}:{profession_id}",
+        )]]
+        for profession_id in available_ids if profession_id in PROFESSIONS
+    )
+    rows.append([InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def profession_nodes_keyboard(character_id: int, profession_id: str, nodes: list[dict], skill_level: int) -> InlineKeyboardMarkup:
+    rows = []
+    for node in nodes:
+        if int(node["required_skill"]) > skill_level:
+            continue
+        rows.append([InlineKeyboardButton(
+            text=f"🧺 {node['display_name'][:32]} · Hab. {node['required_skill']}",
+            callback_data=f"profession:gather:{character_id}:{node['node_id']}",
+        )])
+    rows.append([InlineKeyboardButton(text="↩️ Volver a profesiones", callback_data=f"profession:menu:{character_id}")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
