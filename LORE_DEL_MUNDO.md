@@ -1,8 +1,8 @@
-# KAME ANK — Crónica de Alderyn
+# 📜 GAME ANK — Crónica de Alderyn
 
-> Documento narrativo de trabajo. Amplía el prólogo sin convertir todavía cada nombre, personaje o giro en canon definitivo. Los secretos mayores se revelarán mediante misiones, no en el mensaje inicial del bot.
+> 📚 Documento narrativo de trabajo. Amplía el prólogo sin convertir todavía cada nombre, personaje o giro en canon definitivo. Los secretos mayores se revelarán mediante misiones, no en el mensaje inicial del bot.
 
-## 1. El mundo antes de la ruptura
+## 1. 🌌 El mundo antes de la ruptura
 
 Alderyn no fue nunca un imperio unido. Era una red de pueblos separados por cordilleras, bosques espesos, mares de corrientes caprichosas y regiones donde las brújulas dejaban de señalar el norte. Durante generaciones, los conflictos por rutas, agua y tierras hicieron que muchas comunidades desconfiaran de sus vecinos.
 
@@ -10,7 +10,7 @@ La **Hermandad del Umbral** nació como respuesta a ese aislamiento. No exigía 
 
 Su juramento era sencillo: *ningún descubrimiento debía convertirse en el derecho de una sola persona a decidir el destino de todos*.
 
-## 2. La Cicatriz de Aster
+## 2. 🔮 La Cicatriz de Aster
 
 Una expedición siguió una serie de vibraciones que se repetían bajo las montañas de Aster. El equipo encontró restos de una ciudad anterior a los mapas conocidos. No había cuerpos ni señales de una batalla reciente; las puertas estaban cerradas desde dentro y las paredes conservaban marcas que parecían cambiar cuando alguien las observaba.
 
@@ -18,7 +18,7 @@ En una cámara profunda encontraron una gema viva, que recibió el nombre de **A
 
 Al principio, la Hermandad creyó que podía estudiarla con cautela. Sus primeras aplicaciones ayudaron a reparar tierras agotadas y a proteger aldeas expuestas. El éxito hizo crecer la presión para utilizarla a mayor escala.
 
-## 3. Los dos dirigentes
+## 3. ⚖️ Los dos dirigentes
 
 Los dirigentes de la última Hermandad habían sido compañeros de la expedición de Aster. Sus nombres de trabajo son **Edran Vael** y **Maelor Korr**; quedan sujetos a revisión.
 
@@ -27,7 +27,7 @@ Los dirigentes de la última Hermandad habían sido compañeros de la expedició
 
 Ambos habían salvado vidas juntos. Su ruptura no nació del deseo de destruir al otro, sino de dos respuestas incompatibles ante el mismo peligro: detener el uso de la gema o aprender a dirigirlo antes de que alguien peor lo hiciera.
 
-## 4. La Noche de las Dos Auroras
+## 4. 🌗 La Noche de las Dos Auroras
 
 La discusión llegó a su límite cuando una prueba a gran escala provocó una onda que atravesó Aster y apagó durante unos instantes las señales de navegación de regiones lejanas. Cada dirigente interpretó el suceso de manera distinta. Para unos demostraba que Ankara debía ser sellada; para otros demostraba que dejarla sin control era todavía más peligroso.
 
@@ -35,7 +35,7 @@ Las fuerzas de la Hermandad se dividieron. En el enfrentamiento final, Edran y M
 
 Los supervivientes de cada bando recuperaron uno. La Hermandad dejó de existir y sus antiguos miembros formaron dos nuevas alianzas: **el Pacto** y **la Legión**. La fecha pasó a conocerse como la Noche de las Dos Auroras porque, según los testimonios, dos resplandores cruzaron el cielo en direcciones contrarias.
 
-## 5. El Pacto: contener no significa olvidar
+## 5. 🛡️ El Pacto: contener no significa olvidar
 
 El Pacto considera que ningún pueblo debe volver a depender de una fuerza que no comprende. Sus guardianes estudian métodos para contener la influencia de Ankara, proteger asentamientos y recuperar los conocimientos de la Hermandad sin repetir sus errores.
 
@@ -43,7 +43,7 @@ Dentro del Pacto existen desacuerdos. Unos quieren sellar para siempre el fragme
 
 Su mayor temor es que la necesidad termine justificando cualquier abuso.
 
-## 6. La Legión: utilizar no significa rendirse
+## 6. ⚔️ La Legión: utilizar no significa rendirse
 
 La Legión cree que esconder el fragmento entrega la iniciativa a quienes estén dispuestos a usarlo sin escrúpulos. Quiere comprender Ankara, desarrollar medios para dirigir su energía y evitar que los territorios más vulnerables queden indefensos.
 
@@ -51,7 +51,7 @@ También está dividida. Hay quienes buscan proteger a sus comunidades, quienes 
 
 Su mayor temor es que la prudencia se convierta en una excusa para dejar que otros decidan quién merece sobrevivir.
 
-## 7. La paz que no terminó la guerra
+## 7. 🕊️ La paz que no terminó la guerra
 
 Tras la fractura, ninguna facción fue capaz de imponerse. Se establecieron fronteras, puestos de vigilancia y acuerdos temporales. El comercio continuó por necesidad, aunque las rutas fueron llenándose de controles, espías y expediciones rivales.
 
@@ -59,7 +59,7 @@ Con el paso de los años, la historia se deformó. En algunos lugares se recuerd
 
 Los fragmentos tampoco permanecen quietos. Algunas noches emiten pulsos débiles. Ciertos artefactos reaccionan a ellos y algunos viajeros regresan con recuerdos que no pueden explicar. Nadie sabe si son efectos residuales de la fractura o señales de algo más antiguo.
 
-## 8. El misterio bajo Ankara
+## 8. 🌑 El misterio bajo Ankara
 
 La historia pública no confirma la existencia de una criatura ni explica el origen último de la gema. La idea de una entidad encerrada —conocida provisionalmente como **el Devorador**— permanece como posibilidad narrativa pendiente de aprobación.
 
@@ -67,7 +67,7 @@ Las primeras misiones solo mostrarán indicios: símbolos repetidos en ruinas se
 
 La revelación deberá cambiar la comprensión del conflicto sin invalidar las razones de las dos facciones. Incluso si existe una amenaza mayor, eso no convierte automáticamente al Pacto en correcto ni a la Legión en malvada.
 
-## 9. El inicio del jugador
+## 9. 🧭 El inicio del jugador
 
 La primera versión del juego comenzará en un **Refugio de los Caminos**, un punto de paso temporal mientras se terminan de diseñar las zonas iniciales propias de cada facción. El personaje no comienza siendo elegido por una profecía ni heredero de un poder especial: empieza como una persona que busca un lugar, un propósito o una respuesta.
 
@@ -81,7 +81,7 @@ El primer arco de misiones deberá presentar problemas concretos antes de grande
 
 Estos puntos son semillas narrativas, no misiones implementadas ni decisiones de historia definitivas.
 
-## 10. Reglas para escribir la historia dentro del juego
+## 10. ✍️ Reglas para escribir la historia dentro del juego
 
 - No explicar todo el lore en `/start`; el prólogo debe abrir preguntas.
 - No escribir una facción como buena y otra como malvada por naturaleza.

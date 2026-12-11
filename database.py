@@ -3,6 +3,8 @@ from __future__ import annotations
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
+
+from game_data import is_class_compatible
 from typing import Any, Iterator
 
 class GameDatabase:
@@ -113,6 +115,8 @@ class GameDatabase:
             conn.execute("DELETE FROM creation_sessions WHERE telegram_id=?", (telegram_id,))
 
     def create_character(self, telegram_id: int, name: str, faction_id: str, race_id: str, class_id: str) -> int:
+        if not is_class_compatible(faction_id, race_id, class_id):
+            raise ValueError("La clase no es compatible con la raza y facción seleccionadas")
         with self.connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
             cursor = conn.execute("""INSERT INTO characters(telegram_id, name, faction_id, race_id, class_id)

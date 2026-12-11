@@ -29,7 +29,15 @@ class DatabaseTests(unittest.TestCase):
             db.upsert_user(1,None,"One"); db.upsert_user(2,None,"Two")
             db.create_character(1,"Aurelio","pacto","auralis","bastion")
             with self.assertRaises(Exception):
-                db.create_character(2,"aurelio","legion","varkh","bastion")
+                db.create_character(2, "aurelio", "legion", "varkh", "bastion")
+
+    def test_database_rejects_incompatible_race_and_class(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = GameDatabase(Path(tmp) / "game.sqlite3")
+            db.initialize()
+            db.upsert_user(77, "tester", "Tester")
+            with self.assertRaises(ValueError):
+                db.create_character(77, "WrongPath", "pacto", "auralis", "vinculador")
 
 if __name__=="__main__":
     unittest.main()
