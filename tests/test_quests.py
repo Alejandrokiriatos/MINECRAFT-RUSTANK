@@ -231,3 +231,30 @@ def test_concurrent_quest_completion_pays_experience_and_items_once(tmp_path):
     assert hero["gold"] == 15
     assert {"item_id": "wolf_pelt_boots", "quantity": 1} in db.get_items(cid)
     assert db.get_quest(cid, "wolf_pelts_02")["status"] == "completed"
+
+
+
+def test_every_campaign_hunt_target_and_item_reward_exists():
+    from combat_data import ENEMIES
+    from item_data import get_item
+
+    for quest_id, quest in QUESTS.items():
+        assert quest["level"] >= 1, quest_id
+        assert quest["xp"] >= 0 and quest["gold"] >= 0, quest_id
+        for item_id in quest.get("items", []):
+            assert get_item(item_id), (quest_id, item_id)
+
+        if quest["type"] == "hunt":
+            assert quest.get("enemy_id") in ENEMIES, quest_id
+            assert int(quest.get("count", 0)) > 0, quest_id
+            enemy = ENEMIES[quest["enemy_id"]]
+            expected_zone = (
+                "aster" if quest["level"] <= 10 else
+                "cuenca_nhalor" if quest["level"] <= 20 else
+                "salinas_orveth" if quest["level"] <= 30 else
+                "bosque_vaelora"
+            )
+            assert enemy.get("zone", "aster") == expected_zone, quest_id
+        else:
+            assert quest["type"] == "investigate", quest_id
+            assert quest.get("choices"), quest_id
