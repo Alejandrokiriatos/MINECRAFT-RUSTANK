@@ -221,6 +221,8 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 - Estos objetos se concentran en niveles 4 y 8 y son de rareza poco común o rara. No se asignan a enemigos al azar: falta decidir si serán objetos de vendedor, fabricación o recompensas de encuentros concretos.
 - Las 42 criaturas tienen tablas de botín válidas. La probabilidad acumulada de obtener cualquier objeto por combate se sitúa aproximadamente entre 32% y 50% para enemigos normales, 36%–47% para élites y 42%–48% para jefes. Los objetos especiales de jefe conservan probabilidades individuales bajas, aproximadamente 3,5%–6%.
 - No se cambiaron probabilidades ni se añadieron fuentes durante esta auditoría porque el sistema de compra/fabricación todavía no existe y faltan datos de partida real.
+- **Cobertura de equipo por región (objetos con fuente actual):** Aster 1–10: 46 objetos y los 10 espacios representados; Cuenca de Nhalor 11–20: 16 objetos, sin botas; Salinas de Orveth 21–30: 16 objetos, sin botas ni mano secundaria; Bosque de Vaelora 31–40: 17 objetos, pero solo una alternativa de botas, anillo y mano secundaria. Esto puede dejar piezas equipadas durante demasiados niveles.
+- No se alteran todavía las tablas para rellenar esos huecos: hace falta decidir si se cubrirán con botín, misiones o compra, y comprobar la progresión de estadísticas para evitar reemplazos desbalanceados.
 
 **Pendiente en esta fase:**
 - Revisar que las recompensas de misiones y enemigos siempre correspondan a objetos existentes.
@@ -446,6 +448,7 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-11 | Proteger la sincronización cuando GitHub guarda una copia pero se pierde la respuesta HTTP | `tests/test_github_store.py`; Actions: éxito, 143 pruebas (`48901592621`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-11 | Impedir combates contra jefes de otras regiones mediante botones antiguos y conservar objetivos activos | `handlers.py`, `tests/test_navigation.py`; Actions: éxito, 146 pruebas (`48901962971`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-11 | Auditar las fuentes de obtención de los 107 objetos y las probabilidades de botín de las 42 criaturas | `item_data.py`, `combat_data.py`, `quest_data.py`; revisión de fuentes: 95 objetos con fuente actual, 12 pendientes de asignar | AUDITORÍA COMPLETADA / DECISIÓN DE FUENTE PENDIENTE |
+| 2026-12-11 | Medir la cobertura de ranuras de equipo por región y detectar huecos de botas/mano secundaria | Catálogo y fuentes actuales: 46 objetos en Aster, 16 en Nhalor, 16 en Orveth y 17 en Vaelora | AUDITORÍA COMPLETADA / BALANCE Y FUENTES PENDIENTES |
 
 **Última revisión registrada:** 2026-12-11.  
 **Estado general de la fase:** en curso.  
