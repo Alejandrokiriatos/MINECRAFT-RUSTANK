@@ -50,19 +50,118 @@ def make_valid_game_database(path, user_name):
         conn.commit()
 
 
-def test_pull_never_replaces_an_existing_valid_local_database(tmp_path, monkeypatch):
+def test_pull_keeps_valid_local_when_remote_snapshot_matches(tmp_path, monkeypatch):
     local = tmp_path / "game.sqlite3"
-    make_valid_game_database(local, "LocalNewer")
+    make_valid_game_database(local, "LocalCurrent")
+    remote_bytes = snapshot_sqlite(local)
+    payload = {
+        "sha": "remote-sha",
+        "content": base64.b64encode(remote_bytes).decode("ascii"),
+    }
+
+    class FakeResponse:
+        status = 200
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        async def json(self):
+            return payload
+
+    class FakeSession:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        def get(self, url, params=None):
+            return FakeResponse()
+
+    monkeypatch.setattr(github_store.aiohttp, "ClientSession", FakeSession)
     store = GitHubStore("token", "user/GAME-ANK-DATA", "game.sqlite3")
-
-    def remote_must_not_be_called(**kwargs):
-        pytest.fail("A valid local database must not be overwritten by a remote snapshot")
-
-    monkeypatch.setattr(github_store.aiohttp, "ClientSession", remote_must_not_be_called)
 
     assert asyncio.run(store.pull(local)) is False
     with sqlite3.connect(local) as conn:
-        assert conn.execute("SELECT name FROM users").fetchone() == ("LocalNewer",)
+        assert conn.execute("SELECT name FROM users").fetchone() == ("LocalCurrent",)
+    assert store._base_remote_sha == "remote-sha"
+    assert store._baseline_ready is True
+    assert store._last_hash == hashlib.sha256(remote_bytes).hexdigest()
+
+
+def test_snapshot_digest_is_stable_after_restore(tmp_path):
+    original = tmp_path / "original.sqlite3"
+    restored = tmp_path / "restored.sqlite3"
+    make_valid_game_database(original, "StableSnapshot")
+    snapshot = snapshot_sqlite(original)
+    restored.write_bytes(snapshot)
+
+    assert hashlib.sha256(snapshot_sqlite(restored)).digest() == hashlib.sha256(snapshot).digest()
+
+
+def test_pull_does_not_overwrite_divergent_valid_local_and_blocks_publication(tmp_path, monkeypatch):
+    local = tmp_path / "game.sqlite3"
+    remote_db = tmp_path / "remote.sqlite3"
+    make_valid_game_database(local, "LocalCopy")
+    make_valid_game_database(remote_db, "RemoteCopy")
+    payload = {
+        "sha": "remote-newer-sha",
+        "content": base64.b64encode(snapshot_sqlite(remote_db)).decode("ascii"),
+    }
+    counts = {"get": 0, "put": 0}
+
+    class FakeResponse:
+        status = 200
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        async def json(self):
+            return payload
+
+        async def text(self):
+            return "should not publish a divergent local copy"
+
+    class FakeSession:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        def get(self, url, params=None):
+            counts["get"] += 1
+            return FakeResponse()
+
+        def put(self, url, json=None):
+            counts["put"] += 1
+            return FakeResponse()
+
+    monkeypatch.setattr(github_store.aiohttp, "ClientSession", FakeSession)
+    store = GitHubStore("token", "user/GAME-ANK-DATA", "game.sqlite3")
+
+    assert asyncio.run(store.pull(local)) is False
+    with sqlite3.connect(local) as conn:
+        assert conn.execute("SELECT name FROM users").fetchone() == ("LocalCopy",)
+    marker = tmp_path / "game.sqlite3.sync-conflict"
+    assert marker.exists()
+    assert marker.read_text(encoding="utf-8").splitlines()[2] == "manual"
+    assert store._baseline_ready is False
+
+    assert asyncio.run(store.push(local)) is False
+    assert counts == {"get": 2, "put": 0}
 
 
 def test_pull_validates_and_atomically_restores_remote_snapshot(tmp_path, monkeypatch):
@@ -77,7 +176,10 @@ def test_pull_validates_and_atomically_restores_remote_snapshot(tmp_path, monkey
     remote_db = tmp_path / "remote.sqlite3"
     make_valid_game_database(remote_db, "RestoredFromBackup")
     remote_bytes = remote_db.read_bytes()
-    payload = {"content": base64.b64encode(remote_bytes).decode("ascii")}
+    payload = {
+        "sha": "restored-sha",
+        "content": base64.b64encode(remote_bytes).decode("ascii"),
+    }
 
     class FakeResponse:
         status = 200
@@ -115,12 +217,17 @@ def test_pull_validates_and_atomically_restores_remote_snapshot(tmp_path, monkey
     assert not local_shm.exists()
     with sqlite3.connect(local) as conn:
         assert conn.execute("SELECT name FROM users").fetchone() == ("RestoredFromBackup",)
+    assert store._base_remote_sha == "restored-sha"
+    assert store._baseline_ready is True
 
 
 def test_pull_rejects_invalid_remote_snapshot_without_replacing_local(tmp_path, monkeypatch):
     local = tmp_path / "game.sqlite3"
     local.write_bytes(b"local file that needs recovery")
-    payload = {"content": base64.b64encode(b"not a SQLite file").decode("ascii")}
+    payload = {
+        "sha": "invalid-remote-sha",
+        "content": base64.b64encode(b"not a SQLite file").decode("ascii"),
+    }
 
     class FakeResponse:
         status = 200
@@ -196,10 +303,14 @@ def test_push_conflict_blocks_same_snapshot_until_local_database_changes(tmp_pat
 
         def put(self, url, json=None):
             request_counts["put"] += 1
-            return FakeResponse(put_statuses.pop(0))
+            status = put_statuses.pop(0)
+            payload = {"content": {"sha": "updated-remote-sha"}} if status in (200, 201) else None
+            return FakeResponse(status, payload)
 
     monkeypatch.setattr(github_store.aiohttp, "ClientSession", FakeSession)
     store = GitHubStore("token", "user/GAME-ANK-DATA", "game.sqlite3")
+    store._base_remote_sha = "remote-sha"
+    store._baseline_ready = True
 
     # El primer conflicto se registra y no se reintenta con el nuevo SHA.
     assert asyncio.run(store.push(source)) is False
@@ -286,6 +397,8 @@ def test_conflict_marker_blocks_push_when_remote_sha_changed_even_if_local_chang
 
     monkeypatch.setattr(github_store.aiohttp, "ClientSession", FakeSession)
     store = GitHubStore("token", "user/GAME-ANK-DATA", "game.sqlite3")
+    store._base_remote_sha = "sha-before-conflict"
+    store._baseline_ready = True
 
     assert asyncio.run(store.push(source)) is False
     assert marker.exists()
@@ -301,6 +414,7 @@ def test_conflict_marker_blocks_push_when_remote_sha_changed_even_if_local_chang
     assert request_counts == {"get": 2, "put": 1}
     assert marker.exists()
     assert marker.read_text(encoding="utf-8").splitlines() == [
-        original_digest,
-        "sha-before-conflict",
+        hashlib.sha256(snapshot_sqlite(source)).hexdigest(),
+        "sha-newer-remote",
+        "manual",
     ]
