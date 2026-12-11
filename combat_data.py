@@ -145,6 +145,51 @@ ENEMIES = {
         "hp":2680,"attack":96,"defense":40,"xp":2850,"gold":760,
         "enrage_below":0.38,"enrage_bonus":20,"special_attack_every":3,"special_attack_bonus":22,
         "drops":[("inverse_archivist_mantle",0.16),("veiled_waykeeper_hood",0.13),("cantor_resonance_robe",0.12),("heart_of_reverse_route",0.05)]},
+
+    "briarling": {"name":"Brotante de zarza","icon":"🌿","level":31,"rank":"normal","zone":"bosque_vaelora",
+        "description":"Una criatura de espinas que se desprende de las raíces cuando alguien pisa los senderos olvidados.",
+        "hp":1850,"attack":101,"defense":41,"xp":2050,"gold":520,
+        "drops":[("briar_thorn_blade",0.16),("vaelora_walker_cloak",0.13),("runeheart_ring",0.07)]},
+    "runehart_stag": {"name":"Ciervo de corazón rúnico","icon":"🦌","level":32,"rank":"normal","zone":"bosque_vaelora",
+        "description":"Sus astas guardan marcas luminosas que cambian de forma cuando escucha un nombre verdadero.",
+        "hp":1980,"attack":104,"defense":42,"xp":2150,"gold":545,
+        "drops":[("runeheart_ring",0.16),("barkweave_armor",0.13),("vaelora_walker_cloak",0.07)]},
+    "bark_wraith": {"name":"Espectro de corteza","icon":"👻","level":33,"rank":"normal","zone":"bosque_vaelora",
+        "description":"Un eco atrapado en un tronco hueco que conserva fragmentos de conversaciones de la antigua Hermandad.",
+        "hp":2100,"attack":107,"defense":43,"xp":2250,"gold":570,
+        "drops":[("wisp_gloves",0.16),("rootbound_leggings",0.12),("echo_bark_hood",0.07)]},
+    "morrow_leaf_eater": {"name":"Devorahojas del alba gris","icon":"🐛","level":34,"rank":"normal","zone":"bosque_vaelora",
+        "description":"Un insecto de alas opacas que consume las hojas marcadas con tinta de ruta.",
+        "hp":2220,"attack":110,"defense":44,"xp":2380,"gold":595,
+        "drops":[("rootbound_leggings",0.16),("deepwood_cuirass",0.11),("mycelium_shield",0.07)]},
+    "fractured_grovekeeper": {"name":"Guardabosques fracturado","icon":"🪵","level":35,"rank":"elite","zone":"bosque_vaelora",
+        "description":"Un guardián de la Hermandad dividido entre dos órdenes contradictorias; protege el primer archivo de corteza.",
+        "hp":2850,"attack":116,"defense":48,"xp":3050,"gold":780,
+        "special_attack_every":3,"special_attack_bonus":18,
+        "drops":[("grovekeeper_helm",0.16),("sap_resonance_staff",0.13),("deepwood_cuirass",0.09)]},
+    "root_maw": {"name":"Bocarraíz","icon":"🪴","level":36,"rank":"normal","zone":"bosque_vaelora",
+        "description":"Una masa de raíces que se desplaza bajo el suelo y atrapa a quienes siguen las luces falsas.",
+        "hp":2450,"attack":114,"defense":46,"xp":2550,"gold":640,
+        "drops":[("mycelium_shield",0.16),("moss_colossus_boots",0.11),("wisp_gloves",0.08)]},
+    "moss_colossus": {"name":"Coloso de musgo","icon":"🗿","level":37,"rank":"normal","zone":"bosque_vaelora",
+        "description":"Un gigante cubierto de musgo que camina al ritmo de una melodía que nadie recuerda completa.",
+        "hp":2650,"attack":119,"defense":49,"xp":2750,"gold":680,
+        "drops":[("moss_colossus_boots",0.16),("namekeeper_amulet",0.11),("barkweave_armor",0.08)]},
+    "sap_centipede": {"name":"Ciempiés de savia","icon":"🐛","level":38,"rank":"elite","zone":"bosque_vaelora",
+        "description":"Una criatura larga y blindada que recoge savia luminosa de los árboles donde se grababan los nombres.",
+        "hp":3300,"attack":125,"defense":52,"xp":3500,"gold":880,
+        "special_attack_every":3,"special_attack_bonus":20,
+        "drops":[("sap_resonance_staff",0.16),("namekeeper_amulet",0.13),("echo_bark_hood",0.09)]},
+    "ancient_rootkeeper": {"name":"Custodio de raíces antiguas","icon":"🌳","level":39,"rank":"elite","zone":"bosque_vaelora",
+        "description":"Una figura de raíces y piedra guarda el acceso a la cámara donde se conservan los nombres borrados.",
+        "hp":3700,"attack":131,"defense":55,"xp":3900,"gold":980,
+        "special_attack_every":3,"special_attack_bonus":22,
+        "drops":[("ancient_root_staff",0.16),("veil_of_names",0.12),("grovekeeper_helm",0.09)]},
+    "heart_of_names": {"name":"Corazón de los nombres","icon":"💠","level":40,"min_player_level":40,"rank":"boss","zone":"bosque_vaelora",
+        "description":"Un núcleo vivo de raíces, tinta y memoria conserva el registro de las rutas que la Hermandad quiso borrar. Sus pulsos alteran el campo de batalla.",
+        "hp":4850,"attack":139,"defense":59,"xp":6100,"gold":1580,
+        "enrage_below":0.38,"enrage_bonus":26,"special_attack_every":3,"special_attack_bonus":25,
+        "drops":[("heartwood_crown",0.16),("veil_of_names",0.13),("ancient_root_staff",0.12),("name_without_shadow",0.045)]},
 }
 
 CLASS_SKILLS = {
@@ -163,15 +208,17 @@ CLASS_SKILLS = {
 RANK_LABELS = {"normal":"Normal","elite":"Élite","boss":"Jefe"}
 
 def available_enemies(level: int) -> list[tuple[str, dict]]:
-    """Muestra encuentros de la región del personaje, hasta el nivel 30."""
-    if level < 1 or level > 30:
+    """Muestra encuentros solo de la región correspondiente al nivel del personaje."""
+    if level < 1 or level > 40:
         return []
     if level <= 10:
         zone = "aster"
     elif level <= 20:
         zone = "cuenca_nhalor"
-    else:
+    elif level <= 30:
         zone = "salinas_orveth"
+    else:
+        zone = "bosque_vaelora"
     minimum = max(1, level - 3)
     maximum = level + 1
     return [
