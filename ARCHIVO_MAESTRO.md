@@ -603,7 +603,7 @@ Archivos modificados o añadidos:
 - Al completar el objetivo, el jugador reclama una vez XP, monedas y, cuando la tirada asignada lo concede, un objeto del botín asociado.
 - Un nuevo contrato se genera al cambiar el día UTC. Los límites y recompensas siguen sujetos a balance.
 
-**Pendiente inmediato:** ampliar los poderes activos de las clases (máximo inicial aprobado de cinco por clase), después concretar el árbol de talentos de combate. La rama de talentos para mazmorras automáticas se mantendrá separada y no se implementará la simulación definitiva hasta cerrar su flujo de juego con el propietario.
+**Estado actual:** cinco habilidades activas provisionales por clase ya implementadas. El árbol de talentos de combate está en implementación; la rama de expediciones automáticas seguirá separada y no se conectará a la simulación definitiva hasta cerrar su flujo de juego con el propietario.
  
 ### 13.7 Séptima entrega — cinco técnicas activas por clase
 
@@ -616,6 +616,18 @@ Archivos modificados o añadidos:
 - El selector muestra las técnicas futuras y el nivel necesario para desbloquearlas.
 - Esta entrega no implementa todavía los árboles de talentos. La rama normal de combate y la rama de expediciones automáticas se mantienen como progresiones distintas, según la decisión aprobada.
 - Nombres, efectos, niveles de desbloqueo y valores de las habilidades son provisionales y necesitan balance y aprobación.
+
+### 13.8 Octava entrega — árbol provisional de talentos de combate
+
+**Estado: en implementación; pendiente de CI y revisión antes de integrar.**
+
+- Cada una de las diez clases tiene seis nodos de talentos de combate, organizados en tres tiers.
+- Cada nodo admite hasta cinco rangos y modifica estadísticas o efectos reales del combate: daño de técnicas, daño básico, defensa, curación, escudos o penetración.
+- Se obtiene un punto al nivel 10 y uno adicional cada dos niveles. Los tiers posteriores exigen inversión previa.
+- La base SQLite guarda cada rango por personaje y por rama; las inversiones se validan dentro de una transacción para impedir gastar puntos inexistentes, saltarse requisitos o mejorar talentos de otra clase.
+- El menú de personaje y el comando `/talentos` muestran puntos disponibles, requisitos, rangos y mejoras.
+- La rama de expediciones automáticas conserva un identificador separado, pero no acepta inversiones todavía: sus efectos solo tendrán sentido cuando se cierre el flujo de mazmorras automáticas.
+- El ritmo de puntos, los requisitos, los nombres y los efectos son provisionales y necesitan balance. El reinicio de puntos queda pendiente de definir.
 
 ## 14. Reglas de trabajo del proyecto
 
@@ -672,7 +684,9 @@ Archivos modificados o añadidos:
 | Python 3.11+ + aiogram 3.34.0 + SQLite | Implementado; CI de main superada; despliegue en Render reportado como operativo, pero este último código aún requiere verificación funcional en Telegram |
 | Alojamiento Render | Configuración y estado saludable reportados el 11 de diciembre de 2026; no implica garantía de uptime |
 | Cadena principal de misiones niveles 1–10 | 13 misiones implementadas, con investigación, caza, élites, jefes y recompensas; CI superada |
-| Combate por turnos | Implementado con 12 criaturas, 3 élites, 2 jefes, botín, recompensas y 5 técnicas activas provisionales por clase; balance y más contenido pendiente |
+| Combate por turnos | Implementado con criaturas, élites, jefes, botín, recompensas y cinco técnicas activas provisionales por clase; balance pendiente |
+| Talentos de combate | Seis nodos provisionales por clase, rangos y efectos en combate; pendiente de CI e integración |
+| Talentos de expediciones automáticas | Rama separada aprobada; diseño del flujo automático y sus efectos pendiente |
 
 ### Historial
 - Se creó la primera base funcional del bot: inicio narrativo, selección de facción/raza/clase, creación de personajes y persistencia SQLite. El despliegue en Render y el polling de Telegram fueron reportados como operativos el 11 de diciembre de 2026; quedan pruebas funcionales recurrentes y verificación de recuperación de datos.
