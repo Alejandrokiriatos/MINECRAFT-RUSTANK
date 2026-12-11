@@ -181,3 +181,58 @@ def test_malformed_ability_callback_is_rejected_without_processing():
     asyncio.run(battle_ability_callback(callback, db))
 
     callback.answer.assert_awaited_once_with("Habilidad inválida.", show_alert=True)
+
+
+
+def test_unlocked_class_ability_executes_and_saves_the_real_battle_turn(tmp_path, monkeypatch):
+    from combat_data import ENEMIES
+
+    db = GameDatabase(tmp_path / "ability-callback.sqlite3")
+    db.initialize()
+    telegram_id = 990
+    character_id = create_hero(db, telegram_id)
+    enemy = ENEMIES["road_wolf"]
+    assert db.start_battle(character_id, "road_wolf", enemy["hp"])
+
+    monkeypatch.setattr("combat_engine.random.randint", lambda low, high: 0)
+    message = SimpleNamespace(edit_text=AsyncMock())
+    callback = SimpleNamespace(
+        data=f"battle:ability:{character_id}:bastion_wallbreak",
+        from_user=SimpleNamespace(id=telegram_id),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(battle_ability_callback(callback, db))
+
+    updated_battle = db.get_battle(character_id)
+    assert updated_battle["round"] == 2
+    assert updated_battle["enemy_hp"] == 20
+    assert updated_battle["player_hp"] == 97
+    callback.answer.assert_awaited_once_with("Turno resuelto.")
+    message.edit_text.assert_awaited_once()
+
+
+def test_battle_ability_callback_cannot_act_for_another_users_character(tmp_path):
+    from combat_data import ENEMIES
+
+    db = GameDatabase(tmp_path / "ability-owner.sqlite3")
+    db.initialize()
+    owner_id = 991
+    other_user_id = 992
+    character_id = create_hero(db, owner_id)
+    assert db.start_battle(character_id, "road_wolf", ENEMIES["road_wolf"]["hp"])
+    battle_before = db.get_battle(character_id)
+    callback = SimpleNamespace(
+        data=f"battle:ability:{character_id}:bastion_wallbreak",
+        from_user=SimpleNamespace(id=other_user_id),
+        message=SimpleNamespace(edit_text=AsyncMock()),
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(battle_ability_callback(callback, db))
+
+    assert db.get_battle(character_id) == battle_before
+    callback.answer.assert_awaited_once_with(
+        "No tienes un combate activo.", show_alert=True
+    )
