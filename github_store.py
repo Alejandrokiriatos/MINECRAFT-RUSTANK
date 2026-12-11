@@ -126,6 +126,8 @@ class GitHubStore:
         self.path = path
         self.branch = branch
         self._last_hash: str | None = None
+        self._base_remote_sha: str | None = None
+        self._baseline_ready = False
         self._headers = {
             "Authorization": f"Bearer {token}",
             "Accept": "application/vnd.github+json",
@@ -141,42 +143,99 @@ class GitHubStore:
         return f"{API_BASE}/repos/{self.repo}/contents/{self.path}"
 
     async def pull(self, destination: Path) -> bool:
-        """Restaura solo cuando no existe una base local válida.
+        """Restaura un respaldo o fija la versión remota de la que parte esta instancia.
 
-        Una SQLite local íntegra se considera la fuente autoritativa: una copia
-        remota atrasada nunca debe sobrescribir progreso local más reciente.
+        Si ya existe una base local válida, nunca se sustituye. Se compara con
+        el respaldo remoto: si no coinciden, se bloquean las publicaciones
+        automáticas hasta reconciliar ambas copias.
         """
         destination.parent.mkdir(parents=True, exist_ok=True)
-        if _is_valid_sqlite(destination):
-            logger.info(
-                "Se conserva la base local válida (%s); se omite restaurar una copia remota",
-                destination,
-            )
-            return False
+        local_valid = _is_valid_sqlite(destination)
+        local_snapshot = (
+            await asyncio.to_thread(snapshot_sqlite, destination)
+            if local_valid else b""
+        )
+        local_digest = hashlib.sha256(local_snapshot).hexdigest() if local_snapshot else ""
 
         async with aiohttp.ClientSession(headers=self._headers) as session:
             async with session.get(self._contents_url, params={"ref": self.branch}) as response:
                 if response.status == 404:
                     logger.info("Sin base remota en %s; no hay respaldo que restaurar", self.path)
-                    if destination.exists():
+                    if local_valid:
+                        self._base_remote_sha = None
+                        self._baseline_ready = True
+                        self._last_hash = None
+                        destination.with_name(destination.name + ".sync-conflict").unlink(
+                            missing_ok=True
+                        )
+                    elif destination.exists():
                         _preserve_invalid_file(destination)
                     return False
                 if response.status != 200:
                     raise GitHubStoreError(f"pull falló: HTTP {response.status}")
                 payload = await response.json()
 
+        remote_sha = payload.get("sha")
         encoded = payload.get("content", "")
+        content = b""
+        if encoded:
+            try:
+                content = base64.b64decode(encoded)
+            except (ValueError, TypeError):
+                content = b""
+
+        if local_valid:
+            marker = destination.with_name(destination.name + ".sync-conflict")
+            if not remote_sha or not content or not _is_valid_sqlite_bytes(content):
+                marker.write_text(
+                    f"{local_digest}\n{remote_sha or ''}\nmanual\n",
+                    encoding="utf-8",
+                )
+                self._base_remote_sha = None
+                self._baseline_ready = False
+                self._last_hash = None
+                logger.error(
+                    "La base local es válida, pero no se pudo validar el respaldo remoto. "
+                    "Se conserva la base local y se bloquean las publicaciones automáticas."
+                )
+                return False
+
+            remote_digest = hashlib.sha256(content).hexdigest()
+            if local_digest != remote_digest:
+                marker.write_text(
+                    f"{local_digest}\n{remote_sha}\nmanual\n",
+                    encoding="utf-8",
+                )
+                self._base_remote_sha = None
+                self._baseline_ready = False
+                self._last_hash = None
+                logger.error(
+                    "La base local y el respaldo remoto son distintos. No se reemplaza "
+                    "ninguna copia y se bloquea la publicación hasta reconciliarlas."
+                )
+                return False
+
+            marker.unlink(missing_ok=True)
+            self._base_remote_sha = remote_sha
+            self._baseline_ready = True
+            self._last_hash = local_digest
+            logger.info(
+                "Base local y respaldo remoto coinciden; SHA de partida fijado (%s)",
+                remote_sha,
+            )
+            return False
+
         if not encoded:
             raise GitHubStoreError(
                 "GitHub devolvió el archivo sin contenido; no se reemplaza la base local"
             )
-        try:
-            content = base64.b64decode(encoded)
-        except (ValueError, TypeError) as exc:
-            raise GitHubStoreError("El respaldo remoto no contiene base64 válido") from exc
         if not content or not _is_valid_sqlite_bytes(content):
             raise GitHubStoreError(
                 "El respaldo remoto no pasó la validación SQLite; se conserva el archivo local"
+            )
+        if not remote_sha:
+            raise GitHubStoreError(
+                "GitHub no devolvió el SHA del respaldo; no se puede fijar una versión segura"
             )
 
         temporary = destination.with_name(destination.name + ".restore.tmp")
@@ -193,7 +252,12 @@ class GitHubStore:
         finally:
             temporary.unlink(missing_ok=True)
 
+        self._base_remote_sha = remote_sha
+        self._baseline_ready = True
         self._last_hash = hashlib.sha256(content).hexdigest()
+        destination.with_name(destination.name + ".sync-conflict").unlink(
+            missing_ok=True
+        )
         logger.info("Base restaurada y validada desde GitHub (%s bytes)", len(content))
         return True
 
@@ -207,18 +271,33 @@ class GitHubStore:
         return payload.get("sha")
 
     async def push(self, source: Path, message: str = "chore: sincronizar base de datos") -> bool:
-        """Publica la base si cambió, sin reintentar sobre una copia remota en conflicto."""
+        """Publica solo sobre la versión remota exacta de la que partió esta instancia."""
         data = await asyncio.to_thread(snapshot_sqlite, source)
         if not data:
             return False
         digest = hashlib.sha256(data).hexdigest()
-        if digest == self._last_hash:
-            return False
 
         if not _is_valid_sqlite_bytes(data):
             logger.error(
                 "Se omite publicar una copia SQLite inválida; el respaldo remoto no se modifica."
             )
+            return False
+
+        if not self._baseline_ready:
+            try:
+                await self.pull(source)
+            except Exception:
+                logger.exception(
+                    "No se pudo fijar la versión remota de partida; se bloquea la publicación"
+                )
+                return False
+        if not self._baseline_ready:
+            logger.error(
+                "No se publica la base: la versión local y la remota requieren reconciliación."
+            )
+            return False
+
+        if digest == self._last_hash:
             return False
 
         conflict_marker = source.with_name(source.name + ".sync-conflict")
@@ -231,10 +310,17 @@ class GitHubStore:
                 if len(marker_lines) < 2:
                     raise ValueError("falta el SHA remoto del conflicto")
                 blocked_remote_sha = marker_lines[1] or None
+                manual_conflict = len(marker_lines) > 2 and marker_lines[2] == "manual"
             except (OSError, IndexError, ValueError):
                 logger.error(
                     "La marca de conflicto está incompleta o ilegible; se bloquea la "
                     "sincronización automática para proteger la copia remota."
+                )
+                return False
+            if manual_conflict:
+                logger.error(
+                    "La sincronización está bloqueada por divergencia entre las bases; "
+                    "requiere reconciliación manual."
                 )
                 return False
             if blocked_digest == digest:
@@ -250,27 +336,51 @@ class GitHubStore:
             "branch": self.branch,
         }
         async with aiohttp.ClientSession(headers=self._headers) as session:
-            sha = await self._remote_sha(session)
-            if marker_exists and sha != blocked_remote_sha:
+            current_sha = await self._remote_sha(session)
+            if current_sha != self._base_remote_sha:
+                conflict_marker.write_text(
+                    f"{digest}\n{current_sha or ''}\nmanual\n",
+                    encoding="utf-8",
+                )
+                self._baseline_ready = False
+                logger.error(
+                    "El respaldo remoto cambió desde que esta instancia lo descargó. "
+                    "Se bloquea la publicación para no sobrescribir datos de otra instancia."
+                )
+                return False
+
+            if marker_exists and current_sha != blocked_remote_sha:
                 logger.error(
                     "La copia remota cambió desde el último conflicto; se bloquea el "
                     "respaldo automático para evitar sobrescribir datos remotos más nuevos."
                 )
                 return False
-            if sha:
-                body["sha"] = sha
+
+            if self._base_remote_sha:
+                body["sha"] = self._base_remote_sha
             else:
                 body.pop("sha", None)
+
             async with session.put(self._contents_url, json=body) as response:
                 if response.status in (200, 201):
+                    payload = await response.json()
+                    published_sha = (payload.get("content") or {}).get("sha")
                     self._last_hash = digest
+                    if published_sha:
+                        self._base_remote_sha = published_sha
+                        self._baseline_ready = True
+                    else:
+                        # Sin el SHA devuelto no se permite publicar otra vez hasta
+                        # volver a comparar la base con el contenido remoto.
+                        self._baseline_ready = False
                     conflict_marker.unlink(missing_ok=True)
                     logger.info("Base publicada en GitHub (%s bytes)", len(data))
                     return True
+
                 text = await response.text()
                 if response.status in (409, 422):
                     conflict_marker.write_text(
-                        f"{digest}\n{sha or ''}\n",
+                        f"{digest}\n{self._base_remote_sha or ''}\n",
                         encoding="utf-8",
                     )
                     logger.error(
