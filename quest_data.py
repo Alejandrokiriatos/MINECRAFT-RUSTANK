@@ -90,7 +90,7 @@ QUESTS = {
         ),
         "objective": "Derrota al vigilante hueco.",
         "report": "La armadura cae y deja libre una placa grabada. «La Hermandad estaba protegiendo algo, no escondiéndolo», murmura Ilyra.",
-        "xp": 135, "gold": 32, "items": ["warden_signet"],
+        "xp": 160, "gold": 32, "items": ["warden_signet"],
     },
     "hermandad_07": {
         "title": "La señal bajo las piedras", "level": 5, "type": "investigate",
