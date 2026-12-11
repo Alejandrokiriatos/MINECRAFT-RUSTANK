@@ -154,6 +154,7 @@ def test_daily_assignment_and_claim_reject_invalid_rewards(tmp_path):
     db = GameDatabase(tmp_path / "invalid-daily-reward.sqlite3")
     db.initialize()
     cid = make_character(db, 9922)
+    starter_inventory = db.get_items(cid)
 
     assert db.assign_daily_quest(
         cid, "2026-12-11", "daily_invalid", "road_wolf",
@@ -178,7 +179,7 @@ def test_daily_assignment_and_claim_reject_invalid_rewards(tmp_path):
     hero = db.get_character(cid, 9922)
     assert row["status"] == "active"
     assert hero["xp"] == 0 and hero["gold"] == 0
-    assert db.get_items(cid) == []
+    assert db.get_items(cid) == starter_inventory
 
 
 def test_daily_claim_does_not_pay_negative_reward_values(tmp_path):
