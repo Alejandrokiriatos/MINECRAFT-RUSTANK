@@ -739,26 +739,21 @@ class GameDatabase:
     ) -> list[dict[str, Any]]:
         if profession_id is not None and profession_id not in PROFESSIONS:
             return []
+        accessible_regions = [
+            region_id for region_id, region in REGIONS.items()
+            if int(character_level) >= int(region["min_player_level"])
+        ]
+        if not accessible_regions:
+            return []
+        placeholders = ",".join("?" for _ in accessible_regions)
+        query = f"SELECT * FROM profession_resource_nodes WHERE region_id IN ({placeholders})"
+        params: list[Any] = list(accessible_regions)
+        if profession_id:
+            query += " AND profession_id=?"
+            params.append(profession_id)
+        query += " ORDER BY region_id,required_skill,node_id"
         with self.connection() as conn:
-            query = (
-                """SELECT n.* FROM profession_resource_nodes n
-                   JOIN characters c ON c.level>=?
-                   WHERE n.region_id IN (%s)
-                """ % ",".join("?" for _ in [
-                    region_id for region_id, region in REGIONS.items()
-                    if character_level >= int(region["min_player_level"])
-                ])
-            )
-            params: list[Any] = [0]
-            params.extend(
-                region_id for region_id, region in REGIONS.items()
-                if character_level >= int(region["min_player_level"])
-            )
-            if profession_id:
-                query += " AND n.profession_id=?"
-                params.append(profession_id)
-            query += " ORDER BY n.region_id,n.required_skill,n.node_id"
-            rows = conn.execute(query, params).fetchall() if len(params) > 1 else []
+            rows = conn.execute(query, params).fetchall()
             return [dict(row) for row in rows]
 
     def gather_resource(
