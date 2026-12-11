@@ -530,4 +530,166 @@ QUESTS = {
         ),
         "xp": 3100, "gold": 820, "items": ["heart_of_reverse_route"],
     },
+
+    "vaelora_entry_36": {
+        "title": "El bosque que recuerda", "level": 31, "type": "investigate",
+        "prerequisites": ["inverse_archivist_35"],
+        "summary": "La tercera señal conduce a un bosque donde los caminos cambian cuando alguien pronuncia los nombres borrados.",
+        "accept": (
+            "El registro del Archivista termina con un símbolo de raíz y una coordenada. "
+            "Seyra Orven consulta sus cartas: «La señal apunta a Vaelora. Allí trabajaba "
+            "una rama de la Hermandad que guardaba rutas en la corteza de los árboles. "
+            "Busca al guía Eron Valis y averigua qué quedó de aquel archivo»."
+        ),
+        "investigate": (
+            "Eron te muestra un tronco con tres nombres raspados. En el suelo hay dos "
+            "marcas: una línea de semillas negras que conduce a una arboleda cerrada y "
+            "un círculo de musgo que rodea un viejo atril de piedra."
+        ),
+        "choices": {
+            "seeds": "Sigues las semillas. Bajo la arboleda encuentras raíces que se apartan al escuchar una secuencia de nombres, como si reconocieran una contraseña.",
+            "lectern": "Examinas el atril. Conserva una página de corteza con letras incompletas: «Un camino también puede vivir en quien lo recuerda».",
+        },
+        "choice_labels": {"seeds": "Seguir las semillas negras", "lectern": "Examinar el atril de piedra"},
+        "report": (
+            "Eron guarda la página. «La Hermandad no solo trazaba rutas; algunas se "
+            "confiaban a personas y árboles para que nadie pudiera encontrarlas en un mapa. "
+            "Las criaturas están alterando esa memoria. Si queremos llegar al corazón del "
+            "archivo, tendremos que despejar los senderos»."
+        ),
+        "xp": 2150, "gold": 560, "items": ["vaelora_walker_cloak"],
+    },
+    "briarlings_37": {
+        "title": "Espinas en el sendero", "level": 32, "type": "hunt",
+        "prerequisites": ["vaelora_entry_36"], "enemy_id": "briarling", "count": 2,
+        "summary": "Los brotantes de zarza bloquean los caminos que llevan al archivo de corteza.",
+        "accept": (
+            "Eron señala un sendero cubierto de espinas. «Los brotantes se levantan cuando "
+            "alguien intenta cruzar. Derriba a dos y podremos llegar a los mojones rúnicos»."
+        ),
+        "objective": "Derrota a 2 brotantes de zarza.",
+        "report": "Las zarzas se repliegan y dejan al descubierto un anillo con la marca de un corazón grabada.",
+        "xp": 2350, "gold": 600, "items": ["briar_thorn_blade"],
+    },
+    "runehart_stags_38": {
+        "title": "El ciervo de los nombres", "level": 33, "type": "hunt",
+        "prerequisites": ["briarlings_37"], "enemy_id": "runehart_stag", "count": 2,
+        "summary": "Los ciervos rúnicos protegen las inscripciones que quedaron en las piedras del bosque.",
+        "accept": (
+            "Las astas de los ciervos brillan cuando Eron pronuncia un nombre antiguo. "
+            "«No sabemos si están defendiendo el archivo o tratando de avisarnos. Detén "
+            "a dos y recupera una de sus marcas»."
+        ),
+        "objective": "Derrota a 2 ciervos de corazón rúnico.",
+        "report": "La marca revela una secuencia de nombres y una ruta hacia los troncos huecos.",
+        "xp": 2480, "gold": 630, "items": ["runeheart_ring"],
+    },
+    "bark_wraiths_39": {
+        "title": "Voces dentro del tronco", "level": 34, "type": "hunt",
+        "prerequisites": ["runehart_stags_38"], "enemy_id": "bark_wraith", "count": 2,
+        "summary": "Los espectros de corteza repiten conversaciones que la Hermandad creyó olvidadas.",
+        "accept": (
+            "Una voz pronuncia tu nombre desde un árbol vacío. Eron te advierte: "
+            "«No respondas. Los ecos imitan a quienes han pasado por aquí. Busca dos "
+            "espectros y rompe el ciclo»."
+        ),
+        "objective": "Derrota a 2 espectros de corteza.",
+        "report": "Las voces se apagan y una capucha de corteza cae entre las raíces.",
+        "xp": 2620, "gold": 660, "items": ["wisp_gloves"],
+    },
+    "morrow_leaf_eaters_40": {
+        "title": "La hoja que falta", "level": 35, "type": "hunt",
+        "prerequisites": ["bark_wraiths_39"], "enemy_id": "morrow_leaf_eater", "count": 2,
+        "summary": "Los devorahojas consumen las marcas vivas que mantienen legibles los senderos.",
+        "accept": (
+            "Los árboles del claro han perdido todas sus hojas marcadas. «Los devorahojas "
+            "están borrando las señales», explica Eron. «Derriba a dos antes de que "
+            "desaparezca la ruta completa»."
+        ),
+        "objective": "Derrota a 2 devorahojas del alba gris.",
+        "report": "Las hojas dejan de caer. Entre ellas aparece una inscripción que señala al guardabosques fracturado.",
+        "xp": 2780, "gold": 690, "items": ["rootbound_leggings"],
+    },
+    "fractured_grovekeeper_41": {
+        "title": "El juramento dividido", "level": 36, "type": "hunt",
+        "prerequisites": ["morrow_leaf_eaters_40"], "enemy_id": "fractured_grovekeeper", "count": 1,
+        "summary": "El guardabosques fracturado guarda el primer archivo de corteza.",
+        "accept": (
+            "Eron reconoce el emblema del guardián. «Fue uno de los últimos custodios "
+            "de Vaelora. Dos órdenes incompatibles lo mantienen activo. No podremos "
+            "leer el archivo mientras siga protegiéndolo»."
+        ),
+        "objective": "Derrota al Guardabosques fracturado.",
+        "report": "El guardián cae y deja una placa con dos juramentos. Eron descubre que uno fue añadido mucho después de la Noche de las Dos Auroras.",
+        "xp": 3250, "gold": 820, "items": ["grovekeeper_helm"],
+    },
+    "root_maws_42": {
+        "title": "La tierra que muerde", "level": 37, "type": "hunt",
+        "prerequisites": ["fractured_grovekeeper_41"], "enemy_id": "root_maw", "count": 2,
+        "summary": "Las bocarraíces se desplazan bajo la tierra y atacan desde senderos que parecen seguros.",
+        "accept": (
+            "La placa del guardián vibra cerca de una zona de tierra blanda. «Las raíces "
+            "han empezado a cazar», dice Eron. «Derriba a dos y podremos acercarnos al "
+            "coloso que bloquea la garganta del bosque»."
+        ),
+        "objective": "Derrota a 2 bocarraíces.",
+        "report": "La tierra deja de moverse. El sendero hacia la garganta queda libre.",
+        "xp": 2900, "gold": 720, "items": ["mycelium_shield"],
+    },
+    "moss_colossus_43": {
+        "title": "La melodía del coloso", "level": 38, "type": "hunt",
+        "prerequisites": ["root_maws_42"], "enemy_id": "moss_colossus", "count": 1,
+        "summary": "El coloso de musgo sostiene una melodía que abre la siguiente cámara.",
+        "accept": (
+            "El coloso repite tres notas cada vez que la corteza vibra. Eron cree que "
+            "la melodía es una llave. «Detén sus pasos y trata de conservar el patrón»."
+        ),
+        "objective": "Derrota al Coloso de musgo.",
+        "report": "La melodía queda grabada en una piedra. Al reproducirla, una puerta de raíces se abre al este.",
+        "xp": 3100, "gold": 780, "items": ["moss_colossus_boots"],
+    },
+    "sap_centipede_44": {
+        "title": "El río bajo la corteza", "level": 39, "type": "hunt",
+        "prerequisites": ["moss_colossus_43"], "enemy_id": "sap_centipede", "count": 1,
+        "summary": "El ciempiés de savia se alimenta del flujo que mantiene vivo el archivo.",
+        "accept": (
+            "La puerta conduce a un canal de savia luminosa. «Ese ciempiés está drenando "
+            "el corazón del bosque», advierte Eron. «Si lo dejamos, las rutas vivas "
+            "perderán sus recuerdos»."
+        ),
+        "objective": "Derrota al Ciempiés de savia.",
+        "report": "El canal recupera su pulso. Al fondo aparece el Custodio de raíces antiguas.",
+        "xp": 3900, "gold": 980, "items": ["sap_resonance_staff"],
+    },
+    "ancient_rootkeeper_45": {
+        "title": "El último guardián del nombre", "level": 40, "type": "hunt",
+        "prerequisites": ["sap_centipede_44"], "enemy_id": "ancient_rootkeeper", "count": 1,
+        "summary": "El Custodio de raíces antiguas protege el acceso al corazón del archivo.",
+        "accept": (
+            "El custodio se alza frente a una puerta cubierta de nombres raspados. "
+            "Eron baja la voz: «No sabemos qué conserva. Si cae, la cámara quedará "
+            "expuesta. Mantente alerta: sus raíces responden a cada campanada»."
+        ),
+        "objective": "Derrota al Custodio de raíces antiguas.",
+        "report": "El guardián se desploma y las inscripciones vuelven a brillar. La puerta se abre, pero el bosque entero pronuncia una sola frase: «Recuerda el nombre que falta»."
+        ,
+        "xp": 4200, "gold": 1080, "items": ["veil_of_names"],
+    },
+    "heart_of_names_46": {
+        "title": "El corazón de los nombres", "level": 40, "type": "hunt",
+        "prerequisites": ["ancient_rootkeeper_45"], "enemy_id": "heart_of_names", "count": 1,
+        "summary": "El núcleo del archivo guarda los nombres borrados y la razón de la tercera señal.",
+        "accept": (
+            "La cámara parece un árbol visto desde dentro. En el centro late un núcleo "
+            "cubierto de escritura. Eron se queda fuera: «No rompas el registro si "
+            "puedes evitarlo. Necesitamos saber quién ordenó borrar estos nombres»."
+        ),
+        "objective": "Derrota al Corazón de los nombres.",
+        "report": (
+            "El núcleo cae y las raíces dejan ver una página intacta. La Hermandad "
+            "guardaba aquí los nombres de quienes sabían abrir las rutas inversas. "
+            "La última línea no nombra un lugar: registra a alguien que todavía vive."
+        ),
+        "xp": 6400, "gold": 1680, "items": ["name_without_shadow"],
+    },
 }

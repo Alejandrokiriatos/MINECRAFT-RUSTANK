@@ -48,7 +48,7 @@ def test_quest_report_awards_item_once(tmp_path):
 
 def test_level_1_through_30_each_has_mission_and_prerequisites_are_defined():
     from combat_data import ENEMIES
-    for level in range(1, 31):
+    for level in range(1, 41):
         assert any(quest["level"] == level for quest in QUESTS.values())
     for quest in QUESTS.values():
         assert quest["type"] in ("investigate", "hunt")
@@ -150,3 +150,32 @@ def test_level_up_from_quest_grows_character_stats(tmp_path):
     stats = db.get_character_stats(cid)
     assert db.get_character(cid, 810)["level"] == 2
     assert stats["max_hp"] == 118 and stats["attack"] == 12 and stats["defense"] == 4
+
+
+def test_vaelora_campaign_connects_to_orveth_and_covers_levels_31_to_40():
+    from combat_data import ENEMIES
+    chain = [
+        "vaelora_entry_36", "briarlings_37", "runehart_stags_38",
+        "bark_wraiths_39", "morrow_leaf_eaters_40", "fractured_grovekeeper_41",
+        "root_maws_42", "moss_colossus_43", "sap_centipede_44",
+        "ancient_rootkeeper_45", "heart_of_names_46",
+    ]
+    assert QUESTS[chain[0]]["prerequisites"] == ["inverse_archivist_35"]
+    expected_levels = [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 40]
+    assert [QUESTS[quest_id]["level"] for quest_id in chain] == expected_levels
+    for index, quest_id in enumerate(chain):
+        quest = QUESTS[quest_id]
+        if index > 0:
+            assert quest["prerequisites"] == [chain[index - 1]]
+        if quest["type"] == "hunt":
+            enemy = ENEMIES[quest["enemy_id"]]
+            assert enemy.get("zone") == "bosque_vaelora"
+            assert quest["count"] >= 1
+
+
+def test_vaelora_quest_rewards_are_all_in_equipment_catalog():
+    from item_data import get_item
+    for quest_id, quest in QUESTS.items():
+        if quest.get("level", 0) >= 31:
+            for item_id in quest.get("items", []):
+                assert get_item(item_id), (quest_id, item_id)

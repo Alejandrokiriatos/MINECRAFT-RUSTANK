@@ -177,7 +177,7 @@ def test_three_regions_are_separated_and_orveth_opens_at_level_21():
     assert "inverse_archivist" not in level_21
     assert all(enemy.get("zone") == "salinas_orveth" for enemy in level_21.values())
     assert "inverse_archivist" in level_30
-    assert available_enemies(31) == []
+    assert "briarling" in dict(available_enemies(31))
 
 def test_orveth_has_ten_creatures_three_elites_one_boss_and_valid_drops():
     from combat_data import ENEMIES
@@ -222,3 +222,31 @@ def test_old_character_stats_are_migrated_to_current_level(tmp_path):
     assert stats["max_hp"] == 172
     assert stats["hp"] == 172
     assert stats["attack"] == 18 and stats["defense"] == 7
+
+
+def test_four_regions_are_separated_and_vaelora_opens_at_level_31():
+    level_30 = dict(available_enemies(30))
+    level_31 = dict(available_enemies(31))
+    level_40 = dict(available_enemies(40))
+    assert "inverse_archivist" in level_30
+    assert all(enemy.get("zone") == "salinas_orveth" for enemy in level_30.values())
+    assert "briarling" in level_31
+    assert "heart_of_names" not in level_31
+    assert all(enemy.get("zone") == "bosque_vaelora" for enemy in level_31.values())
+    assert "heart_of_names" in level_40
+    assert all(enemy.get("zone") == "bosque_vaelora" for enemy in level_40.values())
+    assert available_enemies(41) == []
+
+
+def test_vaelora_has_ten_creatures_three_elites_one_boss_and_valid_drops():
+    from combat_data import ENEMIES
+    zone = {enemy_id: enemy for enemy_id, enemy in ENEMIES.items()
+            if enemy.get("zone") == "bosque_vaelora"}
+    assert len(zone) == 10
+    assert sum(enemy["rank"] == "elite" for enemy in zone.values()) == 3
+    assert sum(enemy["rank"] == "boss" for enemy in zone.values()) == 1
+    for enemy_id, enemy in zone.items():
+        assert 0 < sum(chance for _, chance in enemy["drops"]) <= 1
+        for item_id, chance in enemy["drops"]:
+            assert get_item(item_id), (enemy_id, item_id)
+            assert 0 < chance <= 1

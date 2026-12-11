@@ -105,7 +105,19 @@ El archivo de Orveth conserva una prueba de que la Hermandad invirtió una ruta 
 
 El Pacto busca saber si la ruta puede volver a cerrarse; la Legión quiere comprender cómo fue alterada. Las dos posturas tienen riesgos, y ninguna facción conoce el contenido completo del archivo.
 
-## 12. ✍️ Reglas para escribir la historia dentro del juego
+## 12. 🌳 El Bosque de Vaelora
+
+> Región añadida como borrador de contenido para los niveles 31–40. Su canon definitivo y los detalles geográficos quedan pendientes de aprobación.
+
+La tercera señal de Orveth conduce al **Bosque de Vaelora**, una región donde la Hermandad guardaba rutas en la corteza de árboles antiguos y en la memoria de sus custodios. Sus caminos no aparecen siempre en los mapas: algunos solo se revelan al pronunciar secuencias de nombres que fueron raspados de los registros.
+
+El guía **Eron Valis** conserva fragmentos de las antiguas rutas vivas. Las criaturas del bosque reaccionan a los nombres perdidos y repiten conversaciones de quienes pasaron por allí. Los custodios no siempre distinguen entre visitantes y amenazas; algunos siguen órdenes contradictorias que fueron añadidas mucho después de la Noche de las Dos Auroras.
+
+En el centro del bosque se encuentra el **Corazón de los nombres**, un archivo vivo que conserva los nombres de quienes sabían abrir las rutas inversas. Su última página no revela un lugar, sino que registra a alguien que todavía vive. La identidad de esa persona y el propósito del registro deben permanecer como misterio para futuras regiones.
+
+El Pacto quiere impedir que el archivo vuelva a utilizarse sin control; la Legión cree que sus conocimientos podrían explicar cómo se modificaron las rutas. Ninguna facción conoce toda la historia.
+
+## 13. ✍️ Reglas para escribir la historia dentro del juego
 
 - No explicar todo el lore en `/start`; el prólogo debe abrir preguntas.
 - No escribir una facción como buena y otra como malvada por naturaleza.
