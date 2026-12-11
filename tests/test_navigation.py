@@ -389,3 +389,60 @@ def test_bank_buttons_show_human_readable_item_names():
 
     assert "Espada de guardia gastada" in button.text
     assert button.callback_data == "bank:deposit:789:0:rusty_sword:2"
+
+
+
+def test_bank_deposit_withdraw_callbacks_move_items_and_edit_the_same_screen(tmp_path):
+    db = GameDatabase(tmp_path / "bank-callbacks.sqlite3")
+    db.initialize()
+    telegram_id = 778
+    character_id = create_hero(db, telegram_id)
+    assert db.add_item(character_id, "aster_blade", 2)
+
+    message = SimpleNamespace(edit_text=AsyncMock())
+    deposit = SimpleNamespace(
+        data=f"bank:deposit:{character_id}:0:aster_blade:2",
+        from_user=SimpleNamespace(id=telegram_id),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.bank_deposit(deposit, db))
+
+    deposit.answer.assert_awaited_once_with("Guardado en el banco.")
+    assert db.get_items(character_id, "bank_storage") == [
+        {"item_id": "aster_blade", "quantity": 2}
+    ]
+    assert not any(
+        row["item_id"] == "aster_blade" for row in db.get_items(character_id)
+    )
+    message.edit_text.assert_awaited_once()
+    assert "Filo de Aster" in message.edit_text.await_args.args[0]
+
+    withdraw = SimpleNamespace(
+        data=f"bank:withdraw:{character_id}:0:aster_blade:2",
+        from_user=SimpleNamespace(id=telegram_id),
+        message=message,
+        answer=AsyncMock(),
+    )
+    asyncio.run(handlers.bank_withdraw(withdraw, db))
+
+    withdraw.answer.assert_awaited_once_with("Retirado a la mochila.")
+    assert {"item_id": "aster_blade", "quantity": 2} in db.get_items(character_id)
+    assert db.get_items(character_id, "bank_storage") == []
+    assert message.edit_text.await_count == 2
+
+    # Un botón antiguo repetido ya no puede transferir los mismos objetos otra vez.
+    stale = SimpleNamespace(
+        data=f"bank:withdraw:{character_id}:0:aster_blade:2",
+        from_user=SimpleNamespace(id=telegram_id),
+        message=message,
+        answer=AsyncMock(),
+    )
+    asyncio.run(handlers.bank_withdraw(stale, db))
+
+    stale.answer.assert_awaited_once_with(
+        "Ya no tienes esa cantidad en el banco.", show_alert=True
+    )
+    assert {"item_id": "aster_blade", "quantity": 2} in db.get_items(character_id)
+    assert db.get_items(character_id, "bank_storage") == []
