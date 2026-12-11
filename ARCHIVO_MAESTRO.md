@@ -617,6 +617,18 @@ Archivos modificados o añadidos:
 - Esta entrega no implementa todavía los árboles de talentos. La rama normal de combate y la rama de expediciones automáticas se mantienen como progresiones distintas, según la decisión aprobada.
 - Nombres, efectos, niveles de desbloqueo y valores de las habilidades son provisionales y necesitan balance y aprobación.
 
+### 13.8 Octava entrega — árbol de talentos de combate
+
+**Estado: integrado en la rama de trabajo; pendiente de CI e integración final.**
+
+- Cada una de las diez clases cuenta con seis talentos propios en tres tiers; cada talento puede alcanzar cinco rangos.
+- Se obtiene un punto al nivel 10 y uno adicional cada dos niveles hasta el 60 (26 puntos máximos provisionales).
+- El segundo tier exige cinco puntos invertidos en el anterior; el tercero exige diez puntos invertidos en tiers anteriores.
+- Las mejoras se guardan por personaje en SQLite y se validan de forma transaccional: clase, nivel, rango, puntos disponibles y requisitos de tier.
+- Los efectos alcanzan el combate real: daño básico y de técnicas, defensa, curación, escudos y penetración de armadura.
+- La rama de expediciones automáticas permanece separada y sin inversiones permitidas hasta definir el flujo de las mazmorras con el propietario.
+- Nombres, cantidades, desbloqueos y efectos son valores provisionales sujetos a balance. El reinicio de puntos queda pendiente de diseñar.
+
 ## 14. Reglas de trabajo del proyecto
 
 1. Este archivo es la referencia principal del alcance y las decisiones.
@@ -649,7 +661,7 @@ Archivos modificados o añadidos:
 | Cada raza tendrá un talento racial con ventaja pequeña en combate | Confirmado |
 | Clases inspiradas en el repertorio de WoW, incluidas posteriores | Dirección confirmada; lista final pendiente |
 | Máximo inicial de cinco poderes por clase | Confirmado |
-| Cada clase tendrá dos ramas de talentos: combate normal y expediciones/mazmorras automáticas | Confirmado como estructura |
+| Cada clase tendrá dos ramas de talentos: combate normal y expediciones/mazmorras automáticas | Estructura confirmada; combate implementado provisionalmente; expediciones automáticas pendientes del flujo |
 | La rama automática mejora el rendimiento del personaje en la simulación de mazmorras | Confirmado como principio; efectos y rangos pendientes |
 | Nivel máximo del personaje: 60 | Confirmado |
 | Acceso a mazmorras desde nivel 5 | Confirmado como nivel mínimo de desbloqueo |
