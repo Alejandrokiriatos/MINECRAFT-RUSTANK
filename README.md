@@ -1,6 +1,6 @@
 # GAME ANK — prototipo jugable en desarrollo
 
-Bot MMORPG de Telegram en Python + aiogram 3.34.0. La versión actual implementa el prólogo, creación de personajes, un tablón con siete misiones encadenadas entre los niveles 1 y 5, combate por turnos, equipo y recompensas persistentes en SQLite. La narración y los menús usan emojis temáticos discretos.
+Bot MMORPG de Telegram en Python + aiogram 3.34.0. La versión actual implementa el prólogo, creación de personajes, un tablón con trece misiones encadenadas entre los niveles 1 y 10, combate por turnos, equipo y recompensas persistentes en SQLite. La narración y los menús usan emojis temáticos discretos.
 
 ## Arranque
 
@@ -38,7 +38,7 @@ La base **no** se guarda en el repositorio del código: el código puede ser pú
 - `/personaje` o `/menu`: acceso equivalente.
 - `/lore`: vuelve a leer la historia pública.
 - `/cancelar`: cancela una creación en curso.
-- Desde el menú del personaje, abre **Misiones** para consultar el tablón, aceptar encargos, seguir el progreso de caza y entregar recompensas. La primera cadena contiene siete misiones entre los niveles 1 y 5.
+- Desde el menú del personaje, abre **Misiones** para consultar el tablón, aceptar encargos, seguir el progreso de caza y entregar recompensas. La cadena contiene trece misiones entre los niveles 1 y 10, incluidos encargos para élites y jefes.
 - `/mochila`: consulta el inventario del primer personaje de la cuenta; desde ahí puedes equipar objetos y abrir el equipo.
 - `/combatir` o `/explorar`: abre los encuentros disponibles por nivel. También está en el menú del personaje.
 
@@ -48,11 +48,11 @@ El token nunca se guarda en el repositorio. Configúralo como secreto `BOT_TOKEN
 
 ## Estado del contenido
 
-Las 14 razas y las 10 clases incluidas son propuestas originales para probar la creación de personaje, no una aprobación definitiva del catálogo. Cada raza tiene una lista provisional de cinco clases compatibles; la interfaz solo muestra esas clases y el servidor/base de datos vuelve a validar la selección. La matriz requiere revisión y aprobación. Los talentos raciales usan valores de prueba de 0,5–1% y requieren balance. Ya existe un primer combate por turnos con doce criaturas, enemigos de élite y dos jefes, técnicas iniciales para las diez clases, recompensas y tablas de botín por enemigo. La cadena inicial tiene siete misiones con investigación, decisiones narrativas y objetivos de caza; todavía faltan profesiones, subastas, mazmorras y las dos ramas de talentos; se incorporarán siguiendo `ARCHIVO_MAESTRO.md`.
+Las 14 razas y las 10 clases incluidas son propuestas originales para probar la creación de personaje, no una aprobación definitiva del catálogo. Cada raza tiene una lista provisional de cinco clases compatibles; la interfaz solo muestra esas clases y el servidor/base de datos vuelve a validar la selección. La matriz requiere revisión y aprobación. Los talentos raciales usan valores de prueba de 0,5–1% y requieren balance. Ya existe un primer combate por turnos con doce criaturas, enemigos de élite y dos jefes, técnicas iniciales para las diez clases, recompensas y tablas de botín por enemigo. La cadena principal contiene trece misiones con investigación, decisiones narrativas, caza de criaturas, élites y jefes; todavía faltan profesiones, subastas, mazmorras y las dos ramas de talentos; se incorporarán siguiendo `ARCHIVO_MAESTRO.md`.
 
 ## Próxima etapa técnica
 
-El tablón incluye dos misiones narrativas con decisiones, cinco encargos de caza y siete recompensas con piezas de equipo específicas. Las victorias actualizan los contadores de caza de forma transaccional, sin contar dos veces una misma batalla. El catálogo de equipo ahora supera las cincuenta piezas, con capas, equipo épico y una pieza legendaria de jefe; los jefes tienen ataques especiales y fases de furia. El siguiente paso es desarrollar la progresión y los talentos de clase. Después se abordarán profesiones, economía y mazmorras automáticas. La curva de XP y las recompensas actuales son cifras de prototipo, no balance definitivo.
+El tablón contiene dos investigaciones narrativas y once encargos de caza encadenados, con recompensas de equipo específicas entre los niveles 1 y 10. Las victorias actualizan los contadores de caza de forma transaccional, sin contar dos veces una misma batalla. El catálogo de equipo ahora supera las cincuenta piezas, con capas, equipo épico y una pieza legendaria de jefe; los jefes tienen ataques especiales y fases de furia. El siguiente paso es desarrollar la progresión y los talentos de clase. Después se abordarán profesiones, economía y mazmorras automáticas. La curva de XP y las recompensas actuales son cifras de prototipo, no balance definitivo.
 
 ## Pruebas
 
