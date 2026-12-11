@@ -124,22 +124,31 @@ Las pasivas están conectadas al perfil del personaje y se aplican en el motor d
 
 **Prueba pendiente:** crear un personaje nuevo en Telegram, abrir su mochila, comprobar que aparecen los nueve objetos y equipar varias piezas. Los personajes existentes mantienen su inventario.
 ### 3.4 Implementar la segunda rama de talentos: expediciones
-**Estado: PENDIENTE — PRIORIDAD ALTA**
+**Estado: PARCIALMENTE COMPLETADO — ÁRBOLES, INVERSIÓN Y MENÚ FUNCIONAN; FALTA EL SIMULADOR**
 
-El diseño contempla dos ramas por clase:
+**Implementado:**
+- Se crearon árboles de expedición independientes para las diez clases.
+- Cada clase tiene seis talentos: dos en cada uno de los tres niveles de desbloqueo (10, 20 y 30), con cinco rangos por talento.
+- Los talentos están enfocados al rol de cada clase: supervivencia, apoyo, sanación, exploración, botín, daño, jefes, velocidad, control y eficiencia de recursos.
+- Se habilitó la inversión de puntos en `combat` y `expedition`.
+- Cada rama tiene su propio reparto de puntos; invertir en una no consume los puntos disponibles de la otra.
+- Los puntos y rangos se guardan en la tabla existente `character_talents`, separados por rama, sin borrar datos previos.
+- El menú de talentos tiene botones para alternar entre Combate y Expedición y muestra los puntos, rangos y efectos de la rama seleccionada.
+- Se conserva el callback anterior de talentos de combate para que los botones antiguos sigan funcionando.
+- Se añadieron pruebas para los diez árboles, niveles, rangos, inversión, persistencia, independencia de puntos y navegación de Telegram.
 
-1. **Combate:** mejora al personaje en sus enfrentamientos normales.
-2. **Expedición:** mejora su rendimiento en las mazmorras automáticas.
+**Límite actual importante:** los efectos de expedición se pueden calcular y se guardan correctamente, pero todavía no cambian el resultado de ninguna mazmorra. No existe aún el simulador automático que consuma esas estadísticas. El menú lo indica expresamente para no presentar una bonificación como funcional antes de tiempo.
 
-La base de datos reconoce las ramas `combat` y `expedition`, pero el método actual de inversión de puntos rechaza cualquier rama distinta de `combat`.
+**Pruebas:** GitHub Actions pasó compilación y toda la suite en el commit `c8bf1d7d2e99c6045290273230a76c15e9644913`.
+Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/48891803803
 
-**Trabajo necesario:**
-- Permitir invertir puntos en la rama `expedition`.
-- Crear talentos de expedición propios para cada clase, con rangos, requisitos y límites.
-- Hacer que esos talentos cambien de verdad la simulación de las mazmorras: supervivencia, decisiones, eficiencia, consumo de recursos, rendimiento del rol y posibilidades de superar encuentros.
-- Mostrar claramente los puntos disponibles, los puntos gastados y los efectos.
-- Añadir pruebas para impedir inversiones inválidas y comprobar que los talentos sí afectan los resultados automáticos.
-
+**Pendiente para cerrar esta sección:**
+- Construir el simulador de mazmorras automáticas.
+- Hacer que cada estadística de expedición modifique una parte medible de la simulación.
+- Mostrar en el informe por qué los talentos contribuyeron al resultado.
+- Probar los resultados con grupos y composiciones distintas y asegurar que las recompensas no puedan duplicarse.
+- Hacer una prueba real dentro de Telegram.
+ 
 ### 3.5 Revisar la progresión de niveles y el contenido disponible
 **Estado: COMPLETADO EN CÓDIGO Y PRUEBAS AUTOMÁTICAS / FALTA REVISIÓN EN JUEGO**
 
@@ -300,9 +309,9 @@ Estos sistemas se conservan como ideas de expansión. No deben desplazar los arr
 
 La secuencia recomendada para cerrar la fase actual es:
 
-1. Hacer pruebas reales en Telegram de los callbacks de combate, historia, menú persistente y equipo inicial.
-2. Diseñar los efectos que faltan para las ocho pasivas raciales, cuando existan daño elemental, recursos de clase, estados e iniciativa.
-3. Implementar la rama de talentos de expedición y conectarla al simulador de mazmorras automáticas; no dar por terminado el árbol mientras sus efectos no cambien resultados.
+1. Hacer pruebas reales en Telegram de los callbacks de combate, historia, menú persistente, equipo inicial y los dos árboles de talentos.
+2. Construir el simulador de mazmorras automáticas y conectar las estadísticas de expedición a sus resultados.
+3. Diseñar los efectos que faltan para las ocho pasivas raciales, cuando existan daño elemental, recursos de clase, estados e iniciativa.
 4. Revisar y corregir progreso de misiones, objetos, inventario y recompensas existentes.
 5. Auditar la seguridad de la base de datos y las operaciones repetidas.
 6. Probar las funciones existentes de principio a fin y corregir los fallos encontrados.
@@ -319,7 +328,10 @@ La secuencia recomendada para cerrar la fase actual es:
 | 2026-12-11 | Aplicar seis pasivas raciales compatibles con el combate actual | `game_data.py`, `combat_engine.py`, pruebas de combate; Actions: éxito (`df987855c7c86ddd259c714696d0037eae2ca306`) | PARCIAL: 6/14 |
 | 2026-12-11 | Entregar kit inicial por clase en la creación del personaje | `item_data.py`, `database.py`, pruebas de inventario; Actions: éxito (`6fcfbd6baede3823b011c352fd20291af3ab4485`) | COMPLETADO EN CÓDIGO / FALTA PRUEBA REAL |
 | 2026-12-11 | Limitar progresión jugable al nivel 40 | `game_data.py`, `talent_data.py`, `database.py`, prueba de XP; Actions: éxito (`e6cfe08c6f64d9a53c038ffe38a9cfedc0a8b4f8`) | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA PRUEBA REAL |
+| 2026-12-11 | Crear árboles de talentos de expedición para las diez clases | `talent_data.py`; Actions: éxito (`f461c992b530b59429884c72db9aeed587c93d64`) | COMPLETADO EN CÓDIGO |
+| 2026-12-11 | Habilitar inversión independiente en las ramas de combate y expedición | `database.py`; Actions: éxito (`c15d2478758e791b7465bec9b166f0af3eca6eb0`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
+| 2026-12-11 | Añadir selector de ramas y navegación de talentos de expedición | `keyboards.py`, `handlers.py`, pruebas de navegación; Actions: éxito (`c8bf1d7d2e99c6045290273230a76c15e9644913`) | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA SIMULADOR Y PRUEBA REAL |
 
 **Última revisión registrada:** 2026-12-11.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** probar los cambios en Telegram; después completar el diseño de pasivas raciales y trabajar en talentos de expedición (secciones 3.2 y 3.4).
+**Siguiente tarea:** construir el simulador de mazmorras automáticas para que los talentos de expedición tengan efecto real; después continuar con pruebas de juego y el resto de arreglos.
