@@ -574,7 +574,6 @@ class GameDatabase:
                 "UPDATE characters SET level=?,xp=?,gold=gold+? WHERE id=?",
                 (level, xp, int(row["gold_reward"]), character_id),
             )
-            self._apply_level_growth(conn, character_id, level)
             item_reward = row["item_reward"]
             if item_reward:
                 conn.execute(
