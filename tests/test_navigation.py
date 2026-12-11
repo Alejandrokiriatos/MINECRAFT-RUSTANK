@@ -5,6 +5,11 @@ from unittest.mock import AsyncMock
 from database import GameDatabase
 from handlers import _edit_screen, lore_callback
 from story import PROLOGUE
+from keyboards import bank_keyboard, character_actions_keyboard
+
+
+def callback_data(markup):
+    return [button.callback_data for row in markup.inline_keyboard for button in row]
 
 
 def create_hero(db, telegram_id=760):
