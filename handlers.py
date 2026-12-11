@@ -23,7 +23,6 @@ from quest_data import QUESTS
 from item_data import ITEMS, RARITIES, SLOTS, STARTER_ITEMS, get_item
 from combat_data import ENEMIES, available_enemies
 from combat_engine import player_profile, resolve_turn, roll_drop, scaled_rewards
-from ability_data import get_class_abilities
 from daily_quest_data import build_daily_contract
 
 router = Router()
