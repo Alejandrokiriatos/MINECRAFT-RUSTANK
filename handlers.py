@@ -359,7 +359,9 @@ async def receive_character_name(message: Message, db: GameDatabase) -> None:
         await _edit_creation_prompt(message, session, "La clase ya no es compatible con la raza seleccionada. Comienza de nuevo con /start.")
         return
     except sqlite3.IntegrityError:
-        await _edit_creation_prompt(message, session, "Ese nombre ya está ocupado. Prueba con otro.")
+        replacement = await _edit_creation_prompt(message, session, "Ese nombre ya está ocupado. Prueba con otro.")
+        if replacement:
+            db.set_session_menu_message(message.from_user.id, replacement.chat.id, replacement.message_id)
         return
     character = db.get_character(character_id, message.from_user.id)
     await _edit_creation_prompt(
