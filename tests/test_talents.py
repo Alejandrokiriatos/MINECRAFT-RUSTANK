@@ -72,7 +72,11 @@ def test_talent_effects_increase_combat_profile_and_damage(tmp_path,monkeypatch)
         assert db.spend_talent_point(cid,node["id"])
         assert db.spend_talent_point(cid,node["id"])
     assert db.spend_talent_point(cid,nodes[3]["id"])
+    saved_ranks = db.get_talents(cid)
+    assert saved_ranks, "Los rangos comprados no quedaron guardados"
     profile=player_profile(db,db.get_character(cid,813))
+    assert profile["talent_ranks"] == saved_ranks
+    assert profile["talent_effects"]["damage_bonus"] == pytest.approx(0.04)
     assert profile["attack"] > profile["base_attack"]
     assert profile["defense"] > profile["base_defense"]
     assert profile["talent_effects"]["ability_bonus"] > 0
