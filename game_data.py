@@ -1,6 +1,9 @@
 """Catálogos de GAME ANK. La compatibilidad raza-clase es una matriz inicial editable."""
 from __future__ import annotations
 
+# El contenido jugable actual termina en el nivel 40.
+MAX_CHARACTER_LEVEL = 40
+
 FACTIONS = {
     "pacto": {
         "name": "El Pacto", "icon": "🛡️",
