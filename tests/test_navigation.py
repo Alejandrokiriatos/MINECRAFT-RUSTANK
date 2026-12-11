@@ -446,3 +446,41 @@ def test_bank_deposit_withdraw_callbacks_move_items_and_edit_the_same_screen(tmp
     )
     assert {"item_id": "aster_blade", "quantity": 2} in db.get_items(character_id)
     assert db.get_items(character_id, "bank_storage") == []
+
+
+def test_quest_board_keyboard_paginates_long_journal_without_losing_actions():
+    from keyboards import quest_board_keyboard
+
+    actions = [(f"Misión {index}", f"quest:accept:123:quest_{index}") for index in range(8)]
+    first = callback_data(quest_board_keyboard(123, actions, page=0, page_count=6))
+    last = callback_data(quest_board_keyboard(123, actions, page=5, page_count=6))
+
+    assert "quest:accept:123:quest_0" in first
+    assert "quest:accept:123:quest_7" in first
+    assert "quest:board:123:1" in first
+    assert "quest:board:123:4" in last
+    assert "quest:board:123:5" in last
+    assert "quest:board:123:6" not in last
+    assert "char:123" in last
+
+
+def test_quest_board_callback_accepts_old_and_new_pagination_format(monkeypatch):
+    character = {"id": 123, "name": "Test", "level": 1}
+    db = SimpleNamespace(
+        get_character=lambda character_id, user_id: character if character_id == 123 else None,
+        get_quest=lambda character_id, quest_id: None,
+    )
+    message = SimpleNamespace(edit_text=AsyncMock())
+    callback = SimpleNamespace(
+        data="quest:board:123:1",
+        from_user=SimpleNamespace(id=456),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.quest_board(callback, db))
+
+    callback.answer.assert_awaited_once()
+    message.edit_text.assert_awaited_once()
+    rendered = message.edit_text.await_args.args[0]
+    assert "Página 2/" in rendered
