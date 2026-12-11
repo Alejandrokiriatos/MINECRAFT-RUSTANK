@@ -59,11 +59,11 @@ Flujo aprobado para la primera entrada:
 2. El bot presenta una introducción breve y neutral al universo y al conflicto entre el Pacto y la Legión.
 3. El bot muestra las dos facciones y permite que el jugador elija libremente a cuál pertenecer.
 4. Después de elegir facción, el jugador selecciona una raza entre las siete exclusivas de esa facción.
-5. El jugador selecciona una clase de la lista disponible.
+5. El jugador selecciona una clase de la lista compatible con la raza elegida. No todas las razas pueden aprender todas las clases.
 6. El jugador completa los datos de su personaje (por ejemplo, nombre) y confirma la creación.
 7. El bot guarda la elección y presenta al personaje y su primera misión.
 
-La selección de facción, raza y clase debe explicarse con textos breves, ventajas, trasfondo y botones de Telegram. No se debe asignar automáticamente una facción.
+La selección de facción, raza y clase debe explicarse con textos breves, ventajas, trasfondo y botones de Telegram. No se debe asignar automáticamente una facción. La lista de clases se filtra por raza y el servidor vuelve a validar la combinación antes de crear el personaje.
 
 **Pendiente de diseño:** definir si la elección de facción será permanente, si habrá cambios de facción y bajo qué condiciones; definir límites de personajes por cuenta y reglas para evitar ventajas entre facciones.
 
@@ -97,11 +97,36 @@ Los nombres y características de las 14 razas todavía no están aprobados. Se 
 
 - El juego utilizará arquetipos de clases reconocibles de los MMORPG de fantasía, tomando como referencia el repertorio de clases de World of Warcraft, incluidas sus clases incorporadas en expansiones posteriores.
 - La lista definitiva se verificará y aprobará antes de implementarla. Los nombres, lore, habilidades, textos y funcionamiento se adaptarán al universo original de GAME ANK.
-- Las clases no deben confundirse con las razas: el jugador elige una raza de su facción y después una clase disponible.
+- Las clases no deben confundirse con las razas: cada raza solo puede elegir clases de su lista de compatibilidad.
 - En la primera versión jugable, cada clase tendrá **un máximo inicial de cinco poderes/habilidades**.
 - Esas cinco habilidades deberán ofrecer decisiones y funciones distintas; no serán cinco ataques casi idénticos.
 - Las habilidades tendrán costes, daño o curación, efectos, duración y enfriamiento definidos en datos configurables.
 - Se podrán añadir más habilidades en futuras actualizaciones sin romper personajes existentes.
+
+### 6.1.1 Compatibilidad inicial entre razas y clases
+
+Cada raza tendrá un subconjunto de clases compatibles por su cultura, tradiciones, entorno y formación. No todas las razas podrán aprender todas las clases. La primera matriz de prueba utiliza cinco opciones por raza para ofrecer diversidad sin hacer universal el catálogo.
+
+**Estado:** matriz provisional aplicada en código. Las combinaciones son una propuesta de diseño, no canon definitivo; deben revisarse y aprobarse antes de cerrar el catálogo de lanzamiento.
+
+| Facción | Raza | Clases disponibles en la matriz provisional |
+|---|---|---|
+| Pacto | Auralis | Bastión, Juramentado, Luminar, Arcanista, Guardaverde |
+| Pacto | Brumarios | Rastreador, Duelista, Vinculador, Sepulcral, Arcanista |
+| Pacto | Keldran | Bastión, Juramentado, Rastreador, Tempestario, Sepulcral |
+| Pacto | Nymari | Luminar, Tempestario, Arcanista, Guardaverde, Duelista |
+| Pacto | Odrakai | Rastreador, Duelista, Bastión, Tempestario, Arcanista |
+| Pacto | Silvar | Guardaverde, Rastreador, Luminar, Tempestario, Vinculador |
+| Pacto | Thaleri | Tempestario, Rastreador, Duelista, Guardaverde, Luminar |
+| Legión | Varkh | Bastión, Duelista, Juramentado, Sepulcral, Vinculador |
+| Legión | Dravari | Bastión, Tempestario, Arcanista, Vinculador, Juramentado |
+| Legión | Umbríos de Khar | Duelista, Sepulcral, Vinculador, Arcanista, Rastreador |
+| Legión | Xelkar | Juramentado, Bastión, Luminar, Arcanista, Tempestario |
+| Legión | Morvani | Guardaverde, Sepulcral, Luminar, Tempestario, Vinculador |
+| Legión | Zhurai | Rastreador, Duelista, Tempestario, Arcanista, Guardaverde |
+| Legión | Kharvek | Bastión, Juramentado, Sepulcral, Arcanista, Vinculador |
+
+La matriz debe tener pruebas automáticas que garanticen que cada raza dispone de opciones, que ninguna puede elegir todas las clases y que cada clase candidata sigue siendo accesible para varias razas.
 
 ### 6.2 Clases candidatas iniciales
 
@@ -324,7 +349,7 @@ La experiencia profesional se calculará según la dificultad y adecuación del 
 - **Persistencia inicial:** SQLite, con transacciones y copias de seguridad.
 - **Configuración:** variables de entorno.
 - **Pruebas:** pytest.
-- **Despliegue objetivo:** Botkeep, conectado al repositorio GitHub; todavía debe verificarse el registro, el arranque real, la persistencia del disco y la política de suspensión.
+- **Despliegue actual reportado:** Render, conectado al repositorio GitHub. Incluye endpoint de salud, pings periódicos y respaldo de SQLite en el repositorio privado GAME-ANK-DATA. Los pings no garantizan disponibilidad continua y la copia periódica puede dejar una pequeña ventana de datos aún no sincronizados.
 - **Ejecución:** empezar con long polling si el proveedor permite proceso persistente; usar webhook si el proveedor ofrece HTTPS y el diseño lo requiere.
 
 ### Estructura de código objetivo
@@ -454,7 +479,7 @@ Usar claves foráneas, restricciones únicas e índices. Las operaciones que ent
 
 ## 13.1 Primera entrega funcional — creación de personaje
 
-**Estado: implementado en código; despliegue en Telegram pendiente.**
+**Estado: implementado en código; despliegue en Render reportado como operativo. La verificación funcional de flujos y reinicios debe repetirse tras cambios relevantes.**
 
 Se creó una primera versión ejecutable del bot con Python 3.11+ y aiogram 3.34.0. La versión actual cubre el inicio narrativo y el registro persistente de personajes:
 
@@ -462,7 +487,7 @@ Se creó una primera versión ejecutable del bot con Python 3.11+ y aiogram 3.34
 - `config.py`: lee `BOT_TOKEN`, `DATA_DIR` y `LOG_LEVEL` del entorno. El token no se almacena en el repositorio.
 - `database.py`: SQLite con WAL, claves foráneas y operaciones transaccionales. Guarda usuarios, personajes, sesiones de creación y eventos básicos de auditoría.
 - `handlers.py` y `keyboards.py`: flujo de /start → prólogo → facción → raza → clase → nombre; permite listar personajes, reanudar la selección y cancelar.
-- `game_data.py`: contiene siete razas candidatas por facción y diez clases candidatas para probar la selección.
+- `game_data.py`: contiene siete razas por facción, diez clases candidatas, iconos visuales y una matriz provisional de clases compatibles por raza.
 - `story.py` y `LORE_DEL_MUNDO.md`: prólogo público y crónica ampliada de Alderyn, la Hermandad del Umbral, Ankara, la Noche de las Dos Auroras y los motivos del Pacto y la Legión.
 - `requirements.txt`, `Procfile`, `.env.example`, `.gitignore` y `README.md`: configuración de arranque y documentación.
 
@@ -531,6 +556,21 @@ Archivos modificados o añadidos:
 
 **Límite actual:** la primera misión es narrativa y no contiene todavía combate. El bot aún no está conectado a un token nuevo ni se ha validado en un despliegue real.
 
+## 13.3 Tercera entrega — presentación narrativa y compatibilidad raza-clase
+
+**Estado: implementado en la rama de trabajo; pendiente de CI y revisión antes de integrar.**
+
+- Se incorporaron emojis temáticos discretos al prólogo público, a la selección de facción, a la presentación de razas y clases y a los botones principales.
+- Se añadieron iconos identificativos a las 14 razas y a las diez clases candidatas.
+- Se creó una matriz provisional de cinco clases compatibles por raza, centralizada en game_data.py.
+- La pantalla de selección muestra exclusivamente las clases compatibles con la raza elegida.
+- El callback vuelve a validar que la clase pertenezca a la raza y facción seleccionadas.
+- La base de datos valida la misma regla al crear el personaje, evitando saltarse las restricciones mediante botones antiguos o llamadas directas.
+- Se añadieron pruebas para comprobar cobertura, límites de opciones y rechazo de combinaciones incompatibles.
+- Se corrigió el título de la crónica ampliada de KAME ANK a GAME ANK y se añadieron emojis a los encabezados.
+
+**Pendiente de aprobación:** revisar cada combinación de la matriz raza-clase. Los nombres de razas, clases y talentos continúan siendo candidatos. Los emojis son presentación y no alteran reglas ni balance.
+
 ## 14. Reglas de trabajo del proyecto
 
 1. Este archivo es la referencia principal del alcance y las decisiones.
@@ -558,6 +598,8 @@ Archivos modificados o añadidos:
 | Gema partida en dos; cada facción conserva un fragmento | Confirmado |
 | /start presenta introducción neutral y elección de facción | Confirmado |
 | Siete razas exclusivas para cada facción (14 en total) | Confirmado |
+| Clases compatibles por raza; no todas las razas pueden acceder a todas las clases | Matriz provisional implementada; revisión y aprobación pendiente |
+| Emojis discretos para mejorar la lectura del prólogo y la crónica | Implementado en story.py y LORE_DEL_MUNDO.md |
 | Cada raza tendrá un talento racial con ventaja pequeña en combate | Confirmado |
 | Clases inspiradas en el repertorio de WoW, incluidas posteriores | Dirección confirmada; lista final pendiente |
 | Máximo inicial de cinco poderes por clase | Confirmado |
@@ -582,7 +624,7 @@ Archivos modificados o añadidos:
 | Balance de combate, atributos y progresión | Pendiente |
 | Entidad del Devorador y secreto de los fragmentos | Propuesta narrativa pendiente de aprobación |
 | Python 3.11+ + aiogram 3.34.0 + SQLite | Implementado como primera base del bot; despliegue pendiente |
-| Alojamiento Botkeep | Pendiente de verificación |
+| Alojamiento Render | Configuración y estado saludable reportados el 11 de diciembre de 2026; no implica garantía de uptime |
 | Primera misión narrativa persistente: La caravana que no llegó | Implementada en código; CI superada: compilación y 8 pruebas automáticas |
 | Combate por turnos y cadena completa de misiones de zona | Pendientes |
 
