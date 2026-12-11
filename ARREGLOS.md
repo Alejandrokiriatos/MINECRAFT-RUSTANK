@@ -179,6 +179,13 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 
 **Hallazgo de balance (estimación con las recompensas actuales):** las 46 misiones aportan 60.455 XP; las 63 derrotas exigidas por sus objetivos aportan aproximadamente 69.645 XP adicionales. En total son unos 130.100 XP de los 189.397 necesarios para alcanzar el nivel 40 (68,7%), antes de contratos diarios y combates opcionales. No se cambia la XP todavía: falta comprobar el ritmo en juego y decidir cuánto progreso debe venir de actividades repetibles.
 
+**Corrección adicional de estabilidad en investigaciones (2026-12-11):**
+- El avance de una investigación ahora exige una transición exacta: etapa 0→1 al investigar y etapa 1→2 al registrar una elección.
+- La actualización se realiza con una condición SQL sobre la etapa esperada. Si el jugador pulsa dos veces, reutiliza un botón antiguo o dos callbacks compiten, solo el primero puede avanzar.
+- Los manejadores comprueban el resultado y avisan cuando la etapa ya cambió, en lugar de mostrar una confirmación falsa.
+- Se añadieron pruebas para impedir saltos de etapa, retrocesos, etapas inválidas y repetición de botones antiguos.
+- Commits: `e9d5a785b370bc870ae9039aa3f173e03b498261` (base de datos), `04b91d4a5b8a7000959802819b0c292067c06976` (manejadores), `734a956684700577173e86f55e252afb5f80dc6c` (pruebas). La ejecución de CI de estos cambios debe confirmarse antes de marcar la corrección como validada.
+
 **Pendiente:** comprobar el ritmo real, revisar el balance de XP/oro y verificar manualmente la secuencia en Telegram. La variedad nueva de misiones (escolta, rescate, acertijos, etc.) queda para después.
 ### 4.2 Objetos, equipo y botín
 **Estado: VALIDACIONES BÁSICAS COMPLETADAS; REVISIÓN DE EFECTOS Y BALANCE PENDIENTE**
@@ -375,6 +382,7 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-11 | Rechazar recompensas con objetos inexistentes o valores negativos | `database.py`, `tests/test_combat.py`, `tests/test_quests.py`, `tests/test_daily_quests.py`; Actions: éxito (`5bbd84f59aeb8ddfa13711762d7e5dab2866bb83`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Mostrar nombres legibles en el banco y validar todas las fichas del catálogo | `keyboards.py`, `tests/test_navigation.py`, `tests/test_items.py`; Actions: éxito (`3d826696889da51500632e159cf015f635e31afb`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Probar el recorrido completo de depósito y retiro y el rechazo de botones antiguos | `tests/test_navigation.py`; Actions: éxito (`771cbd2c7496a52f3e8a391636e7c5100d78d0c6`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
+| 2026-12-11 | Proteger las transiciones de las investigaciones contra botones repetidos y antiguos | `database.py`, `handlers.py`, `tests/test_quests.py`; commits `e9d5a78`, `04b91d4`, `734a956`; CI pendiente de confirmación | IMPLEMENTADO / VALIDACIÓN AUTOMÁTICA PENDIENTE |
 | 2026-12-11 | Crear árboles de talentos de expedición para las diez clases | `talent_data.py`; Actions: éxito (`f461c992b530b59429884c72db9aeed587c93d64`) | COMPLETADO EN CÓDIGO |
 | 2026-12-11 | Habilitar inversión independiente en las ramas de combate y expedición | `database.py`; Actions: éxito (`c15d2478758e791b7465bec9b166f0af3eca6eb0`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Añadir selector de ramas y navegación de talentos de expedición | `keyboards.py`, `handlers.py`, pruebas de navegación; Actions: éxito (`c8bf1d7d2e99c6045290273230a76c15e9644913`) | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA SIMULADOR Y PRUEBA REAL |
