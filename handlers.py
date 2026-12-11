@@ -778,7 +778,11 @@ async def equipment_callback(callback: CallbackQuery, db: GameDatabase) -> None:
     await callback.answer()
     if callback.message:
         if not equipped:
-            await _edit_screen(callback.message,"🧰 Todavía no llevas equipo puesto.")
+            await _edit_screen(
+                callback.message,
+                "🧰 Todavía no llevas equipo puesto.",
+                reply_markup=character_actions_keyboard(character_id),
+            )
         else:
             lines = ["🧰 <b>Equipo equipado</b>"]
             for row in equipped:
@@ -829,7 +833,11 @@ async def bank_open(callback: CallbackQuery, db: GameDatabase) -> None:
     await callback.answer()
     if callback.message:
         if not rows:
-            await _edit_screen(callback.message,"🏦 El banco está abierto, pero tu mochila no contiene objetos para depositar.")
+            await _edit_screen(
+                callback.message,
+                "🏦 El banco está abierto, pero tu mochila no contiene objetos para depositar.",
+                reply_markup=bank_keyboard(character_id, []),
+            )
         else:
             await _edit_screen(callback.message,"🏦 <b>Banco · Depositar</b>\nSelecciona qué objeto quieres guardar.",
                                           reply_markup=bank_keyboard(character_id, rows))
@@ -852,7 +860,11 @@ async def bank_deposit(callback: CallbackQuery, db: GameDatabase) -> None:
             await _edit_screen(callback.message,"🏦 <b>Banco · Tus objetos guardados</b>",
                                           reply_markup=bank_keyboard(character_id, stored, True))
         else:
-            await _edit_screen(callback.message,"El banco está vacío.")
+            await _edit_screen(
+                callback.message,
+                "El banco está vacío.",
+                reply_markup=bank_keyboard(character_id, []),
+            )
 
 
 @router.callback_query(F.data.startswith("bank:withdraw:"))
@@ -872,7 +884,11 @@ async def bank_withdraw(callback: CallbackQuery, db: GameDatabase) -> None:
             await _edit_screen(callback.message,"🏦 <b>Banco · Tus objetos guardados</b>",
                                           reply_markup=bank_keyboard(character_id, stored, True))
         else:
-            await _edit_screen(callback.message,"🏦 El banco está vacío. Tus objetos están en la mochila.")
+            await _edit_screen(
+                callback.message,
+                "🏦 El banco está vacío. Tus objetos están en la mochila.",
+                reply_markup=bank_keyboard(character_id, []),
+            )
 
 
 # --- Exploración y combate por turnos ---
