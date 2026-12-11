@@ -161,7 +161,7 @@ def test_push_conflict_blocks_same_snapshot_until_local_database_changes(tmp_pat
     make_valid_game_database(source, "Original")
     marker = tmp_path / "game.sqlite3.sync-conflict"
     request_counts = {"get": 0, "put": 0}
-    put_statuses = [409, 201]
+    put_statuses = [409, 500, 201]
 
     class FakeResponse:
         def __init__(self, status, payload=None):
@@ -216,8 +216,14 @@ def test_push_conflict_blocks_same_snapshot_until_local_database_changes(tmp_pat
         conn.execute("INSERT INTO users(name) VALUES('Changed')")
         conn.commit()
 
-    assert asyncio.run(store.push(source)) is True
+    # Un fallo HTTP temporal no debe borrar el marcador de protección.
+    assert asyncio.run(store.push(source)) is False
+    assert marker.exists()
     assert request_counts == {"get": 2, "put": 2}
+
+    # Solo se elimina el marcador cuando el respaldo actualizado se publica.
+    assert asyncio.run(store.push(source)) is True
+    assert request_counts == {"get": 3, "put": 3}
     assert not marker.exists()
 
 def test_push_refuses_a_valid_sqlite_file_missing_game_tables_without_calling_github(tmp_path, monkeypatch):
