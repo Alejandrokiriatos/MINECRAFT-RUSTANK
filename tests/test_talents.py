@@ -65,7 +65,7 @@ def test_talent_rank_unlock_levels_and_class_ownership(tmp_path):
 def test_talent_effects_increase_combat_profile_and_damage(tmp_path,monkeypatch):
     db=GameDatabase(tmp_path/"game.sqlite3"); db.initialize()
     cid=make_character(db,813,"bastion")
-    with db.connection() as conn: conn.execute("UPDATE characters SET level=30 WHERE id=?",(cid,))
+    with db.connection() as conn: conn.execute("UPDATE characters SET level=40 WHERE id=?",(cid,))
     nodes=get_class_talents("bastion")
     # Unlock tier two/three with six points distributed among the first three nodes.
     for node in nodes[:3]:
