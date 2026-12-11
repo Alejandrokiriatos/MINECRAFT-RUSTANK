@@ -1166,6 +1166,31 @@ async def fight_list_callback(callback: CallbackQuery, db: GameDatabase) -> None
         await _show_fight_menu(callback.message, db, character_id, callback.from_user.id, edit=True)
 
 
+def _has_active_enemy_objective(
+    db: GameDatabase, character_id: int, enemy_id: str,
+) -> bool:
+    """Permite terminar objetivos ya aceptados aunque el personaje haya subido de nivel."""
+    for quest_id, quest in QUESTS.items():
+        if quest.get("type") != "hunt" or quest.get("enemy_id") != enemy_id:
+            continue
+        progress = db.get_quest(character_id, quest_id)
+        if (
+            progress
+            and progress.get("status") == "active"
+            and int(progress.get("progress", 0)) < int(quest["count"])
+        ):
+            return True
+
+    day_key = datetime.now(timezone.utc).date().isoformat()
+    daily = db.get_daily_quest(character_id, day_key)
+    return bool(
+        daily
+        and daily.get("status") == "active"
+        and daily.get("enemy_id") == enemy_id
+        and int(daily.get("progress", 0)) < int(daily.get("target_count", 0))
+    )
+
+
 @router.callback_query(F.data.startswith("fight:start:"))
 async def fight_start_callback(callback: CallbackQuery, db: GameDatabase) -> None:
     parts = callback.data.split(":")
@@ -1182,10 +1207,17 @@ async def fight_start_callback(callback: CallbackQuery, db: GameDatabase) -> Non
     if not character or not enemy:
         await callback.answer("Encuentro o personaje inválido.", show_alert=True)
         return
-    if (enemy["level"] < max(1, character["level"] - 3)
-            or enemy["level"] > character["level"] + 1
-            or character["level"] < enemy.get("min_player_level", 1)):
-        await callback.answer("Ese enemigo no corresponde a tu rango de nivel.", show_alert=True)
+    current_enemy_ids = {
+        available_id for available_id, _ in available_enemies(int(character["level"]))
+    }
+    objective_allows_enemy = _has_active_enemy_objective(
+        db, character_id, parts[3]
+    )
+    if parts[3] not in current_enemy_ids and not objective_allows_enemy:
+        await callback.answer(
+            "Ese enemigo no pertenece a tu región o rango actual y no tienes un objetivo activo que lo requiera.",
+            show_alert=True,
+        )
         return
     if not db.start_battle(character_id, parts[3], enemy["hp"]):
         await callback.answer("Ya tienes un combate activo.", show_alert=True)
