@@ -75,6 +75,7 @@ class GameDatabase:
                     character_id INTEGER NOT NULL,
                     quest_id TEXT NOT NULL,
                     stage INTEGER NOT NULL DEFAULT 0,
+                    progress INTEGER NOT NULL DEFAULT 0 CHECK(progress >= 0),
                     status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','completed')),
                     started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     completed_at TEXT,
@@ -110,6 +111,9 @@ class GameDatabase:
             columns = {row["name"] for row in conn.execute("PRAGMA table_info(characters)").fetchall()}
             if "gold" not in columns:
                 conn.execute("ALTER TABLE characters ADD COLUMN gold INTEGER NOT NULL DEFAULT 0 CHECK(gold >= 0)")
+            quest_columns = {row["name"] for row in conn.execute("PRAGMA table_info(quest_progress)").fetchall()}
+            if "progress" not in quest_columns:
+                conn.execute("ALTER TABLE quest_progress ADD COLUMN progress INTEGER NOT NULL DEFAULT 0 CHECK(progress >= 0)")
 
     def upsert_user(self, telegram_id: int, username: str | None, first_name: str | None) -> None:
         with self.connection() as conn:
@@ -186,8 +190,11 @@ class GameDatabase:
             )
             return cursor.rowcount == 1
 
-    def complete_quest(self, character_id: int, quest_id: str, xp_reward: int, gold_reward: int) -> bool:
-        """Marca y paga una misión en una transacción; impide cobrar dos veces."""
+    def complete_quest(
+        self, character_id: int, quest_id: str, xp_reward: int, gold_reward: int,
+        item_rewards: list[str] | None = None,
+    ) -> bool:
+        """Marca y paga una misión y sus objetos en una transacción idempotente."""
         with self.connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
             cursor = conn.execute(
@@ -210,8 +217,14 @@ class GameDatabase:
                 level += 1
             conn.execute("UPDATE characters SET level=?, xp=?, gold=gold+? WHERE id=?",
                          (level, xp, gold_reward, character_id))
+            for item_id in item_rewards or []:
+                conn.execute(
+                    """INSERT INTO inventory(character_id,item_id,quantity) VALUES(?,?,1)
+                       ON CONFLICT(character_id,item_id) DO UPDATE SET quantity=quantity+1""",
+                    (character_id, item_id),
+                )
             conn.execute("INSERT INTO audit_log(event, details) VALUES('quest_completed', ?)",
-                         (f"character_id={character_id};quest_id={quest_id};xp={xp_reward};gold={gold_reward}",))
+                         (f"character_id={character_id};quest_id={quest_id};xp={xp_reward};gold={gold_reward};items={','.join(item_rewards or [])}",))
             return True
 
 
@@ -356,6 +369,7 @@ class GameDatabase:
         self, character_id: int, expected_round: int, player_hp: int, enemy_hp: int,
         outcome: str = "active", xp_reward: int = 0, gold_reward: int = 0,
         item_drop: str | None = None,
+        quest_progress_updates: list[tuple[str, int]] | None = None,
     ) -> bool:
         """Guarda el turno y liquida una victoria en una sola transacción idempotente."""
         if outcome not in ("active", "won", "defeated") or min(player_hp, enemy_hp, xp_reward, gold_reward) < 0:
@@ -403,6 +417,13 @@ class GameDatabase:
                        ON CONFLICT(character_id,item_id) DO UPDATE SET quantity=quantity+1""",
                     (character_id, item_drop),
                 )
+            for quest_id, maximum in quest_progress_updates or []:
+                if maximum > 0:
+                    conn.execute(
+                        """UPDATE quest_progress SET progress=MIN(?,progress+1)
+                           WHERE character_id=? AND quest_id=? AND status='active'""",
+                        (maximum, character_id, quest_id),
+                    )
             conn.execute("INSERT INTO audit_log(event,details) VALUES('combat_victory',?)",
                          (f"character_id={character_id};xp={xp_reward};gold={gold_reward};drop={item_drop or ''}",))
             return True

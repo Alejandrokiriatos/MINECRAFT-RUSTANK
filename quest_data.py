@@ -1,48 +1,120 @@
-"""Primer arco de misiones. Recompensas y XP son valores de prototipo sujetos a balance."""
+"""Cadena inicial de misiones de GAME ANK, niveles 1–5."""
 QUESTS = {
     "caravana_01": {
-        "title": "La caravana que no llegó",
-        "level": 1,
-        "summary": "Una caravana debía llegar al Refugio de los Caminos antes del anochecer. Sus señales se detuvieron junto al viejo camino de Aster.",
+        "title": "La caravana que no llegó", "level": 1, "type": "investigate",
+        "prerequisites": [],
+        "summary": "Una caravana se perdió junto al viejo camino de Aster. Sus señales se apagaron al anochecer.",
         "accept": (
-            "El encargado del refugio, una mujer llamada Ilyra Sen, extiende un mapa "
-            "sobre una mesa marcada por cuchillos. Hay tres marcas de carbón en la ruta.\n\n"
-            "«La caravana de Saren transportaba harina, herramientas y medicinas. No "
-            "llegó. No quiero que juegues al héroe: averigua qué ocurrió y vuelve con "
-            "algo que podamos comprobar».\n\n"
-            "Al salir, notas que el viento trae un olor metálico desde el camino."
+            "Ilyra Sen extiende un mapa sobre la mesa del refugio.\n\n"
+            "«La caravana de Saren llevaba harina, herramientas y medicinas. No quiero "
+            "que juegues al héroe: averigua qué ocurrió y vuelve con algo que podamos comprobar».\n\n"
+            "Al salir, notas un olor metálico que viene del camino."
         ),
         "investigate": (
             "La ruta se divide junto a un mojón partido. A un lado hay huellas de ruedas "
             "que abandonan el camino; al otro, una caja abierta con marcas azuladas. "
-            "No parece un saqueo corriente. Las marcas no están quemadas: la madera "
-            "se ha vuelto fría y quebradiza, como si hubiera envejecido décadas."
+            "La madera está fría y quebradiza, como si hubiera envejecido décadas."
         ),
         "choices": {
-            "tracks": (
-                "Sigues las huellas hasta un barranco. Encuentras una rueda arrancada "
-                "y pisadas que se interrumpen de golpe. Entre las piedras hay un trozo "
-                "de tela con el sello de la caravana. Alguien arrastró algo pesado hacia "
-                "el arroyo seco."
-            ),
-            "cargo": (
-                "Examinas la caja. La harina está intacta, pero una de las herramientas "
-                "tiene una línea azul que late al contacto con el aire. Reconoces el "
-                "símbolo grabado en el metal: no pertenece a ningún gremio actual. "
-                "Es una marca usada por los antiguos cartógrafos de la Hermandad."
-            ),
+            "tracks": "Sigues las huellas hasta un barranco. Encuentras una rueda arrancada y pisadas que se interrumpen de golpe. Alguien arrastró algo pesado hacia el arroyo seco.",
+            "cargo": "Examinas la caja. Una herramienta conserva un símbolo de los antiguos cartógrafos de la Hermandad. La marca todavía palpita con una luz azul.",
         },
+        "choice_labels": {"tracks": "Seguir las huellas", "cargo": "Examinar la mercancía"},
         "report": (
-            "Ilyra escucha tu informe sin interrumpirte. Cuando muestras la tela o "
-            "describes la marca, deja de fingir calma.\n\n"
-            "«Eso no es obra de bandidos. Hace años que nadie ve una señal de la "
-            "Hermandad fuera de las ruinas. Si la caravana pasó por allí, quizá sus "
-            "pasajeros sigan vivos... o quizá algo los esté utilizando para dejar "
-            "mensajes».\n\n"
-            "Te entrega una pequeña bolsa de monedas. No es un pago por haber resuelto "
-            "el misterio; es un anticipo por haber encontrado una pregunta mejor."
+            "Ilyra escucha tu informe y pierde la calma. «Eso no es obra de bandidos. "
+            "Hace años que nadie ve una señal de la Hermandad fuera de las ruinas. "
+            "Quizá los pasajeros sigan vivos... o quizá algo esté usando sus rutas para dejar mensajes»."
         ),
-        "xp": 45,
-        "gold": 12,
-    }
+        "xp": 45, "gold": 12, "items": [],
+    },
+    "wolf_pelts_02": {
+        "title": "Colmillos junto al camino", "level": 1, "type": "hunt",
+        "prerequisites": ["caravana_01"], "enemy_id": "road_wolf", "count": 2,
+        "summary": "Los lobos se han acercado demasiado al refugio desde que desapareció la caravana.",
+        "accept": (
+            "Ilyra señala los carros vacíos. «Los lobos siguen el olor de la comida y "
+            "ahora rondan las rutas de los viajeros. Reduce la manada antes de que alguien "
+            "más desaparezca. Tráeme pruebas de dos bestias»."
+        ),
+        "objective": "Derrota a 2 lobos del camino.",
+        "report": "Ilyra examina los colmillos. «No resolverá el misterio de la caravana, pero al menos el camino vuelve a ser transitable».",
+        "xp": 70, "gold": 15, "items": ["wolf_pelt_boots"],
+    },
+    "thieves_03": {
+        "title": "Los bolsillos del saqueador", "level": 1, "type": "hunt",
+        "prerequisites": ["caravana_01"], "enemy_id": "caravan_thief", "count": 2,
+        "summary": "Alguien está aprovechando el caos para registrar los restos de los carros.",
+        "accept": (
+            "El guardia del portón reconoce unas huellas recientes. «No todos los que "
+            "merodean aquí son bestias. Algunos saqueadores han encontrado la mercancía "
+            "perdida. Detén a dos y recupera lo que puedas»."
+        ),
+        "objective": "Derrota a 2 saqueadores de la caravana.",
+        "report": "El guardia recupera un pequeño fajo de recibos. «Al menos sabemos quién está robando a los viajeros».",
+        "xp": 75, "gold": 18, "items": ["bandit_sabre"],
+    },
+    "blue_shell_04": {
+        "title": "La coraza que respira", "level": 2, "type": "hunt",
+        "prerequisites": ["wolf_pelts_02", "thieves_03"], "enemy_id": "ruin_beetle", "count": 2,
+        "summary": "Los escarabajos de las ruinas llevan fragmentos azules incrustados en el caparazón.",
+        "accept": (
+            "La artesana Nara necesita muestras de los caparazones. «La veta azul no es "
+            "mineral corriente. Tráeme dos muestras; quizá podamos descubrir qué está "
+            "alterando a las criaturas»."
+        ),
+        "objective": "Derrota a 2 escarabajos de las ruinas.",
+        "report": "Nara compara las placas. «Esto responde a la misma energía que marcó las cajas de la caravana. El rastro conduce hacia Aster».",
+        "xp": 95, "gold": 22, "items": ["beetle_shell_vest"],
+    },
+    "ash_embers_05": {
+        "title": "Humo sobre Aster", "level": 3, "type": "hunt",
+        "prerequisites": ["blue_shell_04"], "enemy_id": "ash_goblin", "count": 2,
+        "summary": "Un grupo de goblins de ceniza está reuniendo fragmentos en las colinas.",
+        "accept": (
+            "Nara entrega un mapa con dos fogatas marcadas. «Los goblins no suelen "
+            "trabajar juntos. Si están reuniendo fragmentos, alguien los está guiando. "
+            "Despeja el campamento y vuelve»."
+        ),
+        "objective": "Derrota a 2 goblins de ceniza.",
+        "report": "Entre las cenizas encuentras un mapa con el dibujo de una puerta antigua. La ruta lleva a un puesto de vigilancia abandonado.",
+        "xp": 110, "gold": 26, "items": ["goblin_spark_knife"],
+    },
+    "hollow_guard_06": {
+        "title": "El guardián sin juramento", "level": 4, "type": "hunt",
+        "prerequisites": ["ash_embers_05"], "enemy_id": "hollow_warden", "count": 1,
+        "summary": "Una armadura antigua protege el puesto de vigilancia y no reconoce a los vivos.",
+        "accept": (
+            "Ilyra observa el dibujo del mapa. «Ese puesto pertenecía a los cartógrafos. "
+            "Si el guardián sigue en pie, puede que conozca el origen de las señales. "
+            "Acaba con su vigilancia y trae cualquier marca que encuentres»."
+        ),
+        "objective": "Derrota al vigilante hueco.",
+        "report": "La armadura cae y deja libre una placa grabada. «La Hermandad estaba protegiendo algo, no escondiéndolo», murmura Ilyra.",
+        "xp": 160, "gold": 32, "items": ["warden_signet"],
+    },
+    "hermandad_07": {
+        "title": "La señal bajo las piedras", "level": 5, "type": "investigate",
+        "prerequisites": ["hollow_guard_06"],
+        "summary": "La placa del guardián señala una cámara cartográfica enterrada bajo el puesto.",
+        "accept": (
+            "Ilyra te entrega la placa. «La puerta de la cámara está bajo el puesto. "
+            "No sabemos qué dejó allí la Hermandad. Entra, observa y no toques nada "
+            "que no comprendas»."
+        ),
+        "investigate": (
+            "La cámara contiene dos mecanismos. Uno proyecta un mapa de rutas antiguas; "
+            "el otro emite voces apagadas que parecen repetir nombres de viajeros."
+        ),
+        "choices": {
+            "map": "Activar el mapa revela que la caravana tomó una ruta que no existe en los mapas actuales. La señal azul procede de una región mucho más al norte.",
+            "voices": "Acercas el oído al mecanismo. Entre las voces reconoces el nombre de Saren y una frase: «El fragmento aún recuerda el camino de vuelta».",
+        },
+        "choice_labels": {"map": "Activar el mapa", "voices": "Escuchar las voces"},
+        "report": (
+            "Ilyra guarda silencio al escuchar tu relato. «Ankara no solo dejó dos fragmentos. "
+            "Parece que también dejó recuerdos en los lugares que tocó. Esto es más grande "
+            "que una caravana perdida»."
+        ),
+        "xp": 180, "gold": 40, "items": ["caravan_plate"],
+    },
 }

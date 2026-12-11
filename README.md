@@ -1,6 +1,6 @@
 # GAME ANK — prototipo jugable en desarrollo
 
-Bot MMORPG de Telegram en Python + aiogram 3.34.0. La versión actual implementa el prólogo, elección de facción y raza, selección filtrada de clases compatibles, creación de personajes y el primer recorrido de misiones con recompensa persistente en SQLite. La narración y los menús usan emojis temáticos discretos.
+Bot MMORPG de Telegram en Python + aiogram 3.34.0. La versión actual implementa el prólogo, creación de personajes, un tablón con siete misiones encadenadas entre los niveles 1 y 5, combate por turnos, equipo y recompensas persistentes en SQLite. La narración y los menús usan emojis temáticos discretos.
 
 ## Arranque
 
@@ -38,7 +38,7 @@ La base **no** se guarda en el repositorio del código: el código puede ser pú
 - `/personaje` o `/menu`: acceso equivalente.
 - `/lore`: vuelve a leer la historia pública.
 - `/cancelar`: cancela una creación en curso.
-- Desde el menú del personaje, abre **Misiones** para aceptar y completar «La caravana que no llegó».
+- Desde el menú del personaje, abre **Misiones** para consultar el tablón, aceptar encargos, seguir el progreso de caza y entregar recompensas. La primera cadena contiene siete misiones entre los niveles 1 y 5.
 - `/mochila`: consulta el inventario del primer personaje de la cuenta; desde ahí puedes equipar objetos y abrir el equipo.
 - `/combatir` o `/explorar`: abre los encuentros disponibles por nivel. También está en el menú del personaje.
 
@@ -48,12 +48,12 @@ El token nunca se guarda en el repositorio. Configúralo como secreto `BOT_TOKEN
 
 ## Estado del contenido
 
-Las 14 razas y las 10 clases incluidas son propuestas originales para probar la creación de personaje, no una aprobación definitiva del catálogo. Cada raza tiene una lista provisional de cinco clases compatibles; la interfaz solo muestra esas clases y el servidor/base de datos vuelve a validar la selección. La matriz requiere revisión y aprobación. Los talentos raciales usan valores de prueba de 0,5–1% y requieren balance. Ya existe un primer combate por turnos con cinco enemigos, técnicas iniciales para las diez clases, recompensas y botín; todavía faltan profesiones, subastas, mazmorras y las dos ramas de talentos; se incorporarán siguiendo `ARCHIVO_MAESTRO.md`.
+Las 14 razas y las 10 clases incluidas son propuestas originales para probar la creación de personaje, no una aprobación definitiva del catálogo. Cada raza tiene una lista provisional de cinco clases compatibles; la interfaz solo muestra esas clases y el servidor/base de datos vuelve a validar la selección. La matriz requiere revisión y aprobación. Los talentos raciales usan valores de prueba de 0,5–1% y requieren balance. Ya existe un primer combate por turnos con cinco enemigos, técnicas iniciales para las diez clases, recompensas y botín. La cadena inicial tiene siete misiones con investigación, decisiones narrativas y objetivos de caza; todavía faltan profesiones, subastas, mazmorras y las dos ramas de talentos; se incorporarán siguiendo `ARCHIVO_MAESTRO.md`.
 
 ## Próxima etapa técnica
 
-La primera misión narrativa ya tiene progreso persistente y pago único de recompensa. La primera base del sistema de objetos añade un catálogo de 32 piezas, equipo por espacios, mochila y banco persistentes; los objetos iniciales se entregan al crear personaje. El combate inicial entrega experiencia, monedas y botín a la mochila; las estadísticas del equipo afectan el ataque y la defensa. Los siguientes pasos son ampliar la cadena de misiones hasta nivel 5, añadir zonas y profundizar las habilidades de clase. Después se abordarán profesiones, economía y mazmorras automáticas. La curva de XP y las recompensas actuales son cifras de prototipo, no balance definitivo.
+El tablón incluye dos misiones narrativas con decisiones, cinco encargos de caza y siete recompensas con piezas de equipo específicas. Las victorias actualizan los contadores de caza de forma transaccional, sin contar dos veces una misma batalla. El siguiente paso es extender el mundo y el catálogo de enemigos y objetos más allá del primer territorio. Después se abordarán profesiones, economía y mazmorras automáticas. La curva de XP y las recompensas actuales son cifras de prototipo, no balance definitivo.
 
 ## Pruebas
 
-Ejecuta `python -m compileall -q .` y `pytest -q`. GitHub Actions ejecuta compilación y pytest en las actualizaciones de `main` y en pull requests. La rama de esta mejora debe superar esa ejecución antes de integrarse.
+Ejecuta `python -m compileall -q .` y `pytest -q`. GitHub Actions ejecuta compilación y pytest en las actualizaciones de `main` y en pull requests. Cada actualización debe superar esa ejecución antes de integrarse.
