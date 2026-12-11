@@ -191,6 +191,8 @@ def test_daily_claim_does_not_pay_negative_reward_values(tmp_path):
         1, 50, 10, None
     )
     with db.connection() as conn:
+        # Solo en esta prueba: fuerza un registro corrupto pese al CHECK de producción.
+        conn.execute("PRAGMA ignore_check_constraints=ON")
         conn.execute(
             """UPDATE daily_quest_progress SET progress=target_count,gold_reward=-10
                WHERE character_id=? AND day_key=?""",
