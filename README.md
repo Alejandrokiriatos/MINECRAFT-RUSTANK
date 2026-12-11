@@ -31,3 +31,8 @@ Las 14 razas y las 10 clases incluidas son propuestas originales para probar la 
 ## Próxima etapa técnica
 
 La primera misión narrativa ya tiene progreso persistente y pago único de recompensa. Los siguientes pasos son construir el combate por turnos con enemigos y botín, ampliar la cadena de misiones hasta nivel 5 y añadir estadísticas/habilidades de clase. Después se abordarán profesiones, economía y mazmorras automáticas. La curva de XP y las recompensas actuales son cifras de prototipo, no balance definitivo.
+
+
+## Pruebas
+
+Ejecuta `python -m compileall -q .` y `pytest -q`. GitHub Actions ejecuta ambos pasos en cada push y pull request. La última ejecución verificada de esta entrega superó la compilación y las 8 pruebas automáticas.
