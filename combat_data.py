@@ -100,6 +100,51 @@ ENEMIES = {
         "hp":850,"attack":57,"defense":22,"xp":1100,"gold":300,
         "enrage_below":0.40,"enrage_bonus":12,"special_attack_every":3,"special_attack_bonus":12,
         "drops":[("chronicle_cape",0.16),("resonance_staff",0.14),("glass_serpent_diadem",0.12),("inverse_route_seal",0.055)]},
+
+    "saltcrawler": {"name":"Reptador de sal","icon":"🦎","level":21,"rank":"normal","zone":"salinas_orveth",
+        "description":"Un reptil de placas blancas que se entierra en la costra salina y emerge bajo los pasos del viajero.",
+        "hp":930,"attack":60,"defense":23,"xp":780,"gold":210,
+        "drops":[("saltglass_sabre",0.16),("orveth_traveler_wrap",0.13),("mirror_shard_ring",0.07)]},
+    "mirror_jackal": {"name":"Chacal de espejo","icon":"🐕","level":22,"rank":"normal","zone":"salinas_orveth",
+        "description":"Su pelaje refleja siluetas que no están presentes y confunde a las caravanas que cruzan las salinas.",
+        "hp":1010,"attack":63,"defense":24,"xp":830,"gold":225,
+        "drops":[("orveth_traveler_wrap",0.16),("saltglass_sabre",0.12),("sunken_signal_amulet",0.06)]},
+    "brine_acolyte": {"name":"Acólito salobre","icon":"🧂","level":23,"rank":"normal","zone":"salinas_orveth",
+        "description":"Un guardián errante cubierto de cristales de sal que repite una oración de la Hermandad.",
+        "hp":1090,"attack":66,"defense":25,"xp":890,"gold":238,
+        "drops":[("brineweave_chest",0.16),("salt_prayer_gloves",0.13),("mirror_shard_ring",0.07)]},
+    "glass_scorpion": {"name":"Escorpión de vidrio","icon":"🦂","level":24,"rank":"normal","zone":"salinas_orveth",
+        "description":"Un escorpión translúcido que utiliza el reflejo del suelo para ocultar su aguijón.",
+        "hp":1170,"attack":69,"defense":26,"xp":950,"gold":252,
+        "drops":[("glassbarb_leggings",0.16),("sunken_signal_amulet",0.12),("salt_prayer_gloves",0.08)]},
+    "drowned_echo": {"name":"Eco sumergido","icon":"🌊","level":25,"rank":"normal","zone":"salinas_orveth",
+        "description":"Una memoria atrapada en una bolsa de agua salada que adopta la forma de viajeros perdidos.",
+        "hp":1260,"attack":72,"defense":27,"xp":1020,"gold":270,
+        "drops":[("drowned_echo_cloak",0.16),("brineweave_chest",0.12),("tideglass_staff",0.07)]},
+    "mirror_knight": {"name":"Caballero del espejo","icon":"🪞","level":26,"rank":"elite","zone":"salinas_orveth",
+        "description":"Una armadura pulida devuelve cada golpe con un destello y conserva el juramento de proteger la ruta inversa.",
+        "hp":1510,"attack":77,"defense":30,"xp":1280,"gold":330,
+        "special_attack_every":3,"special_attack_bonus":14,
+        "drops":[("mirror_knight_plate",0.16),("tideglass_staff",0.13),("drowned_echo_cloak",0.09)]},
+    "tide_watcher": {"name":"Vigía de mareas","icon":"🧭","level":27,"rank":"normal","zone":"salinas_orveth",
+        "description":"Una criatura de piedra salina custodia los mojones que indican cuándo el mar desapareció del valle.",
+        "hp":1430,"attack":78,"defense":29,"xp":1160,"gold":305,
+        "drops":[("tide_watcher_helm",0.16),("brineweave_chest",0.11),("saltglass_sabre",0.08)]},
+    "tide_cantor": {"name":"Cantor de la marea","icon":"🎼","level":28,"rank":"elite","zone":"salinas_orveth",
+        "description":"Su canto hace vibrar las costras de sal y despierta recuerdos que no pertenecen a los vivos.",
+        "hp":1780,"attack":84,"defense":33,"xp":1580,"gold":405,
+        "special_attack_every":3,"special_attack_bonus":16,
+        "drops":[("cantor_resonance_robe",0.16),("tide_watcher_helm",0.12),("inverse_tide_ring",0.08)]},
+    "veiled_waykeeper": {"name":"Guardarrutas velado","icon":"🧿","level":29,"rank":"elite","zone":"salinas_orveth",
+        "description":"El último vigilante de la ruta inversa esconde su rostro tras un velo de cristal y cambia la orientación de las señales.",
+        "hp":2040,"attack":89,"defense":36,"xp":1850,"gold":470,
+        "special_attack_every":3,"special_attack_bonus":18,
+        "drops":[("veiled_waykeeper_hood",0.16),("inverse_tide_ring",0.12),("cantor_resonance_robe",0.08)]},
+    "inverse_archivist": {"name":"Archivista de la ruta inversa","icon":"📚","level":30,"min_player_level":30,"rank":"boss","zone":"salinas_orveth",
+        "description":"La figura que custodió el registro final de Orveth escribe rutas que invierten el espacio. Cada página que abre altera el campo de batalla.",
+        "hp":2680,"attack":96,"defense":40,"xp":2850,"gold":760,
+        "enrage_below":0.38,"enrage_bonus":20,"special_attack_every":3,"special_attack_bonus":22,
+        "drops":[("inverse_archivist_mantle",0.16),("veiled_waykeeper_hood",0.13),("cantor_resonance_robe",0.12),("heart_of_reverse_route",0.05)]},
 }
 
 CLASS_SKILLS = {
@@ -118,10 +163,15 @@ CLASS_SKILLS = {
 RANK_LABELS = {"normal":"Normal","elite":"Élite","boss":"Jefe"}
 
 def available_enemies(level: int) -> list[tuple[str, dict]]:
-    """Solo muestra enemigos de la región correspondiente al nivel del personaje."""
-    if level < 1 or level > 20:
+    """Muestra encuentros de la región del personaje, hasta el nivel 30."""
+    if level < 1 or level > 30:
         return []
-    zone = "aster" if level <= 10 else "cuenca_nhalor"
+    if level <= 10:
+        zone = "aster"
+    elif level <= 20:
+        zone = "cuenca_nhalor"
+    else:
+        zone = "salinas_orveth"
     minimum = max(1, level - 3)
     maximum = level + 1
     return [
