@@ -780,7 +780,7 @@ async def _show_bag(
     lines.extend(_item_line(row["item_id"], row["quantity"]) for row in visible)
     await _render_screen(
         message,
-        "\\n\\n".join(lines),
+        "\n\n".join(lines),
         inventory_keyboard(
             character_id, [row["item_id"] for row in rows], page=page,
             page_size=page_size,
