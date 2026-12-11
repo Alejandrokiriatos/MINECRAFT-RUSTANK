@@ -50,6 +50,7 @@ def character_list_keyboard(characters: list[dict]) -> InlineKeyboardMarkup:
 def character_actions_keyboard(character_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📜 Misiones", callback_data=f"quest:board:{character_id}")],
+        [InlineKeyboardButton(text="⚔️ Explorar y combatir", callback_data=f"fight:list:{character_id}")],
         [InlineKeyboardButton(text="🎒 Mochila", callback_data=f"item:bag:{character_id}")],
         [InlineKeyboardButton(text="🧰 Equipo", callback_data=f"item:equipment:{character_id}")],
         [InlineKeyboardButton(text="📖 Historia del mundo", callback_data="lore:show")],
@@ -107,3 +108,24 @@ def bank_keyboard(character_id: int, rows: list[dict], in_bank: bool = False) ->
                for row in rows[:12]]
     buttons.append([InlineKeyboardButton(text="🎒 Mochila", callback_data=f"item:bag:{character_id}")])
     return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+def fight_keyboard(character_id: int, enemy_ids: list[str]) -> InlineKeyboardMarkup:
+    from combat_data import ENEMIES
+    rows = [
+        [InlineKeyboardButton(
+            text=f"{ENEMIES[enemy_id]['icon']} {ENEMIES[enemy_id]['name']} · Nv. {ENEMIES[enemy_id]['level']}",
+            callback_data=f"fight:start:{character_id}:{enemy_id}",
+        )]
+        for enemy_id in enemy_ids if enemy_id in ENEMIES
+    ]
+    rows.append([InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def battle_keyboard(character_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="⚔️ Ataque básico", callback_data=f"battle:attack:{character_id}")],
+        [InlineKeyboardButton(text="✨ Técnica de clase", callback_data=f"battle:skill:{character_id}")],
+        [InlineKeyboardButton(text="🏃 Huir del combate", callback_data=f"battle:flee:{character_id}")],
+    ])

@@ -14,11 +14,13 @@ from keyboards import (
     character_actions_keyboard, character_list_keyboard, class_keyboard,
     faction_keyboard, intro_keyboard, race_keyboard, quest_accept_keyboard,
     quest_choice_keyboard, quest_investigate_keyboard, quest_report_keyboard,
-    inventory_keyboard, equipment_keyboard, bank_keyboard,
+    inventory_keyboard, equipment_keyboard, bank_keyboard, fight_keyboard, battle_keyboard,
 )
 from story import FACTION_PROMPT, LORE_NOTE, PROLOGUE
 from quest_data import QUESTS
 from item_data import ITEMS, RARITIES, SLOTS, STARTER_ITEMS, get_item
+from combat_data import ENEMIES, available_enemies
+from combat_engine import player_profile, resolve_turn, roll_drop, scaled_rewards
 
 router = Router()
 
@@ -574,3 +576,210 @@ async def bank_withdraw(callback: CallbackQuery, db: GameDatabase) -> None:
                                           reply_markup=bank_keyboard(character_id, stored, True))
         else:
             await callback.message.answer("🏦 El banco está vacío. Tus objetos están en la mochila.")
+
+
+# --- Exploración y combate por turnos ---
+async def _show_fight_menu(message: Message, db: GameDatabase, character_id: int, telegram_id: int) -> None:
+    character = db.get_character(character_id, telegram_id)
+    if not character:
+        await message.answer("No pude encontrar ese personaje.")
+        return
+    battle = db.get_battle(character_id)
+    if battle and battle["status"] == "active":
+        enemy = ENEMIES.get(battle["enemy_id"])
+        if enemy:
+            profile = player_profile(db, character)
+            skill = profile["skill"]
+            await message.answer(
+                f"⚔️ <b>Combate en curso: {enemy['icon']} {html.escape(enemy['name'])}</b>\n"
+                f"Tu salud: <b>{battle['player_hp']}/{profile['max_hp']}</b>\n"
+                f"Salud enemiga: <b>{battle['enemy_hp']}/{enemy['hp']}</b>\n"
+                f"Ronda: {battle['round']} · Ataque: {profile['attack']} · Defensa: {profile['defense']}\n"
+                f"Especial: <b>{html.escape(skill['name'])}</b> (disponible cada 3 rondas, comenzando en la 1).",
+                reply_markup=battle_keyboard(character_id),
+            )
+            return
+    choices = available_enemies(character["level"])
+    if not choices:
+        await message.answer("No hay criaturas disponibles en esta zona para tu nivel.")
+        return
+    lines = ["🗺️ <b>Senderos del Refugio · Explorar</b>",
+             "Elige un encuentro. Los enemigos cercanos a tu nivel ofrecen mejores recompensas."]
+    for _, enemy in choices:
+        lines.append(
+            f"\n{enemy['icon']} <b>{html.escape(enemy['name'])}</b> · Nivel {enemy['level']}\n"
+            f"   ❤️ {enemy['hp']} · ⚔️ {enemy['attack']} · 🛡️ {enemy['defense']}\n"
+            f"   Recompensa: {enemy['xp']} XP · {enemy['gold']} monedas"
+        )
+    await message.answer("\n".join(lines), reply_markup=fight_keyboard(character_id, [entry[0] for entry in choices]))
+
+
+@router.message(Command("combatir", "explorar"))
+async def combat_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    characters = db.list_characters(message.from_user.id)
+    if not characters:
+        await message.answer("Primero crea un personaje con /start.")
+        return
+    await _show_fight_menu(message, db, characters[0]["id"], message.from_user.id)
+
+
+@router.callback_query(F.data.startswith("fight:list:"))
+async def fight_list_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    try:
+        character_id = int(callback.data.rsplit(":", 1)[1])
+    except (TypeError, ValueError):
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    if not db.get_character(character_id, callback.from_user.id):
+        await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+        return
+    await callback.answer()
+    if callback.message:
+        await _show_fight_menu(callback.message, db, character_id, callback.from_user.id)
+
+
+@router.callback_query(F.data.startswith("fight:start:"))
+async def fight_start_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    parts = callback.data.split(":")
+    if len(parts) != 4:
+        await callback.answer("Solicitud inválida.", show_alert=True)
+        return
+    try:
+        character_id = int(parts[2])
+    except ValueError:
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    character = db.get_character(character_id, callback.from_user.id)
+    enemy = ENEMIES.get(parts[3])
+    if not character or not enemy:
+        await callback.answer("Encuentro o personaje inválido.", show_alert=True)
+        return
+    if enemy["level"] < max(1, character["level"] - 3) or enemy["level"] > character["level"] + 1:
+        await callback.answer("Ese enemigo no corresponde a tu rango de nivel.", show_alert=True)
+        return
+    if not db.start_battle(character_id, parts[3], enemy["hp"]):
+        await callback.answer("Ya tienes un combate activo.", show_alert=True)
+        if callback.message:
+            await _show_fight_menu(callback.message, db, character_id, callback.from_user.id)
+        return
+    await callback.answer("¡El encuentro ha comenzado!")
+    if callback.message:
+        battle = db.get_battle(character_id)
+        profile = player_profile(db, character)
+        await callback.message.answer(
+            f"⚔️ <b>¡{html.escape(enemy['name'])} te corta el paso!</b>\n"
+            f"{html.escape(enemy['description'])}\n\n"
+            f"Tu salud: {battle['player_hp']}/{profile['max_hp']} · "
+            f"Salud enemiga: {battle['enemy_hp']}/{enemy['hp']}\n"
+            f"Tu técnica: <b>{html.escape(profile['skill']['name'])}</b>.",
+            reply_markup=battle_keyboard(character_id),
+        )
+
+
+async def _handle_battle_action(callback: CallbackQuery, db: GameDatabase, action: str) -> None:
+    try:
+        character_id = int(callback.data.rsplit(":", 1)[1])
+    except (TypeError, ValueError):
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    character = db.get_character(character_id, callback.from_user.id)
+    battle = db.get_battle(character_id)
+    if not character or not battle or battle["status"] != "active":
+        await callback.answer("No tienes un combate activo.", show_alert=True)
+        return
+    enemy = ENEMIES.get(battle["enemy_id"])
+    if not enemy:
+        await callback.answer("No se encontró el enemigo.", show_alert=True)
+        return
+    profile = player_profile(db, character)
+    try:
+        turn = resolve_turn(battle, enemy, profile, action)
+    except ValueError as exc:
+        await callback.answer(str(exc), show_alert=True)
+        return
+    xp_reward = gold_reward = 0
+    drop = None
+    if turn["outcome"] == "won":
+        xp_reward, gold_reward = scaled_rewards(character["level"], enemy)
+        drop = roll_drop(enemy)
+    saved = db.resolve_battle_round(
+        character_id, int(battle["round"]), turn["player_hp"], turn["enemy_hp"],
+        turn["outcome"], xp_reward, gold_reward, drop,
+    )
+    if not saved:
+        await callback.answer("Ese turno ya se procesó. Abre el combate para ver el estado actual.", show_alert=True)
+        return
+    await callback.answer("Turno resuelto.")
+    if not callback.message:
+        return
+    if turn["outcome"] == "active":
+        updated = db.get_battle(character_id)
+        updated_character = db.get_character(character_id, callback.from_user.id)
+        updated_profile = player_profile(db, updated_character)
+        await callback.message.answer(
+            turn["log"] + "\n\n"
+            f"❤️ Tu salud: <b>{updated['player_hp']}/{updated_profile['max_hp']}</b>\n"
+            f"❤️ Salud enemiga: <b>{updated['enemy_hp']}/{enemy['hp']}</b>\n"
+            f"Ronda siguiente: {updated['round']}.",
+            reply_markup=battle_keyboard(character_id),
+        )
+    elif turn["outcome"] == "won":
+        updated_character = db.get_character(character_id, callback.from_user.id)
+        level_text = (f"\n🎉 ¡Has subido al nivel {updated_character['level']}!"
+                      if updated_character["level"] > character["level"] else "")
+        loot_text = ""
+        if drop:
+            dropped = get_item(drop)
+            if dropped:
+                loot_text = f"\n🎁 Botín: <b>{html.escape(dropped['name'])}</b>"
+        await callback.message.answer(
+            turn["log"] + "\n\n"
+            f"🏆 <b>Victoria</b> · +{xp_reward} XP · +{gold_reward} monedas"
+            f"{level_text}{loot_text}\n"
+            f"Tu salud restante: {turn['player_hp']}/{profile['max_hp']}.",
+            reply_markup=character_actions_keyboard(character_id),
+        )
+    else:
+        await callback.message.answer(
+            turn["log"] + "\n\n"
+            "Te han llevado de vuelta al Refugio de los Caminos. "
+            "Has recuperado toda tu salud, pero no recibes recompensas por esta derrota.",
+            reply_markup=character_actions_keyboard(character_id),
+        )
+
+
+@router.callback_query(F.data.startswith("battle:attack:"))
+async def battle_attack_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    await _handle_battle_action(callback, db, "attack")
+
+
+@router.callback_query(F.data.startswith("battle:skill:"))
+async def battle_skill_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    await _handle_battle_action(callback, db, "skill")
+
+
+@router.callback_query(F.data.startswith("battle:flee:"))
+async def battle_flee_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    try:
+        character_id = int(callback.data.rsplit(":", 1)[1])
+    except (TypeError, ValueError):
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    if not db.get_character(character_id, callback.from_user.id):
+        await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+        return
+    battle = db.get_battle(character_id)
+    if not battle or battle["status"] != "active":
+        await callback.answer("No tienes un combate activo.", show_alert=True)
+        return
+    if not db.flee_battle(character_id, int(battle["round"])):
+        await callback.answer("No se pudo abandonar el combate.", show_alert=True)
+        return
+    await callback.answer("Has escapado.")
+    if callback.message:
+        await callback.message.answer(
+            "🏃 Has escapado del encuentro. Conservas la salud que te quedaba y no recibes recompensas.",
+            reply_markup=character_actions_keyboard(character_id),
+        )

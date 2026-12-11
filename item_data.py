@@ -47,6 +47,11 @@ ITEMS = {
     "rune_buckler": {"name":"Broquel de runa antigua","slot":"offhand","rarity":"rare","level":8,"attack":1,"defense":7,"price":70,"kind":"armor"},
     "moon_ring": {"name":"Anillo de luna quebrada","slot":"ring","rarity":"rare","level":8,"attack":4,"defense":2,"price":65,"kind":"accessory"},
     "hermandad_amulet": {"name":"Amuleto de la Hermandad","slot":"amulet","rarity":"rare","level":8,"attack":3,"defense":3,"price":65,"kind":"accessory"},
+    "wolf_pelt_boots": {"name":"Botas de piel de lobo","slot":"feet","rarity":"common","level":1,"attack":0,"defense":2,"price":12,"kind":"armor"},
+    "bandit_sabre": {"name":"Sable mellado del salteador","slot":"weapon","rarity":"common","level":2,"attack":4,"defense":0,"price":18,"kind":"weapon"},
+    "beetle_shell_vest": {"name":"Chaleco de caparazón","slot":"chest","rarity":"uncommon","level":2,"attack":0,"defense":4,"price":27,"kind":"armor"},
+    "goblin_spark_knife": {"name":"Cuchillo chispeante goblin","slot":"weapon","rarity":"uncommon","level":4,"attack":7,"defense":0,"price":42,"kind":"weapon"},
+    "warden_signet": {"name":"Anillo del guardián hueco","slot":"ring","rarity":"rare","level":8,"attack":4,"defense":3,"price":72,"kind":"accessory"},
 }
 
 STARTER_ITEMS = ["rusty_sword", "oak_staff", "hunter_bow", "traveler_hood", "patched_vest",
