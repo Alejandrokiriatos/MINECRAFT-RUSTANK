@@ -106,3 +106,18 @@ def test_empty_bank_and_equipment_screens_keep_a_return_path():
     # La pantalla sin equipo muestra el menú del personaje, desde el que se puede navegar a otra sección.
     assert "quest:board:789" in equipment_actions
     assert "item:bag:789" in equipment_actions
+
+
+def test_creation_session_remembers_its_menu_message(tmp_path):
+    db = GameDatabase(tmp_path / "creation-menu.sqlite3")
+    db.initialize()
+    telegram_id = 763
+    db.upsert_user(telegram_id, "creation_test", "Creation Test")
+    db.set_session(
+        telegram_id, "name",
+        faction_id="pacto", race_id="auralis", class_id="bastion",
+    )
+    db.set_session_menu_message(telegram_id, 12345, 9876)
+    session = db.get_session(telegram_id)
+    assert session["menu_chat_id"] == 12345
+    assert session["menu_message_id"] == 9876
