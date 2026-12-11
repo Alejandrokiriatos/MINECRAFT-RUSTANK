@@ -68,6 +68,10 @@ def test_pull_validates_and_atomically_restores_remote_snapshot(tmp_path, monkey
     local = tmp_path / "game.sqlite3"
     local.write_bytes(b"corrupt local database")
     invalid_copy = tmp_path / "game.sqlite3.invalid"
+    local_wal = tmp_path / "game.sqlite3-wal"
+    local_shm = tmp_path / "game.sqlite3-shm"
+    local_wal.write_bytes(b"uncommitted old wal")
+    local_shm.write_bytes(b"old shared memory")
 
     remote_db = tmp_path / "remote.sqlite3"
     make_valid_game_database(remote_db, "RestoredFromBackup")
@@ -104,6 +108,10 @@ def test_pull_validates_and_atomically_restores_remote_snapshot(tmp_path, monkey
 
     assert asyncio.run(store.pull(local)) is True
     assert invalid_copy.read_bytes() == b"corrupt local database"
+    assert (tmp_path / "game.sqlite3.invalid-wal").read_bytes() == b"uncommitted old wal"
+    assert (tmp_path / "game.sqlite3.invalid-shm").read_bytes() == b"old shared memory"
+    assert not local_wal.exists()
+    assert not local_shm.exists()
     with sqlite3.connect(local) as conn:
         assert conn.execute("SELECT name FROM users").fetchone() == ("RestoredFromBackup",)
 
