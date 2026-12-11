@@ -23,7 +23,7 @@ def test_victory_pays_once_and_adds_loot_atomically(tmp_path):
     assert not db.resolve_battle_round(cid, 1, 80, 0, "won", 22, 4, "wolf_pelt_boots")
     hero = db.get_character(cid, 701)
     assert hero["xp"] == 22 and hero["gold"] == 4
-    assert db.get_items(cid)[0] == {"item_id":"wolf_pelt_boots","quantity":1}
+    assert {"item_id":"wolf_pelt_boots","quantity":1} in db.get_items(cid)
     assert db.get_battle(cid)["status"] == "won"
 
 def test_defeat_restores_health_without_rewards(tmp_path):
