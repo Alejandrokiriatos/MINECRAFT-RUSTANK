@@ -14,9 +14,11 @@ from keyboards import (
     character_actions_keyboard, character_list_keyboard, class_keyboard,
     faction_keyboard, intro_keyboard, race_keyboard, quest_accept_keyboard,
     quest_choice_keyboard, quest_investigate_keyboard, quest_report_keyboard,
+    inventory_keyboard, equipment_keyboard,
 )
 from story import FACTION_PROMPT, LORE_NOTE, PROLOGUE
 from quest_data import QUESTS
+from item_data import ITEMS, RARITIES, SLOTS, STARTER_ITEMS, get_item
 
 router = Router()
 
@@ -408,3 +410,112 @@ async def quest_report(callback: CallbackQuery, db: GameDatabase) -> None:
             "<i>La recompensa y la curva de experiencia son valores provisionales para probar el sistema.</i>",
             reply_markup=character_actions_keyboard(character_id),
         )
+
+
+# --- Inventario y equipo persistentes ---
+def _item_line(item_id: str, quantity: int) -> str:
+    item = get_item(item_id)
+    if not item:
+        return f"Objeto desconocido ({html.escape(item_id)}) ×{quantity}"
+    rarity_name, rarity_icon = RARITIES[item["rarity"]]
+    slot = SLOTS[item["slot"]]
+    stats = f"⚔️ +{item['attack']} · 🛡️ +{item['defense']}"
+    return (f"{rarity_icon} <b>{html.escape(item['name'])}</b> ×{quantity}\n"
+            f"   {rarity_name} · {slot} · Nv. {item['level']} · {stats}")
+
+
+@router.message(Command("mochila", "inventario"))
+async def bag_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    characters = db.list_characters(message.from_user.id)
+    if not characters:
+        await message.answer("Primero crea un personaje con /start.")
+        return
+    character = characters[0]
+    await _show_bag(message, db, character["id"])
+
+
+async def _show_bag(message: Message, db: GameDatabase, character_id: int) -> None:
+    rows = db.get_items(character_id)
+    if not rows:
+        await message.answer("🎒 Tu mochila está vacía.")
+        return
+    text = "🎒 <b>Mochila</b>\n\n" + "\n\n".join(_item_line(r["item_id"], r["quantity"]) for r in rows)
+    await message.answer(text, reply_markup=inventory_keyboard(character_id, [r["item_id"] for r in rows]))
+
+
+@router.callback_query(F.data.startswith("item:bag:"))
+async def item_bag_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    character_id = int(callback.data.rsplit(":", 1)[1])
+    if not db.get_character(character_id, callback.from_user.id):
+        await callback.answer("Personaje ajeno.", show_alert=True); return
+    await callback.answer()
+    if callback.message:
+        await _show_bag(callback.message, db, character_id)
+
+
+@router.callback_query(F.data.startswith("item:equip:"))
+async def item_equip_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    parts = callback.data.split(":")
+    if len(parts) != 4:
+        await callback.answer("Solicitud inválida.", show_alert=True); return
+    character_id, item_id = int(parts[2]), parts[3]
+    character = db.get_character(character_id, callback.from_user.id)
+    item = get_item(item_id)
+    if not character or not item:
+        await callback.answer("Objeto o personaje inválido.", show_alert=True); return
+    if character["level"] < item["level"]:
+        await callback.answer(f"Necesitas nivel {item['level']}.", show_alert=True); return
+    if not db.equip_item(character_id, item_id, item["slot"], item["level"]):
+        await callback.answer("No tienes ese objeto en la mochila.", show_alert=True); return
+    await callback.answer("Objeto equipado.")
+    if callback.message:
+        await _show_bag(callback.message, db, character_id)
+
+
+@router.callback_query(F.data.startswith("item:equipment:"))
+async def equipment_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    character_id = int(callback.data.rsplit(":", 1)[1])
+    if not db.get_character(character_id, callback.from_user.id):
+        await callback.answer("Personaje ajeno.", show_alert=True); return
+    equipped = db.get_equipment(character_id)
+    await callback.answer()
+    if callback.message:
+        if not equipped:
+            await callback.message.answer("🧰 Todavía no llevas equipo puesto.")
+        else:
+            lines = ["🧰 <b>Equipo equipado</b>"]
+            for row in equipped:
+                item = get_item(row["item_id"])
+                if item:
+                    lines.append(f"\n<b>{SLOTS[row['slot']]}:</b> {html.escape(item['name'])} · ⚔️ +{item['attack']} · 🛡️ +{item['defense']}")
+            await callback.message.answer("\n".join(lines), reply_markup=equipment_keyboard(character_id, [r["slot"] for r in equipped]))
+
+
+@router.callback_query(F.data.startswith("item:unequip:"))
+async def item_unequip_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    parts = callback.data.split(":")
+    if len(parts) != 4:
+        await callback.answer("Solicitud inválida.", show_alert=True); return
+    character_id, slot = int(parts[2]), parts[3]
+    if not db.get_character(character_id, callback.from_user.id):
+        await callback.answer("Personaje ajeno.", show_alert=True); return
+    if not db.unequip_item(character_id, slot):
+        await callback.answer("Ese espacio está vacío.", show_alert=True); return
+    await callback.answer("Objeto guardado en la mochila.")
+    if callback.message:
+        await equipment_callback_refresh(callback.message, db, character_id)
+
+
+async def equipment_callback_refresh(message: Message, db: GameDatabase, character_id: int) -> None:
+    equipped = db.get_equipment(character_id)
+    if not equipped:
+        await message.answer("🧰 Ya no llevas equipo puesto.")
+        return
+    lines = ["🧰 <b>Equipo equipado</b>"]
+    for row in equipped:
+        item = get_item(row["item_id"])
+        if item:
+            lines.append(f"\n<b>{SLOTS[row['slot']]}:</b> {html.escape(item['name'])} · ⚔️ +{item['attack']} · 🛡️ +{item['defense']}")
+    await message.answer("\n".join(lines), reply_markup=equipment_keyboard(character_id, [r["slot"] for r in equipped]))
