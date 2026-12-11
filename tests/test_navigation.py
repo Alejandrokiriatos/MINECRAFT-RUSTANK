@@ -3,7 +3,11 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 from database import GameDatabase
-from handlers import _edit_screen, _remove_name_input, lore_callback
+import handlers
+from handlers import (
+    _edit_screen, _remove_name_input, lore_callback,
+    battle_ability_callback, battle_attack_callback, battle_skill_callback,
+)
 from story import PROLOGUE
 from keyboards import bank_keyboard, character_actions_keyboard
 
@@ -130,3 +134,50 @@ def test_creation_text_is_removed_to_keep_menu_from_jumping_to_latest_message():
     asyncio.run(_remove_name_input(message))
 
     message.delete.assert_awaited_once()
+
+
+
+def test_ability_callback_passes_character_and_ability_ids_separately(monkeypatch):
+    callback = SimpleNamespace(data="battle:ability:123:bastion_wallbreak", answer=AsyncMock())
+    db = object()
+    action = AsyncMock()
+    monkeypatch.setattr(handlers, "_handle_battle_action", action)
+
+    asyncio.run(battle_ability_callback(callback, db))
+
+    action.assert_awaited_once_with(
+        callback, db, "bastion_wallbreak", character_id=123
+    )
+
+
+def test_attack_and_basic_skill_callbacks_pass_character_id_separately(monkeypatch):
+    db = object()
+    action = AsyncMock()
+    monkeypatch.setattr(handlers, "_handle_battle_action", action)
+
+    cases = (
+        (battle_attack_callback, "battle:attack:321", "attack"),
+        (battle_skill_callback, "battle:skill:654", "skill"),
+    )
+    for callback_handler, data, expected_action in cases:
+        callback = SimpleNamespace(data=data, answer=AsyncMock())
+        asyncio.run(callback_handler(callback, db))
+
+    assert action.await_count == 2
+    assert action.await_args_list[0].args[0].data == "battle:attack:321"
+    assert action.await_args_list[0].args[1] is db
+    assert action.await_args_list[0].args[2] == "attack"
+    assert action.await_args_list[0].kwargs == {"character_id": 321}
+    assert action.await_args_list[1].args[0].data == "battle:skill:654"
+    assert action.await_args_list[1].args[1] is db
+    assert action.await_args_list[1].args[2] == "skill"
+    assert action.await_args_list[1].kwargs == {"character_id": 654}
+
+
+def test_malformed_ability_callback_is_rejected_without_processing():
+    callback = SimpleNamespace(data="battle:ability:123:", answer=AsyncMock())
+    db = object()
+
+    asyncio.run(battle_ability_callback(callback, db))
+
+    callback.answer.assert_awaited_once_with("Habilidad inválida.", show_alert=True)
