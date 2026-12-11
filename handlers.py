@@ -221,7 +221,7 @@ async def receive_character_name(message: Message, db: GameDatabase) -> None:
     character = db.get_character(character_id, message.from_user.id)
     await message.answer(
         "<b>Tu historia ha comenzado.</b>\n\n" + _character_text(character),
-        reply_markup=character_actions_keyboard(),
+        reply_markup=character_actions_keyboard(character_id),
     )
 
 
