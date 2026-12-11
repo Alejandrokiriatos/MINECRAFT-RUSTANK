@@ -619,20 +619,21 @@ Archivos modificados o añadidos:
 
 ### 13.9 Novena entrega — árbol provisional de talentos de combate
 
-**Estado: en integración sobre la versión actual; pendiente de CI final antes de fusionar.**
+**Estado: integrado en `main`; GitHub Actions pasó compilación y pruebas.**
 
 - Cada una de las diez clases dispone de seis nodos de talentos de combate: dos por tier, con cinco rangos máximos por nodo.
-- Los puntos se obtienen provisionalmente desde nivel 10: uno al nivel 10 y otro cada dos niveles, hasta 26 puntos al nivel 60.
+- Los puntos se obtienen desde nivel 10: uno al nivel 10 y otro cada dos niveles. El límite jugable actual es nivel 40, por lo que cada rama dispone de hasta 16 puntos.
 - Los tiers 2 y 3 exigen inversión acumulada previa de 5 y 10 puntos respectivamente, además de sus requisitos de nivel.
 - Los rangos se guardan en SQLite por personaje y por rama. La inversión valida clase, nivel, puntos disponibles, rango máximo y prerrequisitos dentro de una transacción.
-- Los efectos se aplican al combate: daño de ataques básicos y técnicas, defensa, curación, escudos y penetración.
+- Los efectos de combate se aplican al combate manual: daño de ataques básicos y técnicas, defensa, curación, escudos y penetración.
 - El jugador accede desde el menú del personaje o con `/talentos`.
-- La rama de expediciones automáticas conserva su identificador separado, pero permanece sin inversión habilitada hasta definir con el propietario el flujo de mazmorras y las reglas de simulación.
-- Los puntos no se pueden reiniciar todavía. La distribución de puntos, los valores por rango, los efectos y los requisitos son provisionales y requieren balance y aprobación.
+- La rama de expediciones automáticas también tiene seis nodos para cada una de las diez clases. Ya permite invertir puntos y guardarlos en una reserva separada de la rama de combate.
+- **Pendiente:** construir el simulador de mazmorras y conectar los efectos de expedición a sus resultados. Por ahora el menú avisa que esas bonificaciones están guardadas, pero aún no modifican una expedición.
+- Los puntos no se pueden reiniciar todavía. Los valores por rango, efectos y requisitos siguen siendo provisionales y requieren balance y aprobación.
 
 ### 13.10 Décima entrega — cuarta región: Bosque de Vaelora
 
-**Estado: implementación en rama; pendiente de CI y revisión antes de integrar.**
+**Estado: integrado en `main`; las pruebas de contenido y progresión pasan.**
 
 - Amplía el contenido jugable hasta nivel 40 con el Bosque de Vaelora.
 - Añade diez criaturas nuevas, incluidas tres élites y un jefe de región, con ataques especiales, furia y tablas de botín propias.
@@ -644,14 +645,35 @@ Archivos modificados o añadidos:
 
 ### 13.11 — Persistencia de la pantalla de creación y lectura del lore
 
-**Estado: implementado en rama de corrección; pendiente de CI y despliegue.**
+**Estado: integrado en `main` y con pruebas automatizadas superadas; falta prueba funcional real en Telegram.**
 
 - Volver a leer la historia es una consulta narrativa: no borra personajes ni modifica la sesión de creación. La pantalla de historia conserva un botón de regreso al personaje o a la lista.
 - La navegación con botones inline actualiza el mensaje del menú en lugar de enviar una pantalla nueva.
 - La sesión de creación guarda el identificador del mensaje del bot que muestra el campo del nombre. Al recibir el nombre, el bot actualiza ese mismo mensaje con el resultado o con el error, en vez de publicar otra pantalla.
 - Las bases SQLite existentes reciben una migración compatible para guardar el identificador de pantalla; no se eliminan ni reinician personajes.
+- Al recibir el nombre, el bot también intenta borrar el mensaje del jugador para mantener la pantalla de menú visible y evitar saltos del historial.
 - Los mensajes de nombre ya procesados se intentan borrar para evitar que el historial se llene con entradas de formulario.
 - **Pendiente:** el código actual no contiene módulos ni handlers de chat global, chat de facción o chat de amigos. No se debe presentar esa función como implementada ni atribuirle el comportamiento del menú hasta construir y probar esos sistemas.
+
+### 13.12 — Correcciones de combate, pasivas raciales y equipo inicial
+
+**Estado: integrado en `main`; CI superada.**
+
+- Se corrigió el manejo de callbacks para que habilidad, personaje y tipo de acción se interpreten por separado. Se añadieron pruebas del turno real y de la validación de propiedad del personaje.
+- Se aplican seis pasivas raciales compatibles con el motor actual: Auralis (sanación), Brumarios (evasión), Keldran (resistencia física), Varkh (daño con salud baja), Umbríos de Khar (crítico) y Kharvek (robo de vida).
+- Las otras ocho pasivas siguen pendientes de sus mecánicas: recursos de clase, precisión, resistencias por tipo, controles, sangrado e iniciativa.
+- Los nuevos personajes reciben nueve objetos iniciales: un arma adecuada a su clase y ocho piezas básicas. La entrega ocurre en la misma transacción que crea al personaje.
+- El kit inicial no se regala a personajes ya existentes y no se ha reiniciado ni sustituido la base de datos real.
+
+### 13.13 — Límite jugable actual y ramas de expedición
+
+**Estado: integrado parcialmente; CI superada.**
+
+- El límite jugable de progresión queda en nivel 40, que coincide con la última región y los enemigos disponibles.
+- Combate, misiones y encargos diarios dejan de subir niveles después del 40. Los personajes existentes no se rebajan si ya superaban ese nivel.
+- El esquema SQLite conserva provisionalmente su límite técnico de 60 para evitar una migración destructiva; el código de progresión aplica el límite jugable 40.
+- La segunda rama de talentos ya permite inversión independiente para las diez clases. Los efectos se calcularán y guardarán, pero aún falta el simulador para que influyan en las mazmorras.
+- El detalle de tareas, commits, pruebas y estados de Telegram se mantiene en `ARREGLOS.md`.
 
 ## 14. Reglas de trabajo del proyecto
 
@@ -686,14 +708,14 @@ Archivos modificados o añadidos:
 | Clases inspiradas en el repertorio de WoW, incluidas posteriores | Dirección confirmada; lista final pendiente |
 | Máximo inicial de cinco poderes por clase | Confirmado |
 | Cada clase tendrá dos ramas de talentos: combate normal y expediciones/mazmorras automáticas | Confirmado como estructura |
-| La rama automática mejora el rendimiento del personaje en la simulación de mazmorras | Confirmado como principio; efectos y rangos pendientes |
-| Nivel máximo del personaje: 60 | Confirmado |
+| La rama automática mejora el rendimiento del personaje en la simulación de mazmorras | Árboles para diez clases e inversión independiente implementados; falta simulador que aplique los efectos |
+| Nivel máximo del personaje | Límite jugable actual 40; nivel 60 queda como objetivo de expansión futura, pendiente de contenido y balance |
 | Acceso a mazmorras desde nivel 5 | Confirmado como nivel mínimo de desbloqueo |
 | Mazmorras repetibles con distintas dificultades y mejor botín en dificultades superiores | Confirmado; escalones, requisitos y recompensas pendientes |
 | Desbloqueo de arena desde nivel 15 | Confirmado como nivel mínimo de desbloqueo |
 | Mochila mejorable y banco separado | Confirmado como dirección; capacidades, mejoras y costes pendientes |
 | Misiones organizadas por zona, suficientes para la progresión de cada región | Cuatro regiones con 46 misiones principales hasta nivel 40 implementadas; ampliar hacia el nivel 60 |
-| Misiones diarias y mazmorras como vías para obtener objetos | Misiones diarias implementadas para los niveles 1–10; mazmorras pendientes |
+| Misiones diarias y mazmorras como vías para obtener objetos | Contratos diarios disponibles para los niveles 1–40; mazmorras pendientes |
 | Curva de experiencia progresiva hasta nivel 60, primeros niveles más fáciles y niveles posteriores más exigentes | Confirmado; estudio y cifras pendientes |
 | Separar experiencia de personaje y experiencia profesional | Propuesta de diseño en estudio |
 | Profesiones recolectoras con techos de habilidad por zona | Propuesta de diseño en estudio |
@@ -707,8 +729,8 @@ Archivos modificados o añadidos:
 | Entidad del Devorador y secreto de los fragmentos | Propuesta narrativa pendiente de aprobación |
 | Python 3.11+ + aiogram 3.34.0 + SQLite | Implementado; CI de main superada; despliegue en Render reportado como operativo, pero este último código aún requiere verificación funcional en Telegram |
 | Alojamiento Render | Configuración y estado saludable reportados el 11 de diciembre de 2026; no implica garantía de uptime |
-| Cadena principal de misiones niveles 1–10 | 13 misiones implementadas, con investigación, caza, élites, jefes y recompensas; CI superada |
-| Combate por turnos | 32 criaturas, 9 élites, 4 jefes, botín y recompensas; 5 técnicas activas por clase; regiones Aster, Nhalor y Orveth; balance pendiente |
+| Cadena principal de misiones niveles 1–40 | 46 misiones implementadas (5 investigaciones y 41 cacerías), con prerrequisitos encadenados, recompensas y pruebas; CI superada |
+| Combate por turnos | 42 criaturas, cinco técnicas activas por clase, cuatro regiones, botín y recompensas; callbacks de habilidades corregidos y CI superada; balance pendiente |
 
 ### Historial
 - Se creó la primera base funcional del bot: inicio narrativo, selección de facción/raza/clase, creación de personajes y persistencia SQLite. El despliegue en Render y el polling de Telegram fueron reportados como operativos el 11 de diciembre de 2026; quedan pruebas funcionales recurrentes y verificación de recuperación de datos.
