@@ -484,3 +484,27 @@ def test_quest_board_callback_accepts_old_and_new_pagination_format(monkeypatch)
     message.edit_text.assert_awaited_once()
     rendered = message.edit_text.await_args.args[0]
     assert "Página 2/" in rendered
+
+def test_malformed_inventory_and_equipment_callbacks_return_alerts_instead_of_crashing():
+    db = SimpleNamespace(
+        get_character=lambda character_id, user_id: {"id": character_id},
+        unequip_item=lambda character_id, slot: False,
+    )
+    cases = [
+        (handlers.item_bag_callback, "item:bag:not-a-number", "Personaje inválido."),
+        (handlers.equipment_callback, "item:equipment:not-a-number", "Personaje inválido."),
+        (handlers.item_unequip_callback, "item:unequip:not-a-number:weapon", "Personaje inválido."),
+        (handlers.item_unequip_callback, "item:unequip:123:not-a-slot", "Espacio de equipo inválido."),
+    ]
+
+    for handler, data, expected_message in cases:
+        callback = SimpleNamespace(
+            data=data,
+            from_user=SimpleNamespace(id=456),
+            message=None,
+            answer=AsyncMock(),
+        )
+
+        asyncio.run(handler(callback, db))
+
+        callback.answer.assert_awaited_once_with(expected_message, show_alert=True)
