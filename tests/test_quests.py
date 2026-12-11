@@ -46,9 +46,9 @@ def test_quest_report_awards_item_once(tmp_path):
     assert not db.complete_quest(character_id, "wolf_pelts_02", 70, 15, ["wolf_pelt_boots"])
     assert db.get_items(character_id) == [{"item_id": "wolf_pelt_boots", "quantity": 1}]
 
-def test_level_1_through_20_each_has_mission_and_prerequisites_are_defined():
+def test_level_1_through_30_each_has_mission_and_prerequisites_are_defined():
     from combat_data import ENEMIES
-    for level in range(1, 21):
+    for level in range(1, 31):
         assert any(quest["level"] == level for quest in QUESTS.values())
     for quest in QUESTS.values():
         assert quest["type"] in ("investigate", "hunt")
@@ -112,3 +112,41 @@ def test_all_nhalor_quest_rewards_exist_in_equipment_catalog():
         if quest.get("level", 0) >= 11:
             for item_id in quest.get("items", []):
                 assert get_item(item_id), (quest_id, item_id)
+
+
+def test_orveth_campaign_connects_to_nhalor_and_covers_every_level():
+    from combat_data import ENEMIES
+    chain = [
+        "orveth_arrival_25", "saltcrawlers_26", "mirror_jackals_27",
+        "brine_acolytes_28", "glass_scorpions_29", "drowned_echoes_30",
+        "mirror_knight_31", "tide_watcher_32", "tide_cantor_33",
+        "veiled_waykeeper_34", "inverse_archivist_35",
+    ]
+    assert QUESTS[chain[0]]["prerequisites"] == ["cuenca_chronicler_24"]
+    for index, quest_id in enumerate(chain):
+        quest = QUESTS[quest_id]
+        assert 21 <= quest["level"] <= 30
+        if index > 0:
+            assert quest["prerequisites"] == [chain[index - 1]]
+        if quest["type"] == "hunt":
+            enemy = ENEMIES[quest["enemy_id"]]
+            assert enemy.get("zone") == "salinas_orveth"
+    assert [QUESTS[q]["level"] for q in chain] == [21,22,23,24,25,26,27,28,29,30,30]
+
+def test_orveth_rewards_are_all_in_catalog():
+    from item_data import get_item
+    for quest_id, quest in QUESTS.items():
+        if quest.get("level", 0) >= 21:
+            for item_id in quest.get("items", []):
+                assert get_item(item_id), (quest_id, item_id)
+
+def test_level_up_from_quest_grows_character_stats(tmp_path):
+    db = GameDatabase(tmp_path / "quest-growth.sqlite3")
+    db.initialize()
+    db.upsert_user(810, "quest", "Quest")
+    cid = db.create_character(810, "GrowthQuestHero", "pacto", "auralis", "bastion")
+    assert db.start_quest(cid, "caravana_01")
+    assert db.complete_quest(cid, "caravana_01", 100, 0)
+    stats = db.get_character_stats(cid)
+    assert db.get_character(cid, 810)["level"] == 2
+    assert stats["max_hp"] == 118 and stats["attack"] == 12 and stats["defense"] == 4
