@@ -258,9 +258,9 @@ class GitHubStore:
                 )
                 return False
             if marker_exists:
-                # Solo se permite reintentar una base local distinta si el remoto
-                # permanece exactamente en la versión observada al producirse el conflicto.
-                conflict_marker.unlink(missing_ok=True)
+                # El marcador se conserva hasta que la publicación tenga éxito.
+                # Así, un error de red no elimina la protección de conflicto.
+                pass
             if sha:
                 body["sha"] = sha
             else:
