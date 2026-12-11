@@ -147,3 +147,57 @@ def test_concurrent_daily_claims_pay_and_grant_item_once(tmp_path):
     assert hero["gold"] == 14
     assert {"item_id": "wolf_pelt_boots", "quantity": 1} in db.get_items(cid)
     assert db.get_daily_quest(cid, "2026-12-11")["status"] == "completed"
+
+
+
+def test_daily_assignment_and_claim_reject_invalid_rewards(tmp_path):
+    db = GameDatabase(tmp_path / "invalid-daily-reward.sqlite3")
+    db.initialize()
+    cid = make_character(db, 9922)
+
+    assert db.assign_daily_quest(
+        cid, "2026-12-11", "daily_invalid", "road_wolf",
+        1, 50, 10, "missing_item_id"
+    ) is None
+
+    assigned = db.assign_daily_quest(
+        cid, "2026-12-11", "daily_valid", "road_wolf",
+        1, 50, 10, "wolf_pelt_boots"
+    )
+    assert assigned
+    with db.connection() as conn:
+        conn.execute(
+            """UPDATE daily_quest_progress
+               SET progress=target_count,item_reward='missing_item_id'
+               WHERE character_id=? AND day_key=?""",
+            (cid, "2026-12-11"),
+        )
+
+    assert db.claim_daily_quest(cid, "2026-12-11") is None
+    row = db.get_daily_quest(cid, "2026-12-11")
+    hero = db.get_character(cid, 9922)
+    assert row["status"] == "active"
+    assert hero["xp"] == 0 and hero["gold"] == 0
+    assert db.get_items(cid) == []
+
+
+def test_daily_claim_does_not_pay_negative_reward_values(tmp_path):
+    db = GameDatabase(tmp_path / "negative-daily-reward.sqlite3")
+    db.initialize()
+    cid = make_character(db, 9923)
+    assert db.assign_daily_quest(
+        cid, "2026-12-11", "daily_negative", "road_wolf",
+        1, 50, 10, None
+    )
+    with db.connection() as conn:
+        conn.execute(
+            """UPDATE daily_quest_progress SET progress=target_count,gold_reward=-10
+               WHERE character_id=? AND day_key=?""",
+            (cid, "2026-12-11"),
+        )
+
+    assert db.claim_daily_quest(cid, "2026-12-11") is None
+    row = db.get_daily_quest(cid, "2026-12-11")
+    hero = db.get_character(cid, 9923)
+    assert row["status"] == "active"
+    assert hero["xp"] == 0 and hero["gold"] == 0
