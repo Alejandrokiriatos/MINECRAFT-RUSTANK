@@ -81,7 +81,6 @@ class GameDatabase:
                     PRIMARY KEY(character_id, quest_id),
                     FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
                 );
-            """)
                 CREATE TABLE IF NOT EXISTS inventory (
                     character_id INTEGER NOT NULL, item_id TEXT NOT NULL, quantity INTEGER NOT NULL CHECK(quantity > 0),
                     PRIMARY KEY(character_id, item_id),
@@ -97,6 +96,7 @@ class GameDatabase:
                     PRIMARY KEY(character_id, slot),
                     FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
                 );
+            """)
             # Migración segura para bases de datos creadas antes de introducir oro.
             columns = {row["name"] for row in conn.execute("PRAGMA table_info(characters)").fetchall()}
             if "gold" not in columns:
