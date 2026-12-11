@@ -12,9 +12,11 @@ from database import GameDatabase
 from game_data import CLASSES, FACTIONS, RACES, get_class, get_race
 from keyboards import (
     character_actions_keyboard, character_list_keyboard, class_keyboard,
-    faction_keyboard, intro_keyboard, race_keyboard,
+    faction_keyboard, intro_keyboard, race_keyboard, quest_accept_keyboard,
+    quest_choice_keyboard, quest_investigate_keyboard, quest_report_keyboard,
 )
 from story import FACTION_PROMPT, LORE_NOTE, PROLOGUE
+from quest_data import QUESTS
 
 router = Router()
 
@@ -191,7 +193,7 @@ async def open_character(callback: CallbackQuery, db: GameDatabase) -> None:
         await callback.answer("No encontré ese personaje.", show_alert=True)
         return
     await callback.answer()
-    await callback.message.answer(_character_text(character), reply_markup=character_actions_keyboard())
+    await callback.message.answer(_character_text(character), reply_markup=character_actions_keyboard(character_id))
 
 
 @router.message(F.text)
@@ -221,3 +223,154 @@ async def receive_character_name(message: Message, db: GameDatabase) -> None:
         "<b>Tu historia ha comenzado.</b>\n\n" + _character_text(character),
         reply_markup=character_actions_keyboard(),
     )
+
+
+# --- Primer arco jugable: misión narrativa persistente ---
+@router.callback_query(F.data.startswith("quest:board:"))
+async def quest_board(callback: CallbackQuery, db: GameDatabase) -> None:
+    if not callback.message:
+        await callback.answer()
+        return
+    try:
+        character_id = int(callback.data.rsplit(":", 1)[1])
+    except (TypeError, ValueError):
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    character = db.get_character(character_id, callback.from_user.id)
+    if not character:
+        await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+        return
+    quest_id = "caravana_01"
+    quest = QUESTS[quest_id]
+    progress = db.get_quest(character_id, quest_id)
+    await callback.answer()
+    if progress and progress["status"] == "completed":
+        await callback.message.answer(
+            "<b>Diario de misiones</b>\n\n"
+            f"✅ <b>{html.escape(quest['title'])}</b> — completada.\n"
+            "Pronto se abrirá el siguiente capítulo de esta cadena.",
+            reply_markup=character_actions_keyboard(character_id),
+        )
+        return
+    if progress and progress["status"] == "active":
+        if progress["stage"] == 0:
+            await callback.message.answer(quest["accept"], reply_markup=quest_investigate_keyboard(character_id))
+        elif progress["stage"] == 1:
+            await callback.message.answer(quest["investigate"], reply_markup=quest_choice_keyboard(character_id))
+        else:
+            await callback.message.answer(
+                "Ya tienes las pruebas. Regresa al refugio y habla con Ilyra.",
+                reply_markup=quest_report_keyboard(character_id),
+            )
+        return
+    await callback.message.answer(
+        "<b>Tablón de encargos · Refugio de los Caminos</b>\n\n"
+        f"<b>{html.escape(quest['title'])}</b> · Nivel recomendado {quest['level']}\n"
+        f"{html.escape(quest['summary'])}\n\n"
+        "Una misión de investigación. No se trata de derrotar a todo lo que encuentres: "
+        "observa, decide qué pista seguir y vuelve con pruebas.",
+        reply_markup=quest_accept_keyboard(character_id, quest_id),
+    )
+
+
+@router.callback_query(F.data.startswith("quest:accept:"))
+async def quest_accept(callback: CallbackQuery, db: GameDatabase) -> None:
+    parts = callback.data.split(":")
+    if len(parts) != 4:
+        await callback.answer("Solicitud inválida.", show_alert=True)
+        return
+    try:
+        character_id = int(parts[2])
+    except ValueError:
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    quest_id = parts[3]
+    character = db.get_character(character_id, callback.from_user.id)
+    if not character or quest_id not in QUESTS:
+        await callback.answer("No se pudo aceptar la misión.", show_alert=True)
+        return
+    if not db.start_quest(character_id, quest_id):
+        await callback.answer("Esta misión ya está iniciada o completada.", show_alert=True)
+        return
+    await callback.answer("Misión aceptada.")
+    if callback.message:
+        await callback.message.answer(QUESTS[quest_id]["accept"], reply_markup=quest_investigate_keyboard(character_id))
+
+
+@router.callback_query(F.data.startswith("quest:investigate:"))
+async def quest_investigate(callback: CallbackQuery, db: GameDatabase) -> None:
+    try:
+        character_id = int(callback.data.rsplit(":", 1)[1])
+    except ValueError:
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    if not db.get_character(character_id, callback.from_user.id):
+        await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+        return
+    progress = db.get_quest(character_id, "caravana_01")
+    if not progress or progress["status"] != "active" or progress["stage"] != 0:
+        await callback.answer("No puedes avanzar esa misión ahora.", show_alert=True)
+        return
+    db.set_quest_stage(character_id, "caravana_01", 1)
+    await callback.answer()
+    if callback.message:
+        await callback.message.answer(QUESTS["caravana_01"]["investigate"], reply_markup=quest_choice_keyboard(character_id))
+
+
+@router.callback_query(F.data.startswith("quest:choice:"))
+async def quest_choice(callback: CallbackQuery, db: GameDatabase) -> None:
+    parts = callback.data.split(":")
+    if len(parts) != 4 or parts[3] not in ("tracks", "cargo"):
+        await callback.answer("Elección inválida.", show_alert=True)
+        return
+    try:
+        character_id = int(parts[2])
+    except ValueError:
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    if not db.get_character(character_id, callback.from_user.id):
+        await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+        return
+    progress = db.get_quest(character_id, "caravana_01")
+    if not progress or progress["status"] != "active" or progress["stage"] != 1:
+        await callback.answer("Esta pista ya fue investigada.", show_alert=True)
+        return
+    db.set_quest_stage(character_id, "caravana_01", 2)
+    detail = QUESTS["caravana_01"]["choices"][parts[3]]
+    await callback.answer("Pista registrada.")
+    if callback.message:
+        await callback.message.answer(
+            detail + "\n\nHas reunido una prueba. Vuelve al Refugio de los Caminos "
+            "y habla con Ilyra Sen.",
+            reply_markup=quest_report_keyboard(character_id),
+        )
+
+
+@router.callback_query(F.data.startswith("quest:report:"))
+async def quest_report(callback: CallbackQuery, db: GameDatabase) -> None:
+    try:
+        character_id = int(callback.data.rsplit(":", 1)[1])
+    except ValueError:
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    character = db.get_character(character_id, callback.from_user.id)
+    progress = db.get_quest(character_id, "caravana_01")
+    if not character or not progress or progress["status"] != "active" or progress["stage"] != 2:
+        await callback.answer("Todavía no tienes pruebas para entregar.", show_alert=True)
+        return
+    quest = QUESTS["caravana_01"]
+    paid = db.complete_quest(character_id, "caravana_01", quest["xp"], quest["gold"])
+    if not paid:
+        await callback.answer("La recompensa ya fue entregada.", show_alert=True)
+        return
+    updated = db.get_character(character_id, callback.from_user.id)
+    await callback.answer("Misión completada. Recompensa recibida.")
+    if callback.message:
+        await callback.message.answer(
+            "<b>✅ Misión completada: La caravana que no llegó</b>\n\n"
+            + quest["report"] + "\n\n"
+            f"<b>Recompensa de prueba:</b> +{quest['xp']} XP · +{quest['gold']} monedas\n"
+            f"Nivel actual: {updated['level']} · XP: {updated['xp']} · Oro: {updated['gold']}\n\n"
+            "<i>La recompensa y la curva de experiencia son valores provisionales para probar el sistema.</i>",
+            reply_markup=character_actions_keyboard(character_id),
+        )
