@@ -118,6 +118,7 @@ def bank_keyboard(character_id: int, rows: list[dict], in_bank: bool = False) ->
                                      callback_data=f"bank:{action}:{character_id}:{row['item_id']}:{row['quantity']}")]
                for row in rows[:12]]
     buttons.append([InlineKeyboardButton(text="🎒 Mochila", callback_data=f"item:bag:{character_id}")])
+    buttons.append([InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")])
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 
