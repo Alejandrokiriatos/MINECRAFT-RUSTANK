@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 from database import GameDatabase
 import handlers
 from handlers import (
-    _edit_screen, _remove_name_input, lore_callback,
+    _edit_screen, _remove_name_input, _character_text, lore_callback,
     battle_ability_callback, battle_attack_callback, battle_skill_callback,
     talent_board_callback, talent_invest_callback,
 )
@@ -293,3 +293,28 @@ def test_talent_invest_callback_saves_expedition_branch(monkeypatch):
     show_board.assert_awaited_once_with(
         callback.message, db, 123, 456, branch_id="expedition", edit=True
     )
+
+
+
+def test_character_screen_explains_the_current_level_cap():
+    character = {
+        "name": "CapHero", "faction_id": "pacto", "race_id": "auralis",
+        "class_id": "bastion", "level": 40, "xp": 12500,
+    }
+
+    rendered = _character_text(character)
+
+    assert "Límite actual alcanzado (40)" in rendered
+    assert "12500 XP acumulada para futuras expansiones" in rendered
+
+
+def test_character_screen_keeps_normal_experience_before_level_cap():
+    character = {
+        "name": "GrowingHero", "faction_id": "pacto", "race_id": "auralis",
+        "class_id": "bastion", "level": 12, "xp": 340,
+    }
+
+    rendered = _character_text(character)
+
+    assert "Nivel 12 · Experiencia 340" in rendered
+    assert "Límite actual alcanzado" not in rendered
