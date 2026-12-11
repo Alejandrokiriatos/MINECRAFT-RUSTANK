@@ -78,7 +78,7 @@ def test_only_matching_victory_advances_daily_objective_and_claim_pays_once(tmp_
 
 
 def test_daily_contract_pool_covers_each_current_campaign_level():
-    for level in range(1, 31):
+    for level in range(1, 41):
         contract = build_daily_contract(level, "2026-12-11", 1)
         assert contract is not None
         assert contract["enemy_id"] in ENEMIES
@@ -103,5 +103,16 @@ def test_daily_contracts_cover_salinas_orveth_levels_21_to_30():
         assert contract is not None
         enemy = ENEMIES[contract["enemy_id"]]
         assert enemy.get("zone") == "salinas_orveth"
+        assert enemy["rank"] != "boss"
+        assert contract["target_count"] in (1, 2)
+
+
+
+def test_daily_contracts_cover_bosque_vaelora_levels_31_to_40():
+    for level in range(31, 41):
+        contract = build_daily_contract(level, "2026-12-11", level * 41)
+        assert contract is not None
+        enemy = ENEMIES[contract["enemy_id"]]
+        assert enemy.get("zone") == "bosque_vaelora"
         assert enemy["rank"] != "boss"
         assert contract["target_count"] in (1, 2)
