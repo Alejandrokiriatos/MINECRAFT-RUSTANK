@@ -4,7 +4,7 @@
 **Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente para corregir y estabilizar el juego tal como existe hoy.  
 **Regla principal:** primero arreglamos lo existente. No empezamos a añadir grandes sistemas nuevos hasta cerrar esta fase.
-**Avance estimado de la fase: 52%** (aproximado; no significa que Telegram o Render estén ya verificados).
+**Avance estimado de la fase: 53%** (aproximado; no significa que Telegram o Render estén ya verificados).
 
 ---
 
@@ -178,7 +178,16 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 - Se añadieron pruebas para verificar cantidad de misiones, cobertura de niveles, prerrequisitos, ausencia de ciclos, enemigos y objetos.
 - Los contratos diarios tienen candidatos para todos los niveles 1–40 y seleccionan enemigos de la región adecuada.
 
-**Hallazgo de balance (estimación con las recompensas actuales):** las 46 misiones aportan 60.455 XP; las 63 derrotas exigidas por sus objetivos aportan aproximadamente 69.645 XP adicionales. En total son unos 130.100 XP de los 189.397 necesarios para alcanzar el nivel 40 (68,7%), antes de contratos diarios y combates opcionales. No se cambia la XP todavía: falta comprobar el ritmo en juego y decidir cuánto progreso debe venir de actividades repetibles.
+**Hallazgo de balance (estimación con las recompensas actuales):** las 46 misiones aportan 60.455 XP; las 63 derrotas exigidas por sus objetivos aportan aproximadamente 69.645 XP adicionales. En total son unos 130.100 XP de los 189.397 necesarios para alcanzar el nivel 40 (68,7%), antes de contratos diarios y combates opcionales.
+
+**Revisión de contratos diarios:**
+- El contrato normal pide 2 bajas y paga una recompensa XP equivalente aproximadamente a una de esas bajas (50% de la XP de sus objetivos); en oro, paga una cantidad equivalente al oro de las dos bajas (100% adicional respecto a esas bajas).
+- En un escenario ilustrativo de un contrato completado en cada uno de los 40 niveles, el promedio de los enemigos disponibles daría unos 34.536 XP y 17.701 de oro adicionales por reclamar contratos. No es un resultado garantizado: el contrato es determinista por personaje/fecha y el jugador puede pasar varios niveles en un mismo día o quedarse en uno durante varios días.
+- Las bajas del contrato también pagan XP y oro de combate. Algunas pueden coincidir con enemigos que pide la campaña, por lo que no se deben sumar todas como si fueran combates independientes.
+- Sumando solo la recompensa de campaña y la reclamación diaria hipotética, el total sería aproximadamente 164.636 XP (86,9% del objetivo 1–40), antes de contabilizar las bajas adicionales de los contratos. La progresión real necesita medición con jugadores.
+- Las misiones y bajas obligatorias entregan unos 33.368 de oro; las reclamaciones diarias hipotéticas añadirían alrededor de 17.701, sin contar bajas diarias adicionales. Como todavía no hay un sistema que consuma oro, no se suben recompensas ni se ajusta la economía sin observar primero la acumulación real.
+
+**Decisión de esta auditoría:** no cambiar todavía los valores de XP/oro. Primero medir el avance por día, las derrotas por nivel y el saldo acumulado con personajes reales. La tienda y los sumideros de oro siguen fuera de esta fase.
 
 **Corrección adicional de estabilidad en investigaciones (2026-12-11):**
 - El avance de una investigación ahora exige una transición exacta: etapa 0→1 al investigar y etapa 1→2 al registrar una elección.
@@ -249,9 +258,16 @@ Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions
 **Para una fase posterior:** vendedor con compra/venta, reparación de equipo y otros sumideros de oro. Fabricación, comercio entre jugadores y subastas seguirán después de definir las reglas de economía.
 
 ### 4.5 Combate y diferencias entre clases
-**Estado: REVISIÓN PARCIAL; CORRECCIÓN DE ROBO DE VIDA VALIDADA; BALANCE Y PRUEBA REAL PENDIENTES**
+**Estado: REVISIÓN PARCIAL; VALIDACIÓN DE REGIÓN Y OBJETIVOS ACTUALIZADA; BALANCE Y PRUEBA REAL PENDIENTES**
 
 Ya existe combate por turnos, enemigos, élites, jefes, habilidades y talentos. Primero se deben reparar y equilibrar esas funciones.
+
+**Protección de región y objetivos (2026-12-11):**
+- Antes, el servidor validaba el nivel del enemigo, pero no que perteneciera a la región actual. Un botón antiguo podía iniciar un jefe de la región anterior si su nivel seguía dentro del margen permitido.
+- Ahora el servidor valida el identificador contra los encuentros disponibles para el nivel y región actuales.
+- Se conserva una excepción controlada para que el jugador pueda terminar una misión de caza o contrato diario que ya tenía activo aunque haya subido varios niveles desde que lo aceptó.
+- Se añadieron pruebas para rechazar un jefe de una región anterior y permitir terminar objetivos de caza/diarios válidos.
+- GitHub Actions pasó compilación y suite completa en el commit `ea8616a3451833bb1c5d119fb04340f64549bb79` (run `48901962971`): **146 pruebas superadas**.
 
 **Corrección de cálculo (2026-12-11):**
 - El robo de vida de Kharvek ahora se calcula con el daño que realmente recibió el enemigo, limitado a su salud restante; el exceso de daño de un golpe final no produce curación adicional.
@@ -421,6 +437,7 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-11 | Validar instantáneas antes de publicarlas, bloquear conflictos remotos y evitar arranque con base vacía cuando falla la recuperación | `github_store.py`, `main.py`, `tests/test_github_store.py`, `tests/test_main.py`, `.gitignore`; Actions: éxito, 139 pruebas (`48901007607`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL Y MULTIINSTANCIA PENDIENTES |
 | 2026-12-11 | Fijar el SHA remoto de partida y bloquear una segunda instancia que intente publicar sobre una copia desactualizada | `github_store.py`, `tests/test_github_store.py`; Actions: éxito, 142 pruebas (`48901477078`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-11 | Proteger la sincronización cuando GitHub guarda una copia pero se pierde la respuesta HTTP | `tests/test_github_store.py`; Actions: éxito, 143 pruebas (`48901592621`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
+| 2026-12-11 | Impedir combates contra jefes de otras regiones mediante botones antiguos y conservar objetivos activos | `handlers.py`, `tests/test_navigation.py`; Actions: éxito, 146 pruebas (`48901962971`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 
 **Última revisión registrada:** 2026-12-11.  
 **Estado general de la fase:** en curso.  
