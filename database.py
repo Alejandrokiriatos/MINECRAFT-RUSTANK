@@ -268,11 +268,22 @@ class GameDatabase:
             )
             return cursor.rowcount == 1
 
-    def set_quest_stage(self, character_id: int, quest_id: str, stage: int) -> bool:
+    def set_quest_stage(
+        self, character_id: int, quest_id: str, stage: int,
+        expected_stage: int | None = None,
+    ) -> bool:
+        """Avanza una investigación un solo paso y rechaza callbacks antiguos."""
+        if stage not in (1, 2):
+            return False
+        if expected_stage is None:
+            expected_stage = stage - 1
+        if expected_stage != stage - 1:
+            return False
         with self.connection() as conn:
             cursor = conn.execute(
-                "UPDATE quest_progress SET stage=?, started_at=started_at WHERE character_id=? AND quest_id=? AND status='active'",
-                (stage, character_id, quest_id),
+                "UPDATE quest_progress SET stage=?, started_at=started_at "
+                "WHERE character_id=? AND quest_id=? AND status='active' AND stage=?",
+                (stage, character_id, quest_id, expected_stage),
             )
             return cursor.rowcount == 1
 
