@@ -46,7 +46,7 @@ def test_quest_report_awards_item_once(tmp_path):
     assert not db.complete_quest(character_id, "wolf_pelts_02", 70, 15, ["wolf_pelt_boots"])
     assert {"item_id": "wolf_pelt_boots", "quantity": 1} in db.get_items(character_id)
 
-def test_level_1_through_30_each_has_mission_and_prerequisites_are_defined():
+def test_every_current_level_has_a_mission_and_prerequisites_are_defined():
     from combat_data import ENEMIES
     for level in range(1, 41):
         assert any(quest["level"] == level for quest in QUESTS.values())
@@ -179,3 +179,30 @@ def test_vaelora_quest_rewards_are_all_in_equipment_catalog():
         if quest.get("level", 0) >= 31:
             for item_id in quest.get("items", []):
                 assert get_item(item_id), (quest_id, item_id)
+
+
+
+def test_campaign_has_46_quests_with_valid_acyclic_prerequisites():
+    assert len(QUESTS) == 46
+    assert {quest["level"] for quest in QUESTS.values()} >= set(range(1, 41))
+
+    for quest_id, quest in QUESTS.items():
+        for prerequisite in quest.get("prerequisites", []):
+            assert prerequisite in QUESTS, (quest_id, prerequisite)
+
+    visiting = set()
+    visited = set()
+
+    def visit(quest_id):
+        if quest_id in visiting:
+            raise AssertionError(f"Cycle detected in quest prerequisites at {quest_id}")
+        if quest_id in visited:
+            return
+        visiting.add(quest_id)
+        for prerequisite in QUESTS[quest_id].get("prerequisites", []):
+            visit(prerequisite)
+        visiting.remove(quest_id)
+        visited.add(quest_id)
+
+    for quest_id in QUESTS:
+        visit(quest_id)
