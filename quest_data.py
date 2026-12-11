@@ -1,4 +1,4 @@
-"""Cadena inicial de misiones de GAME ANK, niveles 1–5."""
+"""Cadena principal de misiones de GAME ANK, niveles 1–40."""
 QUESTS = {
     "caravana_01": {
         "title": "La caravana que no llegó", "level": 1, "type": "investigate",
