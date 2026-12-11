@@ -267,7 +267,6 @@ class GameDatabase:
                     break
                 xp -= needed
                 level += 1
-            self._apply_level_growth(conn, character_id, int(row["level"]), level)
             conn.execute("UPDATE characters SET level=?, xp=?, gold=gold+? WHERE id=?",
                          (level, xp, gold_reward, character_id))
             for item_id in item_rewards or []:
@@ -463,7 +462,6 @@ class GameDatabase:
                     break
                 xp -= needed
                 level += 1
-            self._apply_level_growth(conn, character_id, int(row["level"]), level)
             conn.execute("UPDATE characters SET level=?,xp=?,gold=gold+? WHERE id=?",
                          (level, xp, gold_reward, character_id))
             self._apply_level_growth(conn, character_id, level)
@@ -572,7 +570,6 @@ class GameDatabase:
                     break
                 xp -= needed
                 level += 1
-            self._apply_level_growth(conn, character_id, int(character["level"]), level)
             conn.execute(
                 "UPDATE characters SET level=?,xp=?,gold=gold+? WHERE id=?",
                 (level, xp, int(row["gold_reward"]), character_id),
