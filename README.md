@@ -1,6 +1,6 @@
 # KAME ANK — primera entrega funcional
 
-Bot MMORPG de Telegram en Python + aiogram 3.34.0. Esta entrega implementa el primer recorrido jugable: prólogo, elección de facción, raza, clase y nombre; los personajes quedan guardados en SQLite y sobreviven al reinicio siempre que el proveedor conserve el directorio de datos.
+Bot MMORPG de Telegram en Python + aiogram 3.34.0. Esta entrega implementa creación de personajes y el primer recorrido de misiones: prólogo, facción, raza, clase, nombre, diario de misiones, investigación con una elección narrativa y recompensa persistente en SQLite. Los personajes y el avance de la misión sobreviven al reinicio siempre que el proveedor conserve el directorio de datos.
 
 ## Arranque
 
@@ -18,6 +18,7 @@ El proceso usa long polling; el hosting debe permitir un worker persistente y al
 - `/personaje` o `/menu`: acceso equivalente.
 - `/lore`: vuelve a leer la historia pública.
 - `/cancelar`: cancela una creación en curso.
+- Desde el menú del personaje, abre **Misiones** para aceptar y completar «La caravana que no llegó».
 
 ## Seguridad
 
@@ -29,4 +30,4 @@ Las 14 razas y las 10 clases incluidas son propuestas originales para probar la 
 
 ## Próxima etapa técnica
 
-Añadir atributos y las cinco habilidades iniciales por clase; después construir el combate por turnos y el sistema de misiones de la zona inicial. La simulación de mazmorras automáticas se diseñará aparte para que los talentos de expedición modifiquen decisiones y resultados, no para garantizar victorias.
+La primera misión narrativa ya tiene progreso persistente y pago único de recompensa. Los siguientes pasos son construir el combate por turnos con enemigos y botín, ampliar la cadena de misiones hasta nivel 5 y añadir estadísticas/habilidades de clase. Después se abordarán profesiones, economía y mazmorras automáticas. La curva de XP y las recompensas actuales son cifras de prototipo, no balance definitivo.
