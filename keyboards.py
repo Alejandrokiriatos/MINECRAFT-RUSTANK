@@ -55,7 +55,7 @@ def character_actions_keyboard(character_id: int) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="⚔️ Explorar y combatir", callback_data=f"fight:list:{character_id}")],
         [InlineKeyboardButton(text="🎒 Mochila", callback_data=f"item:bag:{character_id}")],
         [InlineKeyboardButton(text="🧰 Equipo", callback_data=f"item:equipment:{character_id}")],
-        [InlineKeyboardButton(text="📖 Historia del mundo", callback_data="lore:show")],
+        [InlineKeyboardButton(text="📖 Historia del mundo", callback_data=f"lore:show:{character_id}")],
         [InlineKeyboardButton(text="👥 Mis personajes", callback_data="character:list")],
     ])
 
@@ -178,3 +178,16 @@ def talent_board_keyboard(character_id: int, actions: list[tuple[str, str]]) -> 
             for label, callback_data in actions]
     rows.append([InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def lore_keyboard(character_id: int | None = None) -> InlineKeyboardMarkup:
+    """La historia es informativa y no muestra opciones para crear otro héroe."""
+    if character_id is None:
+        back_data = "character:list"
+        back_label = "↩️ Volver a mis personajes"
+    else:
+        back_data = f"char:{character_id}"
+        back_label = "↩️ Volver a mi personaje"
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=back_label, callback_data=back_data)],
+    ])
