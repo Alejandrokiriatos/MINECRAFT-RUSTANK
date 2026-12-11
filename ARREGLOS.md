@@ -4,7 +4,7 @@
 **Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente para corregir y estabilizar el juego tal como existe hoy.  
 **Regla principal:** primero arreglamos lo existente. No empezamos a añadir grandes sistemas nuevos hasta cerrar esta fase.
-**Avance estimado de la fase: 51%** (aproximado; no significa que Telegram o Render estén ya verificados).
+**Avance estimado de la fase: 52%** (aproximado; no significa que Telegram o Render estén ya verificados).
 
 ---
 
@@ -338,12 +338,13 @@ Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions
 - Se añadieron reglas `.gitignore` para no subir accidentalmente las marcas de conflicto, archivos temporales y copias SQLite de recuperación.
 - Se añadieron pruebas para rechazar instantáneas incompletas, impedir sobrescrituras después de que cambie el SHA remoto, mantener la protección ante fallos HTTP y comprobar el arranque con respaldo ausente, remoto inaccesible, base local válida e inválida.
 - Se añadió una prueba con dos instancias independientes: la primera publica una actualización y la segunda, que conserva el SHA anterior, queda bloqueada antes de enviar un segundo `PUT`.
-- GitHub Actions terminó correctamente en el commit `ee418b3d237dafd83c6b0a3ad6a20b60b5b640d8`: compilación correcta y **142 pruebas superadas** (run `48901477078`).
+- Se añadió una prueba de interrupción en la que GitHub acepta la publicación, pero se pierde la respuesta; al reintentarlo, el proceso detecta que el SHA remoto cambió y no vuelve a escribir sobre él.
+- GitHub Actions terminó correctamente en el commit `7a8e197c88ac97ac4f613fc95efe4cc481b4ea3c`: compilación correcta y **143 pruebas superadas** (run `48901592621`).
 
 **Pendiente:**
 - Comprobar la sincronización real con el repositorio privado `GAME-ANK-DATA` mediante una copia de prueba, sin modificar la base real de los jugadores.
 - La protección de SHA entre instancias ya está cubierta por pruebas automatizadas. Falta comprobar el comportamiento real con dos instancias separadas y revisar cómo reconciliar de forma segura una divergencia detectada.
-- Probar interrupciones durante descarga, instantánea y publicación; comprobar recuperación posterior.
+- Probar interrupciones durante descarga y creación de instantánea, y validar la recuperación de extremo a extremo en una copia aislada. La pérdida de respuesta después de una publicación está cubierta por prueba automatizada.
 - Revisar registros y alertas cuando el conflicto bloquea la sincronización para que el responsable sepa que requiere reconciliación manual.
 
 **Regla absoluta:** nunca ejecutar una limpieza o reinicio para solucionar un error normal. La base local válida se conserva como fuente principal; el respaldo remoto se usa cuando no existe una base local válida.
@@ -419,6 +420,7 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-11 | Corregir el robo de vida para contar solo el daño efectivo y no el sobre-daño | `combat_engine.py`, `tests/test_combat.py`; commit `4e5736d`, regresión `e7c1457`; Actions: éxito (run `48899674573`) | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA PRUEBA REAL |
 | 2026-12-11 | Validar instantáneas antes de publicarlas, bloquear conflictos remotos y evitar arranque con base vacía cuando falla la recuperación | `github_store.py`, `main.py`, `tests/test_github_store.py`, `tests/test_main.py`, `.gitignore`; Actions: éxito, 139 pruebas (`48901007607`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL Y MULTIINSTANCIA PENDIENTES |
 | 2026-12-11 | Fijar el SHA remoto de partida y bloquear una segunda instancia que intente publicar sobre una copia desactualizada | `github_store.py`, `tests/test_github_store.py`; Actions: éxito, 142 pruebas (`48901477078`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
+| 2026-12-11 | Proteger la sincronización cuando GitHub guarda una copia pero se pierde la respuesta HTTP | `tests/test_github_store.py`; Actions: éxito, 143 pruebas (`48901592621`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 
 **Última revisión registrada:** 2026-12-11.  
 **Estado general de la fase:** en curso.  
