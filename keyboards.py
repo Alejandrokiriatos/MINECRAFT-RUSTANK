@@ -29,8 +29,31 @@ def character_list_keyboard(characters: list[dict]) -> InlineKeyboardMarkup:
     rows.append([InlineKeyboardButton(text="Crear otro personaje", callback_data="character:new")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
-def character_actions_keyboard() -> InlineKeyboardMarkup:
+def character_actions_keyboard(character_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Historia", callback_data="lore:show")],
-        [InlineKeyboardButton(text="Mis personajes", callback_data="character:list")],
+        [InlineKeyboardButton(text="📜 Misiones", callback_data=f"quest:board:{character_id}")],
+        [InlineKeyboardButton(text="📖 Historia del mundo", callback_data="lore:show")],
+        [InlineKeyboardButton(text="👥 Mis personajes", callback_data="character:list")],
+    ])
+
+def quest_accept_keyboard(character_id: int, quest_id: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Aceptar misión", callback_data=f"quest:accept:{character_id}:{quest_id}")],
+        [InlineKeyboardButton(text="Volver al personaje", callback_data=f"char:{character_id}")],
+    ])
+
+def quest_investigate_keyboard(character_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Investigar el camino", callback_data=f"quest:investigate:{character_id}")],
+    ])
+
+def quest_choice_keyboard(character_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Seguir las huellas", callback_data=f"quest:choice:{character_id}:tracks")],
+        [InlineKeyboardButton(text="Examinar la mercancía", callback_data=f"quest:choice:{character_id}:cargo")],
+    ])
+
+def quest_report_keyboard(character_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Informar a Ilyra", callback_data=f"quest:report:{character_id}")],
     ])
