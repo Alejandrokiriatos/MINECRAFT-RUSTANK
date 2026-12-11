@@ -153,6 +153,7 @@ Antes de implementarla, documentar:
 - Protección frente a duplicados y creación repetida por doble pulsación.
 
 ### 8.2 Atributos y progresión
+- **Nivel máximo del personaje: 60.** La experiencia y las recompensas deberán escalar hasta ese límite.
 - Nivel, experiencia actual y experiencia necesaria para el siguiente nivel.
 - Atributos primarios y secundarios definidos en una tabla de balance.
 - Puntos de talento o progresión, si se aprueban.
@@ -171,7 +172,7 @@ Antes de implementarla, documentar:
 ### 8.4 Equipo e inventario
 - Ranuras de equipo definidas por el diseño.
 - Objetos con identificador estable, nombre, calidad, nivel requerido, estadísticas y descripción.
-- Inventario con límites claros y posibilidad futura de banco.
+- El juego tendrá un sistema de almacenamiento de objetos. Se diseñará la separación y relación entre inventario personal y almacenamiento adicional (por ejemplo, banco), con límites y reglas todavía pendientes.
 - Equipar, desequipar, comparar, vender, comerciar y destruir con confirmación.
 - Evitar pérdida accidental de objetos valiosos.
 - Botín generado en servidor y registrado en una transacción persistente.
@@ -185,6 +186,7 @@ Antes de implementarla, documentar:
 - El contenido se guardará en archivos de datos para añadir zonas sin modificar el motor.
 
 ### 8.6 Mazmorras, grupos y jefes
+- **Desbloqueo de mazmorras desde el nivel 5.** El acceso a cada instancia podrá exigir además nivel, misión, grupo u otros requisitos concretos que se definirán por mazmorra.
 - Instancias con encuentros y jefes de varias fases.
 - Grupos con líder, invitaciones, roles y salida segura.
 - Botín individual o reglas de reparto aprobadas.
@@ -192,6 +194,7 @@ Antes de implementarla, documentar:
 - Recuperación ante desconexión o reinicio sin duplicar recompensas.
 
 ### 8.7 Gremios, economía y PvP
+- **La arena se desbloqueará a partir del nivel 15.** Quedan pendientes las modalidades, reglas de emparejamiento, temporadas, recompensas y restricciones de nivel/equipo.
 - Gremios con nombre, miembros, rangos, permisos y registro de actividad.
 - Moneda del juego y precios configurables.
 - Comercio y subastas solo cuando existan controles contra duplicación y abuso.
@@ -374,6 +377,10 @@ Usar claves foráneas, restricciones únicas e índices. Las operaciones que ent
 | Cada raza tendrá un talento racial con ventaja pequeña en combate | Confirmado |
 | Clases inspiradas en el repertorio de WoW, incluidas posteriores | Dirección confirmada; lista final pendiente |
 | Máximo inicial de cinco poderes por clase | Confirmado |
+| Nivel máximo del personaje: 60 | Confirmado |
+| Acceso a mazmorras desde nivel 5 | Confirmado como nivel mínimo de desbloqueo |
+| Desbloqueo de arena desde nivel 15 | Confirmado como nivel mínimo de desbloqueo |
+| Sistema de almacenamiento de objetos | Confirmado; diseño de inventario/banco y límites pendiente |
 | Nombres y talentos de las razas | Pendientes |
 | Clases de lanzamiento y cinco poderes de cada una | Pendientes |
 | Balance de combate, atributos y progresión | Pendiente |
@@ -389,3 +396,8 @@ Usar claves foráneas, restricciones únicas e índices. Las operaciones que ent
 - Se aprobó el flujo inicial /start → introducción neutral → elección de facción → elección de raza → elección de clase → creación del personaje.
 - Se aprobó que cada facción tenga siete razas exclusivas (14 en total), cada una con un talento racial de ventaja pequeña en combate.
 - Se aprobó comenzar con un máximo de cinco poderes por clase y estudiar clases de distintas etapas de World of Warcraft para definir la lista original de lanzamiento.
+
+- Se estableció un nivel máximo de 60 para los personajes.
+- Se estableció que las mazmorras comiencen a desbloquearse desde el nivel 5.
+- Se estableció que la arena se desbloquee desde el nivel 15.
+- Se confirmó que el juego tendrá almacenamiento de objetos; queda por definir su organización, capacidad y funcionamiento (inventario personal y posible banco).
