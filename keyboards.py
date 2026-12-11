@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from game_data import FACTIONS, RACES, get_available_classes
+from item_data import get_item
 
 
 def intro_keyboard() -> InlineKeyboardMarkup:
@@ -49,6 +50,8 @@ def character_list_keyboard(characters: list[dict]) -> InlineKeyboardMarkup:
 def character_actions_keyboard(character_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📜 Misiones", callback_data=f"quest:board:{character_id}")],
+        [InlineKeyboardButton(text="🎒 Mochila", callback_data=f"item:bag:{character_id}")],
+        [InlineKeyboardButton(text="🧰 Equipo", callback_data=f"item:equipment:{character_id}")],
         [InlineKeyboardButton(text="📖 Historia del mundo", callback_data="lore:show")],
         [InlineKeyboardButton(text="👥 Mis personajes", callback_data="character:list")],
     ])
@@ -81,7 +84,7 @@ def quest_report_keyboard(character_id: int) -> InlineKeyboardMarkup:
 
 
 def inventory_keyboard(character_id: int, item_ids: list[str]) -> InlineKeyboardMarkup:
-    rows = [[InlineKeyboardButton(text=f"⚔️ Equipar: {item_id}", callback_data=f"item:equip:{character_id}:{item_id}")]
+    rows = [[InlineKeyboardButton(text=f"⚔️ {(get_item(item_id) or {}).get('name', item_id)[:35]}", callback_data=f"item:equip:{character_id}:{item_id}")]
             for item_id in item_ids[:12]]
     rows.append([InlineKeyboardButton(text="🏦 Banco", callback_data=f"bank:open:{character_id}")])
     rows.append([InlineKeyboardButton(text="🧰 Equipo", callback_data=f"item:equipment:{character_id}")])
