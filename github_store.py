@@ -246,7 +246,7 @@ class GitHubStore:
                 text = await response.text()
                 if response.status in (409, 422):
                     conflict_marker.write_text(
-                        f"{digest}\\n{sha or ''}\\n",
+                        f"{digest}\n{sha or ''}\n",
                         encoding="utf-8",
                     )
                     logger.error(
