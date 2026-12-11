@@ -166,19 +166,16 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 ## 4. Arreglos pendientes — sistemas que ya existen
 
 ### 4.1 Misiones y encargos
-**Estado: PENDIENTE DE MEJORA**
+**Estado: AUDITORÍA Y PRUEBAS DE PROGRESIÓN COMPLETADAS; BALANCE Y PRUEBA REAL PENDIENTES**
 
-Actualmente existe una cadena narrativa y un sistema de encargos diarios. Los encargos diarios pueden ofrecer experiencia, oro y objetos, pero la variedad debe crecer y la progresión debe ser más clara.
+- Se verificó el tablón actual: 46 misiones, cinco investigaciones narrativas y 41 objetivos de caza.
+- Hay al menos una misión asignada a cada nivel jugable del 1 al 40.
+- Se comprobó que todos los prerrequisitos apuntan a misiones existentes y que no hay ciclos en la cadena que bloqueen la progresión.
+- La base de datos paga las recompensas de misión dentro de una transacción e impide cobrar dos veces una misma misión.
+- Se añadió una prueba automática para verificar el número de misiones, la cobertura de niveles y el grafo de prerrequisitos.
+- Los contratos diarios tienen candidatos para todos los niveles 1–40 y seleccionan enemigos de la región adecuada.
 
-**Trabajo necesario en esta fase:**
-- Revisar que siempre haya una misión o encargo apropiado para el nivel del personaje.
-- Revisar requisitos, progreso, entrega y recompensas.
-- Comprobar que las recompensas se entreguen una sola vez.
-- Evitar que el jugador quede bloqueado sin una actividad adecuada para avanzar.
-- Corregir misiones que no registren el enemigo, objetivo o entrega correspondiente.
-
-**Mejoras de variedad para una siguiente etapa:** exploración, rescate, búsqueda de objetos, escoltas, defensa de asentamientos, acertijos, cadenas de varias fases, misiones de facción y encargos semanales.
-
+**Pendiente:** comprobar el ritmo de progreso en juego real, revisar el balance de XP/oro y verificar manualmente la secuencia de misiones en Telegram. La variedad nueva de misiones (escolta, rescate, acertijos, etc.) queda para después.
 ### 4.2 Objetos, equipo y botín
 **Estado: PENDIENTE DE REVISIÓN Y BALANCE**
 
@@ -194,14 +191,17 @@ Existe un catálogo de objetos y recompensas, pero hay que comprobar que el equi
 **Mejoras posteriores:** más variedad de rarezas, objetos únicos, conjuntos con bonificaciones, equipo distintivo de jefes y consumibles útiles.
 
 ### 4.3 Inventario
-**Estado: PENDIENTE DE MEJORA**
+**Estado: PAGINACIÓN COMPLETADA EN CÓDIGO Y PRUEBAS / FALTA PRUEBA REAL EN TELEGRAM**
 
-- El inventario tiene un límite de elementos mostrado y necesita una navegación más cómoda.
-- Revisar qué ocurre cuando se llena.
-- Evitar que un objeto obtenido se pierda silenciosamente por falta de espacio.
-- Añadir paginación para inventarios grandes.
-- Más adelante, añadir filtros por categoría, comparación de objetos y acciones de venta.
+- La mochila muestra hasta 12 objetos distintos por página.
+- Se añadieron botones de página anterior y siguiente.
+- Los objetos posteriores al número 12 ya no quedan ocultos ni inaccesibles.
+- Al equipar desde una página, la mochila vuelve a esa página; si queda fuera de rango por haber equipado el último objeto, se ajusta a la última página disponible.
+- El texto de la mochila solo muestra el contenido de la página actual y conserva los accesos al banco, al equipo y al personaje.
 
+**Pruebas:** se añadieron pruebas para tres páginas y para la representación de la segunda página. GitHub Actions pasó en el commit `597fef2f5efba6e1dbeb814c9a909cdc476f1051`.
+
+**Pendiente:** probar el flujo real en Telegram. Los filtros, la comparación de objetos y la venta siguen para después.
 ### 4.4 Economía
 **Estado: PENDIENTE DE REVISIÓN**
 
@@ -260,38 +260,36 @@ Las mazmorras automáticas son una de las características centrales del proyect
 
 ## 6. Seguridad de datos y estabilidad técnica
 
-**Estado: PENDIENTE DE AUDITORÍA Y PRUEBAS**
+**Estado: PROTECCIÓN DE RESTAURACIÓN INICIAL IMPLEMENTADA; AUDITORÍA GLOBAL PENDIENTE**
 
-Esta sección tiene prioridad antes de ampliar el juego.
+**Corregido:**
+- Al arrancar, una base SQLite local válida ya no se sobrescribe automáticamente con una copia remota que pudiera estar atrasada.
+- Se comprueba la integridad SQLite (`quick_check`) y la presencia de las tablas esenciales antes de considerar válida una base.
+- Un respaldo remoto debe superar la validación antes de poder restaurar.
+- La restauración escribe primero un archivo temporal y luego lo reemplaza de forma atómica.
+- Si se encuentra una base local inválida, se conserva una copia con extensión `.invalid` antes de restaurar; si el respaldo remoto también es inválido, se rechaza sin reemplazar el archivo local.
+- Se añadieron pruebas con bases SQLite temporales para verificar que una copia remota no pisa una base local íntegra y que los respaldos defectuosos se rechazan.
 
-- Revisar la sincronización y las copias de seguridad de la base de datos con `GAME-ANK-DATA`.
-- Impedir que una copia antigua sobrescriba datos más recientes.
-- Verificar que restaurar una copia no elimine personajes ni progreso.
-- Usar migraciones no destructivas y probarlas sobre una copia, nunca sobre la única base de datos real.
-- Revisar operaciones simultáneas y transacciones.
-- Garantizar que recompensas, compras, entregas de misiones y turnos sean idempotentes.
-- Añadir pruebas de concurrencia y de recuperación después de errores.
-- Mejorar los registros de errores para poder identificar qué acción falló.
-- Manejar errores y límites de longitud de mensajes de Telegram.
-- Revisar botones antiguos, callbacks caducados y pantallas que ya no correspondan al estado actual.
-- Separar progresivamente la lógica del juego de los manejadores de Telegram, sin reescribir todo innecesariamente.
+**Pruebas:** compilación y suite completa superadas en el commit `597fef2f5efba6e1dbeb814c9a909cdc476f1051`.
+Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/48892702555
 
-**Regla absoluta:** antes de cualquier cambio de base de datos, revisar cómo se conserva el progreso. Nunca ejecutar una limpieza o reinicio para solucionar un error normal.
+**Pendiente:**
+- Comprobar la sincronización real con el repositorio privado `GAME-ANK-DATA` sin alterar ni restaurar sobre la base real durante las pruebas.
+- Revisar conflictos de escritura, más de una instancia y recuperación ante una caída durante la sincronización.
+- Añadir pruebas de concurrencia y de restauración con una copia completa de prueba.
+- Revisar los registros de errores y la recuperación del bot tras fallos de GitHub o SQLite.
 
----
-
+**Regla absoluta:** nunca ejecutar una limpieza o reinicio para solucionar un error normal. La base local válida se conserva como fuente principal; el respaldo remoto se usa cuando no existe una base local válida.
 ## 7. Documentación del proyecto
 
-**Estado: PENDIENTE**
+**Estado: DOCUMENTACIÓN PRINCIPAL ACTUALIZADA; AUDITORÍA FINAL PENDIENTE**
 
-- Revisar el README y los documentos de diseño.
-- Corregir cifras contradictorias sobre misiones, objetos, clases y funciones.
-- Diferenciar claramente lo implementado, lo probado y lo que solo está diseñado.
-- Mantener este archivo como lista principal de arreglos.
-- Al completar una tarea, anotar el commit, las pruebas y cualquier limitación que quede.
+- Se corrigió el README para reflejar las 46 misiones, cuatro regiones, cobertura de nivel 1–40, 42 criaturas, pasivas raciales aplicadas parcialmente y ambas ramas de talentos.
+- Se actualizó el archivo maestro para reflejar el estado real de los árboles de talentos, el contenido de Vaelora, el menú persistente, las correcciones del combate y el límite jugable actual de nivel 40.
+- Se corrigió el docstring de `quest_data.py` para que no describa la campaña como niveles 1–5.
+- `ARREGLOS.md` continúa siendo la lista operativa de fallos y tareas.
 
----
-
+**Pendiente:** seguir corrigiendo cualquier referencia histórica que se confunda con el estado actual, y registrar en estos documentos los próximos commits y pruebas.
 ## 8. Sistemas para después — no comenzar en esta fase
 
 Estos sistemas se conservan como ideas de expansión. No deben desplazar los arreglos actuales:
@@ -309,11 +307,11 @@ Estos sistemas se conservan como ideas de expansión. No deben desplazar los arr
 
 La secuencia recomendada para cerrar la fase actual es:
 
-1. Hacer pruebas reales en Telegram de los callbacks de combate, historia, menú persistente, equipo inicial y los dos árboles de talentos.
-2. Construir el simulador de mazmorras automáticas y conectar las estadísticas de expedición a sus resultados.
-3. Diseñar los efectos que faltan para las ocho pasivas raciales, cuando existan daño elemental, recursos de clase, estados e iniciativa.
-4. Revisar y corregir progreso de misiones, objetos, inventario y recompensas existentes.
-5. Auditar la seguridad de la base de datos y las operaciones repetidas.
+1. Construir el simulador de mazmorras automáticas y conectar los efectos de la rama de expedición.
+2. Hacer pruebas reales en Telegram de los callbacks de combate, historia, menú persistente, equipo inicial, mochila paginada y los dos árboles de talentos.
+3. Completar las ocho pasivas raciales que necesitan mecánicas de combate aún inexistentes.
+4. Revisar balance de XP/oro, objetos, equipo y economía existente.
+5. Completar la auditoría de sincronización, concurrencia y recuperación segura de la base de datos.
 6. Probar las funciones existentes de principio a fin y corregir los fallos encontrados.
 7. Actualizar este documento y solo entonces pasar a la siguiente etapa de contenido y sistemas nuevos.
 
@@ -328,10 +326,14 @@ La secuencia recomendada para cerrar la fase actual es:
 | 2026-12-11 | Aplicar seis pasivas raciales compatibles con el combate actual | `game_data.py`, `combat_engine.py`, pruebas de combate; Actions: éxito (`df987855c7c86ddd259c714696d0037eae2ca306`) | PARCIAL: 6/14 |
 | 2026-12-11 | Entregar kit inicial por clase en la creación del personaje | `item_data.py`, `database.py`, pruebas de inventario; Actions: éxito (`6fcfbd6baede3823b011c352fd20291af3ab4485`) | COMPLETADO EN CÓDIGO / FALTA PRUEBA REAL |
 | 2026-12-11 | Limitar progresión jugable al nivel 40 | `game_data.py`, `talent_data.py`, `database.py`, prueba de XP; Actions: éxito (`e6cfe08c6f64d9a53c038ffe38a9cfedc0a8b4f8`) | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA PRUEBA REAL |
+| 2026-12-11 | Verificar las 46 misiones y la cadena de prerrequisitos | `tests/test_quests.py`; cobertura 1–40 y grafo acíclico; Actions: éxito | COMPLETADO EN CÓDIGO Y PRUEBAS |
+| 2026-12-11 | Corregir README, archivo maestro y referencia de campaña | `README.md`, `ARCHIVO_MAESTRO.md`, `quest_data.py`; Actions: éxito | COMPLETADO |
+| 2026-12-11 | Paginar la mochila y conservar la página al equipar | `keyboards.py`, `handlers.py`, `tests/test_items.py`; Actions: éxito (`597fef2f5efba6e1dbeb814c9a909cdc476f1051`) | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA PRUEBA REAL |
+| 2026-12-11 | Proteger la restauración para no sobrescribir una base local válida | `github_store.py`, `tests/test_github_store.py`; Actions: éxito (`597fef2f5efba6e1dbeb814c9a909cdc476f1051`) | COMPLETADO EN CÓDIGO Y PRUEBAS / AUDITORÍA GLOBAL PENDIENTE |
 | 2026-12-11 | Crear árboles de talentos de expedición para las diez clases | `talent_data.py`; Actions: éxito (`f461c992b530b59429884c72db9aeed587c93d64`) | COMPLETADO EN CÓDIGO |
 | 2026-12-11 | Habilitar inversión independiente en las ramas de combate y expedición | `database.py`; Actions: éxito (`c15d2478758e791b7465bec9b166f0af3eca6eb0`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Añadir selector de ramas y navegación de talentos de expedición | `keyboards.py`, `handlers.py`, pruebas de navegación; Actions: éxito (`c8bf1d7d2e99c6045290273230a76c15e9644913`) | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA SIMULADOR Y PRUEBA REAL |
 
 **Última revisión registrada:** 2026-12-11.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** construir el simulador de mazmorras automáticas para que los talentos de expedición tengan efecto real; después continuar con pruebas de juego y el resto de arreglos.
+**Siguiente tarea:** construir el simulador de mazmorras automáticas y conectar los talentos de expedición; después realizar pruebas reales en Telegram.
