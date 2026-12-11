@@ -45,6 +45,7 @@ class GameDatabase:
                     faction_id TEXT NOT NULL, race_id TEXT NOT NULL, class_id TEXT NOT NULL,
                     level INTEGER NOT NULL DEFAULT 1 CHECK(level BETWEEN 1 AND 60),
                     xp INTEGER NOT NULL DEFAULT 0 CHECK(xp >= 0),
+                    gold INTEGER NOT NULL DEFAULT 0 CHECK(gold >= 0),
                     location_id TEXT NOT NULL DEFAULT 'refugio_inicial',
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     FOREIGN KEY(telegram_id) REFERENCES users(telegram_id) ON DELETE CASCADE
@@ -60,7 +61,29 @@ class GameDatabase:
                     event TEXT NOT NULL, details TEXT,
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 );
+                CREATE TABLE IF NOT EXISTS character_stats (
+                    character_id INTEGER PRIMARY KEY,
+                    hp INTEGER NOT NULL DEFAULT 100,
+                    max_hp INTEGER NOT NULL DEFAULT 100,
+                    attack INTEGER NOT NULL DEFAULT 10,
+                    defense INTEGER NOT NULL DEFAULT 3,
+                    FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+                );
+                CREATE TABLE IF NOT EXISTS quest_progress (
+                    character_id INTEGER NOT NULL,
+                    quest_id TEXT NOT NULL,
+                    stage INTEGER NOT NULL DEFAULT 0,
+                    status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','completed')),
+                    started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    completed_at TEXT,
+                    PRIMARY KEY(character_id, quest_id),
+                    FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+                );
             """)
+            # Migración segura para bases de datos creadas antes de introducir oro.
+            columns = {row["name"] for row in conn.execute("PRAGMA table_info(characters)").fetchall()}
+            if "gold" not in columns:
+                conn.execute("ALTER TABLE characters ADD COLUMN gold INTEGER NOT NULL DEFAULT 0 CHECK(gold >= 0)")
 
     def upsert_user(self, telegram_id: int, username: str | None, first_name: str | None) -> None:
         with self.connection() as conn:
@@ -95,6 +118,7 @@ class GameDatabase:
             cursor = conn.execute("""INSERT INTO characters(telegram_id, name, faction_id, race_id, class_id)
                 VALUES(?, ?, ?, ?, ?)""", (telegram_id, name, faction_id, race_id, class_id))
             character_id = int(cursor.lastrowid)
+            conn.execute("INSERT INTO character_stats(character_id) VALUES(?)", (character_id,))
             conn.execute("DELETE FROM creation_sessions WHERE telegram_id=?", (telegram_id,))
             conn.execute("INSERT INTO audit_log(telegram_id, event, details) VALUES(?, 'character_created', ?)",
                          (telegram_id, f"character_id={character_id}"))
@@ -111,3 +135,53 @@ class GameDatabase:
             rows = conn.execute("SELECT * FROM characters WHERE telegram_id=? ORDER BY created_at, id",
                                 (telegram_id,)).fetchall()
             return [dict(row) for row in rows]
+
+    def get_quest(self, character_id: int, quest_id: str) -> dict[str, Any] | None:
+        with self.connection() as conn:
+            row = conn.execute("SELECT * FROM quest_progress WHERE character_id=? AND quest_id=?",
+                               (character_id, quest_id)).fetchone()
+            return dict(row) if row else None
+
+    def start_quest(self, character_id: int, quest_id: str) -> bool:
+        with self.connection() as conn:
+            cursor = conn.execute(
+                "INSERT OR IGNORE INTO quest_progress(character_id, quest_id, stage, status) VALUES(?, ?, 0, 'active')",
+                (character_id, quest_id),
+            )
+            return cursor.rowcount == 1
+
+    def set_quest_stage(self, character_id: int, quest_id: str, stage: int) -> bool:
+        with self.connection() as conn:
+            cursor = conn.execute(
+                "UPDATE quest_progress SET stage=?, started_at=started_at WHERE character_id=? AND quest_id=? AND status='active'",
+                (stage, character_id, quest_id),
+            )
+            return cursor.rowcount == 1
+
+    def complete_quest(self, character_id: int, quest_id: str, xp_reward: int, gold_reward: int) -> bool:
+        """Marca y paga una misión en una transacción; impide cobrar dos veces."""
+        with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            cursor = conn.execute(
+                "UPDATE quest_progress SET status='completed', completed_at=CURRENT_TIMESTAMP "
+                "WHERE character_id=? AND quest_id=? AND status='active'",
+                (character_id, quest_id),
+            )
+            if cursor.rowcount != 1:
+                return False
+            row = conn.execute("SELECT level, xp FROM characters WHERE id=?", (character_id,)).fetchone()
+            if not row:
+                raise ValueError("Personaje inexistente")
+            level, xp = int(row["level"]), int(row["xp"]) + xp_reward
+            # Curva provisional de prueba, no definitiva: se calibrará antes de abrir el juego.
+            while level < 60:
+                needed = 100 + (level - 1) * 45 + (level - 1) ** 2 * 8
+                if xp < needed:
+                    break
+                xp -= needed
+                level += 1
+            conn.execute("UPDATE characters SET level=?, xp=?, gold=gold+? WHERE id=?",
+                         (level, xp, gold_reward, character_id))
+            conn.execute("INSERT INTO audit_log(event, details) VALUES('quest_completed', ?)",
+                         (f"character_id={character_id};quest_id={quest_id};xp={xp_reward};gold={gold_reward}",))
+            return True
