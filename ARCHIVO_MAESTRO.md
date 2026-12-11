@@ -485,6 +485,9 @@ Todos los nombres y detalles añadidos en esta lista son borradores de trabajo y
 
 - [x] Compilación de sintaxis Python (`compileall`).
 - [x] Seis pruebas locales: estructura de facciones/razas/clases, lectura de catálogos y persistencia de sesiones/personajes.
+- [x] Instalar dependencias en el entorno de CI.
+- [x] Compilar los módulos Python en CI.
+- [x] Ejecutar 8 pruebas automáticas: 2 de base de datos, 4 de catálogo y 2 de misiones.
 - [ ] Instalar dependencias en el hosting.
 - [ ] Configurar un token nuevo como secreto `BOT_TOKEN`.
 - [ ] Probar el intercambio real con Telegram.
@@ -495,7 +498,7 @@ Todos los nombres y detalles añadidos en esta lista son borradores de trabajo y
 
 ## 13.2 Segunda entrega — primer arco de misiones
 
-**Estado: implementado en código; ejecución automática de pruebas y prueba real en Telegram pendientes.**
+**Estado: implementado en código; compilación y 8 pruebas automáticas superadas en GitHub Actions. Prueba real en Telegram pendiente.**
 
 Se añadió el primer encargo persistente del Refugio de los Caminos:
 
@@ -580,13 +583,14 @@ Archivos modificados o añadidos:
 | Entidad del Devorador y secreto de los fragmentos | Propuesta narrativa pendiente de aprobación |
 | Python 3.11+ + aiogram 3.34.0 + SQLite | Implementado como primera base del bot; despliegue pendiente |
 | Alojamiento Botkeep | Pendiente de verificación |
-| Primera misión narrativa persistente: La caravana que no llegó | Implementada en código; CI pendiente |
+| Primera misión narrativa persistente: La caravana que no llegó | Implementada en código; CI superada: compilación y 8 pruebas automáticas |
 | Combate por turnos y cadena completa de misiones de zona | Pendientes |
 
 ### Historial
 - Se creó la primera base funcional del bot: inicio narrativo, selección de facción/raza/clase, creación de personajes y persistencia SQLite. El código y sus límites están descritos en la sección 13.1; todavía no se ha desplegado ni conectado a Telegram en producción.
 - Se amplió la historia en `LORE_DEL_MUNDO.md` con una crónica de Alderyn y el origen de la fractura. Los nombres y acontecimientos nuevos se mantienen como borradores pendientes de aprobación.
 - Se implementó la primera misión narrativa persistente, con dos pistas alternativas, registro de etapa y recompensa transaccional de prueba. Se añadieron pruebas automáticas para impedir el doble cobro.
+- Se configuró GitHub Actions para compilar y ejecutar las pruebas en cada cambio. La ejecución del 11 de diciembre de 2026 terminó correctamente: compilación Python y 8 pruebas superadas.
 
 - Se confirmó que cada personaje podrá elegir libremente dos profesiones de cualquier tipo: dos recolectoras, dos normales o una de cada tipo. Quien no elija recolección podrá comprar materiales a otros jugadores mediante la subasta.
 - Inicio del proyecto: se seleccionó el repositorio MINECRAFT-RUSTANK para reutilizarlo como base vacía del MMORPG de Telegram.
