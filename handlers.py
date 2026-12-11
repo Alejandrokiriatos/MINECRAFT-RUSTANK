@@ -16,7 +16,7 @@ from keyboards import (
     faction_keyboard, intro_keyboard, race_keyboard, quest_accept_keyboard,
     quest_choice_keyboard, quest_investigate_keyboard, quest_report_keyboard,
     inventory_keyboard, equipment_keyboard, bank_keyboard, fight_keyboard, battle_keyboard,
-    quest_board_keyboard, daily_quest_keyboard, ability_keyboard,
+    quest_board_keyboard, daily_quest_keyboard, ability_keyboard, talent_keyboard,
 )
 from story import FACTION_PROMPT, LORE_NOTE, PROLOGUE
 from quest_data import QUESTS
@@ -1128,7 +1128,8 @@ async def _show_talent_board(message: Message, db: GameDatabase, character_id: i
         lines.append(
             f"\n<b>{html.escape(node['name'])}</b> · Rango {rank}/{node['max_rank']} — {state}"
             f"\n   {html.escape(node['description'])}"
-            f"\n   Efecto: {node['per_rank'] * (rank + (1 if node['id'] in spendable else 0)):.2f} por rango."
+            f"\n   {node['per_rank']:+.0%} por rango." if isinstance(node["per_rank"], float) and node["per_rank"] < 1
+            else f"\n   +{node['per_rank']:g} por rango."
         )
     lines.extend([
         "",
@@ -1139,7 +1140,7 @@ async def _show_talent_board(message: Message, db: GameDatabase, character_id: i
     ])
     await message.answer(
         "\n".join(lines),
-        reply_markup=talent_keyboard(character_id, spendable),
+        reply_markup=talent_keyboard(character_id, [node for node in nodes if node['id'] in spendable]),
     )
 
 
