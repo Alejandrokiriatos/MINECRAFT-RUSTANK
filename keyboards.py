@@ -55,7 +55,7 @@ def character_actions_keyboard(character_id: int) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="⚔️ Explorar y combatir", callback_data=f"fight:list:{character_id}")],
         [InlineKeyboardButton(text="🎒 Mochila", callback_data=f"item:bag:{character_id}")],
         [InlineKeyboardButton(text="🧰 Equipo", callback_data=f"item:equipment:{character_id}")],
-        [InlineKeyboardButton(text="📖 Historia del mundo", callback_data="lore:show")],
+        [InlineKeyboardButton(text="📖 Historia del mundo", callback_data=f"lore:show:{character_id}")],
         [InlineKeyboardButton(text="👥 Mis personajes", callback_data="character:list")],
     ])
 
@@ -180,16 +180,21 @@ def talent_board_keyboard(character_id: int, actions: list[tuple[str, str]]) -> 
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def lore_keyboard(character_id: int | None = None) -> InlineKeyboardMarkup:
-    """El prólogo desde un personaje ofrece volver a su menú, no reiniciar su creación."""
+def lore_keyboard(
+    character_id: int | None = None, *, has_characters: bool = False
+) -> InlineKeyboardMarkup:
+    """Desde el lore se vuelve al personaje o a su lista; nunca inicia otra creación por accidente."""
     if character_id is not None:
         rows = [
             [InlineKeyboardButton(text="↩️ Volver a mi personaje", callback_data=f"char:{character_id}")],
             [InlineKeyboardButton(text="👥 Ver mis personajes", callback_data="character:list")],
         ]
+    elif has_characters:
+        rows = [
+            [InlineKeyboardButton(text="👥 Volver a mis personajes", callback_data="character:list")],
+        ]
     else:
         rows = [
-            [InlineKeyboardButton(text="👥 Ver mis personajes", callback_data="character:list")],
             [InlineKeyboardButton(text="🌟 Comenzar mi historia", callback_data="intro:continue")],
         ]
     return InlineKeyboardMarkup(inline_keyboard=rows)
