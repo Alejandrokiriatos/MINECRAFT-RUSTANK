@@ -1,7 +1,8 @@
 import pytest
 from database import GameDatabase
-from combat_data import CLASS_SKILLS, ENEMIES
-from combat_engine import player_profile, resolve_turn, scaled_rewards
+from combat_data import CLASS_SKILLS, ENEMIES, available_enemies
+from combat_engine import player_profile, resolve_turn, scaled_rewards, roll_drop
+from item_data import ITEMS, RARITIES, get_item
 
 def make_character(db, user_id=700, class_id="bastion"):
     db.upsert_user(user_id, "fighter", "Fighter")
@@ -58,3 +59,31 @@ def test_class_skill_has_cooldown_and_restores_health(monkeypatch):
     assert result["player_hp"] == 87 and result["enemy_hp"] < 80
     with pytest.raises(ValueError):
         resolve_turn({"round":2,"player_hp":87,"enemy_hp":50}, ENEMIES["road_wolf"], profile, "skill")
+
+def test_enemy_catalog_is_levelled_and_every_loot_entry_exists():
+    assert len(ENEMIES) >= 12
+    assert any(enemy.get("rank") == "elite" for enemy in ENEMIES.values())
+    assert any(enemy.get("rank") == "boss" for enemy in ENEMIES.values())
+    for enemy_id, enemy in ENEMIES.items():
+        assert 0 < sum(chance for _, chance in enemy["drops"]) <= 1
+        for item_id, chance in enemy["drops"]:
+            assert get_item(item_id), (enemy_id, item_id)
+            assert 0 < chance <= 1
+
+def test_boss_is_locked_until_level_five_and_unlocked_after(monkeypatch):
+    assert "chamber_sentinel" not in dict(available_enemies(4))
+    assert "chamber_sentinel" in dict(available_enemies(5))
+
+def test_elite_special_attack_and_boss_enrage_are_logged(monkeypatch):
+    monkeypatch.setattr("combat_engine.random.randint", lambda low, high: 0)
+    enemy = {"hp":100,"attack":10,"defense":0,"special_attack_every":3,"special_attack_bonus":5}
+    profile = {"attack":1,"defense":0,"max_hp":100,"skill":CLASS_SKILLS["bastion"]}
+    result = resolve_turn({"round":3,"player_hp":100,"enemy_hp":100},enemy,profile,"attack")
+    assert "ataque especial" in result["log"].lower()
+    boss = {"hp":100,"attack":10,"defense":0,"enrage_below":0.5,"enrage_bonus":7}
+    result = resolve_turn({"round":2,"player_hp":100,"enemy_hp":30},boss,profile,"attack")
+    assert "furia" in result["log"].lower()
+
+def test_drop_tables_have_a_no_drop_window(monkeypatch):
+    monkeypatch.setattr("combat_engine.random.random",lambda:0.99)
+    assert roll_drop(ENEMIES["road_wolf"]) is None
