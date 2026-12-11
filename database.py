@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from game_data import is_class_compatible
+from progression import MAX_LEVEL, add_experience, growth_for_levels
 from talent_data import get_talent_definition, talent_points_for_level, get_class_talents
 from typing import Any, Iterator
 
@@ -161,11 +162,12 @@ class GameDatabase:
         ).fetchone()
         if not stats:
             return
-        target_level = min(60, max(1, int(target_level)))
+        target_level = min(MAX_LEVEL, max(1, int(target_level)))
         delta = target_level - int(stats["growth_level"])
         if delta <= 0:
             return
-        hp_gain = delta * 18
+        growth = growth_for_levels(delta)
+        hp_gain = growth["max_hp"]
         conn.execute(
             """UPDATE character_stats
                SET max_hp=max_hp+?,
@@ -174,7 +176,7 @@ class GameDatabase:
                    defense=defense+?,
                    growth_level=?
                WHERE character_id=?""",
-            (hp_gain, hp_gain, hp_gain, delta * 2, delta, target_level, character_id),
+            (hp_gain, hp_gain, hp_gain, growth["attack"], growth["defense"], target_level, character_id),
         )
 
     def upsert_user(self, telegram_id: int, username: str | None, first_name: str | None) -> None:
@@ -269,14 +271,9 @@ class GameDatabase:
             row = conn.execute("SELECT level, xp FROM characters WHERE id=?", (character_id,)).fetchone()
             if not row:
                 raise ValueError("Personaje inexistente")
-            level, xp = int(row["level"]), int(row["xp"]) + xp_reward
-            # Curva provisional de prueba, no definitiva: se calibrará antes de abrir el juego.
-            while level < 60:
-                needed = 100 + (level - 1) * 45 + (level - 1) ** 2 * 8
-                if xp < needed:
-                    break
-                xp -= needed
-                level += 1
+            level, xp, _levels_gained = add_experience(
+                int(row["level"]), int(row["xp"]), xp_reward
+            )
             conn.execute("UPDATE characters SET level=?, xp=?, gold=gold+? WHERE id=?",
                          (level, xp, gold_reward, character_id))
             self._apply_level_growth(conn, character_id, level)
@@ -466,13 +463,9 @@ class GameDatabase:
             row = conn.execute("SELECT level,xp FROM characters WHERE id=?", (character_id,)).fetchone()
             if not row:
                 raise ValueError("Personaje inexistente")
-            level, xp = int(row["level"]), int(row["xp"]) + xp_reward
-            while level < 60:
-                needed = 100 + (level - 1) * 45 + (level - 1) ** 2 * 8
-                if xp < needed:
-                    break
-                xp -= needed
-                level += 1
+            level, xp, _levels_gained = add_experience(
+                int(row["level"]), int(row["xp"]), xp_reward
+            )
             conn.execute("UPDATE characters SET level=?,xp=?,gold=gold+? WHERE id=?",
                          (level, xp, gold_reward, character_id))
             self._apply_level_growth(conn, character_id, level)
@@ -573,14 +566,9 @@ class GameDatabase:
             ).fetchone()
             if not character:
                 raise ValueError("Personaje inexistente")
-            level = int(character["level"])
-            xp = int(character["xp"]) + int(row["xp_reward"])
-            while level < 60:
-                needed = 100 + (level - 1) * 45 + (level - 1) ** 2 * 8
-                if xp < needed:
-                    break
-                xp -= needed
-                level += 1
+            level, xp, _levels_gained = add_experience(
+                int(character["level"]), int(character["xp"]), int(row["xp_reward"])
+            )
             conn.execute(
                 "UPDATE characters SET level=?,xp=?,gold=gold+? WHERE id=?",
                 (level, xp, int(row["gold_reward"]), character_id),

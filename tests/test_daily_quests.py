@@ -105,3 +105,23 @@ def test_daily_contracts_cover_salinas_orveth_levels_21_to_30():
         assert enemy.get("zone") == "salinas_orveth"
         assert enemy["rank"] != "boss"
         assert contract["target_count"] in (1, 2)
+
+
+
+def test_daily_reward_level_up_uses_shared_stat_growth(tmp_path):
+    db = GameDatabase(tmp_path / "daily-growth.sqlite3")
+    db.initialize()
+    cid = make_character(db, 911)
+    db.assign_daily_quest(cid, "2026-12-11", "daily_road_wolf", "road_wolf",
+                          1, 100, 12, None)
+
+    assert db.start_battle(cid, "road_wolf", 1)
+    assert db.resolve_battle_round(
+        cid, 1, 100, 0, "won", 22, 4, None, [], "2026-12-11"
+    )
+    claimed = db.claim_daily_quest(cid, "2026-12-11")
+    assert claimed["xp_reward"] == 100
+    assert db.get_character(cid, 911)["level"] == 2
+    stats = db.get_character_stats(cid)
+    assert stats["growth_level"] == 2
+    assert stats["max_hp"] == 118 and stats["attack"] == 12 and stats["defense"] == 4

@@ -268,7 +268,7 @@ El personaje tendrá un nivel independiente de las habilidades profesionales. El
 - La distribución porcentual entre fuentes, los valores por actividad, los requisitos de cada nivel y el tiempo objetivo para alcanzar el nivel 60 están pendientes de simulación y aprobación.
 - La curva debe ser relativamente amable en los primeros niveles y aumentar progresivamente la exigencia, sin crear tramos artificialmente lentos ni permitir alcanzar el nivel 60 en unas pocas horas.
 
-## 8.9 Profesiones de recolección y experiencia profesional (propuesta en estudio)
+\n\n**Auditoría del prototipo actual (11 de diciembre de 2026):** la fórmula centralizada en `progression.py` es `100 + 45 × (nivel − 1) + 8 × (nivel − 1)²` y suma 616.727 XP para llegar al nivel 60. Esto equivale aproximadamente al 15,1 % de la referencia de 4.084.700 XP citada arriba. La diferencia se mantiene como señal de balance pendiente: no se considera aprobada la curva ni se cambia sin simulaciones de tiempos y fuentes de XP.\n## 8.9 Profesiones de recolección y experiencia profesional (propuesta en estudio)
 
 Las profesiones tendrán progresión propia, separada del nivel del personaje. Como primera selección de profesiones recolectoras se estudiarán:
 
@@ -629,6 +629,17 @@ Archivos modificados o añadidos:
 - El jugador accede desde el menú del personaje o con `/talentos`.
 - La rama de expediciones automáticas conserva su identificador separado, pero permanece sin inversión habilitada hasta definir con el propietario el flujo de mazmorras y las reglas de simulación.
 - Los puntos no se pueden reiniciar todavía. La distribución de puntos, los valores por rango, los efectos y los requisitos son provisionales y requieren balance y aprobación.
+
+### 13.10 Décima entrega — curva de experiencia centralizada y auditoría de progresión
+
+**Estado: implementación preparada; pendiente de CI e integración.**
+
+- Se centraliza en `progression.py` la XP requerida por nivel, el cálculo de XP acumulada, el límite 60 y el crecimiento de atributos.
+- Misiones, victorias de combate y contratos diarios utilizan ahora la misma función de subida de nivel.
+- La ganancia de atributos usa una única regla: +18 de vida máxima, +2 de ataque y +1 de defensa por nivel. La migración existente de `growth_level` continúa evitando duplicaciones.
+- La curva provisional del código exige 616.727 XP acumulados para llegar al nivel 60. La referencia aproximada anotada en el documento maestro es 4.084.700 XP; la fórmula actual supone aproximadamente el 15,1 % de esa cantidad.
+- Esta diferencia se documenta para decidir el balance con simulaciones de misiones, criaturas, contratos y tiempo real de juego. No se cambia todavía el ritmo de experiencia ni se declara aprobado.
+- Se añaden pruebas para requisitos por nivel, saltos de varios niveles, límite 60, XP total acumulada y aplicación del crecimiento.
 
 ## 14. Reglas de trabajo del proyecto
 
