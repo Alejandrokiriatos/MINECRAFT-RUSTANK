@@ -46,15 +46,17 @@ def test_quest_report_awards_item_once(tmp_path):
     assert not db.complete_quest(character_id, "wolf_pelts_02", 70, 15, ["wolf_pelt_boots"])
     assert db.get_items(character_id) == [{"item_id": "wolf_pelt_boots", "quantity": 1}]
 
-def test_level_1_through_5_each_has_mission_and_prerequisites_are_defined():
-    for level in range(1, 6):
+def test_level_1_through_10_each_has_mission_and_prerequisites_are_defined():
+    from combat_data import ENEMIES
+    for level in range(1, 11):
         assert any(quest["level"] == level for quest in QUESTS.values())
     for quest in QUESTS.values():
         assert quest["type"] in ("investigate", "hunt")
         assert isinstance(quest.get("prerequisites", []), list)
         if quest["type"] == "hunt":
             assert quest["count"] >= 1
-            assert quest["enemy_id"]
+            assert quest["enemy_id"] in ENEMIES
+            assert quest["count"] >= 1
 
 def test_level_cap_is_never_exceeded(tmp_path):
     db = GameDatabase(tmp_path / "game.sqlite3")
@@ -65,3 +67,20 @@ def test_level_cap_is_never_exceeded(tmp_path):
     db.start_quest(character_id, "caravana_01")
     db.complete_quest(character_id, "caravana_01", 999999, 5)
     assert db.get_character(character_id, 202)["level"] == 60
+
+def test_late_campaign_unlocks_elite_and_boss_hunts():
+    from combat_data import ENEMIES
+    chain = ["chamber_sentinel_08", "shard_burrower_09", "broken_herald_10",
+             "amber_wyvern_11", "storm_howler_12", "first_threshold_13"]
+    expected_ranks = ["boss", "normal", "elite", "elite", "elite", "boss"]
+    for quest_id, expected_rank in zip(chain, expected_ranks):
+        quest = QUESTS[quest_id]
+        assert ENEMIES[quest["enemy_id"]]["rank"] == expected_rank
+        assert quest["prerequisites"]
+        assert quest["type"] == "hunt"
+
+def test_late_quest_rewards_are_present_in_item_catalog():
+    from item_data import get_item
+    for quest in QUESTS.values():
+        for item_id in quest.get("items", []):
+            assert get_item(item_id), item_id
