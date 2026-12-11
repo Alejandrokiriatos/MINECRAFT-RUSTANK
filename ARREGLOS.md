@@ -4,7 +4,7 @@
 **Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente para corregir y estabilizar el juego tal como existe hoy.  
 **Regla principal:** primero arreglamos lo existente. No empezamos a añadir grandes sistemas nuevos hasta cerrar esta fase.
-**Avance estimado de la fase: 49%** (aproximado; no significa que Telegram o Render estén ya verificados).
+**Avance estimado de la fase: 50%** (aproximado; no significa que Telegram o Render estén ya verificados).
 
 ---
 
@@ -302,7 +302,7 @@ Las mazmorras automáticas son una de las características centrales del proyect
 
 ## 6. Seguridad de datos y estabilidad técnica
 
-**Estado: PROTECCIÓN DE RESTAURACIÓN INICIAL IMPLEMENTADA; AUDITORÍA GLOBAL PENDIENTE**
+**Estado: RESPALDOS Y ARRANQUE SEGURO REFORZADOS; AUDITORÍA DE MULTIINSTANCIA Y PRUEBA REAL PENDIENTES**
 
 **Corregido:**
 - Al arrancar, una base SQLite local válida ya no se sobrescribe automáticamente con una copia remota que pudiera estar atrasada.
@@ -326,11 +326,21 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - `5bbd84f59aeb8ddfa13711762d7e5dab2866bb83` (rechazo de recompensas malformadas y negativas).
 Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/48895085747
 
+**Ampliación de la auditoría (2026-12-11):**
+- Antes de publicar, `push` crea una instantánea SQLite consistente y verifica `quick_check` y las tres tablas esenciales. Una base SQLite incompleta o inválida se rechaza sin llamar a la API de GitHub.
+- Tras un conflicto 409/422, la marca local conserva la huella de la base y el SHA remoto observado. Si el SHA remoto cambia, una nueva modificación local no autoriza sobrescribir ese respaldo.
+- La marca de conflicto permanece hasta que una publicación termine correctamente; un error HTTP temporal ya no elimina la protección.
+- El arranque valida la base antes de inicializar el juego. Si el repositorio remoto no se puede consultar o no contiene respaldo y tampoco hay una base local válida, el proceso se detiene en lugar de crear una base vacía.
+- Si la sincronización está desactivada, una base local inválida o archivos de recuperación (WAL/copia `.invalid`) también detienen el arranque. Una primera instalación sin base local y sin sincronización configurada puede crear su base normalmente.
+- Se añadieron reglas `.gitignore` para no subir accidentalmente las marcas de conflicto, archivos temporales y copias SQLite de recuperación.
+- Se añadieron pruebas para rechazar instantáneas incompletas, impedir sobrescrituras después de que cambie el SHA remoto, mantener la protección ante fallos HTTP y comprobar el arranque con respaldo ausente, remoto inaccesible, base local válida e inválida.
+- GitHub Actions terminó correctamente en el commit `0911fb42fc9de81396814cda2befa13a89ac22f0`: compilación correcta y **139 pruebas superadas** (run `48901007607`).
+
 **Pendiente:**
-- Comprobar la sincronización real con el repositorio privado `GAME-ANK-DATA` sin alterar ni restaurar sobre la base real durante las pruebas.
-- Revisar conflictos de escritura, más de una instancia y recuperación ante una caída durante la sincronización.
-- Añadir pruebas de concurrencia y de restauración con una copia completa de prueba.
-- Revisar los registros de errores y la recuperación del bot tras fallos de GitHub o SQLite.
+- Comprobar la sincronización real con el repositorio privado `GAME-ANK-DATA` mediante una copia de prueba, sin modificar la base real de los jugadores.
+- Revisar cómo se comportan dos instancias simultáneas y definir una protección contra dos procesos que intenten publicar copias distintas.
+- Probar interrupciones durante descarga, instantánea y publicación; comprobar recuperación posterior.
+- Revisar registros y alertas cuando el conflicto bloquea la sincronización para que el responsable sepa que requiere reconciliación manual.
 
 **Regla absoluta:** nunca ejecutar una limpieza o reinicio para solucionar un error normal. La base local válida se conserva como fuente principal; el respaldo remoto se usa cuando no existe una base local válida.
 ## 7. Documentación del proyecto
@@ -403,7 +413,8 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-11 | Rechazar callbacks mal formados en mochila y equipo y validar la ranura antes de retirar objetos | `handlers.py`, `tests/test_navigation.py`; Actions: éxito (runs `48899463009`, `48899473721`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 
 | 2026-12-11 | Corregir el robo de vida para contar solo el daño efectivo y no el sobre-daño | `combat_engine.py`, `tests/test_combat.py`; commit `4e5736d`, regresión `e7c1457`; Actions: éxito (run `48899674573`) | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA PRUEBA REAL |
+| 2026-12-11 | Validar instantáneas antes de publicarlas, bloquear conflictos remotos y evitar arranque con base vacía cuando falla la recuperación | `github_store.py`, `main.py`, `tests/test_github_store.py`, `tests/test_main.py`, `.gitignore`; Actions: éxito, 139 pruebas (`48901007607`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL Y MULTIINSTANCIA PENDIENTES |
 
 **Última revisión registrada:** 2026-12-11.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** prueba funcional en Telegram de los menús, banco, mochila, combate, misiones y creación; revisar el ritmo de XP/oro jugando con personajes reales. La tienda y el simulador de mazmorras quedan para fases posteriores.
+**Siguiente tarea:** terminar la auditoría de sincronización con énfasis en concurrencia entre instancias y recuperación tras interrupciones; luego continuar con balance de XP/oro y revisión de las funciones en Telegram. La tienda y el simulador de mazmorras quedan para fases posteriores.
