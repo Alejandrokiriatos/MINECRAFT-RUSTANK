@@ -232,6 +232,68 @@ La rama de expediciones automáticas no sustituye ni aumenta automáticamente el
 - PvP, arenas y campos de batalla como fases posteriores.
 - Registro de operaciones económicas para detectar exploits.
 
+
+## 8.8 Progresión de personaje y experiencia (propuesta en estudio)
+
+El personaje tendrá un nivel independiente de las habilidades profesionales. El nivel máximo aprobado es 60.
+
+- Tomar como referencia de ritmo la progresión clásica de WoW hasta nivel 60, cuyo total de referencia es aproximadamente 4,084,700 XP, pero diseñar una curva propia y probarla antes de fijar cifras definitivas.
+- La experiencia del personaje podrá proceder de misiones, combate, mazmorras, exploración y eventos.
+- **Principio propuesto:** la recolección ordinaria de recursos no concede experiencia de personaje. Así se evita que repetir una ruta de farmeo sea la forma dominante de subir niveles.
+- La distribución porcentual entre fuentes, los valores por actividad, los requisitos de cada nivel y el tiempo objetivo para alcanzar el nivel 60 están pendientes de simulación y aprobación.
+- La curva debe ser relativamente amable en los primeros niveles y aumentar progresivamente la exigencia, sin crear tramos artificialmente lentos ni permitir alcanzar el nivel 60 en unas pocas horas.
+
+## 8.9 Profesiones de recolección y experiencia profesional (propuesta en estudio)
+
+Las profesiones tendrán progresión propia, separada del nivel del personaje. Como primera selección de profesiones recolectoras se estudiarán:
+
+- Minería: minerales, piedras y gemas.
+- Herboristería: plantas y componentes naturales.
+- Desuello: pieles, escamas y materiales de criaturas.
+
+Se utilizará como referencia inicial una escala de habilidad de 1 a 300, inspirada en la progresión clásica. No se copiarán nombres, recursos ni tablas del juego de referencia: el contenido final será original.
+
+Cada profesión tendrá:
+- Experiencia profesional y barra independiente.
+- Requisitos de habilidad para recolectar cada recurso.
+- Herramientas y rangos de entrenamiento cuando correspondan.
+- Materiales comunes, poco comunes y raros.
+- Zonas donde puede progresar y un techo de habilidad por región.
+- Fórmulas de experiencia y cantidad recolectada configurables desde datos.
+
+### 8.9.1 Techo de profesión por región
+
+Propuesta inicial para probar:
+- Zonas iniciales: permiten progresar hasta habilidad 75.
+- Zonas intermedias de primer tramo: hasta 150.
+- Zonas intermedias de segundo tramo: hasta 225.
+- Zonas avanzadas: hasta 300.
+
+El techo será específico por zona y profesión, no necesariamente idéntico en todas las regiones. Al llegar al techo local, el jugador podrá seguir recolectando recursos que ya conoce si el diseño lo permite, pero no podrá seguir aumentando esa profesión allí. Tendrá que explorar regiones nuevas para progresar.
+
+### 8.9.2 Ritmo y control de recolección
+
+Principios propuestos para evitar una economía inundada:
+- Los puntos de recolección tendrán existencias o cargas limitadas por ciclo.
+- Los puntos reaparecerán mediante temporizadores controlados por el servidor.
+- Cada región tendrá una densidad y un presupuesto de aparición de recursos, con cantidades ajustadas a su población y nivel.
+- Cada intento tendrá rendimiento limitado y variable; los materiales raros serán escasos.
+- Recolectar materiales por debajo del nivel útil de la profesión dejará de conceder experiencia profesional.
+- Las herramientas y los requisitos de habilidad se comprobarán en el servidor.
+- Las operaciones de recolección serán atómicas e idempotentes para impedir duplicados por doble pulsación, reintentos o concurrencia.
+- El mundo compartido tendrá existencias comunes por punto o región; el jugador no podrá generar recursos ilimitados repitiendo botones.
+- El diseño deberá evitar que una única ruta o zona sea la mejor fuente de todos los materiales.
+
+### 8.9.3 Rangos de entrenamiento
+
+Se estudiará una división de habilidad en cuatro rangos: 1–75, 76–150, 151–225 y 226–300. Los nombres, costes, requisitos de personaje y lugares de entrenamiento están pendientes. Alcanzar el límite de un rango requerirá aprender el siguiente rango con un instructor.
+
+### 8.9.4 Experiencia profesional
+
+La experiencia profesional se calculará según la dificultad y adecuación del recurso a la habilidad actual, y será distinta de la experiencia del personaje. Se estudiará una escala de ganancias por acción y requisitos crecientes para cada punto de habilidad. Los valores exactos, probabilidades, cantidades por nodo y tiempos de reaparición no están aprobados y deberán calibrarse con simulaciones.
+
+**Estado:** arquitectura y principios en estudio; todavía no se han aprobado profesiones definitivas, cifras de XP, tablas por zona, recursos, densidad de nodos ni tiempos de reaparición.
+
 ## 9. Interfaz de Telegram
 
 - Comando /start para entrada y registro.
@@ -418,6 +480,9 @@ Usar claves foráneas, restricciones únicas e índices. Las operaciones que ent
 | Misiones organizadas por zona, suficientes para la progresión de cada región | Confirmado como principio de diseño |
 | Misiones diarias y mazmorras como vías para obtener objetos | Confirmado; recompensas y tablas pendientes |
 | Curva de experiencia progresiva hasta nivel 60, primeros niveles más fáciles y niveles posteriores más exigentes | Confirmado; estudio y cifras pendientes |
+| Separar experiencia de personaje y experiencia profesional | Propuesta de diseño en estudio |
+| Profesiones recolectoras con techos de habilidad por zona | Propuesta de diseño en estudio |
+| Control de existencias, reaparición y rendimiento de recursos para evitar farmeo abusivo | Propuesta de diseño en estudio |
 | Nombres y talentos de las razas | Pendientes |
 | Clases de lanzamiento y cinco poderes de cada una | Pendientes |
 | Balance de combate, atributos y progresión | Pendiente |
@@ -447,3 +512,5 @@ Usar claves foráneas, restricciones únicas e índices. Las operaciones que ent
 - Se confirmó que las mazmorras tendrán varias dificultades y podrán repetirse al avanzar de nivel; las dificultades superiores ofrecerán retos mayores y posibilidad de obtener equipo de mayor calidad. El número de dificultades, requisitos y botín exacto quedan pendientes de diseño y balance.
 
 - Se aprobaron dos ramas de talentos por clase: una rama normal de combate y otra especializada en el desempeño de las mazmorras automáticas. La inversión en la rama automática mejorará la calidad del desempeño del personaje en la simulación; los talentos concretos, rangos y reglas de esa simulación quedan pendientes de diseño.
+
+- Se inició el diseño de la progresión hasta nivel 60 y de las profesiones de recolección. Se documentó como propuesta en estudio separar XP del personaje y XP profesional, limitar la progresión profesional por zona y controlar la disponibilidad, reaparición y rendimiento de los recursos. No se fijaron cifras definitivas; quedan sujetas a simulaciones y aprobación.
