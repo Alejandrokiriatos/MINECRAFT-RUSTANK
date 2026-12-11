@@ -211,8 +211,11 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 - Se añadió una prueba con ocho operaciones simultáneas de depósito y ocho de retiro: solo una operación válida se completa en cada dirección y la cantidad total permanece intacta.
 - Los 107 objetos del catálogo pasan una prueba de integridad de ranura, nivel, estadísticas no negativas y precio de referencia; la base rechaza identificadores desconocidos, ranuras incorrectas y niveles manipulados.
 
-**Pruebas:** GitHub Actions pasó compilación y suite completa en los commits `42f77d7efea92534d0f4c15f6931ff64aeff3399` (paginación y concurrencia) y `3d826696889da51500632e159cf015f635e31afb` (nombres legibles e integridad del catálogo).
-Ejecución de esta revisión: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/48895279987
+**Pruebas:** GitHub Actions pasó compilación y suite completa:
+- `42f77d7efea92534d0f4c15f6931ff64aeff3399` (paginación y concurrencia).
+- `3d826696889da51500632e159cf015f635e31afb` (nombres legibles e integridad del catálogo).
+- `771cbd2c7496a52f3e8a391636e7c5100d78d0c6` (flujo de los callbacks de depósito, retiro y rechazo de botones antiguos).
+Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/48895416583 — 124 pruebas superadas.
 
 **Pendiente:** probar el flujo real en Telegram. Los filtros y la comparación de objetos siguen para después.
 ### 4.4 Economía
@@ -371,6 +374,7 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-11 | Probar depósitos y retiros concurrentes y los 107 precios del catálogo | `tests/test_items.py`; Actions: éxito (`42f77d7efea92534d0f4c15f6931ff64aeff3399`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Rechazar recompensas con objetos inexistentes o valores negativos | `database.py`, `tests/test_combat.py`, `tests/test_quests.py`, `tests/test_daily_quests.py`; Actions: éxito (`5bbd84f59aeb8ddfa13711762d7e5dab2866bb83`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Mostrar nombres legibles en el banco y validar todas las fichas del catálogo | `keyboards.py`, `tests/test_navigation.py`, `tests/test_items.py`; Actions: éxito (`3d826696889da51500632e159cf015f635e31afb`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
+| 2026-12-11 | Probar el recorrido completo de depósito y retiro y el rechazo de botones antiguos | `tests/test_navigation.py`; Actions: éxito (`771cbd2c7496a52f3e8a391636e7c5100d78d0c6`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Crear árboles de talentos de expedición para las diez clases | `talent_data.py`; Actions: éxito (`f461c992b530b59429884c72db9aeed587c93d64`) | COMPLETADO EN CÓDIGO |
 | 2026-12-11 | Habilitar inversión independiente en las ramas de combate y expedición | `database.py`; Actions: éxito (`c15d2478758e791b7465bec9b166f0af3eca6eb0`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Añadir selector de ramas y navegación de talentos de expedición | `keyboards.py`, `handlers.py`, pruebas de navegación; Actions: éxito (`c8bf1d7d2e99c6045290273230a76c15e9644913`) | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA SIMULADOR Y PRUEBA REAL |
