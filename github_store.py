@@ -202,7 +202,7 @@ class GitHubStore:
         return payload.get("sha")
 
     async def push(self, source: Path, message: str = "chore: sincronizar base de datos") -> bool:
-        """Publica la base si cambió desde el último envío."""
+        """Publica la base si cambió, sin reintentar sobre una copia remota en conflicto."""
         data = await asyncio.to_thread(snapshot_sqlite, source)
         if not data:
             return False
@@ -210,29 +210,53 @@ class GitHubStore:
         if digest == self._last_hash:
             return False
 
+        conflict_marker = source.with_name(source.name + ".sync-conflict")
+        if conflict_marker.exists():
+            try:
+                blocked_digest = conflict_marker.read_text(encoding="utf-8").splitlines()[0]
+            except (OSError, IndexError):
+                blocked_digest = ""
+            if blocked_digest == digest:
+                logger.error(
+                    "Se omite sincronizar la misma copia local: GitHub detectó un conflicto. "
+                    "La copia remota se conserva y requiere reconciliación."
+                )
+                return False
+            # La base local cambió desde el conflicto: se permite un nuevo intento,
+            # pero nunca se vuelve a enviar automáticamente la misma fotografía.
+            conflict_marker.unlink(missing_ok=True)
+
         body: dict[str, str] = {
             "message": message,
             "content": base64.b64encode(data).decode("ascii"),
             "branch": self.branch,
         }
         async with aiohttp.ClientSession(headers=self._headers) as session:
-            for attempt in range(2):
-                sha = await self._remote_sha(session)
-                if sha:
-                    body["sha"] = sha
-                else:
-                    body.pop("sha", None)
-                async with session.put(self._contents_url, json=body) as response:
-                    if response.status in (200, 201):
-                        self._last_hash = digest
-                        logger.info("Base publicada en GitHub (%s bytes)", len(data))
-                        return True
-                    if response.status in (409, 422) and attempt == 0:
-                        continue
-                    text = await response.text()
-                    logger.warning("push falló: HTTP %s %s", response.status, text[:300])
+            sha = await self._remote_sha(session)
+            if sha:
+                body["sha"] = sha
+            else:
+                body.pop("sha", None)
+            async with session.put(self._contents_url, json=body) as response:
+                if response.status in (200, 201):
+                    self._last_hash = digest
+                    conflict_marker.unlink(missing_ok=True)
+                    logger.info("Base publicada en GitHub (%s bytes)", len(data))
+                    return True
+                text = await response.text()
+                if response.status in (409, 422):
+                    conflict_marker.write_text(
+                        f"{digest}\\n{sha or ''}\\n",
+                        encoding="utf-8",
+                    )
+                    logger.error(
+                        "Conflicto al publicar la base (HTTP %s). No se reintentará "
+                        "la misma fotografía para evitar sobrescribir una copia remota más nueva: %s",
+                        response.status, text[:300],
+                    )
                     return False
-        return False
+                logger.warning("push falló: HTTP %s %s", response.status, text[:300])
+                return False
 
 
 async def sync_loop(store: GitHubStore, db_path: Path, interval: int) -> None:
