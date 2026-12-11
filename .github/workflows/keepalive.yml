@@ -1,0 +1,15 @@
+name: keepalive
+
+# Respaldo del auto-ping interno del bot: si el proceso llegara a caer o el
+# servicio se durmiera, este cron lo despierta cada 10 minutos.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Despertar GAME ANK
+        run: curl -fsS --max-time 90 https://game-ank.onrender.com/health || true

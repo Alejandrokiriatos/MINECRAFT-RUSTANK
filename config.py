@@ -9,6 +9,12 @@ class Settings:
     bot_token: str
     database_path: Path
     log_level: str
+    github_token: str
+    github_repo: str
+    github_path: str
+    github_branch: str
+    sync_interval: int
+    keepalive_interval: int
 
 def load_settings() -> Settings:
     try:
@@ -23,4 +29,14 @@ def load_settings() -> Settings:
     data_dir.mkdir(parents=True, exist_ok=True)
     db_path = Path(os.getenv("DATABASE_PATH", str(data_dir / "kame_ank.sqlite3"))).expanduser()
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    return Settings(token, db_path, os.getenv("LOG_LEVEL", "INFO").upper())
+    return Settings(
+        token,
+        db_path,
+        os.getenv("LOG_LEVEL", "INFO").upper(),
+        os.getenv("GH_TOKEN", "").strip(),
+        os.getenv("GH_DATA_REPO", "").strip(),
+        os.getenv("GH_DATA_PATH", "kame_ank.sqlite3").strip(),
+        os.getenv("GH_DATA_BRANCH", "main").strip() or "main",
+        max(60, int(os.getenv("SYNC_INTERVAL_SECONDS", "300"))),
+        max(60, int(os.getenv("KEEPALIVE_INTERVAL_SECONDS", "600"))),
+    )
