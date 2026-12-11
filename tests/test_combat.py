@@ -121,7 +121,7 @@ def test_selected_class_ability_deals_damage_uses_shield_and_has_cooldown(tmp_pa
         conn.execute("UPDATE characters SET level=5 WHERE id=?", (cid,))
     profile = player_profile(db, db.get_character(cid, 706))
     monkeypatch.setattr("combat_engine.random.randint", lambda low, high: 0)
-    enemy = {"hp":100,"attack":10,"defense":0}
+    enemy = {"hp":100,"attack":13,"defense":0}
     battle = {"round":1,"player_hp":100,"enemy_hp":100}
     result = resolve_turn(battle, enemy, profile, "bastion_iron_guard")
     assert result["enemy_hp"] == 88
