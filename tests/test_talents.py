@@ -2,8 +2,8 @@ import pytest
 
 from database import GameDatabase
 from talent_data import (
-    COMBAT_TALENTS, calculate_talent_effects, get_class_talents,
-    talent_points_for_level,
+    COMBAT_TALENTS, EXPEDITION_TALENTS, calculate_talent_effects,
+    get_class_talents, talent_points_for_level,
 )
 from combat_engine import player_profile, resolve_turn
 from ability_data import CLASS_ABILITIES
@@ -61,8 +61,12 @@ def test_points_are_persistent_and_cannot_be_spent_early_or_in_other_branch(tmp_
     set_level(db, cid, 10)
     assert db.invest_talent_point(cid, first)
     assert db.get_character_talents(cid) == [{"talent_id": first, "rank": 1}]
-    assert not db.invest_talent_point(cid, second)  # only one point at level 10
-    assert not db.invest_talent_point(cid, first, "expedition")
+    assert not db.invest_talent_point(cid, second)  # only one point in this branch at level 10
+    expedition_first = "bastion_exp_march_guard"
+    assert db.invest_talent_point(cid, expedition_first, "expedition")
+    assert db.get_character_talents(cid, "expedition") == [
+        {"talent_id": expedition_first, "rank": 1}
+    ]
 
     set_level(db, cid, 12)
     assert db.invest_talent_point(cid, second)
@@ -143,3 +147,44 @@ def test_combat_victory_cannot_level_past_current_content_cap(tmp_path):
     assert db.resolve_battle_round(cid, 1, 100, 0, "won", 10_000_000, 0)
     character = db.get_character(cid, 954)
     assert character["level"] == 40
+
+
+
+def test_every_class_has_a_separate_six_node_expedition_tree():
+    assert set(EXPEDITION_TALENTS) == set(COMBAT_TALENTS)
+    all_ids = []
+    for class_id in COMBAT_TALENTS:
+        talents = get_class_talents(class_id, "expedition")
+        assert len(talents) == 6
+        assert [node["tier"] for node in talents].count(1) == 2
+        assert [node["tier"] for node in talents].count(2) == 2
+        assert [node["tier"] for node in talents].count(3) == 2
+        assert all(node["max_rank"] == 5 for node in talents)
+        all_ids.extend(node["id"] for node in talents)
+    assert len(all_ids) == len(set(all_ids))
+
+
+def test_expedition_and_combat_points_are_independent_and_persist(tmp_path):
+    db = GameDatabase(tmp_path / "expedition-talents.sqlite3")
+    db.initialize()
+    cid = make_character(db, 955)
+    set_level(db, cid, 10)
+
+    combat_id = "bastion_vanguard_frame"
+    expedition_id = "bastion_exp_march_guard"
+    assert db.invest_talent_point(cid, combat_id, "combat")
+    assert db.invest_talent_point(cid, expedition_id, "expedition")
+    assert db.get_character_talents(cid, "combat") == [
+        {"talent_id": combat_id, "rank": 1}
+    ]
+    assert db.get_character_talents(cid, "expedition") == [
+        {"talent_id": expedition_id, "rank": 1}
+    ]
+
+
+def test_expedition_effect_values_are_available_to_the_future_simulator():
+    effects = calculate_talent_effects(
+        "bastion", {"bastion_exp_march_guard": 3}, "expedition"
+    )
+    assert effects["expedition_survival_pct"] == pytest.approx(0.06)
+    assert effects["expedition_damage_pct"] == 0.0
