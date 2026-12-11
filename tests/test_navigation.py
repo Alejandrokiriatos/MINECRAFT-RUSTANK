@@ -22,7 +22,9 @@ def test_edit_screen_updates_existing_message_without_sending_another():
 
     asyncio.run(_edit_screen(message, "Pantalla actualizada", reply_markup=None))
 
-    message.edit_text.assert_awaited_once_with("Pantalla actualizada", reply_markup=None)
+    message.edit_text.assert_awaited_once()
+    assert message.edit_text.await_args.args == ("Pantalla actualizada",)
+    assert message.edit_text.await_args.kwargs["reply_markup"].inline_keyboard == []
     message.answer.assert_not_awaited()
 
 
