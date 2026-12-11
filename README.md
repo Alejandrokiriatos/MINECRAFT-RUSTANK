@@ -1,6 +1,6 @@
-# GAME ANK — primera entrega funcional
+# GAME ANK — prototipo jugable en desarrollo
 
-Bot MMORPG de Telegram en Python + aiogram 3.34.0. Esta entrega implementa creación de personajes y el primer recorrido de misiones: prólogo, facción, raza, clase, nombre, diario de misiones, investigación con una elección narrativa y recompensa persistente en SQLite. Los personajes y el avance de la misión sobreviven al reinicio siempre que el proveedor conserve el directorio de datos.
+Bot MMORPG de Telegram en Python + aiogram 3.34.0. La versión actual implementa el prólogo, elección de facción y raza, selección filtrada de clases compatibles, creación de personajes y el primer recorrido de misiones con recompensa persistente en SQLite. La narración y los menús usan emojis temáticos discretos.
 
 ## Arranque
 
@@ -11,11 +11,11 @@ Bot MMORPG de Telegram en Python + aiogram 3.34.0. Esta entrega implementa creac
 
 El proceso usa long polling; el hosting debe permitir un worker persistente y almacenamiento persistente para `DATA_DIR` (por defecto `data`). Si el proveedor borra el disco al reiniciar o redeplegar, SQLite no podrá conservar los personajes: para eso está el respaldo en GitHub.
 
-## Persistencia en Render
+## Persistencia y alojamiento en Render
 
-Render gratuito usa un filesystem efímero: cada redeploy, reinicio o spin-down arranca con una instancia limpia. Para no perder el progreso el bot:
+El despliegue reportado utiliza Render. Como el almacenamiento local puede ser efímero, el proyecto mantiene un respaldo periódico de la base SQLite en el repositorio privado GAME-ANK-DATA. El respaldo reduce el riesgo de pérdida, pero no equivale a una base de datos multiusuario administrada y puede existir una ventana de datos aún no sincronizados. El bot:
 
-- **Auto-ping**: cada `KEEPALIVE_INTERVAL_SECONDS` (600 s por defecto) llama a su propio `/health` usando `RENDER_EXTERNAL_URL`, generando tráfico entrante real para que Render no lo duerma por inactividad. El workflow `.github/workflows/keepalive.yml` hace lo mismo cada 10 minutos como respaldo.
+- **Auto-ping**: el proceso consulta su propio `/health` cada `KEEPALIVE_INTERVAL_SECONDS` (600 s por defecto), usando `RENDER_EXTERNAL_URL`. El workflow `.github/workflows/keepalive.yml` también realiza pings periódicos. Esto puede reducir el riesgo de suspensión por inactividad, pero no garantiza uptime ni evita todos los reinicios de Render.
 - **Respaldo en GitHub**: al arrancar descarga `kame_ank.sqlite3` desde un repositorio **privado** y, cada `SYNC_INTERVAL_SECONDS` (300 s por defecto), publica una copia consistente (API de backup de SQLite, segura con WAL) solo si cambió. Al detenerse hace una copia final.
 
 Variables necesarias en Render:
@@ -29,7 +29,7 @@ Variables necesarias en Render:
 | `SYNC_INTERVAL_SECONDS` | `300` |
 | `KEEPALIVE_INTERVAL_SECONDS` | `600` |
 
-La base **no** se guarda en el repositorio del código: cada commit dispararía un redeploy (que borra el disco) y, al ser público, expondría los datos de los jugadores.
+La base **no** se guarda en el repositorio del código: el código puede ser público, mientras que el repositorio de datos debe permanecer privado. El bot debe ejecutarse con una sola instancia de long polling para evitar conflictos entre procesos.
 
 ## Comandos
 
@@ -46,7 +46,7 @@ El token nunca se guarda en el repositorio. Configúralo como secreto `BOT_TOKEN
 
 ## Estado del contenido
 
-Las 14 razas y las 10 clases incluidas son propuestas originales para probar la creación de personaje, no una aprobación definitiva del catálogo. Los talentos raciales usan valores iniciales simbólicos del 0,5–1% y requieren simulaciones. Todavía no están implementados combate, misiones activas, profesiones, subastas, mazmorras ni las dos ramas de talentos; se incorporarán siguiendo `ARCHIVO_MAESTRO.md`.
+Las 14 razas y las 10 clases incluidas son propuestas originales para probar la creación de personaje, no una aprobación definitiva del catálogo. Cada raza tiene una lista provisional de cinco clases compatibles; la interfaz solo muestra esas clases y el servidor/base de datos vuelve a validar la selección. La matriz requiere revisión y aprobación. Los talentos raciales usan valores de prueba de 0,5–1% y requieren balance. Todavía no están implementados combate, habilidades funcionales, profesiones, subastas, equipo, mazmorras ni las dos ramas de talentos; se incorporarán siguiendo `ARCHIVO_MAESTRO.md`.
 
 ## Próxima etapa técnica
 
@@ -54,4 +54,4 @@ La primera misión narrativa ya tiene progreso persistente y pago único de reco
 
 ## Pruebas
 
-Ejecuta `python -m compileall -q .` y `pytest -q`. GitHub Actions ejecuta ambos pasos en cada push y pull request. La última ejecución verificada de esta entrega superó la compilación y las 12 pruebas automáticas.
+Ejecuta `python -m compileall -q .` y `pytest -q`. GitHub Actions ejecuta compilación y pytest en las actualizaciones de `main` y en pull requests. La rama de esta mejora debe superar esa ejecución antes de integrarse.
