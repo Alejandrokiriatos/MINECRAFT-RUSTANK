@@ -16,7 +16,7 @@ from keyboards import (
     faction_keyboard, intro_keyboard, race_keyboard, quest_accept_keyboard,
     quest_choice_keyboard, quest_investigate_keyboard, quest_report_keyboard,
     inventory_keyboard, equipment_keyboard, bank_keyboard, fight_keyboard, battle_keyboard,
-    quest_board_keyboard, daily_quest_keyboard, ability_keyboard,
+    quest_board_keyboard, daily_quest_keyboard, ability_keyboard, talent_board_keyboard,
 )
 from story import FACTION_PROMPT, LORE_NOTE, PROLOGUE
 from quest_data import QUESTS
@@ -24,6 +24,7 @@ from item_data import ITEMS, RARITIES, SLOTS, STARTER_ITEMS, get_item
 from combat_data import ENEMIES, available_enemies
 from combat_engine import player_profile, resolve_turn, roll_drop, scaled_rewards
 from daily_quest_data import build_daily_contract
+from talent_data import (get_class_talents, talent_points_for_level, describe_talent_effects)
 
 router = Router()
 
@@ -1086,3 +1087,125 @@ async def battle_flee_callback(callback: CallbackQuery, db: GameDatabase) -> Non
             "🏃 Has escapado del encuentro. Conservas la salud que te quedaba y no recibes recompensas.",
             reply_markup=character_actions_keyboard(character_id),
         )
+
+
+# --- Árbol de talentos de combate ---
+async def _show_talent_board(
+    message: Message, db: GameDatabase, character_id: int, telegram_id: int
+) -> None:
+    character = db.get_character(character_id, telegram_id)
+    if not character:
+        await message.answer("No encontré ese personaje.")
+        return
+    talents = get_class_talents(character["class_id"])
+    rows = db.get_character_talents(character_id, "combat")
+    ranks = {row["talent_id"]: int(row["rank"]) for row in rows}
+    available_points = talent_points_for_level(character["level"])
+    spent_points = sum(ranks.values())
+    remaining_points = max(0, available_points - spent_points)
+    spent_by_tier = {
+        tier: sum(ranks.get(talent["id"], 0) for talent in talents if talent["tier"] == tier)
+        for tier in (1, 2, 3)
+    }
+    lines = [
+        f"✨ <b>Talentos de combate · {html.escape(character['name'])}</b>",
+        f"Clase: <b>{html.escape(character['class_id'].replace('_', ' ').title())}</b> · Nivel {character['level']}",
+        f"Puntos: <b>{spent_points}/{available_points}</b> invertidos · <b>{remaining_points}</b> disponibles",
+        "Se obtiene 1 punto al nivel 10 y otro cada dos niveles. Valores provisionales.",
+    ]
+    actions: list[tuple[str, str]] = []
+    for tier in (1, 2, 3):
+        tier_level = 10 if tier == 1 else 20 if tier == 2 else 30
+        required_prior = 0 if tier == 1 else 5 if tier == 2 else 10
+        prior_spent = sum(spent_by_tier[previous] for previous in (1, 2, 3) if previous < tier)
+        tier_status = "disponible" if character["level"] >= tier_level and prior_spent >= required_prior else "bloqueado"
+        lines.append(
+            f"\n<b>Rama {tier} · Nivel {tier_level}</b> — {tier_status} "
+            f"({spent_by_tier[tier]} puntos invertidos)"
+        )
+        for talent in [entry for entry in talents if entry["tier"] == tier]:
+            rank = ranks.get(talent["id"], 0)
+            lines.append(
+                f"\n✨ <b>{html.escape(talent['name'])}</b> · Rango {rank}/{talent['max_rank']}"
+                f"\n   {html.escape(talent['description'])}"
+                f"\n   Efecto por rango: {html.escape(describe_talent_effects(talent['effects']))}"
+            )
+            can_invest = (
+                character["level"] >= talent["unlock_level"]
+                and prior_spent >= talent["required_prior_points"]
+                and remaining_points > 0
+                and rank < talent["max_rank"]
+            )
+            if can_invest:
+                actions.append((
+                    f"➕ {talent['name'][:30]} · {rank}/{talent['max_rank']}",
+                    f"talent:invest:{character_id}:{talent['id']}",
+                ))
+            elif rank >= talent["max_rank"]:
+                lines.append("   <i>Rango máximo alcanzado.</i>")
+            elif character["level"] < talent["unlock_level"]:
+                lines.append(f"   <i>Se desbloquea en nivel {talent['unlock_level']}.</i>")
+            elif prior_spent < talent["required_prior_points"]:
+                lines.append(f"   <i>Invierte {talent['required_prior_points']} puntos en ramas anteriores.</i>")
+            elif remaining_points <= 0:
+                lines.append("   <i>No tienes puntos disponibles.</i>")
+    lines.extend([
+        "\n<b>Expediciones automáticas</b>",
+        "La segunda rama se mantendrá independiente. Sus talentos afectarán únicamente a la simulación de mazmorras y se conectarán cuando se cierre ese flujo.",
+        "<i>La asignación de estos puntos es permanente en esta versión de prueba; el sistema de reinicio se definirá junto con el balance.</i>",
+    ])
+    await message.answer(
+        "\n".join(lines),
+        reply_markup=talent_board_keyboard(character_id, actions),
+    )
+
+
+@router.message(Command("talentos"))
+async def talents_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    characters = db.list_characters(message.from_user.id)
+    if not characters:
+        await message.answer("Primero crea un personaje con /start.")
+        return
+    await _show_talent_board(message, db, characters[0]["id"], message.from_user.id)
+
+
+@router.callback_query(F.data.startswith("talent:board:"))
+async def talent_board_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    try:
+        character_id = int(callback.data.rsplit(":", 1)[1])
+    except (TypeError, ValueError):
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    if not db.get_character(character_id, callback.from_user.id):
+        await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+        return
+    await callback.answer()
+    if callback.message:
+        await _show_talent_board(callback.message, db, character_id, callback.from_user.id)
+
+
+@router.callback_query(F.data.startswith("talent:invest:"))
+async def talent_invest_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    parts = callback.data.split(":")
+    if len(parts) != 4:
+        await callback.answer("Solicitud inválida.", show_alert=True)
+        return
+    try:
+        character_id = int(parts[2])
+    except ValueError:
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    if not db.get_character(character_id, callback.from_user.id):
+        await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+        return
+    if not db.invest_talent_point(character_id, parts[3], "combat"):
+        await callback.answer(
+            "No se pudo invertir el punto: revisa nivel, puntos disponibles y requisitos de la rama.",
+            show_alert=True,
+        )
+        return
+    await callback.answer("Punto de talento invertido.")
+    if callback.message:
+        await _show_talent_board(callback.message, db, character_id, callback.from_user.id)
