@@ -415,3 +415,26 @@ def test_battle_reward_rejects_unknown_drop_without_finishing_battle(tmp_path):
     assert battle["status"] == "active"
     assert battle["round"] == 1
     assert hero["xp"] == 0 and hero["gold"] == 0
+
+def test_kharvek_lifesteal_uses_damage_actually_dealt_when_overkilling(monkeypatch):
+    monkeypatch.setattr("combat_engine.random.randint", lambda low, high: 0)
+    monkeypatch.setattr("combat_engine.random.random", lambda: 0.05)
+    profile = {
+        "attack": 100,
+        "defense": 0,
+        "max_hp": 100,
+        "racial_effects": {"lifesteal_pct": 0.005},
+    }
+
+    result = resolve_turn(
+        {"round": 1, "player_hp": 90, "enemy_hp": 1},
+        {"hp": 1, "attack": 0, "defense": 0},
+        profile,
+        "attack",
+    )
+
+    assert result["outcome"] == "won"
+    assert result["enemy_hp"] == 0
+    # Solo se infligió 1 punto efectivo; 0,5% de 1 no debe curar 1 HP.
+    assert result["player_hp"] == 90
+    assert "Hambre de hierro" not in result["log"]
