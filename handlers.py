@@ -9,7 +9,7 @@ from aiogram.filters import Command, CommandStart
 from aiogram.types import CallbackQuery, Message
 
 from database import GameDatabase
-from game_data import CLASSES, FACTIONS, RACES, get_class, get_race
+from game_data import FACTIONS, RACES, get_available_classes, get_class, get_race, is_class_compatible
 from keyboards import (
     character_actions_keyboard, character_list_keyboard, class_keyboard,
     faction_keyboard, intro_keyboard, race_keyboard, quest_accept_keyboard,
@@ -23,31 +23,57 @@ router = Router()
 
 def _faction_race_text(faction_id: str) -> str:
     faction = FACTIONS[faction_id]
-    lines = [f"<b>{faction['name']}</b>", html.escape(faction["description"]), "", "<b>Razas disponibles:</b>"]
+    lines = [
+        f"<b>{faction['icon']} {html.escape(faction['name'])}</b>",
+        html.escape(faction["description"]),
+        "",
+        "🧬 <b>Razas disponibles:</b>",
+    ]
     for race in RACES[faction_id]:
-        lines.append(f"• <b>{html.escape(race['name'])}</b> — {html.escape(race['description'])}\n  <i>{html.escape(race['talent'])}</i>")
+        lines.append(
+            f"{race['icon']} <b>{html.escape(race['name'])}</b> — "
+            f"{html.escape(race['description'])}\n  <i>{html.escape(race['talent'])}</i>"
+        )
     lines.append("\nElige la raza con la que quieres comenzar.")
     return "\n".join(lines)
 
 
-def _class_text() -> str:
-    lines = ["<b>Elige tu clase</b>", "Cada clase tendrá habilidades y dos ramas de talentos: combate y expediciones automáticas.", "", "<i>Estas diez clases son el catálogo candidato de esta primera versión; sus poderes definitivos y balance aún se están diseñando.</i>"]
-    for item in CLASSES:
-        lines.append(f"• <b>{html.escape(item['name'])}</b> ({html.escape(item['role'])}) — {html.escape(item['description'])}")
+def _class_text(faction_id: str, race_id: str) -> str:
+    race = get_race(faction_id, race_id)
+    available = get_available_classes(faction_id, race_id)
+    if not race or not available:
+        return "<b>⚠️ No hay clases disponibles para esta selección.</b>"
+    lines = [
+        f"<b>⚔️ Clases compatibles con {html.escape(race['name'])}</b>",
+        "La tradición y la cultura de tu raza determinan qué caminos de combate puedes seguir.",
+        "",
+    ]
+    for item in available:
+        lines.append(
+            f"{item['icon']} <b>{html.escape(item['name'])}</b> "
+            f"({html.escape(item['role'])}) — {html.escape(item['description'])}"
+        )
+    lines.extend([
+        "",
+        f"🔒 Esta raza tiene {len(available)} clases disponibles. "
+        "Las demás clases pertenecen a tradiciones que no encajan con su cultura o formación.",
+        "<i>La matriz actual es una propuesta inicial y podrá ajustarse durante el balance.</i>",
+    ])
     return "\n".join(lines)
 
 
 def _character_text(character: dict) -> str:
-    faction = FACTIONS.get(character["faction_id"], {"name": character["faction_id"]})
+    faction = FACTIONS.get(character["faction_id"], {"name": character["faction_id"], "icon": "⚑"})
     race = get_race(character["faction_id"], character["race_id"])
     cls = get_class(character["class_id"])
     race_name = race["name"] if race else character["race_id"]
     class_name = cls["name"] if cls else character["class_id"]
     return (
-        f"<b>{html.escape(character['name'])}</b>\n"
-        f"{html.escape(faction['name'])} · {html.escape(race_name)} · {html.escape(class_name)}\n"
-        f"Nivel {character['level']} · Experiencia {character['xp']}\n\n"
-        "Tu viaje comienza en el Refugio de los Caminos. Aquí recibirás tus primeras noticias y encargos."
+        f"🧙 <b>{html.escape(character['name'])}</b>\n"
+        f"{faction.get('icon', '⚑')} {html.escape(faction['name'])} · "
+        f"{html.escape(race_name)} · {html.escape(class_name)}\n"
+        f"📈 Nivel {character['level']} · Experiencia {character['xp']}\n\n"
+        "🗺️ Tu viaje comienza en el Refugio de los Caminos. Aquí recibirás tus primeras noticias y encargos."
     )
 
 
@@ -131,9 +157,10 @@ async def choose_race(callback: CallbackQuery, db: GameDatabase) -> None:
     race = get_race(session["faction_id"], race_id)
     await callback.answer()
     await callback.message.answer(
-        f"Has elegido <b>{html.escape(race['name'])}</b>.\n{html.escape(race['description'])}\n"
-        f"<i>{html.escape(race['talent'])}</i>\n\n" + _class_text(),
-        reply_markup=class_keyboard(),
+        f"{race['icon']} Has elegido <b>{html.escape(race['name'])}</b>.\n"
+        f"{html.escape(race['description'])}\n<i>{html.escape(race['talent'])}</i>\n\n"
+        + _class_text(session["faction_id"], race_id),
+        reply_markup=class_keyboard(session["faction_id"], race_id),
     )
 
 
@@ -144,13 +171,16 @@ async def choose_class(callback: CallbackQuery, db: GameDatabase) -> None:
         return
     session = db.get_session(callback.from_user.id)
     class_id = callback.data.split(":", 1)[1]
-    if not session or session["step"] != "class" or not session["faction_id"] or not session["race_id"] or not get_class(class_id):
+    if not session or session["step"] != "class" or not session["faction_id"] or not session["race_id"]:
         await callback.answer("La selección caducó. Vuelve a comenzar.", show_alert=True)
+        return
+    if not get_class(class_id) or not is_class_compatible(session["faction_id"], session["race_id"], class_id):
+        await callback.answer("Esa clase no está disponible para tu raza.", show_alert=True)
         return
     db.set_session(callback.from_user.id, "name", class_id=class_id)
     await callback.answer()
     await callback.message.answer(
-        "<b>Elige el nombre de tu héroe</b>\nEscribe un nombre de 3 a 20 caracteres. "
+        "<b>✍️ Elige el nombre de tu héroe</b>\nEscribe un nombre de 3 a 20 caracteres. "
         "Puedes usar letras, números, espacios y guiones.\n\nUsa /cancelar para detener la creación."
     )
 
@@ -215,6 +245,10 @@ async def receive_character_name(message: Message, db: GameDatabase) -> None:
         character_id = db.create_character(
             message.from_user.id, name, session["faction_id"], session["race_id"], session["class_id"]
         )
+    except ValueError:
+        db.cancel_session(message.from_user.id)
+        await message.answer("La clase ya no es compatible con la raza seleccionada. Comienza de nuevo con /start.")
+        return
     except sqlite3.IntegrityError:
         await message.answer("Ese nombre ya está ocupado. Prueba con otro.")
         return
