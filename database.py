@@ -206,6 +206,20 @@ class GameDatabase:
             )
             return cursor.rowcount == 1
 
+    @staticmethod
+    def _apply_level_growth(conn: sqlite3.Connection, character_id: int, previous_level: int, new_level: int) -> None:
+        """Crecimiento provisional por nivel: aumenta salud máxima, salud actual y atributos."""
+        gained = max(0, int(new_level) - int(previous_level))
+        if not gained:
+            return
+        conn.execute(
+            """UPDATE character_stats
+               SET max_hp=max_hp+(12*?), hp=hp+(12*?),
+                   attack=attack+?, defense=defense+?
+               WHERE character_id=?""",
+            (gained, gained, gained, gained, character_id),
+        )
+
     def complete_quest(
         self, character_id: int, quest_id: str, xp_reward: int, gold_reward: int,
         item_rewards: list[str] | None = None,
@@ -231,6 +245,7 @@ class GameDatabase:
                     break
                 xp -= needed
                 level += 1
+            self._apply_level_growth(conn, character_id, int(row["level"]), level)
             conn.execute("UPDATE characters SET level=?, xp=?, gold=gold+? WHERE id=?",
                          (level, xp, gold_reward, character_id))
             for item_id in item_rewards or []:
@@ -426,6 +441,7 @@ class GameDatabase:
                     break
                 xp -= needed
                 level += 1
+            self._apply_level_growth(conn, character_id, int(row["level"]), level)
             conn.execute("UPDATE characters SET level=?,xp=?,gold=gold+? WHERE id=?",
                          (level, xp, gold_reward, character_id))
             if item_drop:
@@ -533,6 +549,7 @@ class GameDatabase:
                     break
                 xp -= needed
                 level += 1
+            self._apply_level_growth(conn, character_id, int(character["level"]), level)
             conn.execute(
                 "UPDATE characters SET level=?,xp=?,gold=gold+? WHERE id=?",
                 (level, xp, int(row["gold_reward"]), character_id),
