@@ -40,6 +40,7 @@ La base **no** se guarda en el repositorio del código: el código puede ser pú
 - `/cancelar`: cancela una creación en curso.
 - Desde el menú del personaje, abre **Misiones** para aceptar y completar «La caravana que no llegó».
 - `/mochila`: consulta el inventario del primer personaje de la cuenta; desde ahí puedes equipar objetos y abrir el equipo.
+- `/combatir` o `/explorar`: abre los encuentros disponibles por nivel. También está en el menú del personaje.
 
 ## Seguridad
 
@@ -47,11 +48,11 @@ El token nunca se guarda en el repositorio. Configúralo como secreto `BOT_TOKEN
 
 ## Estado del contenido
 
-Las 14 razas y las 10 clases incluidas son propuestas originales para probar la creación de personaje, no una aprobación definitiva del catálogo. Cada raza tiene una lista provisional de cinco clases compatibles; la interfaz solo muestra esas clases y el servidor/base de datos vuelve a validar la selección. La matriz requiere revisión y aprobación. Los talentos raciales usan valores de prueba de 0,5–1% y requieren balance. Todavía no están implementados combate, habilidades funcionales, profesiones, subastas, mazmorras ni las dos ramas de talentos; se incorporarán siguiendo `ARCHIVO_MAESTRO.md`.
+Las 14 razas y las 10 clases incluidas son propuestas originales para probar la creación de personaje, no una aprobación definitiva del catálogo. Cada raza tiene una lista provisional de cinco clases compatibles; la interfaz solo muestra esas clases y el servidor/base de datos vuelve a validar la selección. La matriz requiere revisión y aprobación. Los talentos raciales usan valores de prueba de 0,5–1% y requieren balance. Ya existe un primer combate por turnos con cinco enemigos, técnicas iniciales para las diez clases, recompensas y botín; todavía faltan profesiones, subastas, mazmorras y las dos ramas de talentos; se incorporarán siguiendo `ARCHIVO_MAESTRO.md`.
 
 ## Próxima etapa técnica
 
-La primera misión narrativa ya tiene progreso persistente y pago único de recompensa. La primera base del sistema de objetos añade un catálogo de 32 piezas, equipo por espacios, mochila y banco persistentes; los objetos iniciales se entregan al crear personaje. Aún falta conectar recompensas de misión y botín de combate con este catálogo. Los siguientes pasos son construir el combate por turnos con enemigos y botín, ampliar la cadena de misiones hasta nivel 5 y añadir estadísticas/habilidades de clase. Después se abordarán profesiones, economía y mazmorras automáticas. La curva de XP y las recompensas actuales son cifras de prototipo, no balance definitivo.
+La primera misión narrativa ya tiene progreso persistente y pago único de recompensa. La primera base del sistema de objetos añade un catálogo de 32 piezas, equipo por espacios, mochila y banco persistentes; los objetos iniciales se entregan al crear personaje. El combate inicial entrega experiencia, monedas y botín a la mochila; las estadísticas del equipo afectan el ataque y la defensa. Los siguientes pasos son ampliar la cadena de misiones hasta nivel 5, añadir zonas y profundizar las habilidades de clase. Después se abordarán profesiones, economía y mazmorras automáticas. La curva de XP y las recompensas actuales son cifras de prototipo, no balance definitivo.
 
 ## Pruebas
 
