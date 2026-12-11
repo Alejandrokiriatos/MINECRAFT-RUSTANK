@@ -254,7 +254,8 @@ class GitHubStore:
 
         self._base_remote_sha = remote_sha
         self._baseline_ready = True
-        self._last_hash = hashlib.sha256(content).hexdigest()
+        restored_snapshot = await asyncio.to_thread(snapshot_sqlite, destination)
+        self._last_hash = hashlib.sha256(restored_snapshot).hexdigest()
         destination.with_name(destination.name + ".sync-conflict").unlink(
             missing_ok=True
         )
