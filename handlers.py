@@ -823,12 +823,19 @@ async def _handle_battle_action(callback: CallbackQuery, db: GameDatabase, actio
         return
     xp_reward = gold_reward = 0
     drop = None
+    quest_updates: list[tuple[str, int]] = []
     if turn["outcome"] == "won":
         xp_reward, gold_reward = scaled_rewards(character["level"], enemy)
         drop = roll_drop(enemy)
+        for quest_id, quest in QUESTS.items():
+            progress = db.get_quest(character_id, quest_id)
+            if (quest.get("type") == "hunt" and quest.get("enemy_id") == battle["enemy_id"]
+                    and progress and progress["status"] == "active"
+                    and int(progress["progress"]) < int(quest["count"])):
+                quest_updates.append((quest_id, int(quest["count"])))
     saved = db.resolve_battle_round(
         character_id, int(battle["round"]), turn["player_hp"], turn["enemy_hp"],
-        turn["outcome"], xp_reward, gold_reward, drop,
+        turn["outcome"], xp_reward, gold_reward, drop, quest_updates,
     )
     if not saved:
         await callback.answer("Ese turno ya se procesó. Abre el combate para ver el estado actual.", show_alert=True)
@@ -856,10 +863,17 @@ async def _handle_battle_action(callback: CallbackQuery, db: GameDatabase, actio
             dropped = get_item(drop)
             if dropped:
                 loot_text = f"\n🎁 Botín: <b>{html.escape(dropped['name'])}</b>"
+        quest_text = ""
+        for quest_id, maximum in quest_updates:
+            quest_progress = db.get_quest(character_id, quest_id)
+            if quest_progress:
+                current = int(quest_progress["progress"])
+                status_text = " · objetivo completo; entrega en el tablón" if current >= maximum else ""
+                quest_text += f"\n📜 {html.escape(QUESTS[quest_id]['title'])}: {current}/{maximum}{status_text}"
         await callback.message.answer(
             turn["log"] + "\n\n"
             f"🏆 <b>Victoria</b> · +{xp_reward} XP · +{gold_reward} monedas"
-            f"{level_text}{loot_text}\n"
+            f"{level_text}{loot_text}{quest_text}\n"
             f"Tu salud restante: {turn['player_hp']}/{profile['max_hp']}.",
             reply_markup=character_actions_keyboard(character_id),
         )
