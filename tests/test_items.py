@@ -120,10 +120,11 @@ def test_show_bag_renders_only_selected_inventory_page(tmp_path):
 
     rendered_text = message.edit_text.await_args.args[0]
     markup = message.edit_text.await_args.kwargs["reply_markup"]
+    ordered_ids = sorted(item_ids)
     assert "Página 2/2" in rendered_text
-    assert ITEMS[item_ids[12]]["name"] in rendered_text
-    assert ITEMS[item_ids[14]]["name"] in rendered_text
-    assert ITEMS[item_ids[0]]["name"] not in rendered_text
+    assert ITEMS[ordered_ids[12]]["name"] in rendered_text
+    assert ITEMS[ordered_ids[14]]["name"] in rendered_text
+    assert ITEMS[ordered_ids[0]]["name"] not in rendered_text
     actions = [
         button.callback_data
         for row in markup.inline_keyboard
