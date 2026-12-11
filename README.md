@@ -59,3 +59,4 @@ El tablón contiene 46 misiones: cinco investigaciones narrativas y 41 encargos 
 ## Pruebas
 
 Ejecuta `python -m compileall -q .` y `pytest -q`. GitHub Actions ejecuta compilación y pytest en las actualizaciones de `main` y en pull requests. Cada actualización debe superar esa ejecución antes de integrarse.
+\n\n## Navegación del bot\n\nLas pantallas abiertas desde botones reutilizan el mismo mensaje de Telegram: se actualizan el texto y el teclado, sin llenar el chat de mensajes nuevos. Desde la historia del mundo existe un botón para volver al personaje seleccionado; consultar el lore no inicia ni borra personajes.\n
