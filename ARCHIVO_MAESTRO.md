@@ -685,7 +685,8 @@ Archivos modificados o añadidos:
 | Python 3.11+ + aiogram 3.34.0 + SQLite | Implementado; CI de main superada; despliegue en Render reportado como operativo, pero este último código aún requiere verificación funcional en Telegram |
 | Alojamiento Render | Configuración y estado saludable reportados el 11 de diciembre de 2026; no implica garantía de uptime |
 | Cadena principal de misiones niveles 1–10 | 13 misiones implementadas, con investigación, caza, élites, jefes y recompensas; CI superada |
-| Combate por turnos | Implementado con criaturas y jefes hasta nivel 30, botín, recompensas y 5 técnicas activas provisionales por clase; balance pendiente |\n| Talentos de combate | 6 nodos provisionales por clase, 5 rangos, inversión persistente y efectos reales; pendiente de CI/integración |\n| Talentos de expediciones automáticas | Rama separada aprobada; flujo del modo automático y efectos pendientes de diseñar con el propietario |
+| Combate por turnos | Implementado con criaturas y jefes hasta nivel 30, botín, recompensas y 5 técnicas activas provisionales por clase; balance pendiente |
+| Talentos de combate | 6 nodos por clase, 5 rangos, inversión persistente y efectos reales; CI superada, integración pendiente |\n| Talentos de expediciones automáticas | Rama separada aprobada; flujo del modo automático y efectos pendientes de diseñar con el propietario |
 
 ### Historial
 - Se creó la primera base funcional del bot: inicio narrativo, selección de facción/raza/clase, creación de personajes y persistencia SQLite. El despliegue en Render y el polling de Telegram fueron reportados como operativos el 11 de diciembre de 2026; quedan pruebas funcionales recurrentes y verificación de recuperación de datos.
