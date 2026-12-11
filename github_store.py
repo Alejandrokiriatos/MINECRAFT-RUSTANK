@@ -210,21 +210,34 @@ class GitHubStore:
         if digest == self._last_hash:
             return False
 
+        if not _is_valid_sqlite_bytes(data):
+            logger.error(
+                "Se omite publicar una copia SQLite inválida; el respaldo remoto no se modifica."
+            )
+            return False
+
         conflict_marker = source.with_name(source.name + ".sync-conflict")
-        if conflict_marker.exists():
+        blocked_remote_sha: str | None = None
+        marker_exists = conflict_marker.exists()
+        if marker_exists:
             try:
-                blocked_digest = conflict_marker.read_text(encoding="utf-8").splitlines()[0]
-            except (OSError, IndexError):
-                blocked_digest = ""
+                marker_lines = conflict_marker.read_text(encoding="utf-8").splitlines()
+                blocked_digest = marker_lines[0]
+                if len(marker_lines) < 2:
+                    raise ValueError("falta el SHA remoto del conflicto")
+                blocked_remote_sha = marker_lines[1] or None
+            except (OSError, IndexError, ValueError):
+                logger.error(
+                    "La marca de conflicto está incompleta o ilegible; se bloquea la "
+                    "sincronización automática para proteger la copia remota."
+                )
+                return False
             if blocked_digest == digest:
                 logger.error(
                     "Se omite sincronizar la misma copia local: GitHub detectó un conflicto. "
                     "La copia remota se conserva y requiere reconciliación."
                 )
                 return False
-            # La base local cambió desde el conflicto: se permite un nuevo intento,
-            # pero nunca se vuelve a enviar automáticamente la misma fotografía.
-            conflict_marker.unlink(missing_ok=True)
 
         body: dict[str, str] = {
             "message": message,
@@ -233,6 +246,16 @@ class GitHubStore:
         }
         async with aiohttp.ClientSession(headers=self._headers) as session:
             sha = await self._remote_sha(session)
+            if marker_exists and sha != blocked_remote_sha:
+                logger.error(
+                    "La copia remota cambió desde el último conflicto; se bloquea el "
+                    "respaldo automático para evitar sobrescribir datos remotos más nuevos."
+                )
+                return False
+            if marker_exists:
+                # Solo se permite reintentar una base local distinta si el remoto
+                # permanece exactamente en la versión observada al producirse el conflicto.
+                conflict_marker.unlink(missing_ok=True)
             if sha:
                 body["sha"] = sha
             else:
