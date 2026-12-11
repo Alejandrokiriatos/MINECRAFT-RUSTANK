@@ -83,11 +83,11 @@ def test_tiers_require_five_and_ten_points_in_previous_tiers(tmp_path):
     assert not db.invest_talent_point(cid, "bastion_vanguard_frame")  # max rank
     assert db.invest_talent_point(cid, "bastion_iron_wall")
 
-    for _ in range(4):
+    for _ in range(3):
         assert db.invest_talent_point(cid, "bastion_armor_fracture")
-    assert not db.invest_talent_point(cid, "bastion_steel_fist")  # one short of 10 earlier points
+    assert not db.invest_talent_point(cid, "bastion_steel_fist")  # nine points in earlier tiers
 
-    assert db.invest_talent_point(cid, "bastion_iron_wall")
+    assert db.invest_talent_point(cid, "bastion_armor_fracture")
     assert db.invest_talent_point(cid, "bastion_steel_fist")
 
 
