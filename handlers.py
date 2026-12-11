@@ -6,6 +6,7 @@ import sqlite3
 from datetime import datetime, timezone
 
 from aiogram import F, Router
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandStart
 from aiogram.types import CallbackQuery, Message
 
@@ -13,7 +14,7 @@ from database import GameDatabase
 from game_data import FACTIONS, RACES, get_available_classes, get_class, get_race, is_class_compatible
 from keyboards import (
     character_actions_keyboard, character_list_keyboard, class_keyboard,
-    faction_keyboard, intro_keyboard, race_keyboard, quest_accept_keyboard,
+    faction_keyboard, intro_keyboard, race_keyboard, lore_keyboard, quest_accept_keyboard,
     quest_choice_keyboard, quest_investigate_keyboard, quest_report_keyboard,
     inventory_keyboard, equipment_keyboard, bank_keyboard, fight_keyboard, battle_keyboard,
     quest_board_keyboard, daily_quest_keyboard, ability_keyboard, talent_board_keyboard,
@@ -28,6 +29,25 @@ from talent_data import (get_class_talents, talent_points_for_level,
                          describe_talent_effects)
 
 router = Router()
+
+
+async def _edit_screen(message: Message, text: str, reply_markup=None) -> None:
+    """Actualiza la pantalla existente; evita crear mensajes nuevos al navegar."""
+    try:
+        await message.edit_text(text, reply_markup=reply_markup)
+    except TelegramBadRequest as exc:
+        # Pulsar de nuevo una opción que ya está abierta no debe romper el menú.
+        if "message is not modified" not in str(exc).lower():
+            raise
+
+
+async def _render_screen(
+    message: Message, text: str, reply_markup=None, *, edit: bool = False
+) -> None:
+    if edit:
+        await _edit_screen(message, text, reply_markup)
+    else:
+        await message.answer(text, reply_markup=reply_markup)
 
 
 def _faction_race_text(faction_id: str) -> str:
@@ -86,14 +106,16 @@ def _character_text(character: dict) -> str:
     )
 
 
-async def _show_characters(message: Message, db: GameDatabase, telegram_id: int) -> None:
+async def _show_characters(message: Message, db: GameDatabase, telegram_id: int, *, edit: bool = False) -> None:
     characters = db.list_characters(telegram_id)
     if not characters:
-        await message.answer(PROLOGUE, reply_markup=intro_keyboard())
+        await _render_screen(message, PROLOGUE, intro_keyboard(), edit=edit)
         return
-    await message.answer(
+    await _render_screen(
+        message,
         "<b>Tus personajes</b>\nSelecciona a quién quieres continuar controlando o crea otro héroe.",
-        reply_markup=character_list_keyboard(characters),
+        character_list_keyboard(characters),
+        edit=edit,
     )
 
 
@@ -114,7 +136,7 @@ async def characters_command(message: Message, db: GameDatabase) -> None:
 
 @router.message(Command("lore", "historia"))
 async def lore_command(message: Message) -> None:
-    await message.answer(PROLOGUE + "\n\n" + LORE_NOTE, reply_markup=intro_keyboard())
+    await message.answer(PROLOGUE + "\n\n" + LORE_NOTE, reply_markup=lore_keyboard())
 
 
 @router.message(Command("cancelar"))
@@ -124,18 +146,46 @@ async def cancel_command(message: Message, db: GameDatabase) -> None:
     await message.answer("Creación cancelada. Tu progreso anterior no ha cambiado.")
 
 
-@router.callback_query(F.data == "lore:show")
-async def lore_callback(callback: CallbackQuery) -> None:
+@router.callback_query(F.data.startswith("lore:show"))
+async def lore_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    parts = callback.data.split(":")
+    character_id = None
+    if len(parts) == 3:
+        try:
+            character_id = int(parts[2])
+        except ValueError:
+            await callback.answer("Personaje inválido.", show_alert=True)
+            return
+        if not db.get_character(character_id, callback.from_user.id):
+            await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+            return
+    elif len(parts) != 2:
+        await callback.answer("Solicitud inválida.", show_alert=True)
+        return
     await callback.answer()
     if callback.message:
-        await callback.message.answer(PROLOGUE + "\n\n" + LORE_NOTE, reply_markup=intro_keyboard())
+        # Solo consulta narrativa. No inicia ni modifica la sesión de creación.
+        await _edit_screen(
+            callback.message,
+            PROLOGUE + "\n\n" + LORE_NOTE,
+            reply_markup=lore_keyboard(character_id),
+        )
+
+
+@router.callback_query(F.data == "intro:back")
+async def intro_back(callback: CallbackQuery, db: GameDatabase) -> None:
+    await callback.answer()
+    if callback.message:
+        await _show_characters(
+            callback.message, db, callback.from_user.id, edit=True
+        )
 
 
 @router.callback_query(F.data == "intro:continue")
 async def continue_intro(callback: CallbackQuery) -> None:
     await callback.answer()
     if callback.message:
-        await callback.message.answer(FACTION_PROMPT, reply_markup=faction_keyboard())
+        await _edit_screen(callback.message,FACTION_PROMPT, reply_markup=faction_keyboard())
 
 
 @router.callback_query(F.data.startswith("faction:"))
@@ -199,7 +249,11 @@ async def cancel_creation(callback: CallbackQuery, db: GameDatabase) -> None:
     db.cancel_session(callback.from_user.id)
     await callback.answer("Creación cancelada.")
     if callback.message:
-        await callback.message.answer("La creación ha sido cancelada. Puedes comenzar otra vez con /start.")
+        await _edit_screen(
+            callback.message,
+            "La creación ha sido cancelada. Puedes comenzar otra vez con /start.",
+            reply_markup=lore_keyboard(),
+        )
 
 
 @router.callback_query(F.data == "character:new")
@@ -214,7 +268,7 @@ async def new_character(callback: CallbackQuery, db: GameDatabase) -> None:
 async def character_list(callback: CallbackQuery, db: GameDatabase) -> None:
     await callback.answer()
     if callback.message:
-        await _show_characters(callback.message, db, callback.from_user.id)
+        await _show_characters(callback.message, db, callback.from_user.id, edit=True)
 
 
 @router.callback_query(F.data.startswith("char:"))
@@ -667,13 +721,20 @@ async def bag_command(message: Message, db: GameDatabase) -> None:
     await _show_bag(message, db, character["id"])
 
 
-async def _show_bag(message: Message, db: GameDatabase, character_id: int) -> None:
+async def _show_bag(message: Message, db: GameDatabase, character_id: int, *, edit: bool = False) -> None:
     rows = db.get_items(character_id)
     if not rows:
-        await message.answer("🎒 Tu mochila está vacía.")
+        await _render_screen(
+            message, "🎒 Tu mochila está vacía.",
+            inventory_keyboard(character_id, []), edit=edit,
+        )
         return
     text = "🎒 <b>Mochila</b>\n\n" + "\n\n".join(_item_line(r["item_id"], r["quantity"]) for r in rows)
-    await message.answer(text, reply_markup=inventory_keyboard(character_id, [r["item_id"] for r in rows]))
+    await _render_screen(
+        message, text,
+        inventory_keyboard(character_id, [r["item_id"] for r in rows]),
+        edit=edit,
+    )
 
 
 @router.callback_query(F.data.startswith("item:bag:"))
@@ -683,7 +744,7 @@ async def item_bag_callback(callback: CallbackQuery, db: GameDatabase) -> None:
         await callback.answer("Personaje ajeno.", show_alert=True); return
     await callback.answer()
     if callback.message:
-        await _show_bag(callback.message, db, character_id)
+        await _show_bag(callback.message, db, character_id, edit=True)
 
 
 @router.callback_query(F.data.startswith("item:equip:"))
@@ -742,14 +803,18 @@ async def item_unequip_callback(callback: CallbackQuery, db: GameDatabase) -> No
 async def equipment_callback_refresh(message: Message, db: GameDatabase, character_id: int) -> None:
     equipped = db.get_equipment(character_id)
     if not equipped:
-        await message.answer("🧰 Ya no llevas equipo puesto.")
+        await _edit_screen(message, "🧰 Ya no llevas equipo puesto.",
+                           reply_markup=character_actions_keyboard(character_id))
         return
     lines = ["🧰 <b>Equipo equipado</b>"]
     for row in equipped:
         item = get_item(row["item_id"])
         if item:
             lines.append(f"\n<b>{SLOTS[row['slot']]}:</b> {html.escape(item['name'])} · ⚔️ +{item['attack']} · 🛡️ +{item['defense']}")
-    await message.answer("\n".join(lines), reply_markup=equipment_keyboard(character_id, [r["slot"] for r in equipped]))
+    await _edit_screen(
+        message, "\n".join(lines),
+        reply_markup=equipment_keyboard(character_id, [r["slot"] for r in equipped]),
+    )
 
 
 @router.callback_query(F.data.startswith("bank:open:"))
@@ -808,7 +873,10 @@ async def bank_withdraw(callback: CallbackQuery, db: GameDatabase) -> None:
 
 
 # --- Exploración y combate por turnos ---
-async def _show_fight_menu(message: Message, db: GameDatabase, character_id: int, telegram_id: int) -> None:
+async def _show_fight_menu(
+    message: Message, db: GameDatabase, character_id: int, telegram_id: int, *,
+    edit: bool = False,
+) -> None:
     character = db.get_character(character_id, telegram_id)
     if not character:
         await message.answer("No pude encontrar ese personaje.")
@@ -819,18 +887,23 @@ async def _show_fight_menu(message: Message, db: GameDatabase, character_id: int
         if enemy:
             profile = player_profile(db, character)
             skill = profile["skill"]
-            await message.answer(
+            await _render_screen(
+                message,
                 f"⚔️ <b>Combate en curso: {enemy['icon']} {html.escape(enemy['name'])}</b>\n"
                 f"Tu salud: <b>{battle['player_hp']}/{profile['max_hp']}</b>\n"
                 f"Salud enemiga: <b>{battle['enemy_hp']}/{enemy['hp']}</b>\n"
                 f"Ronda: {battle['round']} · Ataque: {profile['attack']} · Defensa: {profile['defense']}\n"
                 f"Especial: <b>{html.escape(skill['name'])}</b> (disponible cada 3 rondas, comenzando en la 1).",
                 reply_markup=battle_keyboard(character_id),
+                edit=edit,
             )
             return
     choices = available_enemies(character["level"])
     if not choices:
-        await message.answer("No hay criaturas disponibles en esta zona para tu nivel.")
+        await _render_screen(
+            message, "No hay criaturas disponibles en esta zona para tu nivel.",
+            fight_keyboard(character_id, []), edit=edit,
+        )
         return
     zone_title = ("Salinas de Orveth · Explorar" if character["level"] >= 21 else "Cuenca de Nhalor · Explorar" if character["level"] >= 11 else "Senderos de Aster · Explorar")
     lines = [f"🗺️ <b>{zone_title}</b>",
@@ -852,7 +925,11 @@ async def _show_fight_menu(message: Message, db: GameDatabase, character_id: int
             f"   Recompensa: {enemy['xp']} XP · {enemy['gold']} monedas\n"
             f"   🎁 Botín posible: {loot_text}"
         )
-    await message.answer("\n".join(lines), reply_markup=fight_keyboard(character_id, [entry[0] for entry in choices]))
+    await _render_screen(
+        message, "\n".join(lines),
+        fight_keyboard(character_id, [entry[0] for entry in choices]),
+        edit=edit,
+    )
 
 
 @router.message(Command("combatir", "explorar"))
@@ -878,7 +955,7 @@ async def fight_list_callback(callback: CallbackQuery, db: GameDatabase) -> None
         return
     await callback.answer()
     if callback.message:
-        await _show_fight_menu(callback.message, db, character_id, callback.from_user.id)
+        await _show_fight_menu(callback.message, db, character_id, callback.from_user.id, edit=True)
 
 
 @router.callback_query(F.data.startswith("fight:start:"))
@@ -1103,11 +1180,12 @@ async def battle_flee_callback(callback: CallbackQuery, db: GameDatabase) -> Non
 
 # --- Árbol de talentos de combate ---
 async def _show_talent_board(
-    message: Message, db: GameDatabase, character_id: int, telegram_id: int
+    message: Message, db: GameDatabase, character_id: int, telegram_id: int, *,
+    edit: bool = False,
 ) -> None:
     character = db.get_character(character_id, telegram_id)
     if not character:
-        await message.answer("No encontré ese personaje.")
+        await _render_screen(message, "No encontré ese personaje.", edit=edit)
         return
     talents = get_class_talents(character["class_id"])
     rows = db.get_character_talents(character_id, "combat")
@@ -1166,9 +1244,11 @@ async def _show_talent_board(
         "La segunda rama se mantendrá independiente. Sus talentos afectarán únicamente a la simulación de mazmorras y se conectarán cuando se cierre ese flujo.",
         "<i>La asignación de estos puntos es permanente en esta versión de prueba; el sistema de reinicio se definirá junto con el balance.</i>",
     ])
-    await message.answer(
+    await _render_screen(
+        message,
         "\n".join(lines),
-        reply_markup=talent_board_keyboard(character_id, actions),
+        talent_board_keyboard(character_id, actions),
+        edit=edit,
     )
 
 
@@ -1184,7 +1264,7 @@ async def talent_board_callback(callback: CallbackQuery, db: GameDatabase) -> No
         return
     await callback.answer()
     if callback.message:
-        await _show_talent_board(callback.message, db, character_id, callback.from_user.id)
+        await _show_talent_board(callback.message, db, character_id, callback.from_user.id, edit=True)
 
 
 @router.callback_query(F.data.startswith("talent:invest:"))
