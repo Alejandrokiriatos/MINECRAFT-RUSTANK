@@ -1125,11 +1125,12 @@ async def _show_talent_board(message: Message, db: GameDatabase, character_id: i
         else:
             state = "Puedes mejorar"
             spendable.append(node["id"])
+        effect_value = node["per_rank"]
+        effect_text = f"{effect_value:+.0%} por rango" if isinstance(effect_value, float) and effect_value < 1 else f"+{effect_value:g} por rango"
         lines.append(
             f"\n<b>{html.escape(node['name'])}</b> · Rango {rank}/{node['max_rank']} — {state}"
             f"\n   {html.escape(node['description'])}"
-            f"\n   {node['per_rank']:+.0%} por rango." if isinstance(node["per_rank"], float) and node["per_rank"] < 1
-            else f"\n   +{node['per_rank']:g} por rango."
+            f"\n   {effect_text}."
         )
     lines.extend([
         "",
