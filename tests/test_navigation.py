@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 from database import GameDatabase
-from handlers import _edit_screen, lore_callback
+from handlers import _edit_screen, _remove_name_input, lore_callback
 from story import PROLOGUE
 from keyboards import bank_keyboard, character_actions_keyboard
 
@@ -121,3 +121,12 @@ def test_creation_session_remembers_its_menu_message(tmp_path):
     session = db.get_session(telegram_id)
     assert session["menu_chat_id"] == 12345
     assert session["menu_message_id"] == 9876
+
+
+
+def test_creation_text_is_removed_to_keep_menu_from_jumping_to_latest_message():
+    message = SimpleNamespace(delete=AsyncMock())
+
+    asyncio.run(_remove_name_input(message))
+
+    message.delete.assert_awaited_once()
