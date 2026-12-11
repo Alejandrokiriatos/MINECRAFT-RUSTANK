@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from game_data import is_class_compatible
+from talent_data import get_talent_definition, talent_points_for_level, get_class_talents
 from typing import Any, Iterator
 
 class GameDatabase:
@@ -104,6 +105,15 @@ class GameDatabase:
                     round INTEGER NOT NULL DEFAULT 1 CHECK(round >= 1),
                     status TEXT NOT NULL CHECK(status IN ('active','won','defeated','fled')),
                     started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, finished_at TEXT,
+                    FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+                );
+                CREATE TABLE IF NOT EXISTS character_talents (
+                    character_id INTEGER NOT NULL,
+                    branch_id TEXT NOT NULL CHECK(branch_id IN ('combat','expedition')),
+                    talent_id TEXT NOT NULL,
+                    rank INTEGER NOT NULL CHECK(rank BETWEEN 1 AND 5),
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY(character_id, branch_id, talent_id),
                     FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
                 );
                 CREATE TABLE IF NOT EXISTS daily_quest_progress (
@@ -588,3 +598,59 @@ class GameDatabase:
                 (f"character_id={character_id};day={day_key};quest={row['quest_id']}",),
             )
             return dict(row)
+
+
+    # --- Talentos de combate (la rama de expediciones conserva su espacio independiente) ---
+    def get_character_talents(self, character_id: int, branch_id: str = "combat") -> list[dict[str, Any]]:
+        if branch_id not in ("combat", "expedition"):
+            raise ValueError("Rama de talentos inválida")
+        with self.connection() as conn:
+            rows = conn.execute(
+                "SELECT talent_id,rank FROM character_talents WHERE character_id=? AND branch_id=? ORDER BY talent_id",
+                (character_id, branch_id),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def invest_talent_point(self, character_id: int, talent_id: str, branch_id: str = "combat") -> bool:
+        """Invierte un punto tras validar nivel, rama, clase, rango y umbral de tier."""
+        if branch_id != "combat":
+            return False
+        with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            character = conn.execute(
+                "SELECT class_id,level FROM characters WHERE id=?", (character_id,)
+            ).fetchone()
+            if not character:
+                return False
+            class_id, level = character["class_id"], int(character["level"])
+            node = get_talent_definition(class_id, talent_id)
+            if not node or level < int(node["unlock_level"]):
+                return False
+            rows = conn.execute(
+                "SELECT talent_id,rank FROM character_talents WHERE character_id=? AND branch_id='combat'",
+                (character_id,),
+            ).fetchall()
+            ranks = {row["talent_id"]: int(row["rank"]) for row in rows}
+            spent = sum(ranks.values())
+            if spent >= talent_points_for_level(level) or ranks.get(talent_id, 0) >= int(node["max_rank"]):
+                return False
+            prior_spent = sum(
+                ranks.get(other["id"], 0)
+                for other in get_class_talents(class_id)
+                if int(other["tier"]) < int(node["tier"])
+            )
+            if prior_spent < int(node["required_prior_points"]):
+                return False
+            new_rank = ranks.get(talent_id, 0) + 1
+            conn.execute(
+                """INSERT INTO character_talents(character_id,branch_id,talent_id,rank)
+                   VALUES(?,'combat',?,?)
+                   ON CONFLICT(character_id,branch_id,talent_id)
+                   DO UPDATE SET rank=excluded.rank,updated_at=CURRENT_TIMESTAMP""",
+                (character_id, talent_id, new_rank),
+            )
+            conn.execute(
+                "INSERT INTO audit_log(event,details) VALUES('talent_point_spent',?)",
+                (f"character_id={character_id};branch=combat;talent={talent_id};rank={new_rank}",),
+            )
+            return True
