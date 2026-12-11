@@ -17,6 +17,7 @@ from keyboards import (
     quest_choice_keyboard, quest_investigate_keyboard, quest_report_keyboard,
     inventory_keyboard, equipment_keyboard, bank_keyboard, fight_keyboard, battle_keyboard,
     quest_board_keyboard, daily_quest_keyboard, ability_keyboard, talent_board_keyboard,
+    profession_menu_keyboard, profession_nodes_keyboard,
 )
 from story import FACTION_PROMPT, LORE_NOTE, PROLOGUE
 from quest_data import QUESTS
@@ -26,6 +27,8 @@ from combat_engine import player_profile, resolve_turn, roll_drop, scaled_reward
 from daily_quest_data import build_daily_contract
 from talent_data import (get_class_talents, talent_points_for_level,
                          describe_talent_effects)
+from profession_data import (PROFESSIONS, REGIONS, profession_region_cap,
+                              profession_xp_needed, profession_rank_name)
 
 router = Router()
 
@@ -649,6 +652,9 @@ def _item_line(item_id: str, quantity: int) -> str:
     if not item:
         return f"Objeto desconocido ({html.escape(item_id)}) ×{quantity}"
     rarity_name, rarity_icon = RARITIES[item["rarity"]]
+    if item.get("kind") == "material":
+        return (f"{rarity_icon} <b>{html.escape(item['name'])}</b> ×{quantity}\n"
+                f"   {rarity_name} · Material de profesión")
     slot = SLOTS[item["slot"]]
     stats = f"⚔️ +{item['attack']} · 🛡️ +{item['defense']}"
     return (f"{rarity_icon} <b>{html.escape(item['name'])}</b> ×{quantity}\n"
@@ -694,8 +700,8 @@ async def item_equip_callback(callback: CallbackQuery, db: GameDatabase) -> None
     character_id, item_id = int(parts[2]), parts[3]
     character = db.get_character(character_id, callback.from_user.id)
     item = get_item(item_id)
-    if not character or not item:
-        await callback.answer("Objeto o personaje inválido.", show_alert=True); return
+    if not character or not item or item.get("kind") == "material":
+        await callback.answer("Ese material no se puede equipar.", show_alert=True); return
     if character["level"] < item["level"]:
         await callback.answer(f"Necesitas nivel {item['level']}.", show_alert=True); return
     if not db.equip_item(character_id, item_id, item["slot"], item["level"]):
