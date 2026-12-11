@@ -41,7 +41,7 @@ def test_talent_tiers_require_previous_investment_and_level(tmp_path):
     db=GameDatabase(tmp_path/"game.sqlite3"); db.initialize(); cid=make_character(db,811)
     nodes=get_class_talents("bastion")
     with db.connection() as conn:
-        conn.execute("UPDATE characters SET level=20 WHERE id=?",(cid,))
+        conn.execute("UPDATE characters SET level=25 WHERE id=?",(cid,))
     assert not db.spend_talent_point(cid,nodes[3]["id"])
     assert db.spend_talent_point(cid,nodes[0]["id"])
     assert db.spend_talent_point(cid,nodes[1]["id"])
@@ -57,7 +57,7 @@ def test_talent_rank_unlock_levels_and_class_ownership(tmp_path):
     assert db.spend_talent_point(cid,node["id"])
     with db.connection() as conn: conn.execute("UPDATE characters SET level=25 WHERE id=?",(cid,))
     assert db.spend_talent_point(cid,node["id"])
-    with db.connection() as conn: conn.execute("UPDATE characters SET level=30 WHERE id=?",(cid,))
+    with db.connection() as conn: conn.execute("UPDATE characters SET level=40 WHERE id=?",(cid,))
     assert db.spend_talent_point(cid,node["id"])
     assert not db.spend_talent_point(cid,get_class_talents("bastion")[0]["id"])
     assert db.get_talents(cid)[node["id"]]==3
