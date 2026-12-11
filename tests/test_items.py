@@ -132,3 +132,30 @@ def test_show_bag_renders_only_selected_inventory_page(tmp_path):
     ]
     assert f"item:equip:{cid}:1:{ordered_ids[12]}" in actions
     assert f"item:page:{cid}:0" in actions
+
+
+
+def test_equipment_database_rejects_wrong_slot_and_spoofed_required_level(tmp_path):
+    db = GameDatabase(tmp_path / "equipment-validation.sqlite3")
+    db.initialize()
+    cid = make_character(db, 660)
+    assert db.add_item(cid, "rusty_sword")
+    assert db.add_item(cid, "aster_blade")
+
+    # La espada no se puede guardar en el espacio de casco.
+    assert not db.equip_item(cid, "rusty_sword", "head", 1)
+    assert db.get_equipment(cid) == []
+    assert {"item_id": "rusty_sword", "quantity": 1} in db.get_items(cid)
+
+    # El nivel requerido se lee del catálogo: no se puede rebajar pasando 1.
+    assert not db.equip_item(cid, "aster_blade", "weapon", 1)
+    assert {"item_id": "aster_blade", "quantity": 1} in db.get_items(cid)
+
+
+def test_inventory_rejects_unknown_item_ids(tmp_path):
+    db = GameDatabase(tmp_path / "unknown-item.sqlite3")
+    db.initialize()
+    cid = make_character(db, 661)
+
+    assert not db.add_item(cid, "item_that_does_not_exist")
+    assert db.get_items(cid) == []
