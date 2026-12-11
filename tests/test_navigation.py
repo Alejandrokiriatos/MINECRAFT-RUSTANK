@@ -537,7 +537,7 @@ def test_fight_start_rejects_previous_region_boss_from_stale_keyboard():
 
 def test_fight_start_allows_finishing_an_active_hunt_after_leveling_past_enemy_range():
     character = {"id": 123, "level": 16}
-    start_battle = AsyncMock(return_value=True)
+    start_calls = []
     db = SimpleNamespace(
         get_character=lambda character_id, user_id: character,
         get_quest=lambda character_id, quest_id: (
@@ -545,7 +545,7 @@ def test_fight_start_allows_finishing_an_active_hunt_after_leveling_past_enemy_r
             if quest_id == "rift_leapers_15" else None
         ),
         get_daily_quest=lambda character_id, day_key: None,
-        start_battle=start_battle,
+        start_battle=lambda *args: (start_calls.append(args) or True),
     )
     callback = SimpleNamespace(
         data="fight:start:123:rift_leaper",
@@ -556,13 +556,13 @@ def test_fight_start_allows_finishing_an_active_hunt_after_leveling_past_enemy_r
 
     asyncio.run(handlers.fight_start_callback(callback, db))
 
-    start_battle.assert_called_once()
+    assert len(start_calls) == 1
     callback.answer.assert_awaited_once_with("¡El encuentro ha comenzado!")
 
 
 def test_fight_start_allows_finishing_an_active_daily_contract_after_leveling_up():
     character = {"id": 123, "level": 5}
-    start_battle = AsyncMock(return_value=True)
+    start_calls = []
     db = SimpleNamespace(
         get_character=lambda character_id, user_id: character,
         get_quest=lambda character_id, quest_id: None,
@@ -570,7 +570,7 @@ def test_fight_start_allows_finishing_an_active_daily_contract_after_leveling_up
             "status": "active", "enemy_id": "road_wolf",
             "progress": 0, "target_count": 2,
         },
-        start_battle=start_battle,
+        start_battle=lambda *args: (start_calls.append(args) or True),
     )
     callback = SimpleNamespace(
         data="fight:start:123:road_wolf",
@@ -581,5 +581,5 @@ def test_fight_start_allows_finishing_an_active_daily_contract_after_leveling_up
 
     asyncio.run(handlers.fight_start_callback(callback, db))
 
-    start_battle.assert_called_once()
+    assert len(start_calls) == 1
     callback.answer.assert_awaited_once_with("¡El encuentro ha comenzado!")
