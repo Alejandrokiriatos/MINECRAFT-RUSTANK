@@ -42,6 +42,7 @@ La base **no** se guarda en el repositorio del código: el código puede ser pú
 - **Encargo diario**: ofrece una cacería rotativa por personaje y día UTC, con progreso automático al vencer al enemigo indicado y una recompensa reclamable de XP/oro y, cuando la tabla lo determina, un objeto. La cadena contiene veinticuatro misiones entre los niveles 1 y 20, repartidas entre Aster y la Cuenca de Nhalor, con encargos para élites y jefes.
 - `/mochila`: consulta el inventario del primer personaje de la cuenta; desde ahí puedes equipar objetos y abrir el equipo.
 - `/combatir` o `/explorar`: abre los encuentros disponibles por nivel. También está en el menú del personaje.
+- `/talentos`: muestra y permite mejorar la rama de combate desde nivel 10.
 
 ## Seguridad
 
@@ -53,7 +54,7 @@ Las 14 razas y las 10 clases incluidas son propuestas originales para probar la 
 
 ## Próxima etapa técnica
 
-El tablón contiene dos investigaciones narrativas y once encargos de caza encadenados, con recompensas de equipo específicas entre los niveles 1 y 20. Las victorias actualizan los contadores de caza de forma transaccional, sin contar dos veces una misma batalla. El catálogo de equipo ahora supera las cincuenta piezas, con capas, equipo épico y una pieza legendaria de jefe; los jefes tienen ataques especiales y fases de furia. Las cinco habilidades activas por clase se desbloquean provisionalmente en los niveles 1, 5, 10, 20 y 30. Sus nombres, efectos y valores están sujetos a aprobación y balance. El contenido actual cubre la región de Aster (niveles 1–10) y la Cuenca de Nhalor (niveles 11–20); la siguiente zona todavía está pendiente. El siguiente paso es desarrollar las dos ramas de talentos. Después se abordarán profesiones, economía y mazmorras automáticas. La curva de XP y las recompensas actuales son cifras de prototipo, no balance definitivo.
+El tablón contiene veinticuatro misiones en dos regiones (niveles 1–20), más contratos diarios. El combate incluye enemigos normales, élites y jefes, con botín específico; el catálogo supera las cincuenta piezas. Cada clase tiene cinco técnicas activas y un árbol provisional de seis talentos de combate, con puntos y rangos persistentes. La rama de expediciones automáticas se mantendrá independiente hasta definir el flujo de las mazmorras. Los valores de experiencia, daño y recompensas siguen sujetos a balance. Después se abordarán profesiones, economía y mazmorras.
 
 ## Pruebas
 
