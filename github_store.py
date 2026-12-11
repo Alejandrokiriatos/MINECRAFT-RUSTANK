@@ -51,7 +51,7 @@ def _is_valid_sqlite(path: Path) -> bool:
 
 def _is_valid_sqlite_bytes(data: bytes) -> bool:
     """Valida un respaldo descargado antes de permitir que reemplace un archivo."""
-    if not data.startswith(b"SQLite format 3\\x00"):
+    if not data.startswith(b"SQLite format 3\x00"):
         return False
     with tempfile.TemporaryDirectory() as tmp:
         candidate = Path(tmp) / "candidate.sqlite3"
