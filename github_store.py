@@ -72,18 +72,21 @@ def _preserve_invalid_file(destination: Path) -> None:
     else:
         invalid_copy = destination.with_name(destination.name + ".invalid")
 
-    # Un WAL antiguo junto a una base recién creada puede contaminar el arranque.
-    # Se conserva como evidencia, pero se saca del nombre que SQLite reconoce.
-    for suffix in ("-wal", "-shm"):
-        sidecar = destination.with_name(destination.name + suffix)
-        if sidecar.exists():
-            preserved_sidecar = invalid_copy.with_name(invalid_copy.name + suffix)
-            if preserved_sidecar.exists():
-                digest = hashlib.sha256(sidecar.read_bytes()).hexdigest()[:8]
-                preserved_sidecar = preserved_sidecar.with_name(
-                    preserved_sidecar.name + f".{digest}"
-                )
-            sidecar.replace(preserved_sidecar)
+    # El WAL puede contener transacciones confirmadas aún no volcadas: se conserva.
+    wal = destination.with_name(destination.name + "-wal")
+    if wal.exists():
+        preserved_wal = invalid_copy.with_name(invalid_copy.name + "-wal")
+        if preserved_wal.exists():
+            digest = hashlib.sha256(wal.read_bytes()).hexdigest()[:8]
+            preserved_wal = preserved_wal.with_name(
+                preserved_wal.name + f".{digest}"
+            )
+        wal.replace(preserved_wal)
+
+    # El SHM es solo memoria compartida/índice de coordinación, no contiene
+    # transacciones confirmadas. SQLite puede modificarlo incluso al validar.
+    shm = destination.with_name(destination.name + "-shm")
+    shm.unlink(missing_ok=True)
 
 
 class GitHubStoreError(RuntimeError):
