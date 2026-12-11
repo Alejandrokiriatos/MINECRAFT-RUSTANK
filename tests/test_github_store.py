@@ -109,7 +109,7 @@ def test_pull_validates_and_atomically_restores_remote_snapshot(tmp_path, monkey
     assert asyncio.run(store.pull(local)) is True
     assert invalid_copy.read_bytes() == b"corrupt local database"
     assert (tmp_path / "game.sqlite3.invalid-wal").read_bytes() == b"uncommitted old wal"
-    assert (tmp_path / "game.sqlite3.invalid-shm").read_bytes() == b"old shared memory"
+    assert not (tmp_path / "game.sqlite3.invalid-shm").exists()
     assert not local_wal.exists()
     assert not local_shm.exists()
     with sqlite3.connect(local) as conn:
