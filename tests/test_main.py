@@ -96,3 +96,34 @@ def test_startup_allows_first_run_without_configured_remote_store(tmp_path):
     asyncio.run(prepare_database(DisabledStore(), database_path))
 
     assert not database_path.exists()
+
+def test_startup_refuses_an_invalid_local_database_when_sync_is_disabled(tmp_path):
+    database_path = tmp_path / "broken.sqlite3"
+    database_path.write_bytes(b"not a SQLite database")
+
+    class DisabledStore:
+        enabled = False
+
+        async def pull(self, destination):
+            pytest.fail("Disabled store must not be contacted")
+
+    with pytest.raises(RuntimeError, match="base local existe"):
+        asyncio.run(prepare_database(DisabledStore(), database_path))
+
+    assert database_path.read_bytes() == b"not a SQLite database"
+
+
+def test_startup_refuses_to_ignore_recovery_artifacts_when_sync_is_disabled(tmp_path):
+    database_path = tmp_path / "old.sqlite3"
+    database_path.with_name(database_path.name + "-wal").write_bytes(b"pending wal data")
+
+    class DisabledStore:
+        enabled = False
+
+        async def pull(self, destination):
+            pytest.fail("Disabled store must not be contacted")
+
+    with pytest.raises(RuntimeError, match="archivos de recuperación"):
+        asyncio.run(prepare_database(DisabledStore(), database_path))
+
+    assert not database_path.exists()
