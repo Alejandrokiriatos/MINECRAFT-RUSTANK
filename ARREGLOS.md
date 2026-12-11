@@ -184,10 +184,12 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 **Estado: VALIDACIONES BÁSICAS COMPLETADAS; REVISIÓN DE EFECTOS Y BALANCE PENDIENTE**
 
 - Se comprobó que el perfil de combate suma las estadísticas del equipo equipado.
-- La base de datos ahora rechaza identificadores de objetos inexistentes al añadirlos al inventario.
+- La base de datos rechaza identificadores de objetos inexistentes al añadirlos al inventario, equiparlos o procesarlos como recompensa.
+- Las recompensas de misiones y contratos diarios se validan antes de marcar una tarea como completada o pagada; si contienen un objeto desconocido o cantidades negativas de XP/oro, no alteran el saldo ni el inventario.
+- Las victorias de combate rechazan drops que no existan en el catálogo.
 - Equipar exige que la ranura indicada coincida con la ranura real del objeto.
 - El nivel requerido se lee del catálogo de objetos y no puede rebajarse manipulando el callback.
-- Se añadieron pruebas para impedir equipar una espada como casco y para rechazar un objeto de nivel 8 aunque se intente pasar nivel 1.
+- Se añadieron pruebas para impedir equipar una espada como casco, saltarse un nivel requerido y pagar recompensas con objetos inválidos o moneda negativa.
 
 **Pendiente en esta fase:**
 - Revisar que las recompensas de misiones y enemigos siempre correspondan a objetos existentes.
@@ -284,8 +286,10 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - La restauración escribe primero un archivo temporal y luego lo reemplaza de forma atómica.
 - Si se encuentra una base local inválida, se conserva una copia con extensión `.invalid` antes de restaurar; si el respaldo remoto también es inválido, se rechaza sin reemplazar el archivo local.
 - Al apartar una base inválida, su archivo `-wal` se conserva como evidencia; el `-shm` antiguo se elimina porque es una estructura temporal que SQLite puede modificar durante la comprobación.
+- Los conflictos HTTP de sincronización no se reintentan con la misma copia local, para evitar sobrescribir automáticamente un respaldo que podría ser más reciente.
 - Se añadieron pruebas con bases SQLite temporales para verificar que una copia remota no pisa una base local íntegra, que el WAL se conserva y que los respaldos defectuosos se rechazan.
-- Se añadieron pruebas concurrentes: ocho intentos simultáneos de resolver la misma victoria, completar la misma misión o reclamar el mismo encargo diario solo pueden pagar una vez XP, oro y objeto.
+- Se añadieron pruebas concurrentes: ocho intentos simultáneos de resolver la misma victoria, completar la misma misión, reclamar el mismo encargo diario o mover objetos del banco solo pueden completar una operación válida.
+- La base de datos comprueba los objetos y valores de las recompensas de combate, misión y contrato antes de liquidarlas. Los objetos desconocidos y las cantidades negativas de XP/oro no se cobran ni se guardan.
 - Al sincronizar, un conflicto HTTP 409/422 ya no provoca un reintento automático con el nuevo SHA remoto. Se guarda una marca `.sync-conflict` para bloquear la misma fotografía local y evitar que vuelva a sobrescribir una copia remota posiblemente más reciente. Si la base local cambia, se permite un nuevo intento.
 - Se añadió una prueba que provoca un conflicto, confirma que no hay segundo PUT de la misma copia, cambia la base y verifica que la sincronización vuelve a permitirse.
 
@@ -293,7 +297,9 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - `9f0588bd314282df1c9e9f7c86a3e45f9c3ada65` (recuperación de WAL).
 - `1f4fa3d991f939e7229c5db2b33aa6afe8b1b2de` (suite completa con concurrencia y validaciones de equipo).
 - `be94fdfdaa60a1093a42171f14c9de0da4abb09f` (conflicto de sincronización y bloqueo de fotografía repetida).
-Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/48893924866
+- `42f77d7efea92534d0f4c15f6931ff64aeff3399` (transferencias concurrentes del banco).
+- `5bbd84f59aeb8ddfa13711762d7e5dab2866bb83` (rechazo de recompensas malformadas y negativas).
+Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/48895085747
 
 **Pendiente:**
 - Comprobar la sincronización real con el repositorio privado `GAME-ANK-DATA` sin alterar ni restaurar sobre la base real durante las pruebas.
@@ -361,10 +367,11 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-11 | Añadir páginas de depósito y retiro al banco | `keyboards.py`, `handlers.py`; Actions: éxito (`f059e20718160529f2409efe2c7a5506249849ae`) | COMPLETADO EN CÓDIGO / PRUEBA EN TELEGRAM PENDIENTE |
 | 2026-12-11 | Mostrar el saldo de oro en la pantalla del personaje | `handlers.py`, `tests/test_navigation.py`; Actions: éxito (`55b9255f09b8dac9c4a524163ab30ef35f138073`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Probar depósitos y retiros concurrentes y los 107 precios del catálogo | `tests/test_items.py`; Actions: éxito (`42f77d7efea92534d0f4c15f6931ff64aeff3399`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
+| 2026-12-11 | Rechazar recompensas con objetos inexistentes o valores negativos | `database.py`, `tests/test_combat.py`, `tests/test_quests.py`, `tests/test_daily_quests.py`; Actions: éxito (`5bbd84f59aeb8ddfa13711762d7e5dab2866bb83`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Crear árboles de talentos de expedición para las diez clases | `talent_data.py`; Actions: éxito (`f461c992b530b59429884c72db9aeed587c93d64`) | COMPLETADO EN CÓDIGO |
 | 2026-12-11 | Habilitar inversión independiente en las ramas de combate y expedición | `database.py`; Actions: éxito (`c15d2478758e791b7465bec9b166f0af3eca6eb0`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Añadir selector de ramas y navegación de talentos de expedición | `keyboards.py`, `handlers.py`, pruebas de navegación; Actions: éxito (`c8bf1d7d2e99c6045290273230a76c15e9644913`) | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA SIMULADOR Y PRUEBA REAL |
 
 **Última revisión registrada:** 2026-12-11.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** completar la auditoría de datos y recompensas, y preparar las pruebas funcionales de Telegram de los menús, banco, mochila, combate y creación. La tienda y el simulador de mazmorras quedan para fases posteriores.
+**Siguiente tarea:** terminar la auditoría técnica de las funciones ya existentes y preparar la prueba funcional en Telegram de los menús, banco, mochila, combate, misiones y creación. La tienda y el simulador de mazmorras quedan para fases posteriores.
