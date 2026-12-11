@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandStart
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
 from database import GameDatabase
 from game_data import FACTIONS, RACES, get_available_classes, get_class, get_race, is_class_compatible
@@ -33,6 +33,9 @@ router = Router()
 
 async def _edit_screen(message: Message, text: str, reply_markup=None) -> None:
     """Actualiza la pantalla existente; evita crear mensajes nuevos al navegar."""
+    if reply_markup is None:
+        # También limpia los botones anteriores cuando una pantalla ya no tiene acciones.
+        reply_markup = InlineKeyboardMarkup(inline_keyboard=[])
     try:
         await message.edit_text(text, reply_markup=reply_markup)
     except TelegramBadRequest as exc:
