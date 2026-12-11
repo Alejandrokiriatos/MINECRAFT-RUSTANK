@@ -759,7 +759,10 @@ async def bag_command(message: Message, db: GameDatabase) -> None:
     await _show_bag(message, db, character["id"])
 
 
-async def _show_bag(message: Message, db: GameDatabase, character_id: int, *, edit: bool = False) -> None:
+async def _show_bag(
+    message: Message, db: GameDatabase, character_id: int, *,
+    page: int = 0, edit: bool = False,
+) -> None:
     rows = db.get_items(character_id)
     if not rows:
         await _render_screen(
@@ -767,10 +770,21 @@ async def _show_bag(message: Message, db: GameDatabase, character_id: int, *, ed
             inventory_keyboard(character_id, []), edit=edit,
         )
         return
-    text = "🎒 <b>Mochila</b>\n\n" + "\n\n".join(_item_line(r["item_id"], r["quantity"]) for r in rows)
+    page_size = 12
+    page_count = max(1, (len(rows) + page_size - 1) // page_size)
+    page = max(0, min(int(page), page_count - 1))
+    visible = rows[page * page_size:(page + 1) * page_size]
+    lines = ["🎒 <b>Mochila</b>"]
+    if page_count > 1:
+        lines.append(f"Página {page + 1}/{page_count} · {len(rows)} objetos distintos")
+    lines.extend(_item_line(row["item_id"], row["quantity"]) for row in visible)
     await _render_screen(
-        message, text,
-        inventory_keyboard(character_id, [r["item_id"] for r in rows]),
+        message,
+        "\\n\\n".join(lines),
+        inventory_keyboard(
+            character_id, [row["item_id"] for row in rows], page=page,
+            page_size=page_size,
+        ),
         edit=edit,
     )
 
@@ -785,12 +799,45 @@ async def item_bag_callback(callback: CallbackQuery, db: GameDatabase) -> None:
         await _show_bag(callback.message, db, character_id, edit=True)
 
 
+@router.callback_query(F.data.startswith("item:page:"))
+async def item_bag_page_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    parts = callback.data.split(":")
+    if len(parts) != 4:
+        await callback.answer("Página inválida.", show_alert=True)
+        return
+    try:
+        character_id, page = int(parts[2]), int(parts[3])
+    except (TypeError, ValueError):
+        await callback.answer("Página inválida.", show_alert=True)
+        return
+    if not db.get_character(character_id, callback.from_user.id):
+        await callback.answer("Personaje ajeno.", show_alert=True)
+        return
+    rows = db.get_items(character_id)
+    page_count = max(1, (len(rows) + 11) // 12)
+    if page < 0 or page >= page_count:
+        await callback.answer("Esa página ya no existe.", show_alert=True)
+        return
+    await callback.answer()
+    if callback.message:
+        await _show_bag(callback.message, db, character_id, page=page, edit=True)
+
+
 @router.callback_query(F.data.startswith("item:equip:"))
 async def item_equip_callback(callback: CallbackQuery, db: GameDatabase) -> None:
     parts = callback.data.split(":")
-    if len(parts) != 4:
-        await callback.answer("Solicitud inválida.", show_alert=True); return
-    character_id, item_id = int(parts[2]), parts[3]
+    if len(parts) == 4:
+        raw_character_id, raw_page, item_id = parts[2], "0", parts[3]
+    elif len(parts) == 5:
+        raw_character_id, raw_page, item_id = parts[2], parts[3], parts[4]
+    else:
+        await callback.answer("Solicitud inválida.", show_alert=True)
+        return
+    try:
+        character_id, page = int(raw_character_id), int(raw_page)
+    except (TypeError, ValueError):
+        await callback.answer("Personaje u hoja inválidos.", show_alert=True)
+        return
     character = db.get_character(character_id, callback.from_user.id)
     item = get_item(item_id)
     if not character or not item:
@@ -801,7 +848,7 @@ async def item_equip_callback(callback: CallbackQuery, db: GameDatabase) -> None
         await callback.answer("No tienes ese objeto en la mochila.", show_alert=True); return
     await callback.answer("Objeto equipado.")
     if callback.message:
-        await _show_bag(callback.message, db, character_id, edit=True)
+        await _show_bag(callback.message, db, character_id, page=page, edit=True)
 
 
 @router.callback_query(F.data.startswith("item:equipment:"))
