@@ -2,6 +2,10 @@
 
 Bot MMORPG de Telegram en Python + aiogram 3.34.0. La versión actual implementa el prólogo, creación de personajes, un tablón con treinta y cinco misiones encadenadas entre los niveles 1 y 30, contratos diarios rotativos, combate por turnos, equipo y recompensas persistentes en SQLite. La narración y los menús usan emojis temáticos discretos.
 
+## Navegación por pantallas
+
+La navegación con botones reutiliza el mismo mensaje del bot: las pantallas actualizan texto y teclado mediante edición, en lugar de mandar una respuesta nueva por cada botón. Los comandos escritos por el jugador siguen abriendo su propia pantalla. La pantalla de historia es informativa y vuelve al personaje que la abrió; no inicia una nueva creación de personaje.
+
 ## Arranque
 
 1. Usa Python 3.11 o superior.
