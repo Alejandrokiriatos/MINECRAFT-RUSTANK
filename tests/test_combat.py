@@ -250,3 +250,127 @@ def test_vaelora_has_ten_creatures_three_elites_one_boss_and_valid_drops():
         for item_id, chance in enemy["drops"]:
             assert get_item(item_id), (enemy_id, item_id)
             assert 0 < chance <= 1
+
+
+
+@pytest.mark.parametrize(
+    ("faction_id", "race_id", "class_id", "effect_key", "effect_value"),
+    [
+        ("pacto", "auralis", "bastion", "healing_bonus_pct", 0.01),
+        ("pacto", "brumarios", "rastreador", "evasion_chance", 0.01),
+        ("pacto", "keldran", "bastion", "physical_damage_reduction_pct", 0.01),
+        ("legion", "varkh", "bastion", "low_health_damage_bonus_pct", 0.01),
+        ("legion", "umbrios", "duelista", "critical_chance", 0.01),
+        ("legion", "kharvek", "bastion", "lifesteal_pct", 0.005),
+    ],
+)
+def test_player_profile_loads_supported_racial_passives(
+    tmp_path, faction_id, race_id, class_id, effect_key, effect_value
+):
+    db = GameDatabase(tmp_path / f"race-{race_id}.sqlite3")
+    db.initialize()
+    user_id = 900 + len(race_id)
+    db.upsert_user(user_id, "racial_test", "Racial Test")
+    cid = db.create_character(
+        user_id, f"Race{race_id}", faction_id, race_id, class_id
+    )
+
+    profile = player_profile(db, db.get_character(cid, user_id))
+
+    assert profile["racial_effects"][effect_key] == effect_value
+
+
+def test_auralis_receives_fractional_healing_bonus(monkeypatch):
+    monkeypatch.setattr("combat_engine.random.randint", lambda low, high: 0)
+    monkeypatch.setattr("combat_engine.random.random", lambda: 0.05)
+    profile = {
+        "attack": 10, "defense": 0, "max_hp": 100,
+        "skill": {"name": "Luz serena", "multiplier": 1, "heal": 10,
+                  "shield": 0, "pierce": 0},
+        "racial_effects": {"healing_bonus_pct": 0.01},
+    }
+    result = resolve_turn(
+        {"round": 1, "player_hp": 50, "enemy_hp": 100},
+        {"hp": 100, "attack": 0, "defense": 0},
+        profile, "skill"
+    )
+    assert "recuperas 11 de salud" in result["log"]
+    assert result["player_hp"] == 60
+
+
+def test_brumarios_can_evade_the_enemy_counterattack(monkeypatch):
+    monkeypatch.setattr("combat_engine.random.randint", lambda low, high: 0)
+    monkeypatch.setattr("combat_engine.random.random", lambda: 0.005)
+    profile = {
+        "attack": 10, "defense": 0, "max_hp": 100,
+        "racial_effects": {"evasion_chance": 0.01},
+    }
+    result = resolve_turn(
+        {"round": 1, "player_hp": 100, "enemy_hp": 100},
+        {"hp": 100, "attack": 10, "defense": 0},
+        profile, "attack"
+    )
+    assert result["player_hp"] == 100
+    assert "esquivas el contraataque" in result["log"]
+
+
+def test_keldran_physical_resistance_is_applied_probabilistically(monkeypatch):
+    monkeypatch.setattr("combat_engine.random.randint", lambda low, high: 0)
+    monkeypatch.setattr("combat_engine.random.random", lambda: 0.95)
+    profile = {
+        "attack": 10, "defense": 0, "max_hp": 100,
+        "racial_effects": {"physical_damage_reduction_pct": 0.01},
+    }
+    result = resolve_turn(
+        {"round": 1, "player_hp": 100, "enemy_hp": 100},
+        {"hp": 100, "attack": 10, "defense": 0},
+        profile, "attack"
+    )
+    assert result["player_hp"] == 91
+
+
+def test_varkh_gains_low_health_damage_bonus(monkeypatch):
+    monkeypatch.setattr("combat_engine.random.randint", lambda low, high: 0)
+    monkeypatch.setattr("combat_engine.random.random", lambda: 0.0)
+    profile = {
+        "attack": 10, "defense": 0, "max_hp": 100,
+        "racial_effects": {"low_health_damage_bonus_pct": 0.01},
+    }
+    result = resolve_turn(
+        {"round": 1, "player_hp": 20, "enemy_hp": 100},
+        {"hp": 100, "attack": 0, "defense": 0},
+        profile, "attack"
+    )
+    assert result["enemy_hp"] == 89
+    assert "causas 11 de daño" in result["log"]
+
+
+def test_umbrios_have_a_one_percent_critical_chance(monkeypatch):
+    monkeypatch.setattr("combat_engine.random.randint", lambda low, high: 0)
+    monkeypatch.setattr("combat_engine.random.random", lambda: 0.005)
+    profile = {
+        "attack": 10, "defense": 0, "max_hp": 100,
+        "racial_effects": {"critical_chance": 0.01},
+    }
+    result = resolve_turn(
+        {"round": 1, "player_hp": 100, "enemy_hp": 100},
+        {"hp": 100, "attack": 0, "defense": 0},
+        profile, "attack"
+    )
+    assert result["enemy_hp"] == 85
+    assert "golpe crítico" in result["log"].lower()
+
+
+def test_kharvek_lifesteal_uses_fractional_rounding(monkeypatch):
+    monkeypatch.setattr("combat_engine.random.randint", lambda low, high: 0)
+    monkeypatch.setattr("combat_engine.random.random", lambda: 0.05)
+    profile = {
+        "attack": 20, "defense": 0, "max_hp": 100,
+        "racial_effects": {"lifesteal_pct": 0.005},
+    }
+    result = resolve_turn(
+        {"round": 1, "player_hp": 90, "enemy_hp": 100},
+        {"hp": 100, "attack": 0, "defense": 0},
+        profile, "attack"
+    )
+    assert "recuperas 1 de salud por Hambre de hierro" in result["log"]
