@@ -11,7 +11,10 @@ from aiogram.filters import Command, CommandStart
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
 from database import GameDatabase
-from game_data import FACTIONS, RACES, get_available_classes, get_class, get_race, is_class_compatible
+from game_data import (
+    MAX_CHARACTER_LEVEL, FACTIONS, RACES, get_available_classes, get_class,
+    get_race, is_class_compatible,
+)
 from keyboards import (
     character_actions_keyboard, character_list_keyboard, class_keyboard,
     faction_keyboard, intro_keyboard, race_keyboard, lore_keyboard, quest_accept_keyboard,
@@ -125,11 +128,19 @@ def _character_text(character: dict) -> str:
     cls = get_class(character["class_id"])
     race_name = race["name"] if race else character["race_id"]
     class_name = cls["name"] if cls else character["class_id"]
+    level = int(character["level"])
+    if level >= MAX_CHARACTER_LEVEL:
+        progress_line = (
+            f"📈 Nivel {level} · <b>Límite actual alcanzado ({MAX_CHARACTER_LEVEL})</b> · "
+            f"{int(character['xp'])} XP acumulada para futuras expansiones"
+        )
+    else:
+        progress_line = f"📈 Nivel {level} · Experiencia {int(character['xp'])}"
     return (
         f"🧙 <b>{html.escape(character['name'])}</b>\n"
         f"{faction.get('icon', '⚑')} {html.escape(faction['name'])} · "
         f"{html.escape(race_name)} · {html.escape(class_name)}\n"
-        f"📈 Nivel {character['level']} · Experiencia {character['xp']}\n\n"
+        f"{progress_line}\n\n"
         "🗺️ Tu viaje comienza en el Refugio de los Caminos. Aquí recibirás tus primeras noticias y encargos."
     )
 
