@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+
 from database import GameDatabase
 from quest_data import QUESTS
 
@@ -206,3 +208,26 @@ def test_campaign_has_46_quests_with_valid_acyclic_prerequisites():
 
     for quest_id in QUESTS:
         visit(quest_id)
+
+
+
+def test_concurrent_quest_completion_pays_experience_and_items_once(tmp_path):
+    db = GameDatabase(tmp_path / "quest-concurrency.sqlite3")
+    db.initialize()
+    cid = make_character(db, 9902)
+    assert db.start_quest(cid, "wolf_pelts_02")
+
+    def complete():
+        return db.complete_quest(
+            cid, "wolf_pelts_02", 70, 15, ["wolf_pelt_boots"]
+        )
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        results = list(executor.map(lambda _: complete(), range(8)))
+
+    assert sum(results) == 1
+    hero = db.get_character(cid, 9902)
+    assert hero["xp"] == 70
+    assert hero["gold"] == 15
+    assert {"item_id": "wolf_pelt_boots", "quantity": 1} in db.get_items(cid)
+    assert db.get_quest(cid, "wolf_pelts_02")["status"] == "completed"
