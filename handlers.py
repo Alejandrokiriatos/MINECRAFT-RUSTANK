@@ -728,10 +728,21 @@ async def _show_fight_menu(message: Message, db: GameDatabase, character_id: int
     lines = ["🗺️ <b>Senderos del Refugio · Explorar</b>",
              "Elige un encuentro. Los enemigos cercanos a tu nivel ofrecen mejores recompensas."]
     for _, enemy in choices:
+        rank = enemy.get("rank", "normal")
+        rank_mark = "👑 JEFE · " if rank == "boss" else "⚠️ ÉLITE · " if rank == "elite" else ""
+        drops = enemy.get("drops", [])
+        top_drops = sorted(drops, key=lambda entry: entry[1], reverse=True)[:3]
+        loot_names = []
+        for item_id, chance in top_drops:
+            item = get_item(item_id)
+            if item:
+                loot_names.append(f"{html.escape(item['name'])} ({int(chance * 100)}%)")
+        loot_text = ", ".join(loot_names) if loot_names else "Sin equipo conocido"
         lines.append(
-            f"\n{enemy['icon']} <b>{html.escape(enemy['name'])}</b> · Nivel {enemy['level']}\n"
+            f"\n{rank_mark}{enemy['icon']} <b>{html.escape(enemy['name'])}</b> · Nivel {enemy['level']}\n"
             f"   ❤️ {enemy['hp']} · ⚔️ {enemy['attack']} · 🛡️ {enemy['defense']}\n"
-            f"   Recompensa: {enemy['xp']} XP · {enemy['gold']} monedas"
+            f"   Recompensa: {enemy['xp']} XP · {enemy['gold']} monedas\n"
+            f"   🎁 Botín posible: {loot_text}"
         )
     await message.answer("\n".join(lines), reply_markup=fight_keyboard(character_id, [entry[0] for entry in choices]))
 
@@ -778,7 +789,9 @@ async def fight_start_callback(callback: CallbackQuery, db: GameDatabase) -> Non
     if not character or not enemy:
         await callback.answer("Encuentro o personaje inválido.", show_alert=True)
         return
-    if enemy["level"] < max(1, character["level"] - 3) or enemy["level"] > character["level"] + 1:
+    if (enemy["level"] < max(1, character["level"] - 3)
+            or enemy["level"] > character["level"] + 1
+            or character["level"] < enemy.get("min_player_level", 1)):
         await callback.answer("Ese enemigo no corresponde a tu rango de nivel.", show_alert=True)
         return
     if not db.start_battle(character_id, parts[3], enemy["hp"]):
@@ -786,7 +799,9 @@ async def fight_start_callback(callback: CallbackQuery, db: GameDatabase) -> Non
         if callback.message:
             await _show_fight_menu(callback.message, db, character_id, callback.from_user.id)
         return
-    await callback.answer("¡El encuentro ha comenzado!")
+    rank = enemy.get("rank", "normal")
+    opening = "⚠️ Un enemigo de élite te desafía." if rank == "elite" else "👑 ¡Un jefe custodia el camino!" if rank == "boss" else "¡El encuentro ha comenzado!"
+    await callback.answer(opening)
     if callback.message:
         battle = db.get_battle(character_id)
         profile = player_profile(db, character)
@@ -795,7 +810,9 @@ async def fight_start_callback(callback: CallbackQuery, db: GameDatabase) -> Non
             f"{html.escape(enemy['description'])}\n\n"
             f"Tu salud: {battle['player_hp']}/{profile['max_hp']} · "
             f"Salud enemiga: {battle['enemy_hp']}/{enemy['hp']}\n"
-            f"Tu técnica: <b>{html.escape(profile['skill']['name'])}</b>.",
+            f"Tu técnica: <b>{html.escape(profile['skill']['name'])}</b>.\n"
+            + (f"⚠️ Este enemigo es de élite." if rank == "elite" else
+               f"👑 Jefe: presta atención a sus ataques especiales y a su furia." if rank == "boss" else ""),
             reply_markup=battle_keyboard(character_id),
         )
 

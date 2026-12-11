@@ -123,7 +123,7 @@ def fight_keyboard(character_id: int, enemy_ids: list[str]) -> InlineKeyboardMar
     from combat_data import ENEMIES
     rows = [
         [InlineKeyboardButton(
-            text=f"{ENEMIES[enemy_id]['icon']} {ENEMIES[enemy_id]['name']} · Nv. {ENEMIES[enemy_id]['level']}",
+            text=f"{'👑 ' if ENEMIES[enemy_id].get('rank') == 'boss' else '⚠️ ' if ENEMIES[enemy_id].get('rank') == 'elite' else ''}{ENEMIES[enemy_id]['icon']} {ENEMIES[enemy_id]['name']} · Nv. {ENEMIES[enemy_id]['level']}",
             callback_data=f"fight:start:{character_id}:{enemy_id}",
         )]
         for enemy_id in enemy_ids if enemy_id in ENEMIES
