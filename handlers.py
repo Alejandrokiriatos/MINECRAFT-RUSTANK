@@ -634,7 +634,9 @@ async def quest_investigate(callback: CallbackQuery, db: GameDatabase) -> None:
     if not character or not quest or quest["type"] != "investigate" or not progress or progress["status"] != "active" or progress["stage"] != 0:
         await callback.answer("No puedes avanzar esa investigación ahora.", show_alert=True)
         return
-    db.set_quest_stage(character_id, quest_id, 1)
+    if not db.set_quest_stage(character_id, quest_id, 1, expected_stage=0):
+        await callback.answer("La investigación ya avanzó. Vuelve al tablón.", show_alert=True)
+        return
     await callback.answer()
     if callback.message:
         choices = quest.get("choice_labels", {})
@@ -690,7 +692,9 @@ async def quest_choice(callback: CallbackQuery, db: GameDatabase) -> None:
             or not progress or progress["status"] != "active" or progress["stage"] != 1):
         await callback.answer("Esa elección ya no está disponible.", show_alert=True)
         return
-    db.set_quest_stage(character_id, quest_id, 2)
+    if not db.set_quest_stage(character_id, quest_id, 2, expected_stage=1):
+        await callback.answer("Esa decisión ya fue registrada.", show_alert=True)
+        return
     await callback.answer("Pista registrada.")
     if callback.message:
         await _edit_screen(callback.message,
