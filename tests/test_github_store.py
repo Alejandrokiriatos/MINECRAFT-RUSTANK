@@ -418,3 +418,76 @@ def test_conflict_marker_blocks_push_when_remote_sha_changed_even_if_local_chang
         "sha-newer-remote",
         "manual",
     ]
+
+def test_two_instances_cannot_overwrite_each_others_newer_backup(tmp_path, monkeypatch):
+    source_a = tmp_path / "instance-a.sqlite3"
+    source_b = tmp_path / "instance-b.sqlite3"
+    base = tmp_path / "base.sqlite3"
+    make_valid_game_database(base, "Original")
+    source_a.write_bytes(base.read_bytes())
+    source_b.write_bytes(base.read_bytes())
+
+    with sqlite3.connect(source_a) as conn:
+        conn.execute("UPDATE users SET name='InstanceA'")
+    with sqlite3.connect(source_b) as conn:
+        conn.execute("UPDATE users SET name='InstanceB'")
+
+    remote = {"sha": "base-sha"}
+    counts = {"get": 0, "put": 0}
+
+    class FakeResponse:
+        def __init__(self, status, payload=None):
+            self.status = status
+            self.payload = payload or {}
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        async def json(self):
+            return self.payload
+
+        async def text(self):
+            return "remote SHA mismatch"
+
+    class FakeSession:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        def get(self, url, params=None):
+            counts["get"] += 1
+            return FakeResponse(200, {"sha": remote["sha"]})
+
+        def put(self, url, json=None):
+            counts["put"] += 1
+            assert json["sha"] == remote["sha"]
+            remote["sha"] = "sha-after-instance-a"
+            return FakeResponse(
+                200, {"content": {"sha": "sha-after-instance-a"}}
+            )
+
+    monkeypatch.setattr(github_store.aiohttp, "ClientSession", FakeSession)
+    instance_a = GitHubStore("token", "user/GAME-ANK-DATA", "kame_ank.sqlite3")
+    instance_b = GitHubStore("token", "user/GAME-ANK-DATA", "kame_ank.sqlite3")
+    for instance in (instance_a, instance_b):
+        instance._base_remote_sha = "base-sha"
+        instance._baseline_ready = True
+
+    assert asyncio.run(instance_a.push(source_a)) is True
+    assert remote["sha"] == "sha-after-instance-a"
+
+    # B sigue teniendo el SHA inicial; debe bloquearse antes de hacer otro PUT.
+    assert asyncio.run(instance_b.push(source_b)) is False
+    assert remote["sha"] == "sha-after-instance-a"
+    assert counts == {"get": 2, "put": 1}
+    marker = tmp_path / "instance-b.sqlite3.sync-conflict"
+    assert marker.exists()
+    assert marker.read_text(encoding="utf-8").splitlines()[2] == "manual"
