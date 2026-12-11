@@ -279,9 +279,14 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - Al apartar una base inválida, su archivo `-wal` se conserva como evidencia; el `-shm` antiguo se elimina porque es una estructura temporal que SQLite puede modificar durante la comprobación.
 - Se añadieron pruebas con bases SQLite temporales para verificar que una copia remota no pisa una base local íntegra, que el WAL se conserva y que los respaldos defectuosos se rechazan.
 - Se añadieron pruebas concurrentes: ocho intentos simultáneos de resolver la misma victoria, completar la misma misión o reclamar el mismo encargo diario solo pueden pagar una vez XP, oro y objeto.
+- Al sincronizar, un conflicto HTTP 409/422 ya no provoca un reintento automático con el nuevo SHA remoto. Se guarda una marca `.sync-conflict` para bloquear la misma fotografía local y evitar que vuelva a sobrescribir una copia remota posiblemente más reciente. Si la base local cambia, se permite un nuevo intento.
+- Se añadió una prueba que provoca un conflicto, confirma que no hay segundo PUT de la misma copia, cambia la base y verifica que la sincronización vuelve a permitirse.
 
-**Pruebas:** compilación y suite completa superadas en el commit `9f0588bd314282df1c9e9f7c86a3e45f9c3ada65` (recuperación de WAL) y en el commit `1f4fa3d991f939e7229c5db2b33aa6afe8b1b2de` (suite completa con concurrencia y validaciones de equipo).
-Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/48893285836
+**Pruebas:** compilación y suite completa superadas en:
+- `9f0588bd314282df1c9e9f7c86a3e45f9c3ada65` (recuperación de WAL).
+- `1f4fa3d991f939e7229c5db2b33aa6afe8b1b2de` (suite completa con concurrencia y validaciones de equipo).
+- `be94fdfdaa60a1093a42171f14c9de0da4abb09f` (conflicto de sincronización y bloqueo de fotografía repetida).
+Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/48893924866
 
 **Pendiente:**
 - Comprobar la sincronización real con el repositorio privado `GAME-ANK-DATA` sin alterar ni restaurar sobre la base real durante las pruebas.
@@ -345,10 +350,11 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-11 | Validar objetos existentes, ranura real y nivel requerido al equipar | `database.py`, `tests/test_items.py`; Actions final: éxito (`1f4fa3d991f939e7229c5db2b33aa6afe8b1b2de`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Validar globalmente objetivos, regiones y recompensas de las 46 misiones | `tests/test_quests.py`; Actions: éxito (`4a7b3a8be68c2547618c158f80c9ee812f10c92e`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Mostrar el límite de nivel 40 en la pantalla del personaje | `handlers.py`, `tests/test_navigation.py`; Actions: éxito (`c93135b99a8b6ed750786af538647461fd29f55e`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
+| 2026-12-11 | Evitar que un conflicto de GitHub sobrescriba automáticamente un respaldo más nuevo | `github_store.py`, `tests/test_github_store.py`; Actions: éxito (`be94fdfdaa60a1093a42171f14c9de0da4abb09f`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Crear árboles de talentos de expedición para las diez clases | `talent_data.py`; Actions: éxito (`f461c992b530b59429884c72db9aeed587c93d64`) | COMPLETADO EN CÓDIGO |
 | 2026-12-11 | Habilitar inversión independiente en las ramas de combate y expedición | `database.py`; Actions: éxito (`c15d2478758e791b7465bec9b166f0af3eca6eb0`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Añadir selector de ramas y navegación de talentos de expedición | `keyboards.py`, `handlers.py`, pruebas de navegación; Actions: éxito (`c8bf1d7d2e99c6045290273230a76c15e9644913`) | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA SIMULADOR Y PRUEBA REAL |
 
 **Última revisión registrada:** 2026-12-11.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** cerrar la auditoría de sincronización remota y de balance de XP/oro; después organizar las pruebas funcionales de Telegram. El simulador de mazmorras queda para la siguiente fase.
+**Siguiente tarea:** revisar los costes y usos actuales del oro, y completar la auditoría de datos y recompensas. Después organizar las pruebas funcionales de Telegram. El simulador de mazmorras queda para la siguiente fase.
