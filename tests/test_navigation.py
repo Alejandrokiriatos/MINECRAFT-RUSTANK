@@ -103,4 +103,6 @@ def test_empty_bank_and_equipment_screens_keep_a_return_path():
 
     assert "item:bag:789" in bank_actions
     assert "char:789" in bank_actions
-    assert "char:789" in equipment_actions
+    # La pantalla sin equipo muestra el menú del personaje, desde el que se puede navegar a otra sección.
+    assert "quest:board:789" in equipment_actions
+    assert "item:bag:789" in equipment_actions
