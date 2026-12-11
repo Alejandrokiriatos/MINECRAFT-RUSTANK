@@ -39,6 +39,7 @@ La base **no** se guarda en el repositorio del código: el código puede ser pú
 - `/lore`: vuelve a leer la historia pública.
 - `/cancelar`: cancela una creación en curso.
 - Desde el menú del personaje, abre **Misiones** para consultar el tablón, aceptar encargos, seguir el progreso de caza y entregar recompensas.
+- Desde **Talentos**, invierte puntos en mejoras de combate específicas de la clase. También está disponible `/talentos`.
 - **Encargo diario**: ofrece una cacería rotativa por personaje y día UTC, con progreso automático al vencer al enemigo indicado y una recompensa reclamable de XP/oro y, cuando la tabla lo determina, un objeto. La cadena contiene veinticuatro misiones entre los niveles 1 y 20, repartidas entre Aster y la Cuenca de Nhalor, con encargos para élites y jefes.
 - `/mochila`: consulta el inventario del primer personaje de la cuenta; desde ahí puedes equipar objetos y abrir el equipo.
 - `/combatir` o `/explorar`: abre los encuentros disponibles por nivel. También está en el menú del personaje.
