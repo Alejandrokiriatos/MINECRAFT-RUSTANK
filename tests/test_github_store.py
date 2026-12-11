@@ -335,6 +335,7 @@ def test_push_conflict_blocks_same_snapshot_until_local_database_changes(tmp_pat
     # Solo se elimina el marcador cuando el respaldo actualizado se publica.
     assert asyncio.run(store.push(source)) is True
     assert request_counts == {"get": 3, "put": 3}
+    assert store._base_remote_sha == "updated-remote-sha"
     assert not marker.exists()
 
 def test_push_refuses_a_valid_sqlite_file_missing_game_tables_without_calling_github(tmp_path, monkeypatch):
@@ -355,7 +356,6 @@ def test_push_refuses_a_valid_sqlite_file_missing_game_tables_without_calling_gi
 def test_conflict_marker_blocks_push_when_remote_sha_changed_even_if_local_changed(tmp_path, monkeypatch):
     source = tmp_path / "game.sqlite3"
     make_valid_game_database(source, "Original")
-    original_digest = hashlib.sha256(snapshot_sqlite(source)).hexdigest()
     marker = tmp_path / "game.sqlite3.sync-conflict"
     request_counts = {"get": 0, "put": 0}
     remote_shas = ["sha-before-conflict", "sha-newer-remote"]
