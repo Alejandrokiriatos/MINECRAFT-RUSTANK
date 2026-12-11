@@ -450,6 +450,48 @@ Usar claves foráneas, restricciones únicas e índices. Las operaciones que ent
 - [ ] Nuevas regiones y temporadas.
 - [ ] Herramientas de administración y moderación.
 
+
+
+## 13.1 Primera entrega funcional — creación de personaje
+
+**Estado: implementado en código; despliegue en Telegram pendiente.**
+
+Se creó una primera versión ejecutable del bot con Python 3.11+ y aiogram 3.34.0. La versión actual cubre el inicio narrativo y el registro persistente de personajes:
+
+- `main.py`: inicializa la base de datos, crea el bot y ejecuta long polling.
+- `config.py`: lee `BOT_TOKEN`, `DATA_DIR` y `LOG_LEVEL` del entorno. El token no se almacena en el repositorio.
+- `database.py`: SQLite con WAL, claves foráneas y operaciones transaccionales. Guarda usuarios, personajes, sesiones de creación y eventos básicos de auditoría.
+- `handlers.py` y `keyboards.py`: flujo de /start → prólogo → facción → raza → clase → nombre; permite listar personajes, reanudar la selección y cancelar.
+- `game_data.py`: contiene siete razas candidatas por facción y diez clases candidatas para probar la selección.
+- `story.py` y `LORE_DEL_MUNDO.md`: prólogo público y crónica ampliada de Alderyn, la Hermandad del Umbral, Ankara, la Noche de las Dos Auroras y los motivos del Pacto y la Legión.
+- `requirements.txt`, `Procfile`, `.env.example`, `.gitignore` y `README.md`: configuración de arranque y documentación.
+
+### Borradores narrativos y de catálogo (pendientes de aprobación)
+
+- Mundo de trabajo: **Alderyn**.
+- Orden antigua: **Hermandad del Umbral**.
+- Lugar del descubrimiento de Ankara: **Cicatriz de Aster**.
+- Nombre del acontecimiento de la fractura: **Noche de las Dos Auroras**.
+- Antiguos dirigentes propuestos: **Edran Vael** y **Maelor Korr**.
+- Refugio neutral provisional: **Refugio de los Caminos**. Las zonas de inicio definitivas deberán seguir siendo propias de cada facción, como establece el diseño del mundo.
+- Razas del Pacto propuestas: Auralis, Brumarios, Keldran, Nymari, Odrakai, Silvar y Thaleri.
+- Razas de la Legión propuestas: Varkh, Dravari, Umbríos de Khar, Xelkar, Morvani, Zhurai y Kharvek.
+- Clases candidatas de esta prueba: Bastión, Juramentado, Rastreador, Duelista, Luminar, Tempestario, Arcanista, Vinculador, Guardaverde y Sepulcral.
+- Los talentos raciales usan valores de prueba pequeños (0,5–1%); no están balanceados ni aprobados. Los poderes iniciales de cada clase todavía no están definidos.
+
+Todos los nombres y detalles añadidos en esta lista son borradores de trabajo y no sustituyen la aprobación del propietario. El misterio del Devorador se mantiene oculto y pendiente de aprobación; no se revela en el prólogo.
+
+### Verificación de esta entrega
+
+- [x] Compilación de sintaxis Python (`compileall`).
+- [x] Seis pruebas locales: estructura de facciones/razas/clases, lectura de catálogos y persistencia de sesiones/personajes.
+- [ ] Instalar dependencias en el hosting.
+- [ ] Configurar un token nuevo como secreto `BOT_TOKEN`.
+- [ ] Probar el intercambio real con Telegram.
+- [ ] Confirmar almacenamiento persistente del proveedor y reinicio sin pérdida de personajes.
+
+**Límite actual:** todavía no están implementados combate, misiones activas, experiencia, profesiones, subastas, equipo, grupos, mazmorras ni talentos funcionales. La primera entrega no debe presentarse como MMORPG completo hasta implementar y probar esos sistemas.
+
 ## 14. Reglas de trabajo del proyecto
 
 1. Este archivo es la referencia principal del alcance y las decisiones.
@@ -496,15 +538,18 @@ Usar claves foráneas, restricciones únicas e índices. Las operaciones que ent
 | Libertad para elegir cualquier combinación de dos profesiones: dos recolectoras, dos normales o una de cada tipo | Confirmada |
 | Comprar materiales en la subasta si el personaje no tiene profesión recolectora | Confirmado |
 | Control de existencias, reaparición y rendimiento de recursos para evitar farmeo abusivo | Propuesta de diseño en estudio |
-| Nombres y talentos de las razas | Pendientes |
-| Clases de lanzamiento y cinco poderes de cada una | Pendientes |
+| Nombres y talentos de las razas | Borradores creados para probar el flujo; pendientes de aprobación y balance |
+| Clases de lanzamiento y cinco poderes de cada una | Diez nombres candidatos creados; selección final y poderes pendientes |
 | Balance de combate, atributos y progresión | Pendiente |
 | Entidad del Devorador y secreto de los fragmentos | Propuesta narrativa pendiente de aprobación |
-| Python + aiogram + SQLite | Propuesta técnica |
+| Python 3.11+ + aiogram 3.34.0 + SQLite | Implementado como primera base del bot; despliegue pendiente |
 | Alojamiento Botkeep | Pendiente de verificación |
 | Primera zona y misiones | Pendientes |
 
 ### Historial
+- Se creó la primera base funcional del bot: inicio narrativo, selección de facción/raza/clase, creación de personajes y persistencia SQLite. El código y sus límites están descritos en la sección 13.1; todavía no se ha desplegado ni conectado a Telegram en producción.
+- Se amplió la historia en `LORE_DEL_MUNDO.md` con una crónica de Alderyn y el origen de la fractura. Los nombres y acontecimientos nuevos se mantienen como borradores pendientes de aprobación.
+
 - Se confirmó que cada personaje podrá elegir libremente dos profesiones de cualquier tipo: dos recolectoras, dos normales o una de cada tipo. Quien no elija recolección podrá comprar materiales a otros jugadores mediante la subasta.
 - Inicio del proyecto: se seleccionó el repositorio MINECRAFT-RUSTANK para reutilizarlo como base vacía del MMORPG de Telegram.
 - Se creó este archivo como documento maestro de alcance, arquitectura, decisiones y progreso.
