@@ -258,3 +258,21 @@ def test_every_campaign_hunt_target_and_item_reward_exists():
         else:
             assert quest["type"] == "investigate", quest_id
             assert quest.get("choices"), quest_id
+
+
+
+def test_quest_reward_rejects_unknown_items_and_negative_gold(tmp_path):
+    db = GameDatabase(tmp_path / "invalid-quest-reward.sqlite3")
+    db.initialize()
+    cid = make_character(db, 9921)
+    assert db.start_quest(cid, "caravana_01")
+
+    assert not db.complete_quest(
+        cid, "caravana_01", 50, 10, ["missing_item_id"]
+    )
+    assert not db.complete_quest(cid, "caravana_01", 50, -10, [])
+    progress = db.get_quest(cid, "caravana_01")
+    hero = db.get_character(cid, 9921)
+    assert progress["status"] == "active"
+    assert hero["xp"] == 0 and hero["gold"] == 0
+    assert db.get_items(cid) == []
