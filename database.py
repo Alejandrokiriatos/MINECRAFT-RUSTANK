@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from game_data import MAX_CHARACTER_LEVEL, is_class_compatible
-from item_data import get_starter_items_for_class
+from item_data import get_item, get_starter_items_for_class
 from talent_data import get_talent_definition, talent_points_for_level, get_class_talents
 from typing import Any, Iterator
 
@@ -319,6 +319,8 @@ class GameDatabase:
     def add_item(self, character_id: int, item_id: str, quantity: int = 1, destination: str = "inventory") -> bool:
         if quantity <= 0 or destination not in ("inventory", "bank_storage"):
             return False
+        if not get_item(item_id):
+            return False
         with self.connection() as conn:
             if not conn.execute("SELECT 1 FROM characters WHERE id=?", (character_id,)).fetchone():
                 return False
@@ -367,12 +369,22 @@ class GameDatabase:
             return True
 
     def equip_item(self, character_id: int, item_id: str, slot: str, required_level: int = 1) -> bool:
+        # El nivel y la ranura se obtienen del catálogo, nunca del callback.
+        # Así no se puede equipar una espada como casco ni omitir su nivel requerido.
+        item = get_item(item_id)
+        if not item or item["slot"] != slot:
+            return False
+        actual_required_level = int(item["level"])
         with self.connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
             character = conn.execute("SELECT level FROM characters WHERE id=?", (character_id,)).fetchone()
             owned = conn.execute("SELECT quantity FROM inventory WHERE character_id=? AND item_id=?",
                                  (character_id, item_id)).fetchone()
-            if not character or int(character["level"]) < required_level or not owned:
+            if (
+                not character
+                or int(character["level"]) < actual_required_level
+                or not owned
+            ):
                 return False
             if int(owned["quantity"]) == 1:
                 conn.execute("DELETE FROM inventory WHERE character_id=? AND item_id=?", (character_id, item_id))
