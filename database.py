@@ -4,7 +4,7 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
-from game_data import is_class_compatible
+from game_data import MAX_CHARACTER_LEVEL, is_class_compatible
 from item_data import get_starter_items_for_class
 from talent_data import get_talent_definition, talent_points_for_level, get_class_talents
 from typing import Any, Iterator
@@ -170,7 +170,7 @@ class GameDatabase:
         ).fetchone()
         if not stats:
             return
-        target_level = min(60, max(1, int(target_level)))
+        target_level = min(MAX_CHARACTER_LEVEL, max(1, int(target_level)))
         delta = target_level - int(stats["growth_level"])
         if delta <= 0:
             return
@@ -295,7 +295,7 @@ class GameDatabase:
                 raise ValueError("Personaje inexistente")
             level, xp = int(row["level"]), int(row["xp"]) + xp_reward
             # Curva provisional de prueba, no definitiva: se calibrará antes de abrir el juego.
-            while level < 60:
+            while level < MAX_CHARACTER_LEVEL:
                 needed = 100 + (level - 1) * 45 + (level - 1) ** 2 * 8
                 if xp < needed:
                     break
@@ -491,7 +491,7 @@ class GameDatabase:
             if not row:
                 raise ValueError("Personaje inexistente")
             level, xp = int(row["level"]), int(row["xp"]) + xp_reward
-            while level < 60:
+            while level < MAX_CHARACTER_LEVEL:
                 needed = 100 + (level - 1) * 45 + (level - 1) ** 2 * 8
                 if xp < needed:
                     break
@@ -599,7 +599,7 @@ class GameDatabase:
                 raise ValueError("Personaje inexistente")
             level = int(character["level"])
             xp = int(character["xp"]) + int(row["xp_reward"])
-            while level < 60:
+            while level < MAX_CHARACTER_LEVEL:
                 needed = 100 + (level - 1) * 45 + (level - 1) ** 2 * 8
                 if xp < needed:
                     break
