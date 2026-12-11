@@ -264,10 +264,9 @@ Cada profesión tendrá:
 ### 8.9.5 Límite y combinación de profesiones (decisión aprobada)
 
 - Cada personaje podrá aprender **como máximo dos profesiones**.
-- El jugador podrá elegir la combinación de **una profesión de recolección y una profesión normal**.
-- También podrá elegir **dos profesiones normales**, sin aprender ninguna de recolección. En ese caso podrá conseguir los materiales que necesite comprándolos a otros jugadores mediante la subasta.
-- La subasta será una vía importante para que quienes no recolectan puedan acceder a materiales y para que los recolectores vendan lo que obtienen.
-- La combinación de dos profesiones de recolección queda pendiente de confirmar; no debe habilitarse hasta que el usuario la apruebe.
+- El jugador podrá elegir **cualquier combinación de dos profesiones**, sin restricciones por categoría: dos de recolección, dos normales o una de cada tipo.
+- Quien no aprenda profesiones de recolección podrá conseguir los materiales que necesite comprándolos a otros jugadores mediante la subasta.
+- La subasta será una vía importante para que los jugadores intercambien materiales y productos, y para que cada especialización tenga valor económico.
 - Las profesiones normales (de fabricación o transformación) y sus recetas todavía deben definirse. Sus materiales, costes, requisitos y productos deberán equilibrarse con la economía y la disponibilidad de recursos.
 
 Esta regla busca que ningún jugador esté obligado a recolectar para desarrollar profesiones de fabricación, y que la especialización y el comercio entre jugadores tengan valor.
@@ -494,9 +493,8 @@ Usar claves foráneas, restricciones únicas e índices. Las operaciones que ent
 | Separar experiencia de personaje y experiencia profesional | Propuesta de diseño en estudio |
 | Profesiones recolectoras con techos de habilidad por zona | Propuesta de diseño en estudio |
 | Máximo de dos profesiones por personaje | Confirmado |
-| Combinación de una profesión recolectora y una normal | Confirmada |
-| Posibilidad de elegir dos profesiones normales y comprar materiales en la subasta | Confirmada |
-| Posibilidad de elegir dos profesiones recolectoras | Pendiente de confirmar |
+| Libertad para elegir cualquier combinación de dos profesiones: dos recolectoras, dos normales o una de cada tipo | Confirmada |
+| Comprar materiales en la subasta si el personaje no tiene profesión recolectora | Confirmado |
 | Control de existencias, reaparición y rendimiento de recursos para evitar farmeo abusivo | Propuesta de diseño en estudio |
 | Nombres y talentos de las razas | Pendientes |
 | Clases de lanzamiento y cinco poderes de cada una | Pendientes |
@@ -507,7 +505,7 @@ Usar claves foráneas, restricciones únicas e índices. Las operaciones que ent
 | Primera zona y misiones | Pendientes |
 
 ### Historial
-- Se aprobó que cada personaje pueda aprender como máximo dos profesiones: una recolectora y una normal, o dos profesiones normales. Quien no elija recolección podrá comprar materiales a otros jugadores mediante la subasta. La posibilidad de combinar dos profesiones recolectoras queda pendiente de confirmación.
+- Se confirmó que cada personaje podrá elegir libremente dos profesiones de cualquier tipo: dos recolectoras, dos normales o una de cada tipo. Quien no elija recolección podrá comprar materiales a otros jugadores mediante la subasta.
 - Inicio del proyecto: se seleccionó el repositorio MINECRAFT-RUSTANK para reutilizarlo como base vacía del MMORPG de Telegram.
 - Se creó este archivo como documento maestro de alcance, arquitectura, decisiones y progreso.
 - Se registró la visión de KAME ANK: dos facciones nacidas de una antigua hermandad, enfrentadas por los dos fragmentos de una gema primordial.
