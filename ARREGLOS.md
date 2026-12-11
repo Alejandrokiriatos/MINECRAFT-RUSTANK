@@ -154,11 +154,12 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 
 - Se fijó el límite jugable actual en nivel 40, que coincide con el último nivel de enemigos disponible.
 - La obtención de experiencia en combate, misiones principales y encargos diarios ya no sube personajes por encima de nivel 40.
-- Los puntos de talento también se calculan con ese límite: 16 puntos máximos en la curva actual.
+- Los puntos de talento también se calculan con ese límite: 16 puntos máximos por rama.
+- El menú del personaje ahora indica expresamente cuando se alcanzó el límite actual y explica que la XP que siga acumulándose se reserva para futuras expansiones.
 - Los personajes que ya estuvieran por encima de nivel 40 no se rebajaron ni se modificaron.
 - Se conservó la restricción antigua de la tabla SQLite hasta nivel 60 para evitar una migración destructiva; las rutas de progresión del código aplican el límite 40.
 
-**Pruebas:** se añadió una prueba de victoria con experiencia abundante que verifica que el personaje termina en nivel 40. GitHub Actions pasó compilación y suite completa en el commit `e6cfe08c6f64d9a53c038ffe38a9cfedc0a8b4f8`.
+**Pruebas:** se añadieron pruebas de progresión de XP y presentación del límite en el menú. GitHub Actions pasó compilación y suite completa en el commit `c93135b99a8b6ed750786af538647461fd29f55e`.
 
 **Pendiente:** confirmar en Telegram que la curva y el límite se muestran de forma clara. No crear contenido 41–60 hasta que existan regiones, enemigos, misiones y recompensas para esos niveles.
 ---
@@ -166,16 +167,19 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 ## 4. Arreglos pendientes — sistemas que ya existen
 
 ### 4.1 Misiones y encargos
-**Estado: AUDITORÍA Y PRUEBAS DE PROGRESIÓN COMPLETADAS; BALANCE Y PRUEBA REAL PENDIENTES**
+**Estado: AUDITORÍA Y PRUEBAS DE CONTENIDO COMPLETADAS; BALANCE Y PRUEBA REAL PENDIENTES**
 
 - Se verificó el tablón actual: 46 misiones, cinco investigaciones narrativas y 41 objetivos de caza.
 - Hay al menos una misión asignada a cada nivel jugable del 1 al 40.
 - Se comprobó que todos los prerrequisitos apuntan a misiones existentes y que no hay ciclos en la cadena que bloqueen la progresión.
+- Cada misión de caza apunta a un enemigo existente de su región y tiene cantidad positiva; todas las recompensas de objetos están en el catálogo.
 - La base de datos paga las recompensas de misión dentro de una transacción e impide cobrar dos veces una misma misión.
-- Se añadió una prueba automática para verificar el número de misiones, la cobertura de niveles y el grafo de prerrequisitos.
+- Se añadieron pruebas para verificar cantidad de misiones, cobertura de niveles, prerrequisitos, ausencia de ciclos, enemigos y objetos.
 - Los contratos diarios tienen candidatos para todos los niveles 1–40 y seleccionan enemigos de la región adecuada.
 
-**Pendiente:** comprobar el ritmo de progreso en juego real, revisar el balance de XP/oro y verificar manualmente la secuencia de misiones en Telegram. La variedad nueva de misiones (escolta, rescate, acertijos, etc.) queda para después.
+**Hallazgo de balance (estimación con las recompensas actuales):** las 46 misiones aportan 60.455 XP; las 63 derrotas exigidas por sus objetivos aportan aproximadamente 69.645 XP adicionales. En total son unos 130.100 XP de los 189.397 necesarios para alcanzar el nivel 40 (68,7%), antes de contratos diarios y combates opcionales. No se cambia la XP todavía: falta comprobar el ritmo en juego y decidir cuánto progreso debe venir de actividades repetibles.
+
+**Pendiente:** comprobar el ritmo real, revisar el balance de XP/oro y verificar manualmente la secuencia en Telegram. La variedad nueva de misiones (escolta, rescate, acertijos, etc.) queda para después.
 ### 4.2 Objetos, equipo y botín
 **Estado: VALIDACIONES BÁSICAS COMPLETADAS; REVISIÓN DE EFECTOS Y BALANCE PENDIENTE**
 
@@ -339,10 +343,12 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-11 | Proteger la recuperación de SQLite y gestionar WAL/SHM antiguos | `github_store.py`, `tests/test_github_store.py`; Actions: éxito (`9f0588bd314282df1c9e9f7c86a3e45f9c3ada65`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Probar pagos concurrentes de combate, misión y encargo diario | `tests/test_combat.py`, `tests/test_quests.py`, `tests/test_daily_quests.py`; Actions final: éxito (`1f4fa3d991f939e7229c5db2b33aa6afe8b1b2de`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Validar objetos existentes, ranura real y nivel requerido al equipar | `database.py`, `tests/test_items.py`; Actions final: éxito (`1f4fa3d991f939e7229c5db2b33aa6afe8b1b2de`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
+| 2026-12-11 | Validar globalmente objetivos, regiones y recompensas de las 46 misiones | `tests/test_quests.py`; Actions: éxito (`4a7b3a8be68c2547618c158f80c9ee812f10c92e`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
+| 2026-12-11 | Mostrar el límite de nivel 40 en la pantalla del personaje | `handlers.py`, `tests/test_navigation.py`; Actions: éxito (`c93135b99a8b6ed750786af538647461fd29f55e`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Crear árboles de talentos de expedición para las diez clases | `talent_data.py`; Actions: éxito (`f461c992b530b59429884c72db9aeed587c93d64`) | COMPLETADO EN CÓDIGO |
 | 2026-12-11 | Habilitar inversión independiente en las ramas de combate y expedición | `database.py`; Actions: éxito (`c15d2478758e791b7465bec9b166f0af3eca6eb0`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-11 | Añadir selector de ramas y navegación de talentos de expedición | `keyboards.py`, `handlers.py`, pruebas de navegación; Actions: éxito (`c8bf1d7d2e99c6045290273230a76c15e9644913`) | COMPLETADO EN CÓDIGO Y PRUEBAS / FALTA SIMULADOR Y PRUEBA REAL |
 
 **Última revisión registrada:** 2026-12-11.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** continuar la auditoría de la versión actual: sincronización completa, balance de recompensas y revisión de las funciones en Telegram. El simulador de mazmorras queda para la siguiente fase.
+**Siguiente tarea:** cerrar la auditoría de sincronización remota y de balance de XP/oro; después organizar las pruebas funcionales de Telegram. El simulador de mazmorras queda para la siguiente fase.
