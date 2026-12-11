@@ -277,3 +277,33 @@ def test_quest_reward_rejects_unknown_items_and_negative_gold(tmp_path):
     assert progress["status"] == "active"
     assert hero["xp"] == 0 and hero["gold"] == 0
     assert db.get_items(cid) == starter_inventory
+
+
+def test_investigation_stage_only_advances_one_step_once(tmp_path):
+    db = GameDatabase(tmp_path / "investigation-stage.sqlite3")
+    db.initialize()
+    cid = make_character(db, 12001)
+    assert db.start_quest(cid, "caravana_01")
+
+    assert db.set_quest_stage(cid, "caravana_01", 1, expected_stage=0)
+    # Un botón antiguo de investigar no puede volver a escribir el mismo paso.
+    assert not db.set_quest_stage(cid, "caravana_01", 1, expected_stage=0)
+    # Tampoco se puede saltar directamente a la decisión ni retroceder.
+    assert not db.set_quest_stage(cid, "caravana_01", 2, expected_stage=0)
+    assert not db.set_quest_stage(cid, "caravana_01", 0, expected_stage=1)
+    assert db.get_quest(cid, "caravana_01")["stage"] == 1
+
+    assert db.set_quest_stage(cid, "caravana_01", 2, expected_stage=1)
+    assert not db.set_quest_stage(cid, "caravana_01", 2, expected_stage=1)
+    assert db.get_quest(cid, "caravana_01")["stage"] == 2
+
+
+def test_investigation_stage_rejects_invalid_or_skipped_transitions(tmp_path):
+    db = GameDatabase(tmp_path / "invalid-investigation-stage.sqlite3")
+    db.initialize()
+    cid = make_character(db, 12002)
+    assert db.start_quest(cid, "caravana_01")
+
+    assert not db.set_quest_stage(cid, "caravana_01", 3)
+    assert not db.set_quest_stage(cid, "caravana_01", 2)
+    assert db.get_quest(cid, "caravana_01")["stage"] == 0
