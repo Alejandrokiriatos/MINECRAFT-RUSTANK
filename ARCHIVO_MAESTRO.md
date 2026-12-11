@@ -154,6 +154,10 @@ Antes de implementarla, documentar:
 
 ### 8.2 Atributos y progresión
 - **Nivel máximo del personaje: 60.** La experiencia y las recompensas deberán escalar hasta ese límite.
+- La curva de experiencia debe hacer que los primeros niveles sean relativamente rápidos y accesibles, mientras que subir de nivel se vuelve progresivamente más exigente.
+- Alcanzar el nivel 60 debe requerir dedicación y juego sostenido; no debe ser posible en aproximadamente media hora.
+- Antes de fijar cifras, estudiar la curva y los requisitos de experiencia del World of Warcraft oficial como referencia de ritmo, y diseñar una curva propia equilibrada para este juego. No copiar sin adaptación sus tablas ni asumir que el ritmo será idéntico.
+- Definir experiencia por nivel, experiencia otorgada por misiones, enemigos, mazmorras y actividades, y comprobar el tiempo estimado de progresión con pruebas y simulaciones.
 - Nivel, experiencia actual y experiencia necesaria para el siguiente nivel.
 - Atributos primarios y secundarios definidos en una tabla de balance.
 - Puntos de talento o progresión, si se aprueban.
@@ -172,13 +176,16 @@ Antes de implementarla, documentar:
 ### 8.4 Equipo e inventario
 - Ranuras de equipo definidas por el diseño.
 - Objetos con identificador estable, nombre, calidad, nivel requerido, estadísticas y descripción.
-- El juego tendrá un sistema de almacenamiento de objetos. Se diseñará la separación y relación entre inventario personal y almacenamiento adicional (por ejemplo, banco), con límites y reglas todavía pendientes.
+- El juego tendrá dos espacios diferenciados: mochila/inventario personal para llevar objetos y banco/almacenamiento para guardar los que no se llevan encima. La mochila será mejorable. Capacidad inicial, ampliaciones, costes y capacidad del banco quedan pendientes.
 - Equipar, desequipar, comparar, vender, comerciar y destruir con confirmación.
 - Evitar pérdida accidental de objetos valiosos.
 - Botín generado en servidor y registrado en una transacción persistente.
 - En el futuro, los fragmentos o residuos de energía de Ankara podrán utilizarse en la fabricación de equipo, sujeto a reglas de historia y balance todavía pendientes.
 
 ### 8.5 Misiones y mundo
+- Las misiones estarán organizadas por zonas: cada región tendrá un conjunto suficiente de misiones para apoyar la progresión prevista en sus niveles.
+- La primera zona deberá ofrecer contenido suficiente para avanzar aproximadamente hasta el nivel 5, antes de dirigir al jugador a nuevas actividades y zonas según el diseño de progresión.
+- Habrá misiones diarias como una de las vías para obtener objetos y recompensas; sus límites, rotación y recompensas se definirán más adelante.
 - Zonas conectadas mediante rutas y requisitos de nivel.
 - NPC, criaturas, puntos de interés y vendedores.
 - Misiones de historia, exploración, recolección y derrota de enemigos.
@@ -189,6 +196,7 @@ Antes de implementarla, documentar:
 - **Desbloqueo de mazmorras desde el nivel 5.** El acceso a cada instancia podrá exigir además nivel, misión, grupo u otros requisitos concretos que se definirán por mazmorra.
 - Instancias con encuentros y jefes de varias fases.
 - Grupos con líder, invitaciones, roles y salida segura.
+- Las mazmorras serán otra vía principal para conseguir objetos y equipo mediante botín; se definirán tablas, probabilidades, límites y reglas de reparto.
 - Botín individual o reglas de reparto aprobadas.
 - Dificultad escalable con límites definidos.
 - Recuperación ante desconexión o reinicio sin duplicar recompensas.
@@ -380,7 +388,10 @@ Usar claves foráneas, restricciones únicas e índices. Las operaciones que ent
 | Nivel máximo del personaje: 60 | Confirmado |
 | Acceso a mazmorras desde nivel 5 | Confirmado como nivel mínimo de desbloqueo |
 | Desbloqueo de arena desde nivel 15 | Confirmado como nivel mínimo de desbloqueo |
-| Sistema de almacenamiento de objetos | Confirmado; diseño de inventario/banco y límites pendiente |
+| Mochila mejorable y banco separado | Confirmado como dirección; capacidades, mejoras y costes pendientes |
+| Misiones organizadas por zona, suficientes para la progresión de cada región | Confirmado como principio de diseño |
+| Misiones diarias y mazmorras como vías para obtener objetos | Confirmado; recompensas y tablas pendientes |
+| Curva de experiencia progresiva hasta nivel 60, primeros niveles más fáciles y niveles posteriores más exigentes | Confirmado; estudio y cifras pendientes |
 | Nombres y talentos de las razas | Pendientes |
 | Clases de lanzamiento y cinco poderes de cada una | Pendientes |
 | Balance de combate, atributos y progresión | Pendiente |
@@ -401,3 +412,8 @@ Usar claves foráneas, restricciones únicas e índices. Las operaciones que ent
 - Se estableció que las mazmorras comiencen a desbloquearse desde el nivel 5.
 - Se estableció que la arena se desbloquee desde el nivel 15.
 - Se confirmó que el juego tendrá almacenamiento de objetos; queda por definir su organización, capacidad y funcionamiento (inventario personal y posible banco).
+
+- Se confirmó separar la mochila personal del banco de almacenamiento, y que la mochila pueda mejorarse.
+- Se estableció que las misiones estarán organizadas por zonas y que cada zona tendrá contenido suficiente para la progresión prevista; la zona inicial deberá permitir avanzar aproximadamente hasta nivel 5.
+- Se definieron las misiones diarias y las mazmorras como vías para conseguir objetos y equipo.
+- Se estableció que la progresión hasta el nivel 60 requiera dedicación: los primeros niveles serán más fáciles y el requisito de experiencia aumentará progresivamente. Se estudiará la curva oficial de WoW como referencia, pero se diseñará y balanceará una curva propia; las cifras aún no están definidas.
