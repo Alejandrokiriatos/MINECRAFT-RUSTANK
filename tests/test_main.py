@@ -127,3 +127,20 @@ def test_startup_refuses_to_ignore_recovery_artifacts_when_sync_is_disabled(tmp_
         asyncio.run(prepare_database(DisabledStore(), database_path))
 
     assert not database_path.exists()
+
+def test_startup_refuses_orphan_restore_and_conflict_markers_when_sync_is_disabled(tmp_path):
+    for suffix in (".restore.tmp", ".sync-conflict"):
+        database_path = tmp_path / f"orphan{suffix}.sqlite3"
+        artifact = database_path.with_name(database_path.name + suffix)
+        artifact.write_text("recovery evidence", encoding="utf-8")
+
+        class DisabledStore:
+            enabled = False
+
+            async def pull(self, destination):
+                pytest.fail("Disabled store must not be contacted")
+
+        with pytest.raises(RuntimeError, match="archivos de recuperación"):
+            asyncio.run(prepare_database(DisabledStore(), database_path))
+
+        assert not database_path.exists()
