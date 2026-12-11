@@ -491,3 +491,61 @@ def test_two_instances_cannot_overwrite_each_others_newer_backup(tmp_path, monke
     marker = tmp_path / "instance-b.sqlite3.sync-conflict"
     assert marker.exists()
     assert marker.read_text(encoding="utf-8").splitlines()[2] == "manual"
+
+def test_push_blocks_after_server_commits_but_response_is_lost(tmp_path, monkeypatch):
+    source = tmp_path / "interrupted.sqlite3"
+    make_valid_game_database(source, "LocalProgress")
+    remote = {"sha": "base-sha"}
+    counts = {"get": 0, "put": 0}
+
+    class FakeResponse:
+        status = 200
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        async def json(self):
+            return {"sha": remote["sha"]}
+
+    class FakeSession:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        def get(self, url, params=None):
+            counts["get"] += 1
+            return FakeResponse()
+
+        def put(self, url, json=None):
+            counts["put"] += 1
+            # Simula que GitHub guardó la copia, pero la conexión se perdió
+            # antes de que el bot recibiera la respuesta HTTP.
+            remote["sha"] = "sha-committed-with-lost-response"
+            raise OSError("connection lost after remote commit")
+
+    monkeypatch.setattr(github_store.aiohttp, "ClientSession", FakeSession)
+    store = GitHubStore("token", "user/GAME-ANK-DATA", "interrupted.sqlite3")
+    store._base_remote_sha = "base-sha"
+    store._baseline_ready = True
+
+    with pytest.raises(OSError, match="connection lost"):
+        asyncio.run(store.push(source))
+
+    assert remote["sha"] == "sha-committed-with-lost-response"
+    assert counts == {"get": 1, "put": 1}
+
+    # El siguiente intento detecta que el remoto ya avanzó y no lo pisa.
+    assert asyncio.run(store.push(source)) is False
+    assert remote["sha"] == "sha-committed-with-lost-response"
+    assert counts == {"get": 2, "put": 1}
+    marker = tmp_path / "interrupted.sqlite3.sync-conflict"
+    assert marker.exists()
+    assert marker.read_text(encoding="utf-8").splitlines()[2] == "manual"
