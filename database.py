@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from game_data import is_class_compatible
+from item_data import get_starter_items_for_class
 from talent_data import get_talent_definition, talent_points_for_level, get_class_talents
 from typing import Any, Iterator
 
@@ -229,6 +230,13 @@ class GameDatabase:
                 VALUES(?, ?, ?, ?, ?)""", (telegram_id, name, faction_id, race_id, class_id))
             character_id = int(cursor.lastrowid)
             conn.execute("INSERT INTO character_stats(character_id) VALUES(?)", (character_id,))
+            # El equipo se entrega en la misma transacción que el personaje: o se
+            # guarda todo el kit inicial, o no se crea el personaje parcialmente.
+            for item_id in get_starter_items_for_class(class_id):
+                conn.execute(
+                    "INSERT INTO inventory(character_id,item_id,quantity) VALUES(?,?,1)",
+                    (character_id, item_id),
+                )
             conn.execute("DELETE FROM creation_sessions WHERE telegram_id=?", (telegram_id,))
             conn.execute("INSERT INTO audit_log(telegram_id, event, details) VALUES(?, 'character_created', ?)",
                          (telegram_id, f"character_id={character_id}"))
