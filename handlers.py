@@ -16,7 +16,7 @@ from keyboards import (
     faction_keyboard, intro_keyboard, race_keyboard, quest_accept_keyboard,
     quest_choice_keyboard, quest_investigate_keyboard, quest_report_keyboard,
     inventory_keyboard, equipment_keyboard, bank_keyboard, fight_keyboard, battle_keyboard,
-    quest_board_keyboard,
+    quest_board_keyboard, daily_quest_keyboard,
 )
 from story import FACTION_PROMPT, LORE_NOTE, PROLOGUE
 from quest_data import QUESTS
@@ -295,6 +295,8 @@ async def daily_quest_board(callback: CallbackQuery, db: GameDatabase) -> None:
         return
     enemy = ENEMIES[daily["enemy_id"]]
     await callback.answer()
+    if not callback.message:
+        return
     if daily["status"] == "completed":
         await callback.message.answer(
             f"🌞 <b>Contrato diario · {day_key}</b>\n\n"
@@ -307,7 +309,7 @@ async def daily_quest_board(callback: CallbackQuery, db: GameDatabase) -> None:
     if daily["item_reward"]:
         item = get_item(daily["item_reward"])
         if item:
-            item_text = f"\n🎁 Posible recompensa adicional: <b>{html.escape(item['name'])}</b>"
+            item_text = f"\n🎁 Objeto adicional incluido: <b>{html.escape(item['name'])}</b>"
     complete = int(daily["progress"]) >= int(daily["target_count"])
     status = "🟢 Objetivo listo: reclama tu recompensa." if complete else "⚔️ Derrota al objetivo para avanzar."
     await callback.message.answer(
