@@ -72,7 +72,7 @@ def test_only_matching_victory_advances_daily_objective_and_claim_pays_once(tmp_
     assert claimed["xp_reward"] == 50 and claimed["gold_reward"] == 10
     assert db.claim_daily_quest(cid, "2026-12-11") is None
     hero = db.get_character(cid, 902)
-    assert hero["xp"] == 102 and hero["gold"] == 21
+    assert hero["level"] == 2 and hero["xp"] == 2 and hero["gold"] == 21
     assert {"item_id": "wolf_pelt_boots", "quantity": 1} in db.get_items(cid)
     assert db.get_daily_quest(cid, "2026-12-11")["status"] == "completed"
 
