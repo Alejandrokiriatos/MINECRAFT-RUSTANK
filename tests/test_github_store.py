@@ -1,9 +1,14 @@
 """Pruebas de la copia consistente y del interruptor de sincronización."""
 from __future__ import annotations
 
+import asyncio
+import base64
 import sqlite3
 
-from github_store import GitHubStore, snapshot_sqlite
+import pytest
+
+import github_store
+from github_store import GitHubStore, GitHubStoreError, snapshot_sqlite
 
 
 def test_snapshot_incluye_wal(tmp_path):
@@ -32,3 +37,110 @@ def test_sync_desactivada_sin_configuracion():
 def test_sync_activa_con_repositorio():
     store = GitHubStore("token", "usuario/GAME-ANK-DATA", "kame_ank.sqlite3")
     assert store.enabled
+
+
+
+def make_valid_game_database(path, user_name):
+    with sqlite3.connect(path) as conn:
+        conn.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)")
+        conn.execute("CREATE TABLE characters (id INTEGER PRIMARY KEY, name TEXT)")
+        conn.execute("CREATE TABLE character_stats (character_id INTEGER PRIMARY KEY, hp INTEGER)")
+        conn.execute("INSERT INTO users(name) VALUES(?)", (user_name,))
+        conn.commit()
+
+
+def test_pull_never_replaces_an_existing_valid_local_database(tmp_path, monkeypatch):
+    local = tmp_path / "game.sqlite3"
+    make_valid_game_database(local, "LocalNewer")
+    store = GitHubStore("token", "user/GAME-ANK-DATA", "game.sqlite3")
+
+    def remote_must_not_be_called(**kwargs):
+        pytest.fail("A valid local database must not be overwritten by a remote snapshot")
+
+    monkeypatch.setattr(github_store.aiohttp, "ClientSession", remote_must_not_be_called)
+
+    assert asyncio.run(store.pull(local)) is False
+    with sqlite3.connect(local) as conn:
+        assert conn.execute("SELECT name FROM users").fetchone() == ("LocalNewer",)
+
+
+def test_pull_validates_and_atomically_restores_remote_snapshot(tmp_path, monkeypatch):
+    local = tmp_path / "game.sqlite3"
+    local.write_bytes(b"corrupt local database")
+    invalid_copy = tmp_path / "game.sqlite3.invalid"
+
+    remote_db = tmp_path / "remote.sqlite3"
+    make_valid_game_database(remote_db, "RestoredFromBackup")
+    remote_bytes = remote_db.read_bytes()
+    payload = {"content": base64.b64encode(remote_bytes).decode("ascii")}
+
+    class FakeResponse:
+        status = 200
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        async def json(self):
+            return payload
+
+    class FakeSession:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        def get(self, url, params=None):
+            return FakeResponse()
+
+    monkeypatch.setattr(github_store.aiohttp, "ClientSession", FakeSession)
+    store = GitHubStore("token", "user/GAME-ANK-DATA", "game.sqlite3")
+
+    assert asyncio.run(store.pull(local)) is True
+    assert invalid_copy.read_bytes() == b"corrupt local database"
+    with sqlite3.connect(local) as conn:
+        assert conn.execute("SELECT name FROM users").fetchone() == ("RestoredFromBackup",)
+
+
+def test_pull_rejects_invalid_remote_snapshot_without_replacing_local(tmp_path, monkeypatch):
+    local = tmp_path / "game.sqlite3"
+    local.write_bytes(b"local file that needs recovery")
+    payload = {"content": base64.b64encode(b"not a SQLite file").decode("ascii")}
+
+    class FakeResponse:
+        status = 200
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        async def json(self):
+            return payload
+
+    class FakeSession:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        def get(self, url, params=None):
+            return FakeResponse()
+
+    monkeypatch.setattr(github_store.aiohttp, "ClientSession", FakeSession)
+    store = GitHubStore("token", "user/GAME-ANK-DATA", "game.sqlite3")
+
+    with pytest.raises(GitHubStoreError):
+        asyncio.run(store.pull(local))
+    assert local.read_bytes() == b"local file that needs recovery"
