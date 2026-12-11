@@ -26,6 +26,50 @@ import aiohttp
 API_BASE = "https://api.github.com"
 logger = logging.getLogger(__name__)
 
+REQUIRED_DB_TABLES = {"users", "characters", "character_stats"}
+
+
+def _is_valid_sqlite(path: Path) -> bool:
+    """Comprueba integridad básica y tablas esenciales sin modificar la base."""
+    if not path.is_file() or path.stat().st_size == 0:
+        return False
+    try:
+        uri = path.resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True)) as conn:
+            result = conn.execute("PRAGMA quick_check").fetchone()
+            if not result or result[0] != "ok":
+                return False
+            tables = {
+                row[0] for row in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                ).fetchall()
+            }
+            return REQUIRED_DB_TABLES.issubset(tables)
+    except (OSError, sqlite3.Error, ValueError):
+        return False
+
+
+def _is_valid_sqlite_bytes(data: bytes) -> bool:
+    """Valida un respaldo descargado antes de permitir que reemplace un archivo."""
+    if not data.startswith(b"SQLite format 3\\x00"):
+        return False
+    with tempfile.TemporaryDirectory() as tmp:
+        candidate = Path(tmp) / "candidate.sqlite3"
+        candidate.write_bytes(data)
+        return _is_valid_sqlite(candidate)
+
+
+def _preserve_invalid_file(destination: Path) -> None:
+    """Aparta una base inválida sin destruirla; mantiene la primera copia de evidencia."""
+    if not destination.exists():
+        return
+    invalid_copy = destination.with_name(destination.name + ".invalid")
+    if invalid_copy.exists():
+        invalid_copy = destination.with_name(
+            destination.name + f".invalid.{hashlib.sha256(destination.read_bytes()).hexdigest()[:8]}"
+        )
+    destination.replace(invalid_copy)
+
 
 class GitHubStoreError(RuntimeError):
     """Error irrecuperable al hablar con la API de GitHub."""
@@ -74,22 +118,60 @@ class GitHubStore:
         return f"{API_BASE}/repos/{self.repo}/contents/{self.path}"
 
     async def pull(self, destination: Path) -> bool:
-        """Descarga la base remota si existe. Devuelve True si la restauró."""
+        """Restaura solo cuando no existe una base local válida.
+
+        Una SQLite local íntegra se considera la fuente autoritativa: una copia
+        remota atrasada nunca debe sobrescribir progreso local más reciente.
+        """
         destination.parent.mkdir(parents=True, exist_ok=True)
+        if _is_valid_sqlite(destination):
+            logger.info(
+                "Se conserva la base local válida (%s); se omite restaurar una copia remota",
+                destination,
+            )
+            return False
+
         async with aiohttp.ClientSession(headers=self._headers) as session:
             async with session.get(self._contents_url, params={"ref": self.branch}) as response:
                 if response.status == 404:
-                    logger.info("Sin base remota en %s; se creará una nueva", self.path)
+                    logger.info("Sin base remota en %s; no hay respaldo que restaurar", self.path)
+                    if destination.exists():
+                        _preserve_invalid_file(destination)
                     return False
                 if response.status != 200:
                     raise GitHubStoreError(f"pull falló: HTTP {response.status}")
                 payload = await response.json()
-        content = base64.b64decode(payload.get("content", ""))
-        if not content:
-            return False
-        destination.write_bytes(content)
+
+        encoded = payload.get("content", "")
+        if not encoded:
+            raise GitHubStoreError(
+                "GitHub devolvió el archivo sin contenido; no se reemplaza la base local"
+            )
+        try:
+            content = base64.b64decode(encoded)
+        except (ValueError, TypeError) as exc:
+            raise GitHubStoreError("El respaldo remoto no contiene base64 válido") from exc
+        if not content or not _is_valid_sqlite_bytes(content):
+            raise GitHubStoreError(
+                "El respaldo remoto no pasó la validación SQLite; se conserva el archivo local"
+            )
+
+        temporary = destination.with_name(destination.name + ".restore.tmp")
+        try:
+            temporary.write_bytes(content)
+            if not _is_valid_sqlite(temporary):
+                raise GitHubStoreError(
+                    "La copia temporal no superó la verificación SQLite"
+                )
+            if destination.exists():
+                _preserve_invalid_file(destination)
+            # Se reemplaza de forma atómica: nunca se deja un archivo a medio escribir.
+            temporary.replace(destination)
+        finally:
+            temporary.unlink(missing_ok=True)
+
         self._last_hash = hashlib.sha256(content).hexdigest()
-        logger.info("Base restaurada desde GitHub (%s bytes)", len(content))
+        logger.info("Base restaurada y validada desde GitHub (%s bytes)", len(content))
         return True
 
     async def _remote_sha(self, session: aiohttp.ClientSession) -> str | None:
