@@ -141,11 +141,41 @@ def equipment_keyboard(character_id: int, slots: list[str]) -> InlineKeyboardMar
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def bank_keyboard(character_id: int, rows: list[dict], in_bank: bool = False) -> InlineKeyboardMarkup:
+def bank_keyboard(
+    character_id: int, rows: list[dict], in_bank: bool = False,
+    page: int = 0, page_size: int = 12,
+) -> InlineKeyboardMarkup:
     action = "withdraw" if in_bank else "deposit"
-    buttons = [[InlineKeyboardButton(text=f"{'📤 Retirar' if in_bank else '📥 Depositar'}: {row['item_id']} ×{row['quantity']}",
-                                     callback_data=f"bank:{action}:{character_id}:{row['item_id']}:{row['quantity']}")]
-               for row in rows[:12]]
+    page_size = max(1, int(page_size))
+    page_count = max(1, (len(rows) + page_size - 1) // page_size)
+    page = max(0, min(int(page), page_count - 1))
+    start = page * page_size
+    visible = rows[start:start + page_size]
+    buttons = [
+        [InlineKeyboardButton(
+            text=f"{'📤 Retirar' if in_bank else '📥 Depositar'}: {row['item_id']} ×{row['quantity']}",
+            callback_data=f"bank:{action}:{character_id}:{page}:{row['item_id']}:{row['quantity']}",
+        )]
+        for row in visible
+    ]
+    if page_count > 1:
+        navigation = []
+        mode = "withdraw" if in_bank else "deposit"
+        if page > 0:
+            navigation.append(InlineKeyboardButton(
+                text="⬅️ Anterior",
+                callback_data=f"bank:page:{character_id}:{mode}:{page - 1}",
+            ))
+        navigation.append(InlineKeyboardButton(
+            text=f"Página {page + 1}/{page_count}",
+            callback_data=f"bank:page:{character_id}:{mode}:{page}",
+        ))
+        if page + 1 < page_count:
+            navigation.append(InlineKeyboardButton(
+                text="Siguiente ➡️",
+                callback_data=f"bank:page:{character_id}:{mode}:{page + 1}",
+            ))
+        buttons.append(navigation)
     buttons.append([InlineKeyboardButton(text="🎒 Mochila", callback_data=f"item:bag:{character_id}")])
     buttons.append([InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")])
     return InlineKeyboardMarkup(inline_keyboard=buttons)
