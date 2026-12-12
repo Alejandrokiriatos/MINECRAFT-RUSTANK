@@ -79,6 +79,25 @@ def test_only_matching_victory_advances_daily_objective_and_claim_pays_once(tmp_
     assert db.get_daily_quest(cid, "2026-12-11")["status"] == "completed"
 
 
+def test_daily_contract_rewards_match_the_selected_enemy_for_all_levels():
+    day_key = "2026-12-12"
+    for level in range(1, 41):
+        contract = build_daily_contract(level, day_key, level * 101)
+        assert contract is not None
+        enemy = ENEMIES[contract["enemy_id"]]
+        expected_count = 2 if enemy["rank"] == "normal" else 1
+
+        # El premio diario añade la mitad de la XP de los objetivos y el oro
+        # equivalente a las bajas; las bajas también pagan el combate normal.
+        assert contract["target_count"] == expected_count
+        assert contract["xp_reward"] == max(
+            15, int(enemy["xp"] * expected_count * 0.5)
+        )
+        assert contract["gold_reward"] == max(
+            5, int(enemy["gold"] * expected_count)
+        )
+
+
 def test_daily_contract_pool_covers_each_current_campaign_level():
     for level in range(1, 41):
         contract = build_daily_contract(level, "2026-12-11", 1)
