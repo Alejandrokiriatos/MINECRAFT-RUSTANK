@@ -829,6 +829,59 @@ def test_old_creation_message_cannot_change_a_new_session(
     assert callback.answer.await_args.kwargs["show_alert"] is True
     callback.message.edit_text.assert_not_awaited()
 
+
+
+def test_opening_existing_character_cancels_incomplete_creation_without_changing_character():
+    db = GameDatabase(":memory:")
+    db.initialize()
+    character_id = create_hero(db, 7701)
+    db.begin_character_creation(7701)
+    session_before = db.get_session(7701)
+    assert session_before["step"] == "faction"
+
+    message = SimpleNamespace(edit_text=AsyncMock())
+    callback = SimpleNamespace(
+        data=f"char:{character_id}",
+        from_user=SimpleNamespace(id=7701),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.open_character(callback, db))
+
+    assert db.get_session(7701) is None
+    assert db.get_character(character_id, 7701)["name"] == "HistoryHero7701"
+    callback.answer.assert_awaited_once()
+    message.edit_text.assert_awaited_once()
+    assert "HistoryHero7701" in message.edit_text.await_args.args[0]
+
+
+def test_opening_another_users_character_does_not_cancel_callers_creation():
+    db = GameDatabase(":memory:")
+    db.initialize()
+    owned_character_id = create_hero(db, 7702)
+    db.upsert_user(7703, "other", "Other")
+    other_character_id = db.create_character(
+        7703, "OtherHero", "pacto", "auralis", "bastion"
+    )
+    db.begin_character_creation(7702)
+
+    message = SimpleNamespace(edit_text=AsyncMock())
+    callback = SimpleNamespace(
+        data=f"char:{other_character_id}",
+        from_user=SimpleNamespace(id=7702),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.open_character(callback, db))
+
+    assert db.get_session(7702)["step"] == "faction"
+    assert db.get_character(owned_character_id, 7702)["name"] == "HistoryHero7702"
+    callback.answer.assert_awaited_once_with("No encontré ese personaje.", show_alert=True)
+    message.edit_text.assert_not_awaited()
+
+
 def test_current_faction_menu_advances_to_race_and_keeps_same_message_reference():
     session = {
         "step": "faction", "faction_id": None, "race_id": None, "class_id": None,
