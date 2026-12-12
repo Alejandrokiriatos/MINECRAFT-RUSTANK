@@ -342,6 +342,37 @@ def test_character_screen_shows_current_health_and_regeneration_rate():
     assert "Vuelve a abrir esta ficha" in rendered
 
 
+def test_opening_character_sheet_applies_elapsed_health_regeneration(tmp_path):
+    import time
+
+    db = GameDatabase(tmp_path / "open-character-regeneration.sqlite3")
+    db.initialize()
+    telegram_id = 7630
+    character_id = create_hero(db, telegram_id)
+    with db.connection() as conn:
+        conn.execute(
+            """UPDATE character_stats
+               SET hp=50,health_regen_at=?
+               WHERE character_id=?""",
+            (time.time() - 60, character_id),
+        )
+
+    message = SimpleNamespace(edit_text=AsyncMock())
+    callback = SimpleNamespace(
+        data=f"char:{character_id}",
+        from_user=SimpleNamespace(id=telegram_id),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.open_character(callback, db))
+
+    rendered = message.edit_text.await_args.args[0]
+    assert "❤️ Salud: <b>55/100</b>" in rendered
+    assert "Regeneración: <b>+5 salud/minuto</b>" in rendered
+    callback.answer.assert_awaited_once()
+
+
 def test_character_screen_displays_current_gold_balance():
     character = {
         "name": "GoldHero", "faction_id": "pacto", "race_id": "auralis",
