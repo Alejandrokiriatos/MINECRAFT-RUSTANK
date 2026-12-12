@@ -683,3 +683,21 @@ def test_legacy_backup_restore_migrate_and_publish_preserves_player_progress(tmp
     uploaded_copy.write_bytes(remote["data"])
     assert is_valid_sqlite_database(uploaded_copy)
 
+def test_push_rejects_current_schema_when_required_inventory_column_is_missing(tmp_path, monkeypatch):
+    source = tmp_path / "missing-inventory-column.sqlite3"
+    make_valid_game_database(source, "InventoryColumnLost")
+    with sqlite3.connect(source) as conn:
+        conn.execute("DROP TABLE inventory")
+        conn.execute(
+            "CREATE TABLE inventory (character_id INTEGER, item_id TEXT)"
+        )
+
+    def github_must_not_be_called(**kwargs):
+        pytest.fail("A current backup missing inventory.quantity must not be published")
+
+    monkeypatch.setattr(github_store.aiohttp, "ClientSession", github_must_not_be_called)
+    store = GitHubStore("token", "user/GAME-ANK-DATA", "missing-inventory-column.sqlite3")
+
+    assert asyncio.run(store.push(source)) is False
+    assert not (tmp_path / "missing-inventory-column.sqlite3.sync-conflict").exists()
+
