@@ -79,7 +79,7 @@ Cada vez que se continúe el trabajo, se debe:
 - Si el menú guardado está en otro chat, se envía uno para el chat actual y se guarda su nueva referencia. Si Telegram indica que el mensaje ya no existe o no se puede editar, se crea un reemplazo y se actualiza el identificador. Si Telegram indica que el contenido no cambió, no se envía otro mensaje.
 - `/personajes` registra también a un usuario nuevo antes de crear la referencia del menú, para que no falle la clave foránea de `creation_sessions` en el primer uso.
 - Se añadieron pruebas para guardar la primera referencia, conservarla al cancelar, reutilizarla desde ambos comandos y editar en lugar de enviar otra pantalla.
-- GitHub Actions pasó compilación y **189 pruebas** en el commit `937a324c74fae086c7d6e0dfc643b6036ce096ea` (run `48908064412`).
+- GitHub Actions pasó compilación y **190 pruebas** en el commit `4bed5208278b59354362f535ae120a27074995e2` (run `48908225838`). La prueba adicional simula el error de Telegram «message can't be edited» y confirma que el bot crea un reemplazo y guarda la nueva referencia.
 
 **Prueba pendiente:** ejecutar varias veces `/start` y `/personajes` en el mismo chat de Telegram y comprobar que la pantalla conserva el mismo identificador de mensaje.
 
@@ -232,6 +232,16 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 
 **Pendiente:** confirmar en Telegram que la curva y el límite se muestran de forma clara. No crear contenido 41–60 hasta que existan regiones, enemigos, misiones y recompensas para esos niveles.
 ---
+
+### 3.6 Revisar y corregir la regeneración periódica de salud
+**Estado: PENDIENTE — REPORTE DE TESTER / REVISIÓN INICIAL DEL CÓDIGO**
+
+- Un tester informa que no sabe cómo recuperar la salud y sospecha que la regeneración periódica no se está ejecutando.
+- En la revisión inicial de la rama actual no se encontró un temporizador ni un proceso que recupere periódicamente la salud del personaje fuera del combate. El motor sí contempla curación mediante determinadas habilidades durante el combate, pero eso no sustituye la regeneración periódica.
+- Hay que definir y aplicar una regeneración automática con límites entre 0 y la salud máxima, sin permitir que supere `max_hp`, sin duplicarse por reconexiones ni modificar personajes ajenos.
+- Antes de fijar cantidades o intervalos, revisar el balance y decidir si el tiempo desconectado también cuenta. La recuperación debe quedar persistida de forma segura y no depender de que el jugador mantenga abierto el menú.
+- Añadir pruebas de recuperación por intervalos, salud completa, salud cero, reconexión, combate activo y varias peticiones simultáneas.
+- **No está implementado todavía.** No se debe presentar al tester como corregido hasta que pase la suite y se compruebe en Telegram.
 
 ## 4. Arreglos pendientes — sistemas que ya existen
 
@@ -480,6 +490,24 @@ Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions
 
 Estos sistemas se conservan como ideas de expansión. No deben desplazar los arreglos actuales:
 
+### 8.1 Profundizar las habilidades de sanación de las clases de apoyo
+**Estado: PARA DESPUÉS DE LOS ARREGLOS — DISEÑO Y AUDITORÍA PENDIENTES**
+
+- Las clases con rol sanador deben conservar capacidad de causar daño y, además, contar con poderes de curación útiles; no deben quedar reducidas a atacar únicamente.
+- El catálogo actual ya contiene algunas habilidades con valor de curación y el motor puede devolver salud al propio personaje durante el combate. Esto no demuestra que toda la progresión de cada clase sanadora esté completa ni que exista curación a compañeros.
+- Después de estabilizar la versión actual, revisar las habilidades por clase, niveles de desbloqueo, cantidades curadas, recargas y equilibrio entre daño y sanación.
+- La curación de aliados o de un grupo se diseñará cuando exista un sistema de grupos y objetivos que permita aplicarla de forma segura.
+
+### 8.2 Mercado de comida y consumibles restauradores
+**Estado: PARA DESPUÉS DE LOS ARREGLOS — SISTEMA NUEVO**
+
+- Crear un mercado donde los jugadores puedan comprar comida con oro y guardarla en el inventario.
+- La comida debe restaurar salud y, cuando la clase utilice maná, también el maná correspondiente. Las cantidades, precios, rarezas, límites de uso y posibles tiempos de reutilización deben equilibrarse.
+- Antes de vender comida que restaure maná, hay que diseñar e implementar el recurso de maná en las estadísticas, habilidades y persistencia del personaje; la auditoría actual no encontró un sistema de maná operativo.
+- Las compras y el consumo deben ejecutarse en transacciones para impedir cobros duplicados, consumibles duplicados o recuperación superior al máximo permitido.
+- Este mercado no se comienza hasta terminar la estabilización; no debe confundirse con la regeneración periódica gratuita de salud descrita en el arreglo 3.6.
+
+
 - **Profesiones:** minería, herboristería, desuello y fabricación; definir límites de profesiones por personaje.
 - **Comercio entre jugadores:** intercambio y subastas, con protección contra duplicación y registro de operaciones.
 - **Gremios:** rangos, invitaciones, objetivos colectivos y comunicación.
@@ -494,12 +522,13 @@ Estos sistemas se conservan como ideas de expansión. No deben desplazar los arr
 La secuencia para terminar los arreglos de la versión actual es:
 
 1. Completar la auditoría de sincronización, concurrencia y recuperación segura de la base de datos.
-2. Revisar el balance de experiencia, oro, objetos, equipo y recompensas existentes.
-3. Probar en Telegram los callbacks de combate, historia, menú persistente, equipo inicial, mochila paginada y los dos árboles de talentos.
-4. Revisar de principio a fin las funciones actuales y corregir los fallos que aparezcan.
-5. Actualizar este documento y cerrar la estabilización de la versión actual.
-6. **Después de esta fase**, diseñar e implementar el simulador de mazmorras automáticas y conectar los talentos de expedición. El archivo maestro deja pendiente definir formación de grupo, flujo, duración, informe, derrotas, consumibles, botín y repetición; no debemos inventar esas reglas antes de acordarlas.
-7. En una etapa posterior, completar las pasivas raciales que requieren mecánicas todavía inexistentes y añadir más sistemas.
+2. Investigar y corregir la regeneración periódica de salud reportada por el tester (sección 3.6), con pruebas y sin alterar el progreso existente.
+3. Revisar el balance de experiencia, oro, objetos, equipo y recompensas existentes.
+4. Probar en Telegram los callbacks de combate, historia, menú persistente, equipo inicial, mochila paginada y los dos árboles de talentos.
+5. Revisar de principio a fin las funciones actuales y corregir los fallos que aparezcan.
+6. Actualizar este documento y cerrar la estabilización de la versión actual.
+7. **Después de esta fase**, diseñar e implementar el simulador de mazmorras automáticas y conectar los talentos de expedición. El archivo maestro deja pendiente definir formación de grupo, flujo, duración, informe, derrotas, consumibles, botín y repetición; no debemos inventar esas reglas antes de acordarlas.
+8. En una etapa posterior, completar las pasivas raciales que requieren mecánicas todavía inexistentes, ampliar las habilidades sanadoras (sección 8.1) y diseñar el mercado de comida/maná (sección 8.2).
 
 ## 10. Registro de cambios
 
@@ -559,6 +588,8 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-12 | Cerrar la creación incompleta al abrir un personaje propio y conservar la sesión si el callback apunta a un personaje ajeno | `handlers.py`, `tests/test_navigation.py`; Actions: éxito, 181 pruebas (`48906974676`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-12 | Reutilizar la referencia guardada al ejecutar `/start` y `/personajes` para no saturar el chat con menús nuevos | `database.py`, `handlers.py`, `tests/test_database.py`, `tests/test_navigation.py`; Actions: éxito, 186 pruebas (`48907789989`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-12 | Recuperar el menú si su mensaje fue borrado, no editable, no cambió o pertenece a otro chat | `handlers.py`, `tests/test_navigation.py`; Actions: éxito, 189 pruebas (`48908064412`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
+| 2026-12-12 | Probar el reemplazo del menú cuando Telegram ya no permite editar el mensaje guardado | `tests/test_navigation.py`; commit `4bed5208278b59354362f535ae120a27074995e2`; Actions: éxito, compilación y 190 pruebas (`48908225838`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
+| 2026-12-12 | Registrar el reporte de regeneración periódica, ampliación de poderes sanadores y mercado de comida | `ARREGLOS.md`; revisión de código: curación durante combate sí, proceso periódico fuera de combate no localizado; maná no operativo | REGENERACIÓN: ARREGLO PENDIENTE / SANACIÓN AMPLIADA Y MERCADO: PARA DESPUÉS |
 
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
