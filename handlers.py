@@ -394,6 +394,9 @@ async def open_character(callback: CallbackQuery, db: GameDatabase) -> None:
     if not character:
         await callback.answer("No encontré ese personaje.", show_alert=True)
         return
+    # Entrar a un héroe existente abandona cualquier creación incompleta:
+    # mensajes posteriores no deben interpretarse como el nombre de otro héroe.
+    db.cancel_session(callback.from_user.id)
     await callback.answer()
     await _edit_screen(callback.message,_character_text(character), reply_markup=character_actions_keyboard(character_id))
 
