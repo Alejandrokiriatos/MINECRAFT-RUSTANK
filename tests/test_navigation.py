@@ -710,10 +710,16 @@ def test_stale_battle_attack_button_opens_recovery_screen_when_enemy_was_removed
     assert "battle:flee:654" in actions
     assert "char:654" in actions
 
-def test_continue_intro_starts_a_clean_creation_session():
+def test_continue_intro_starts_a_clean_creation_session_and_binds_menu_reference():
     started = []
-    db = SimpleNamespace(begin_character_creation=lambda user_id: started.append(user_id))
-    message = SimpleNamespace(edit_text=AsyncMock())
+    menu_refs = []
+    db = SimpleNamespace(
+        begin_character_creation=lambda user_id: started.append(user_id),
+        set_session_menu_message=lambda *args: menu_refs.append(args),
+    )
+    message = SimpleNamespace(
+        edit_text=AsyncMock(), chat=SimpleNamespace(id=-100456), message_id=701,
+    )
     callback = SimpleNamespace(
         from_user=SimpleNamespace(id=456),
         message=message,
@@ -723,6 +729,7 @@ def test_continue_intro_starts_a_clean_creation_session():
     asyncio.run(handlers.continue_intro(callback, db))
 
     assert started == [456]
+    assert menu_refs == [(456, -100456, 701)]
     callback.answer.assert_awaited_once()
     message.edit_text.assert_awaited_once()
     actions = callback_data(message.edit_text.await_args.kwargs["reply_markup"])
@@ -730,10 +737,16 @@ def test_continue_intro_starts_a_clean_creation_session():
     assert "faction:legion" in actions
 
 
-def test_new_character_starts_a_clean_creation_session():
+def test_new_character_starts_a_clean_creation_session_and_binds_menu_reference():
     started = []
-    db = SimpleNamespace(begin_character_creation=lambda user_id: started.append(user_id))
-    message = SimpleNamespace(edit_text=AsyncMock())
+    menu_refs = []
+    db = SimpleNamespace(
+        begin_character_creation=lambda user_id: started.append(user_id),
+        set_session_menu_message=lambda *args: menu_refs.append(args),
+    )
+    message = SimpleNamespace(
+        edit_text=AsyncMock(), chat=SimpleNamespace(id=-100457), message_id=702,
+    )
     callback = SimpleNamespace(
         from_user=SimpleNamespace(id=457),
         message=message,
@@ -743,6 +756,7 @@ def test_new_character_starts_a_clean_creation_session():
     asyncio.run(handlers.new_character(callback, db))
 
     assert started == [457]
+    assert menu_refs == [(457, -100457, 702)]
     callback.answer.assert_awaited_once()
     message.edit_text.assert_awaited_once()
 
