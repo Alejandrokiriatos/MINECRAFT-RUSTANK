@@ -684,6 +684,7 @@ Archivos modificados o añadidos:
 - Se añadió `tests/test_sync_staging.py` para comprobar que la configuración de staging falla de forma segura ante credenciales ausentes, repositorio/token de producción o rutas inválidas.
 - Se añadió `tests/test_balance_audit.py` para vigilar la cobertura del catálogo: 107 objetos, 95 con fuente actual y 12 sin fuente aprobada; 87 IDs en botín, 45 como recompensas de misión y 11 en el kit inicial. Las referencias desconocidas y los cambios inesperados de cobertura hacen fallar las pruebas.
 - Las pruebas también registran las ventanas actuales de botín y los huecos de equipo por región: faltan botas en Nhalor y botas/mano secundaria en Orveth. No se han alterado las probabilidades, el equipo ni las recompensas; esas decisiones siguen pendientes de balance y aprobación.
+- GitHub Actions pasó compilación y **234 pruebas** en el commit `1dfc28e20364e19c04f7608a4b1f3ed1342b8dc3` (run `48978990151`).
 - **Pendiente:** ejecutar la prueba contra un repositorio privado de staging con una credencial separada, y completar la verificación funcional en Telegram/Render. El resultado de GitHub Actions no sustituye esas pruebas reales.
 
 ## 14. Reglas de trabajo del proyecto
