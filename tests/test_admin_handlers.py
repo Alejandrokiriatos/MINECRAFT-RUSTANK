@@ -15,9 +15,10 @@ def make_db(path):
     return db
 
 
-def fake_message(user_id, text):
+def fake_message(user_id, text, chat_type="private"):
     return SimpleNamespace(
         from_user=SimpleNamespace(id=user_id, username="nandos00"),
+        chat=SimpleNamespace(type=chat_type),
         text=text,
         answer=AsyncMock(),
     )
@@ -71,3 +72,25 @@ def test_admin_account_command_validates_target_id(tmp_path, monkeypatch):
     message = fake_message(987654321, "/cuenta @nandos00")
     asyncio.run(account_command(message, db))
     assert "Uso:" in message.answer.await_args.args[0]
+
+
+def test_admin_commands_are_rejected_outside_private_chat(tmp_path, monkeypatch):
+    monkeypatch.setenv("ADMIN_TELEGRAM_IDS", "987654321")
+    db = make_db(tmp_path / "admin-group-denied.sqlite3")
+
+    admin_message = fake_message(987654321, "/admin", chat_type="group")
+    asyncio.run(admin_command(admin_message))
+    assert "chat privado" in admin_message.answer.await_args.args[0].lower()
+
+    accounts_message = fake_message(987654321, "/cuentas", chat_type="supergroup")
+    asyncio.run(accounts_command(accounts_message, db))
+    accounts_response = "\n".join(call.args[0] for call in accounts_message.answer.await_args_list)
+    assert "chat privado" in accounts_response.lower()
+    assert "ID Telegram" not in accounts_response
+    assert "HeroAdminTest" not in accounts_response
+
+    account_message = fake_message(987654321, "/cuenta 200", chat_type="group")
+    asyncio.run(account_command(account_message, db))
+    account_response = "\n".join(call.args[0] for call in account_message.answer.await_args_list)
+    assert "chat privado" in account_response.lower()
+    assert "HeroAdminTest" not in account_response
