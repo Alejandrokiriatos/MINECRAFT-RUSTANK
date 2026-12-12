@@ -1323,3 +1323,25 @@ def test_healing_class_abilities_show_base_hp_restore_in_menu(monkeypatch):
     assert "Curación base: +18 de salud" in rendered
     assert "Recarga: cada 3 rondas" in rendered
 
+
+
+def test_character_sheet_displays_base_and_equipment_combat_stats(tmp_path):
+    from combat_engine import player_profile
+
+    db = GameDatabase(tmp_path / "character-combat-stats.sqlite3")
+    db.initialize()
+    character_id = create_hero(db, 7891)
+    character = db.get_character(character_id, 7891)
+    stats = db.get_character_stats(character_id)
+
+    base_profile = player_profile(db, character, stats=stats)
+    base_text = _character_text(character, stats, base_profile)
+    assert "Ataque: <b>10</b> (base 10 + equipo 0)" in base_text
+    assert "Defensa: <b>3</b> (base 3 + equipo 0" in base_text
+
+    assert db.equip_item(character_id, "rusty_sword", "weapon", 1)
+    equipped_stats = db.get_character_stats(character_id)
+    equipped_profile = player_profile(db, character, stats=equipped_stats)
+    equipped_text = _character_text(character, equipped_stats, equipped_profile)
+    assert "Ataque: <b>12</b> (base 10 + equipo 2)" in equipped_text
+    assert "Defensa: <b>3</b> (base 3 + equipo 0" in equipped_text
