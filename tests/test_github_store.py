@@ -573,3 +573,118 @@ def test_legacy_core_database_remains_eligible_for_schema_migration(tmp_path):
     # cree las tablas añadidas por versiones posteriores.
     assert is_valid_sqlite_database(legacy)
 
+
+def _is_valid_sqlite_bytes_for_test(data: bytes) -> bool:
+    path = Path(tempfile.mkdtemp()) / "check.sqlite3"
+    try:
+        path.write_bytes(data)
+        return is_valid_sqlite_database(path)
+    finally:
+        path.unlink(missing_ok=True)
+        path.parent.rmdir()
+
+
+def test_legacy_backup_restore_migrate_and_publish_preserves_player_progress(tmp_path, monkeypatch):
+    from database import GameDatabase
+
+    remote_path = tmp_path / "remote-legacy.sqlite3"
+    local_path = tmp_path / "local-render.sqlite3"
+    legacy_db = GameDatabase(remote_path)
+    legacy_db.initialize()
+    telegram_id = 7654321
+    legacy_db.upsert_user(telegram_id, "migration_player", "Migration Player")
+    character_id = legacy_db.create_character(
+        telegram_id, "MigrationHero", "pacto", "auralis", "bastion"
+    )
+    assert legacy_db.add_item(character_id, "aster_blade", 1)
+    assert legacy_db.move_item(character_id, "aster_blade", 1, True)
+    assert legacy_db.start_quest(character_id, "caravana_01")
+
+    with legacy_db.connection() as conn:
+        conn.execute(
+            "UPDATE character_stats SET hp=73 WHERE character_id=?",
+            (character_id,),
+        )
+        # Simula una copia antigua previa al marcador y a dos tablas posteriores.
+        conn.execute("DROP TABLE daily_quest_progress")
+        conn.execute("DROP TABLE character_talents")
+        conn.execute("DROP TABLE schema_meta")
+
+    original_remote_data = snapshot_sqlite(remote_path)
+    remote = {
+        "sha": "legacy-backup-sha",
+        "data": original_remote_data,
+    }
+    requests = {"get": 0, "put": 0}
+    uploaded_body = {}
+
+    class FakeResponse:
+        def __init__(self, status, payload=None):
+            self.status = status
+            self.payload = payload or {}
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        async def json(self):
+            return self.payload
+
+        async def text(self):
+            return "fake response"
+
+    class FakeSession:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        def get(self, url, params=None):
+            requests["get"] += 1
+            return FakeResponse(200, {
+                "sha": remote["sha"],
+                "content": base64.b64encode(remote["data"]).decode("ascii"),
+            })
+
+        def put(self, url, json=None):
+            requests["put"] += 1
+            uploaded_body.update(json or {})
+            assert uploaded_body.get("sha") == "legacy-backup-sha"
+            remote["data"] = base64.b64decode(uploaded_body["content"])
+            remote["sha"] = "migrated-backup-sha"
+            return FakeResponse(200, {"content": {"sha": remote["sha"]}})
+
+    monkeypatch.setattr(github_store.aiohttp, "ClientSession", FakeSession)
+    store = GitHubStore("token", "user/GAME-ANK-DATA", "kame_ank.sqlite3")
+
+    # Render restaura el respaldo antiguo desde la copia aislada.
+    assert asyncio.run(store.pull(local_path)) is True
+    assert is_valid_sqlite_database(local_path)  # Legacy schema remains migratable.
+
+    # La inicialización aplica CREATE TABLE/migraciones sin borrar progreso.
+    migrated_db = GameDatabase(local_path)
+    migrated_db.initialize()
+    hero = migrated_db.get_character(character_id, telegram_id)
+    stats = migrated_db.get_character_stats(character_id)
+    active_quest = migrated_db.get_quest(character_id, "caravana_01")
+    bank_items = migrated_db.get_items(character_id, "bank_storage")
+    assert hero["name"] == "MigrationHero"
+    assert stats["hp"] == 73
+    assert active_quest["status"] == "active"
+    assert bank_items == [{"item_id": "aster_blade", "quantity": 1}]
+    assert is_valid_sqlite_database(local_path)
+
+    # La copia migrada se publica como actualización del SHA descargado,
+    # no como reemplazo de una versión remota desconocida.
+    assert asyncio.run(store.push(local_path)) is True
+    assert uploaded_body.get("sha") == "legacy-backup-sha"
+    assert remote["sha"] == "migrated-backup-sha"
+    assert requests == {"get": 2, "put": 1}
+    assert _is_valid_sqlite_bytes_for_test(remote["data"])
+
