@@ -223,8 +223,10 @@ async def start(message: Message, db: GameDatabase) -> None:
 @router.message(Command("personajes", "personaje", "menu"))
 async def characters_command(message: Message, db: GameDatabase) -> None:
     if message.from_user:
-        db.cancel_session(message.from_user.id)
-        await _show_characters_from_command(message, db, message.from_user.id)
+        user = message.from_user
+        db.upsert_user(user.id, user.username, user.first_name)
+        db.cancel_session(user.id)
+        await _show_characters_from_command(message, db, user.id)
 
 
 @router.message(Command("lore", "historia"))
