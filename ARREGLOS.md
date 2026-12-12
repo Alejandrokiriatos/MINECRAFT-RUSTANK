@@ -4,7 +4,7 @@
 **Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente para corregir y estabilizar el juego tal como existe hoy.  
 **Regla principal:** primero arreglamos lo existente. No empezamos a añadir grandes sistemas nuevos hasta cerrar esta fase.
-**Avance estimado de la fase: 71%** (aproximado; la regeneración tiene CI aprobado, pero falta la prueba real en Telegram y Render).
+**Avance estimado de la fase: 72%** (aproximado; regeneración y sanación tienen CI aprobado, pero falta la prueba real en Telegram y Render).
 
 ---
 
@@ -244,7 +244,8 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 - La ficha del personaje muestra la salud actual/máxima y el ritmo de recuperación: por ejemplo, `+5 salud/minuto` para un personaje con 100 de salud máxima.
 - Se añadió `health_regen_at` a `character_stats`. El esquema sube a versión 2; una base versión 1 sigue siendo aceptada, recibe la migración de forma segura y conserva salud, inventario y demás progreso. A los personajes existentes se les empieza a contar el tiempo desde la migración, sin regalar salud retroactiva.
 - Se añadieron pruebas para intervalos completos y sobrantes, límite máximo, salud cero, pausa durante combate, reanudación tras huida, concurrencia, migración desde esquema v1 y presentación de la recuperación en la ficha.
-- **Validación automática:** GitHub Actions pasó compilación y **220 pruebas** en el commit `de660efe15ac13c2339787e271947212ffaebe6e` (run `48969411012`).
+- La prueba de integración abre la ficha del personaje, deja que la base liquide el tiempo acumulado y comprueba que se muestra la salud actualizada; también se indica al jugador que vuelva a abrir la ficha para refrescar el valor.
+- **Validación automática más reciente:** GitHub Actions pasó compilación y **222 pruebas** en el commit `3f1df6adb08375f93761113078d8debd4c25bd02` (run `48969787342`).
 - **Pendiente:** comprobar en Telegram con el tester que el indicador se entiende y que la salud se recupera como se espera tras esperar/desconectarse; confirmar el despliegue de Render. Hasta esa prueba no se declara verificado en producción.
 
 ## 4. Arreglos pendientes — sistemas que ya existen
@@ -375,13 +376,13 @@ Ya existe combate por turnos, enemigos, élites, jefes, habilidades y talentos. 
 - GitHub Actions pasó compilación y **168 pruebas** en el commit `dc2bfe279ecedaed01a452ea69afce34d8145241` (run `48905855847`).
 
 **Información de curación visible en las habilidades (2026-12-12):**
-- El menú «Habilidades de clase» ahora muestra la curación base de cada habilidad desbloqueada que restaura salud, además de su descripción y tiempo de recarga. También se corrigió el formato de saltos de línea para que la información aparezca separada correctamente.
-- Se añadieron pruebas parametrizadas para las **20 habilidades activas** que tienen curación: verifican que la habilidad recupera salud sin dejar de causar daño al enemigo.
-- Se añadió una prueba de navegación que confirma que el menú muestra, por ejemplo, «Curación base: +18 de salud».
-- La prueba contempla el contraataque mínimo del enemigo, por lo que el resultado final de salud también refleja el daño recibido en esa ronda.
-- Archivos: `handlers.py`, `tests/test_combat.py`, `tests/test_navigation.py`.
-- Commits: `4c1e3805833cccfe0ca41d28139cd0b173258a9f` (menú), `26318565fd8008014ba038da9cc37eb6537ff611` (prueba de pantalla), `8a8eb4f6e458a59ab3157ac13531b4ba8e9d86a6` (pruebas de las 20 habilidades) y `933aa41fb55ae284401496891a65f76e41beb6dd` (corrección de formato).
-- GitHub Actions pasó compilación y **211 pruebas** en el commit `933aa41fb55ae284401496891a65f76e41beb6dd` (run `48968678921`).
+- El menú «Habilidades de clase» muestra la curación base de cada habilidad desbloqueada que restaura salud, además de su descripción y tiempo de recarga.
+- Las **20 habilidades activas** que restauran salud ahora lo indican expresamente en su descripción; se aclararon 15 descripciones que antes hablaban solo de escudos, vínculos, vigor o daño.
+- Las pruebas parametrizadas verifican que las 20 habilidades recuperan salud sin dejar de causar daño al enemigo y que todas explican la recuperación de salud al jugador.
+- Se comprueba que el valor base aparece en el menú, por ejemplo, «Curación base: +18 de salud». La salud final del turno también refleja el daño del contraataque enemigo.
+- Archivos: `ability_data.py`, `handlers.py`, `tests/test_combat.py`, `tests/test_navigation.py`.
+- **Validación automática más reciente:** GitHub Actions pasó compilación y **222 pruebas** en el commit `3f1df6adb08375f93761113078d8debd4c25bd02` (run `48969787342`).
+- Las curaciones actuales restauran la salud del personaje que usa la habilidad. La curación de aliados/grupo queda para cuando exista un sistema de grupos y objetivos.
 
 **Corrección de cálculo (2026-12-11):**
 - El robo de vida de Kharvek ahora se calcula con el daño que realmente recibió el enemigo, limitado a su salud restante; el exceso de daño de un golpe final no produce curación adicional.
@@ -603,10 +604,10 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-12 | Recuperar el menú si su mensaje fue borrado, no editable, no cambió o pertenece a otro chat | `handlers.py`, `tests/test_navigation.py`; Actions: éxito, 189 pruebas (`48908064412`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-12 | Probar el reemplazo del menú cuando Telegram ya no permite editar el mensaje guardado | `tests/test_navigation.py`; commit `4bed5208278b59354362f535ae120a27074995e2`; Actions: éxito, compilación y 190 pruebas (`48908225838`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-12 | Registrar el reporte de regeneración, las habilidades sanadoras y el mercado de comida | `ARREGLOS.md`; regeneración ya implementada en el arreglo 3.6; sanación ampliada y mercado conservados para después; maná no operativo | REGENERACIÓN: CÓDIGO/CI COMPLETADOS / TELEGRAM PENDIENTE; SANACIÓN AMPLIADA Y MERCADO: PARA DESPUÉS |
-| 2026-12-12 | Mostrar la curación base en el menú de habilidades y probar las 20 habilidades que restauran salud | `handlers.py`, `tests/test_combat.py`, `tests/test_navigation.py`; commits `4c1e380`, `2631856`, `8a8eb4f`, `933aa41`; Actions: éxito, compilación y 211 pruebas (`48968678921`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL EN TELEGRAM PENDIENTE |
+| 2026-12-12 | Mostrar la curación base, aclarar las descripciones de las 20 habilidades sanadoras y probar sus efectos | `ability_data.py`, `handlers.py`, `tests/test_combat.py`, `tests/test_navigation.py`; commits `4c1e380`, `2631856`, `8a8eb4f`, `933aa41`, `9d84b69`, `c8fc4ce`; Actions: éxito, compilación y 222 pruebas (`48969787342`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL EN TELEGRAM PENDIENTE |
 
 
-| 2026-12-12 | Implementar regeneración de salud por tiempo transcurrido, pausarla durante combate, mostrarla en la ficha y migrar SQLite v1→v2 sin perder progreso | `database.py`, `handlers.py`, `github_store.py`, `tests/test_health_regeneration.py`, `tests/test_navigation.py`, `tests/test_database.py`; commits `93be455`, `b4f75ad`, `3804eea`, `c595d46`, `74b21fe`, `9452736`, `de660ef`; Actions: éxito, compilación y 220 pruebas (`48969411012`) | COMPLETADO EN CÓDIGO Y PRUEBAS / VALIDACIÓN REAL TELEGRAM-RENDER PENDIENTE |
+| 2026-12-12 | Implementar regeneración de salud por tiempo transcurrido, pausarla durante combate, mostrarla en la ficha y migrar SQLite v1→v2 sin perder progreso | `database.py`, `handlers.py`, `github_store.py`, `tests/test_health_regeneration.py`, `tests/test_navigation.py`, `tests/test_database.py`; commits `93be455`, `b4f75ad`, `3804eea`, `c595d46`, `74b21fe`, `9452736`, `de660ef`, `3f1df6a`; Actions: éxito, compilación y 222 pruebas (`48969787342`) | COMPLETADO EN CÓDIGO Y PRUEBAS / VALIDACIÓN REAL TELEGRAM-RENDER PENDIENTE |
 
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
