@@ -8,6 +8,7 @@ import sqlite3
 
 import pytest
 
+from database import GameDatabase
 import github_store
 from github_store import GitHubStore, GitHubStoreError, is_valid_sqlite_database, snapshot_sqlite
 
@@ -42,19 +43,9 @@ def test_sync_activa_con_repositorio():
 
 
 def make_valid_game_database(path, user_name):
-    with sqlite3.connect(path) as conn:
-        conn.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)")
-        conn.execute("CREATE TABLE characters (id INTEGER PRIMARY KEY, name TEXT)")
-        conn.execute("CREATE TABLE character_stats (character_id INTEGER PRIMARY KEY, hp INTEGER)")
-        for table in (
-            "quest_progress", "inventory", "bank_storage", "equipment",
-            "active_battles", "character_talents", "daily_quest_progress",
-        ):
-            conn.execute(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY)")
-        conn.execute("CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
-        conn.execute("INSERT INTO schema_meta(key,value) VALUES('schema_version','1')")
-        conn.execute("INSERT INTO users(name) VALUES(?)", (user_name,))
-        conn.commit()
+    db = GameDatabase(path)
+    db.initialize()
+    db.upsert_user(1234567, user_name, user_name)
 
 
 def test_pull_keeps_valid_local_when_remote_snapshot_matches(tmp_path, monkeypatch):
@@ -96,7 +87,7 @@ def test_pull_keeps_valid_local_when_remote_snapshot_matches(tmp_path, monkeypat
 
     assert asyncio.run(store.pull(local)) is False
     with sqlite3.connect(local) as conn:
-        assert conn.execute("SELECT name FROM users").fetchone() == ("LocalCurrent",)
+        assert conn.execute("SELECT username FROM users").fetchone() == ("LocalCurrent",)
     assert store._base_remote_sha == "remote-sha"
     assert store._baseline_ready is True
     assert store._last_hash == hashlib.sha256(remote_bytes).hexdigest()
@@ -161,7 +152,7 @@ def test_pull_does_not_overwrite_divergent_valid_local_and_blocks_publication(tm
 
     assert asyncio.run(store.pull(local)) is False
     with sqlite3.connect(local) as conn:
-        assert conn.execute("SELECT name FROM users").fetchone() == ("LocalCopy",)
+        assert conn.execute("SELECT username FROM users").fetchone() == ("LocalCopy",)
     marker = tmp_path / "game.sqlite3.sync-conflict"
     assert marker.exists()
     assert marker.read_text(encoding="utf-8").splitlines()[2] == "manual"
@@ -223,7 +214,7 @@ def test_pull_validates_and_atomically_restores_remote_snapshot(tmp_path, monkey
     assert not local_wal.exists()
     assert not local_shm.exists()
     with sqlite3.connect(local) as conn:
-        assert conn.execute("SELECT name FROM users").fetchone() == ("RestoredFromBackup",)
+        assert conn.execute("SELECT username FROM users").fetchone() == ("RestoredFromBackup",)
     assert store._base_remote_sha == "restored-sha"
     assert store._baseline_ready is True
 
@@ -331,7 +322,7 @@ def test_push_conflict_blocks_same_snapshot_until_local_database_changes(tmp_pat
 
     # Si la base local cambia, se permite una nueva sincronización.
     with sqlite3.connect(source) as conn:
-        conn.execute("INSERT INTO users(name) VALUES('Changed')")
+        conn.execute("UPDATE users SET username='Changed' WHERE telegram_id=1234567")
         conn.commit()
 
     # Un fallo HTTP temporal no debe borrar el marcador de protección.
@@ -350,9 +341,15 @@ def test_push_refuses_a_valid_sqlite_file_missing_game_tables_without_calling_gi
     with sqlite3.connect(source) as conn:
         # Parece una base del juego por tener las tres tablas históricamente
         # mínimas, pero perdió inventario, banco, misiones y demás progreso.
-        conn.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)")
-        conn.execute("CREATE TABLE characters (id INTEGER PRIMARY KEY, name TEXT)")
-        conn.execute("CREATE TABLE character_stats (character_id INTEGER PRIMARY KEY, hp INTEGER)")
+        conn.execute("CREATE TABLE users (telegram_id INTEGER PRIMARY KEY)")
+        conn.execute("""CREATE TABLE characters (
+            id INTEGER PRIMARY KEY, telegram_id INTEGER, name TEXT, faction_id TEXT,
+            race_id TEXT, class_id TEXT, level INTEGER, xp INTEGER
+        )""")
+        conn.execute("""CREATE TABLE character_stats (
+            character_id INTEGER PRIMARY KEY, hp INTEGER, max_hp INTEGER,
+            attack INTEGER, defense INTEGER
+        )""")
         conn.execute("CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         conn.execute("INSERT INTO schema_meta(key,value) VALUES('schema_version','1')")
 
@@ -417,7 +414,7 @@ def test_conflict_marker_blocks_push_when_remote_sha_changed_even_if_local_chang
     assert request_counts == {"get": 1, "put": 1}
 
     with sqlite3.connect(source) as conn:
-        conn.execute("INSERT INTO users(name) VALUES('LocalProgress')")
+        conn.execute("UPDATE users SET username='LocalProgress' WHERE telegram_id=1234567")
         conn.commit()
 
     # Aunque la base local haya cambiado, el SHA remoto también cambió tras
@@ -440,9 +437,9 @@ def test_two_instances_cannot_overwrite_each_others_newer_backup(tmp_path, monke
     source_b.write_bytes(base.read_bytes())
 
     with sqlite3.connect(source_a) as conn:
-        conn.execute("UPDATE users SET name='InstanceA'")
+        conn.execute("UPDATE users SET username='InstanceA' WHERE telegram_id=1234567")
     with sqlite3.connect(source_b) as conn:
-        conn.execute("UPDATE users SET name='InstanceB'")
+        conn.execute("UPDATE users SET username='InstanceB' WHERE telegram_id=1234567")
 
     remote = {"sha": "base-sha"}
     counts = {"get": 0, "put": 0}
@@ -565,9 +562,15 @@ def test_push_blocks_after_server_commits_but_response_is_lost(tmp_path, monkeyp
 def test_legacy_core_database_remains_eligible_for_schema_migration(tmp_path):
     legacy = tmp_path / "legacy.sqlite3"
     with sqlite3.connect(legacy) as conn:
-        conn.execute("CREATE TABLE users (id INTEGER PRIMARY KEY)")
-        conn.execute("CREATE TABLE characters (id INTEGER PRIMARY KEY)")
-        conn.execute("CREATE TABLE character_stats (character_id INTEGER PRIMARY KEY)")
+        conn.execute("CREATE TABLE users (telegram_id INTEGER PRIMARY KEY)")
+        conn.execute("""CREATE TABLE characters (
+            id INTEGER PRIMARY KEY, telegram_id INTEGER, name TEXT, faction_id TEXT,
+            race_id TEXT, class_id TEXT, level INTEGER, xp INTEGER
+        )""")
+        conn.execute("""CREATE TABLE character_stats (
+            character_id INTEGER PRIMARY KEY, hp INTEGER, max_hp INTEGER,
+            attack INTEGER, defense INTEGER
+        )""")
 
     # Sin marcador, las tres tablas históricas permiten que initialize()
     # cree las tablas añadidas por versiones posteriores.
