@@ -287,6 +287,37 @@ class GameDatabase:
                 END;
             """);
 
+            # Punto de partida para cuentas/personajes que ya existían antes de v3.
+            # NOT EXISTS hace que la migración sea idempotente: no duplica eventos al reiniciar.
+            conn.execute("""
+                INSERT INTO account_activity(
+                    telegram_id,event_type,entity,details,created_at
+                )
+                SELECT u.telegram_id,'account_registered','account',
+                       'username='||COALESCE(u.username,'')||';first_name='||COALESCE(u.first_name,''),
+                       u.created_at
+                FROM users u
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM account_activity a
+                    WHERE a.telegram_id=u.telegram_id
+                      AND a.event_type='account_registered'
+                )
+            """)
+            conn.execute("""
+                INSERT INTO account_activity(
+                    telegram_id,character_id,event_type,entity,details,created_at
+                )
+                SELECT c.telegram_id,c.id,'character_created','character',
+                       'name='||c.name||';level='||c.level||';class='||c.class_id,
+                       c.created_at
+                FROM characters c
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM account_activity a
+                    WHERE a.character_id=c.id
+                      AND a.event_type='character_created'
+                )
+            """)
+
             # Migración segura para sesiones de creación antiguas.
             session_columns = {row["name"] for row in conn.execute("PRAGMA table_info(creation_sessions)").fetchall()}
             if "menu_chat_id" not in session_columns:
