@@ -26,7 +26,20 @@ import aiohttp
 API_BASE = "https://api.github.com"
 logger = logging.getLogger(__name__)
 
-REQUIRED_DB_TABLES = {"users", "characters", "character_stats"}
+# Tablas que contienen progreso persistente del jugador. Las sesiones de
+# creación y el registro de auditoría son auxiliares y pueden recrearse.
+REQUIRED_DB_TABLES = {
+    "users",
+    "characters",
+    "character_stats",
+    "quest_progress",
+    "inventory",
+    "bank_storage",
+    "equipment",
+    "active_battles",
+    "character_talents",
+    "daily_quest_progress",
+}
 
 
 def _is_valid_sqlite(path: Path) -> bool:
