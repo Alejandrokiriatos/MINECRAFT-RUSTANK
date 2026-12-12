@@ -59,8 +59,8 @@ LEGACY_REQUIRED_COLUMNS = {
     "character_stats": {"character_id", "hp", "max_hp", "attack", "defense"},
 }
 
-# Columnas que deben existir una vez marcado el esquema actual.
-CURRENT_SCHEMA_REQUIRED_COLUMNS = {
+# Columnas que deben existir en el esquema v2 (progreso y regeneración).
+SCHEMA_V2_REQUIRED_COLUMNS = {
     "users": {"telegram_id", "username", "first_name", "created_at", "last_seen_at"},
     "characters": {
         "id", "telegram_id", "name", "faction_id", "race_id", "class_id",
@@ -92,20 +92,30 @@ CURRENT_SCHEMA_REQUIRED_COLUMNS = {
     "schema_meta": {"key", "value"},
 }
 
-# Las copias con versión 1 siguen siendo restaurables para que initialize()
-# pueda añadir el marcador de regeneración sin descartar progreso anterior.
+# Las copias v1 también deben conservar todas las tablas anteriores, salvo
+# la marca de regeneración que se incorpora durante su migración.
 SCHEMA_V1_REQUIRED_COLUMNS = {
     table: set(columns)
-    for table, columns in CURRENT_SCHEMA_REQUIRED_COLUMNS.items()
+    for table, columns in SCHEMA_V2_REQUIRED_COLUMNS.items()
 }
 SCHEMA_V1_REQUIRED_COLUMNS["character_stats"].discard("health_regen_at")
 
-SCHEMA_REQUIRED_COLUMNS_BY_VERSION = {
-    1: SCHEMA_V1_REQUIRED_COLUMNS,
-    2: CURRENT_SCHEMA_REQUIRED_COLUMNS,
-    CURRENT_DB_SCHEMA_VERSION: CURRENT_SCHEMA_REQUIRED_COLUMNS,
+# v3 añade el historial de actividad. Un respaldo marcado como v3 sin esta
+# tabla se rechaza; v1/v2 siguen siendo válidos para migración aditiva.
+CURRENT_SCHEMA_REQUIRED_COLUMNS = {
+    table: set(columns)
+    for table, columns in SCHEMA_V2_REQUIRED_COLUMNS.items()
+}
+CURRENT_SCHEMA_REQUIRED_COLUMNS["account_activity"] = {
+    "id", "telegram_id", "character_id", "event_type", "entity",
+    "details", "created_at",
 }
 
+SCHEMA_REQUIRED_COLUMNS_BY_VERSION = {
+    1: SCHEMA_V1_REQUIRED_COLUMNS,
+    2: SCHEMA_V2_REQUIRED_COLUMNS,
+    CURRENT_DB_SCHEMA_VERSION: CURRENT_SCHEMA_REQUIRED_COLUMNS,
+}
 
 def _is_valid_sqlite(path: Path) -> bool:
     """Comprueba integridad básica y tablas esenciales sin modificar la base."""
