@@ -51,6 +51,8 @@ def make_valid_game_database(path, user_name):
             "active_battles", "character_talents", "daily_quest_progress",
         ):
             conn.execute(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY)")
+        conn.execute("CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        conn.execute("INSERT INTO schema_meta(key,value) VALUES('schema_version','1')")
         conn.execute("INSERT INTO users(name) VALUES(?)", (user_name,))
         conn.commit()
 
@@ -351,6 +353,8 @@ def test_push_refuses_a_valid_sqlite_file_missing_game_tables_without_calling_gi
         conn.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)")
         conn.execute("CREATE TABLE characters (id INTEGER PRIMARY KEY, name TEXT)")
         conn.execute("CREATE TABLE character_stats (character_id INTEGER PRIMARY KEY, hp INTEGER)")
+        conn.execute("CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        conn.execute("INSERT INTO schema_meta(key,value) VALUES('schema_version','1')")
 
     def github_must_not_be_called(**kwargs):
         pytest.fail("An incomplete database snapshot must never reach GitHub")
