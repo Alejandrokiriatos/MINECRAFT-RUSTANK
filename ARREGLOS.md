@@ -4,7 +4,7 @@
 **Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente para corregir y estabilizar el juego tal como existe hoy.  
 **Regla principal:** primero arreglamos lo existente. No empezamos a añadir grandes sistemas nuevos hasta cerrar esta fase.
-**Avance estimado de la fase: 68%** (aproximado; no significa que Telegram o Render estén ya verificados).
+**Avance estimado de la fase: 69%** (aproximado; no significa que Telegram o Render estén ya verificados).
 
 ---
 
@@ -76,9 +76,10 @@ Cada vez que se continúe el trabajo, se debe:
 - `set_session_menu_message()` puede crear la referencia inicial incluso cuando el jugador todavía no tiene una sesión de creación.
 - Los comandos `/start` y `/personajes` comprueban si existe una pantalla guardada en el mismo chat y la editan mediante el bot. Si la pantalla ya no existe o corresponde a otro chat, envían una nueva y guardan esa referencia.
 - La respuesta “message is not modified” no genera un mensaje duplicado.
+- Si el menú guardado está en otro chat, se envía uno para el chat actual y se guarda su nueva referencia. Si Telegram indica que el mensaje ya no existe o no se puede editar, se crea un reemplazo y se actualiza el identificador. Si Telegram indica que el contenido no cambió, no se envía otro mensaje.
 - `/personajes` registra también a un usuario nuevo antes de crear la referencia del menú, para que no falle la clave foránea de `creation_sessions` en el primer uso.
 - Se añadieron pruebas para guardar la primera referencia, conservarla al cancelar, reutilizarla desde ambos comandos y editar en lugar de enviar otra pantalla.
-- GitHub Actions pasó compilación y **186 pruebas** en el commit `35e9225fe54f58998b3e3bf7018d9ae15cbe8cac` (run `48907789989`).
+- GitHub Actions pasó compilación y **189 pruebas** en el commit `937a324c74fae086c7d6e0dfc643b6036ce096ea` (run `48908064412`).
 
 **Prueba pendiente:** ejecutar varias veces `/start` y `/personajes` en el mismo chat de Telegram y comprobar que la pantalla conserva el mismo identificador de mensaje.
 
@@ -557,7 +558,8 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-12 | Vincular facción, raza y clase al mensaje vigente y rechazar botones antiguos del mismo chat | `handlers.py`, `tests/test_navigation.py`; Actions: éxito, 179 pruebas (`48906774119`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-12 | Cerrar la creación incompleta al abrir un personaje propio y conservar la sesión si el callback apunta a un personaje ajeno | `handlers.py`, `tests/test_navigation.py`; Actions: éxito, 181 pruebas (`48906974676`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-12 | Reutilizar la referencia guardada al ejecutar `/start` y `/personajes` para no saturar el chat con menús nuevos | `database.py`, `handlers.py`, `tests/test_database.py`, `tests/test_navigation.py`; Actions: éxito, 186 pruebas (`48907789989`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
+| 2026-12-12 | Recuperar el menú si su mensaje fue borrado, no editable, no cambió o pertenece a otro chat | `handlers.py`, `tests/test_navigation.py`; Actions: éxito, 189 pruebas (`48908064412`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** comprobar la sincronización con credenciales de prueba contra un repositorio aislado y revisar cómo recupera el menú si el mensaje guardado fue borrado o dejó de ser editable; después realizar la verificación funcional en Render y Telegram. No tocar el archivo real de los jugadores. La tienda y el simulador de mazmorras quedan para fases posteriores.
+**Siguiente tarea:** comprobar la sincronización con credenciales de prueba contra un repositorio aislado, incluyendo fallos HTTP/409; después verificar los comandos de menú en Telegram y el despliegue en Render. No tocar el archivo real de los jugadores. La tienda y el simulador de mazmorras quedan para fases posteriores.
