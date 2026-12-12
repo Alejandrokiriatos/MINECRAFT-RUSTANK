@@ -8,6 +8,22 @@ from item_data import get_item
 from talent_data import calculate_talent_effects
 from game_data import get_racial_combat_effects
 
+# Defensa con rendimientos decrecientes: permite que la armadura sea útil sin
+# convertir los ataques enemigos en 1 punto cuando el equipo supera su ataque.
+DEFENSE_SCALING_FACTOR = 200
+
+
+def mitigate_incoming_damage(raw_damage: int, defense: int) -> int:
+    """Escala el golpe por armadura; la defensa nunca se resta como valor plano."""
+    damage = max(0, int(raw_damage))
+    if damage == 0:
+        return 0
+    armor = max(0, int(defense))
+    scaled = damage * DEFENSE_SCALING_FACTOR / (
+        DEFENSE_SCALING_FACTOR + armor
+    )
+    return max(1, int(scaled + 0.5))
+
 def player_profile(
     db: Any, character: dict, stats: dict | None = None
 ) -> dict:
@@ -154,7 +170,10 @@ def resolve_turn(battle: dict, enemy: dict, profile: dict, action: str) -> dict:
     if special_every > 0 and round_number % special_every == 0:
         incoming_base += int(enemy.get("special_attack_bonus", 0))
         log += " Desata un ataque especial."
-    incoming = max(1, incoming_base - int(profile["defense"]) - shield)
+    incoming = mitigate_incoming_damage(
+        incoming_base, int(profile["defense"])
+    )
+    incoming = max(1, incoming - shield)
     damage_type = enemy.get("damage_type", "physical")
     physical_resistance = max(
         0.0, float(racial_effects.get("physical_damage_reduction_pct", 0))
