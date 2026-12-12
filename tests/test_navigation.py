@@ -323,6 +323,24 @@ def test_character_screen_keeps_normal_experience_before_level_cap():
 
 
 
+def test_character_screen_shows_current_health_and_regeneration_rate():
+    character = {
+        "name": "HealthHero",
+        "faction_id": "pacto",
+        "race_id": "auralis",
+        "class_id": "bastion",
+        "level": 1,
+        "xp": 0,
+        "gold": 25,
+    }
+
+    rendered = _character_text(character, {"hp": 55, "max_hp": 100})
+
+    assert "❤️ Salud: <b>55/100</b>" in rendered
+    assert "Regeneración: <b>+5 salud/minuto</b>" in rendered
+    assert "fuera de combate" in rendered
+
+
 def test_character_screen_displays_current_gold_balance():
     character = {
         "name": "GoldHero", "faction_id": "pacto", "race_id": "auralis",
