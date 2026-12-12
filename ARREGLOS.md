@@ -491,7 +491,7 @@ Las mazmorras automáticas son una de las características centrales del proyect
 
 **Corregido:**
 - Al arrancar, una base SQLite local válida ya no se sobrescribe automáticamente con una copia remota que pudiera estar atrasada.
-- Se comprueba la integridad SQLite (`quick_check`). Las bases actuales que tienen marcador `schema_meta` deben declarar la versión 2 y conservar las diez tablas de progreso: usuarios, personajes, estadísticas, misiones, inventario, banco, equipo, combates, talentos y contratos diarios. En `character_stats` también es obligatoria la columna `health_regen_at`.
+- Se comprueba la integridad SQLite (`quick_check`). Las bases actuales marcadas con `schema_meta` deben conservar sus tablas y columnas según la versión declarada. El esquema v3 exige además `account_activity` y sus columnas; también mantiene obligatorias las diez tablas de progreso y `character_stats.health_regen_at`.
 - Un respaldo remoto debe superar la validación antes de poder restaurar.
 - La restauración escribe primero un archivo temporal y luego lo reemplaza de forma atómica.
 - Si se encuentra una base local inválida, se conserva una copia con extensión `.invalid` antes de restaurar; si el respaldo remoto también es inválido, se rechaza sin reemplazar el archivo local.
@@ -696,13 +696,14 @@ La secuencia para terminar los arreglos de la versión actual es:
 ---
 
 ## 2026-12-12 — Registro histórico e informes completos de cuentas
-**Estado: IMPLEMENTADO EN RAMA DE TRABAJO / PRUEBAS AUTOMÁTICAS PENDIENTES**
+**Estado: IMPLEMENTADO EN RAMA DE TRABAJO / CI COMPLETO SUPERADO / INTEGRACIÓN Y DESPLIEGUE PENDIENTES**
 
 - Se conserva `users` como registro maestro de cuentas; no se crea una segunda identidad ni se duplica la información personal.
 - Se añade `account_activity`, con índices por cuenta/fecha y personaje/fecha.
-- Triggers SQLite registran altas y actividad de cuentas, creación y progresión de personajes, cambios de estadísticas, inventario, banco, equipo, misiones, encargos diarios, talentos y estados de combate.
+- Triggers SQLite registran altas y actividad de cuentas, creación y progresión de personajes, cambios de estadísticas, inventario, banco, equipo, misiones, encargos diarios, talentos y estados de combate. Los accesos se limitan a un evento por cambio de día para no guardar una fila por cada mensaje; también se registra el inicio de encargos diarios y la reapertura de un combate.
 - `GameDatabase.get_accounts_report()` devuelve un informe por cuenta con sus personajes y los datos actuales de nivel, XP, oro, ubicación, salud/atributos, mochila, banco, equipo, misiones, talentos, combates e historial reciente.
 - `GameDatabase.get_account_activity()` permite consultar el historial cronológico de una cuenta.
-- La migración sube el esquema a v3 y no reemplaza ni reinicia la base existente. El validador de respaldos GitHub acepta v3 y sigue aceptando v1/v2 para migración.
-- Se añade una prueba que verifica la creación del registro, el informe y la conservación de eventos.
-- Pendiente: ejecutar CI completo y revisar los resultados antes de integrar en `main`. El despliegue de Render no se considera realizado hasta comprobarlo allí.
+- La migración sube el esquema a v3 y no reemplaza ni reinicia la base existente. El validador exige `account_activity` para v3, y conserva conjuntos de columnas separados para aceptar copias v1/v2 antiguas y migrarlas de forma aditiva.
+- Las pruebas cubren el informe y el historial, la limitación de eventos de actividad, encargos diarios, reinicio de combates y validación estricta v3 con compatibilidad de copias v2.
+- GitHub Actions run `48993103914` superó compilación, **253 pruebas** y simulación de balance. La validación adicional de esquema v3 está ejecutándose en run `48993281455`; consultar su resultado antes de integrar.
+- No se ha integrado en `main`, desplegado en Render ni modificado `GAME-ANK-DATA`. El siguiente paso, tras cerrar CI y revisar el PR, es integrar y comprobar la migración sobre una copia aislada; la base real queda intacta hasta acordar el despliegue.
