@@ -4,7 +4,7 @@
 **Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente para corregir y estabilizar el juego tal como existe hoy.  
 **Regla principal:** primero arreglamos lo existente. No empezamos a añadir grandes sistemas nuevos hasta cerrar esta fase.
-**Avance estimado de la fase: 60%** (aproximado; no significa que Telegram o Render estén ya verificados).
+**Avance estimado de la fase: 61%** (aproximado; no significa que Telegram o Render estén ya verificados).
 
 ---
 
@@ -297,6 +297,12 @@ Ya existe combate por turnos, enemigos, élites, jefes, habilidades y talentos. 
 - Se añadieron pruebas para comprobar que se muestra la opción de recuperación, que no aparecen botones para iniciar otro combate y que el botón cierra el combate guardado.
 - GitHub Actions pasó compilación y **154 pruebas** en el commit `42ddcfd4ca7dfd6948df6f10731d91f5b1399057` (run `48904511553`).
 
+**Validación de estados de combate en la base de datos (2026-12-12):**
+- La base ya no acepta una victoria si el enemigo conserva salud ni una derrota si el jugador todavía tiene salud.
+- Un turno marcado como activo requiere que ambos sigan vivos; el jugador no puede guardar más salud que su máximo y el enemigo no puede recuperar salud al guardar una ronda anterior.
+- Se añadieron seis casos de prueba para estos estados imposibles. En todos se comprueba que no cambia la ronda ni el combate y que no se entregan XP, oro o botín.
+- GitHub Actions pasó compilación y **168 pruebas** en el commit `dc2bfe279ecedaed01a452ea69afce34d8145241` (run `48905855847`).
+
 **Corrección de cálculo (2026-12-11):**
 - El robo de vida de Kharvek ahora se calcula con el daño que realmente recibió el enemigo, limitado a su salud restante; el exceso de daño de un golpe final no produce curación adicional.
 - Se añadió una prueba de regresión con un enemigo a 1 HP y un golpe de 100 de daño. Comprueba que solo se considera 1 punto efectivo para el robo de vida.
@@ -489,6 +495,7 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-12 | Probar restauración, migración y republicación de una base antigua con progreso conservado mediante transporte aislado | `tests/test_github_store.py`; Actions: éxito, 161 pruebas (`48905323981`) | COMPLETADO EN CÓDIGO Y PRUEBAS / REPOSITORIO REAL PENDIENTE |
 | 2026-12-12 | Verificar las columnas obligatorias del esquema versionado y rechazar tablas de progreso recortadas | `github_store.py`, `tests/test_github_store.py`; Actions: éxito, 162 pruebas (`48905637556`) | COMPLETADO EN CÓDIGO Y PRUEBAS / VALIDACIÓN REAL PENDIENTE |
 | 2026-12-12 | Limpiar WAL/SHM también después de validar una base restaurada en modo WAL | `main.py`, `tests/test_main.py`; Actions: éxito, 162 pruebas (`48905637556`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
+| 2026-12-12 | Rechazar estados de combate imposibles antes de modificar ronda, salud o recompensas | `database.py`, `tests/test_combat.py`; Actions: éxito, 168 pruebas (`48905855847`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
