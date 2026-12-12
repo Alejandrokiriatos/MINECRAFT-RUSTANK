@@ -19,7 +19,7 @@ La base SQLite conserva el registro de cada cuenta de Telegram y, desde el esque
 
 Las funciones administrativas se autorizan exclusivamente por el ID numérico de Telegram, nunca por el username (que puede cambiar). Configura la variable secreta de entorno `ADMIN_TELEGRAM_IDS` con uno o varios IDs separados por comas. No escribas esos IDs en el código ni en este repositorio.
 
-Ejemplo de configuración del propietario en el entorno privado del hosting: `ADMIN_TELEGRAM_IDS=1562745564`. Este valor es una instrucción para la configuración del servicio, no está guardado en GitHub.
+Ejemplo de configuración del propietario en el entorno privado del hosting: `ADMIN_TELEGRAM_IDS=ID_NUMERICO_DEL_PROPIETARIO`. Este valor es una instrucción para la configuración del servicio, no está guardado en GitHub.
 
 Comandos disponibles para los IDs autorizados:
 - `/admin`: muestra las funciones administrativas.
