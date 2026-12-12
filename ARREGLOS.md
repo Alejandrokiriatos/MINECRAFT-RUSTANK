@@ -327,13 +327,13 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 - La ficha principal del personaje ahora también enseña ataque y defensa reales, desglosados en base, equipo y talento. Esto evita que el jugador tenga que deducir los atributos revisando varias pantallas.
 - Se confirmó en el motor que los objetos equipados ya aportaban ataque y defensa al perfil usado por el combate; el problema principal era que la ficha principal no mostraba esos valores y la mochila no permitía inspeccionar/comparar antes de equipar. Se añadieron pruebas para el perfil, la vista previa de sustitución, los requisitos de nivel y los totales de la pantalla de equipo.
 - Archivos: `keyboards.py`, `handlers.py`, `combat_engine.py`, `tests/test_items.py`, `tests/test_combat.py`, `tests/test_navigation.py`.
-- **Validación:** GitHub Actions pasó compilación y **240 pruebas** en el commit `0443948f7406a9960003eaa31c394d5a0bfe3a54` (run `48980665699`).
+- **Presentación de recompensas (2026-12-12):** al entregar una misión o recibir un drop, el mensaje enseña nombre, rareza, ranura, nivel, ataque y defensa; también indica abrir Mochila, inspeccionar la pieza y pulsar «Equipar». El texto usa la misma línea informativa que la mochila y tiene una prueba automática.
+- **Validación más reciente:** GitHub Actions pasó compilación y **250 pruebas** en el commit `d915483e2b6568bb7d051027fe521e1428a3fcdf` (run `48986873153`).
 
 **Pendiente en esta fase:**
-- Revisar que las recompensas de misiones y enemigos siempre correspondan a objetos existentes.
-- Revisar que los drops se almacenen y se muestren correctamente.
+- Revisar en Telegram que las recompensas de misiones y enemigos se entreguen y se presenten correctamente al jugador.
 - Comprobar equipar/desequipar desde Telegram y que las estadísticas visibles coincidan con el perfil de combate.
-- Revisar que objetos obtenidos no desaparezcan y que una recompensa no se duplique.
+- Confirmar en una partida real que los objetos obtenidos no desaparezcan y que una recompensa no se duplique; persistencia e idempotencia ya tienen pruebas automatizadas.
 - Balancear estadísticas, niveles requeridos y valor de venta de los objetos.
 
 **Mejoras posteriores:** más variedad de rarezas, objetos únicos, conjuntos con bonificaciones, equipo distintivo de jefes y consumibles útiles.
@@ -686,6 +686,7 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-12 | Impedir el reinicio gratuito a salud completa al iniciar combate con 0 HP y explicar la regeneración en Explorar | `database.py`, `handlers.py`, `tests/test_health_regeneration.py`, `tests/test_navigation.py`; Actions: éxito, 248 pruebas en run `48986277892` | COMPLETADO EN CÓDIGO Y PRUEBAS / TELEGRAM-RENDER PENDIENTE |
 | 2026-12-12 | Crear simulación reproducible con el motor real para comparar clases, rangos de enemigos, progresión y cinco niveles de equipo | `combat_balance_simulation.py`, `tests/test_combat_balance_simulation.py`, workflow; run `48986277892`: 64.000 combates y 248 pruebas | HERRAMIENTA Y AUDITORÍA AUTOMÁTICA COMPLETADAS / BALANCE Y ADQUISICIÓN REAL DE EQUIPO PENDIENTES |
 | 2026-12-12 | Explicar en la ficha que el kit inicial está en la mochila y debe equiparse antes de combatir | `combat_engine.py`, `handlers.py`, `tests/test_navigation.py`; incluido en run `48986277892` | COMPLETADO EN CÓDIGO Y PRUEBAS / VALIDACIÓN MANUAL PENDIENTE |
+| 2026-12-12 | Mostrar estadísticas y guía de equipamiento al recibir una recompensa de misión o un drop | `handlers.py`, `tests/test_navigation.py`; commit `d915483e2b6568bb7d051027fe521e1428a3fcdf`; Actions: éxito, 250 pruebas (`48986873153`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA MANUAL TELEGRAM PENDIENTE |
 
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
