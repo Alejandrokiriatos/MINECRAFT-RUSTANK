@@ -15,7 +15,12 @@ from typing import Any
 from ability_data import CLASS_ABILITIES
 from combat_data import ENEMIES, available_enemies
 from combat_engine import player_profile, resolve_turn
-from item_data import ITEMS, SLOTS, STARTER_ITEMS, get_item
+from item_data import (
+    ITEMS,
+    SLOTS,
+    get_item,
+    get_starter_items_for_class,
+)
 from quest_data import QUESTS
 
 
@@ -56,8 +61,8 @@ def _best_item_per_slot(item_ids: set[str] | list[str], level: int) -> list[str]
     return [best[slot][1] for slot in SLOTS if slot in best]
 
 
-def _reachable_item_ids(level: int) -> set[str]:
-    item_ids = set(STARTER_ITEMS)
+def _reachable_item_ids(level: int, class_id: str) -> set[str]:
+    item_ids = set(get_starter_items_for_class(class_id))
     for enemy in ENEMIES.values():
         if (
             int(enemy["level"]) <= level
@@ -70,10 +75,11 @@ def _reachable_item_ids(level: int) -> set[str]:
     return item_ids
 
 
-def build_loadouts(level: int) -> dict[str, list[str]]:
-    """Tres puntos de comparación: sin equipo, kit inicial y techo disponible."""
-    starter = _best_item_per_slot(STARTER_ITEMS, level)
-    best = _best_item_per_slot(_reachable_item_ids(level), level)
+def build_loadouts(level: int, class_id: str) -> dict[str, list[str]]:
+    """Tres puntos de comparación: vacío, kit propio de clase y techo disponible."""
+    starter_items = get_starter_items_for_class(class_id)
+    starter = _best_item_per_slot(starter_items, level)
+    best = _best_item_per_slot(_reachable_item_ids(level, class_id), level)
     return {
         "sin_equipo": [],
         "kit_inicial": starter,
@@ -310,11 +316,11 @@ def run_combat_balance_audit(
         encounters = available_enemies(level)
         if not encounters:
             continue
-        loadouts = build_loadouts(level)
-        selected_loadouts = loadout_names or tuple(loadouts)
         for class_id in selected_classes:
             if class_id not in CLASS_ABILITIES:
                 raise ValueError(f"Clase no reconocida: {class_id}")
+            loadouts = build_loadouts(level, class_id)
+            selected_loadouts = loadout_names or tuple(loadouts)
             for loadout_name in selected_loadouts:
                 if loadout_name not in loadouts:
                     raise ValueError(f"Equipo no reconocido: {loadout_name}")
