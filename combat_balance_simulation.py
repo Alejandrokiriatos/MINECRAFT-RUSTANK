@@ -448,6 +448,17 @@ def print_report(report: dict[str, Any]) -> None:
             f"{result['avg_healing_per_battle']}"
         )
 
+    print("\nPROGRESIÓN POR NIVEL")
+    print("EQUIPO | NIVEL | BATALLAS | VICTORIA % | TURNOS/VIC. | HP FINAL/VIC.")
+    for key, result in report["by_level"].items():
+        loadout_name, level_text = key.split(":nivel_", 1)
+        print(
+            f"{loadout_name} | {level_text} | {result['battles']} | "
+            f"{result['win_rate_pct']:.2f}% | "
+            f"{result['avg_turns_on_wins']} | "
+            f"{result['avg_hp_pct_on_wins']}%"
+        )
+
     print("\nCLASE | EQUIPO | NORMALES | ÉLITES | JEFES | CURACIÓN/BATALLA")
     for class_id in sorted(report["by_class"]):
         for loadout_name in ("sin_equipo", "kit_inicial", "mejor_disponible"):
