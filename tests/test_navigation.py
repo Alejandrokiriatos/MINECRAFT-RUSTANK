@@ -339,6 +339,7 @@ def test_character_screen_shows_current_health_and_regeneration_rate():
     assert "❤️ Salud: <b>55/100</b>" in rendered
     assert "Regeneración: <b>+5 salud/minuto</b>" in rendered
     assert "fuera de combate" in rendered
+    assert "Vuelve a abrir esta ficha" in rendered
 
 
 def test_character_screen_displays_current_gold_balance():
