@@ -943,15 +943,37 @@ async def quest_report(callback: CallbackQuery, db: GameDatabase) -> None:
 
 
 # --- Inventario y equipo persistentes ---
-def _item_line(item_id: str, quantity: int) -> str:
+def _item_line(
+    item_id: str,
+    quantity: int,
+    equipped_by_slot: dict[str, str] | None = None,
+) -> str:
     item = get_item(item_id)
     if not item:
         return f"Objeto desconocido ({html.escape(item_id)}) ×{quantity}"
     rarity_name, rarity_icon = RARITIES[item["rarity"]]
     slot = SLOTS[item["slot"]]
     stats = f"⚔️ +{item['attack']} · 🛡️ +{item['defense']}"
-    return (f"{rarity_icon} <b>{html.escape(item['name'])}</b> ×{quantity}\n"
-            f"   {rarity_name} · {slot} · Nv. {item['level']} · {stats}")
+
+    current_id = (equipped_by_slot or {}).get(item["slot"])
+    current_item = get_item(current_id) if current_id else None
+    if current_item:
+        attack_change = int(item["attack"]) - int(current_item["attack"])
+        defense_change = int(item["defense"]) - int(current_item["defense"])
+        comparison = (
+            f"   Frente a {html.escape(current_item['name'])}: "
+            f"⚔️ {attack_change:+d} · 🛡️ {defense_change:+d}"
+        )
+    else:
+        comparison = (
+            f"   Ranura vacía: ⚔️ +{item['attack']} · 🛡️ +{item['defense']}"
+        )
+
+    return (
+        f"{rarity_icon} <b>{html.escape(item['name'])}</b> ×{quantity}\n"
+        f"   {rarity_name} · {slot} · Nv. {item['level']} · {stats}\n"
+        f"{comparison}"
+    )
 
 
 @router.message(Command("mochila", "inventario"))
@@ -981,10 +1003,20 @@ async def _show_bag(
     page_count = max(1, (len(rows) + page_size - 1) // page_size)
     page = max(0, min(int(page), page_count - 1))
     visible = rows[page * page_size:(page + 1) * page_size]
-    lines = ["🎒 <b>Mochila</b>"]
+    equipped_by_slot = {
+        row["slot"]: row["item_id"] for row in db.get_equipment(character_id)
+    }
+    lines = [
+        "🎒 <b>Mochila</b>",
+        "Pulsa el botón 🔎 de una pieza para inspeccionarla. Aquí puedes comparar "
+        "directamente cuánto cambian el ataque y la defensa frente a lo que llevas.",
+    ]
     if page_count > 1:
         lines.append(f"Página {page + 1}/{page_count} · {len(rows)} objetos distintos")
-    lines.extend(_item_line(row["item_id"], row["quantity"]) for row in visible)
+    lines.extend(
+        _item_line(row["item_id"], row["quantity"], equipped_by_slot)
+        for row in visible
+    )
     await _render_screen(
         message,
         "\n\n".join(lines),
