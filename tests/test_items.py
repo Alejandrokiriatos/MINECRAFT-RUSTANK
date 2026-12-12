@@ -300,6 +300,10 @@ def test_equipment_screen_shows_actual_equipped_bonuses_and_combat_totals(tmp_pa
     cid = make_character(db, 682)
     with db.connection() as conn:
         conn.execute("UPDATE characters SET level=2 WHERE id=?", (cid,))
+        conn.execute(
+            "UPDATE character_stats SET hp=118,max_hp=118,attack=12,defense=4,growth_level=2 WHERE character_id=?",
+            (cid,),
+        )
     assert db.add_item(cid, "rusty_sword")
     assert db.add_item(cid, "beetle_shell_vest")
     assert db.equip_item(cid, "rusty_sword", "weapon", 1)
@@ -317,5 +321,5 @@ def test_equipment_screen_shows_actual_equipped_bonuses_and_combat_totals(tmp_pa
     rendered = message.edit_text.await_args.args[0]
     assert "Espada de guardia gastada" in rendered
     assert "Chaleco de caparazón" in rendered
-    assert "Ataque total: <b>12</b> (base 10 + equipo 2)" in rendered
-    assert "Defensa total: <b>7</b> (base 4 + equipo 4" in rendered
+    assert "Ataque total: <b>14</b> (base 12 + equipo 2)" in rendered
+    assert "Defensa total: <b>8</b> (base 4 + equipo 4" in rendered
