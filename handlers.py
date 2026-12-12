@@ -152,6 +152,12 @@ def _character_text(
         )
     else:
         progress_line = f"📈 Nivel {level} · Experiencia {int(character['xp'])}"
+    equipment_hint = ""
+    if profile and int(profile.get("equipment_piece_count", -1)) == 0:
+        equipment_hint = (
+            "\n🎒 <b>Tu kit inicial está en la mochila, todavía no equipado.</b> "
+            "Abre Mochila, inspecciona una pieza y pulsa «Equipar» antes de combatir."
+        )
     combat_line = ""
     if stats and profile:
         combat_line = (
@@ -168,7 +174,8 @@ def _character_text(
         f"{progress_line}\n"
         f"💰 Oro disponible: <b>{gold_text}</b>\n"
         f"{health_line}\n"
-        f"{combat_line}\n"
+        f"{combat_line}"
+        f"{equipment_hint}\n"
         "🗺️ Tu viaje comienza en el Refugio de los Caminos. Aquí recibirás tus primeras noticias y encargos."
     )
 
