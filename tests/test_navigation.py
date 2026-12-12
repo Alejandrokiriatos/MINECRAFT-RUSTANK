@@ -725,7 +725,9 @@ def test_continue_intro_starts_a_clean_creation_session():
     assert started == [456]
     callback.answer.assert_awaited_once()
     message.edit_text.assert_awaited_once()
-    assert "El Pacto" in message.edit_text.await_args.args[0]
+    actions = callback_data(message.edit_text.await_args.kwargs["reply_markup"])
+    assert "faction:pacto" in actions
+    assert "faction:legion" in actions
 
 
 def test_new_character_starts_a_clean_creation_session():
