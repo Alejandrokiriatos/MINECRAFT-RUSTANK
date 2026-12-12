@@ -22,6 +22,18 @@ def test_simulation_loadouts_only_include_items_allowed_by_level():
             assert set(loadouts["kit_inicial"]) == set(
                 get_starter_items_for_class(class_id)
             )
+            assert len(loadouts["mejor_parcial_3"]) == min(
+                3, len(loadouts["mejor_disponible"])
+            )
+            assert len(loadouts["mejor_parcial_6"]) == min(
+                6, len(loadouts["mejor_disponible"])
+            )
+            assert set(loadouts["mejor_parcial_3"]).issubset(
+                set(loadouts["mejor_disponible"])
+            )
+            assert set(loadouts["mejor_parcial_6"]).issubset(
+                set(loadouts["mejor_disponible"])
+            )
 
 
 def test_combat_audit_runs_the_real_engine_deterministically():
@@ -90,7 +102,11 @@ def test_combat_audit_includes_all_ten_classes_and_equipment_scenarios():
     }
     for loadouts in report["by_class"].values():
         assert set(loadouts) == {
-            "sin_equipo", "kit_inicial", "mejor_disponible"
+            "sin_equipo",
+            "kit_inicial",
+            "mejor_parcial_3",
+            "mejor_parcial_6",
+            "mejor_disponible",
         }
     assert any(
         key.endswith(":boss")
