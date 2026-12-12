@@ -23,7 +23,7 @@ class DatabaseTests(unittest.TestCase):
             character=GameDatabase(path).get_character(character_id,12345)
             self.assertEqual(character["name"],"Aurelio")
             self.assertEqual(character["level"],1)
-            self.assertIsNone(GameDatabase(path).get_session(12345))
+            self.assertEqual(GameDatabase(path).get_session(12345)["step"], "idle")
 
     def test_character_name_is_unique_case_insensitive(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -62,7 +62,7 @@ class DatabaseTests(unittest.TestCase):
             created_ids = [character_id for character_id in results if character_id is not None]
             self.assertEqual(len(created_ids), 1)
             self.assertEqual(len(db.list_characters(telegram_id)), 1)
-            self.assertIsNone(db.get_session(telegram_id))
+            self.assertEqual(db.get_session(telegram_id)["step"], "idle")
             # El héroe ganador conserva su kit completo; las peticiones repetidas
             # no crean otros personajes ni duplican el inventario.
             self.assertEqual(len(db.get_items(created_ids[0])), 9)
@@ -163,6 +163,24 @@ class DatabaseTests(unittest.TestCase):
             self.assertIn("daily_quest_progress", tables)
             self.assertIn("character_talents", tables)
 
+
+    def test_cancel_session_preserves_reusable_menu_message(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = GameDatabase(Path(tmp) / "persistent-menu.sqlite3")
+            db.initialize()
+            telegram_id = 54324
+            db.upsert_user(telegram_id, "menu_user", "Menu User")
+            db.set_session_menu_message(telegram_id, -100321, 654)
+            db.begin_character_creation(telegram_id)
+            db.set_session_menu_message(telegram_id, -100321, 654)
+
+            db.cancel_session(telegram_id)
+
+            session = db.get_session(telegram_id)
+            self.assertEqual(session["step"], "idle")
+            self.assertIsNone(session["faction_id"])
+            self.assertEqual(session["menu_chat_id"], -100321)
+            self.assertEqual(session["menu_message_id"], 654)
 
     def test_begin_character_creation_clears_previous_choices_and_menu_reference(self):
         with tempfile.TemporaryDirectory() as tmp:
