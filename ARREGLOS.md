@@ -481,7 +481,7 @@ Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions
 - Se añadió una prueba de interrupción en la que GitHub acepta la publicación, pero se pierde la respuesta; al reintentarlo, el proceso detecta que el SHA remoto cambió y no vuelve a escribir sobre él.
 - GitHub Actions terminó correctamente en el commit `7a8e197c88ac97ac4f613fc95efe4cc481b4ea3c`: compilación correcta y **143 pruebas superadas** (run `48901592621`).
 
-**Validación automática más reciente:** GitHub Actions pasó compilación y **162 pruebas** en el commit `32c801aac5621411fb20d69d99da3bbd6290d514` (run `48905637556`). Incluye restauración/migración/publicación simulada, comprobación de columnas y detección de sidecars WAL/SHM que SQLite puede volver a crear durante la validación.
+**Validación automática más reciente:** GitHub Actions pasó compilación y **224 pruebas** en el commit `ccfc98f0a94e87049687d058ae49ace02171f97d` (run `48973272118`). Incluye los recorridos anteriores de restauración/migración/publicación simulada, la protección del bloqueo manual ante un `404` remoto y el rechazo de una base versión 2 sin `health_regen_at`.
 
 **Pendiente:**
 - Comprobar la sincronización real con el repositorio privado `GAME-ANK-DATA` mediante una copia aislada y credenciales de prueba, sin modificar la base real de los jugadores. La restauración, migración y publicación están cubiertas con un transporte simulado, pero todavía no se ha hecho una petición real al repositorio privado.
@@ -609,7 +609,7 @@ La secuencia para terminar los arreglos de la versión actual es:
 
 
 | 2026-12-12 | Implementar regeneración de salud por tiempo transcurrido, pausarla durante combate, mostrarla en la ficha y migrar SQLite v1→v2 sin perder progreso | `database.py`, `handlers.py`, `github_store.py`, `tests/test_health_regeneration.py`, `tests/test_navigation.py`, `tests/test_database.py`; commits `93be455`, `b4f75ad`, `3804eea`, `c595d46`, `74b21fe`, `9452736`, `de660ef`, `3f1df6a`; Actions: éxito, compilación y 222 pruebas (`48969787342`) | COMPLETADO EN CÓDIGO Y PRUEBAS / VALIDACIÓN REAL TELEGRAM-RENDER PENDIENTE |
-| 2026-12-12 | Conservar el bloqueo de conflicto manual si GitHub responde 404 y alinear la documentación con el esquema SQLite v2 | `github_store.py`, `tests/test_github_store.py`, `ARREGLOS.md`; CI pendiente de ejecución | PENDIENTE DE VALIDACIÓN AUTOMÁTICA |
+| 2026-12-12 | Conservar el bloqueo de conflicto manual si GitHub responde 404 y alinear la documentación con el esquema SQLite v2 | `github_store.py`, `tests/test_github_store.py`, `ARREGLOS.md`; commit `ccfc98f0a94e87049687d058ae49ace02171f97d`; Actions: éxito, compilación y 224 pruebas (`48973272118`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REMOTA AISLADA REAL PENDIENTE |
 
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
