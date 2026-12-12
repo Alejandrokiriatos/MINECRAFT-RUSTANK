@@ -46,6 +46,11 @@ def make_valid_game_database(path, user_name):
         conn.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)")
         conn.execute("CREATE TABLE characters (id INTEGER PRIMARY KEY, name TEXT)")
         conn.execute("CREATE TABLE character_stats (character_id INTEGER PRIMARY KEY, hp INTEGER)")
+        for table in (
+            "quest_progress", "inventory", "bank_storage", "equipment",
+            "active_battles", "character_talents", "daily_quest_progress",
+        ):
+            conn.execute(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY)")
         conn.execute("INSERT INTO users(name) VALUES(?)", (user_name,))
         conn.commit()
 
@@ -341,8 +346,11 @@ def test_push_conflict_blocks_same_snapshot_until_local_database_changes(tmp_pat
 def test_push_refuses_a_valid_sqlite_file_missing_game_tables_without_calling_github(tmp_path, monkeypatch):
     source = tmp_path / "incomplete.sqlite3"
     with sqlite3.connect(source) as conn:
-        conn.execute("CREATE TABLE unrelated (value TEXT)")
-        conn.execute("INSERT INTO unrelated(value) VALUES('not a game backup')")
+        # Parece una base del juego por tener las tres tablas históricamente
+        # mínimas, pero perdió inventario, banco, misiones y demás progreso.
+        conn.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)")
+        conn.execute("CREATE TABLE characters (id INTEGER PRIMARY KEY, name TEXT)")
+        conn.execute("CREATE TABLE character_stats (character_id INTEGER PRIMARY KEY, hp INTEGER)")
 
     def github_must_not_be_called(**kwargs):
         pytest.fail("An incomplete database snapshot must never reach GitHub")
