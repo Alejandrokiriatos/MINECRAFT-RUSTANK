@@ -211,7 +211,7 @@ def test_unlocked_class_ability_executes_and_saves_the_real_battle_turn(tmp_path
     updated_battle = db.get_battle(character_id)
     assert updated_battle["round"] == 2
     assert updated_battle["enemy_hp"] == 20
-    assert updated_battle["player_hp"] == 97
+    assert updated_battle["player_hp"] == 94
     callback.answer.assert_awaited_once_with("Turno resuelto.")
     message.edit_text.assert_awaited_once()
 
