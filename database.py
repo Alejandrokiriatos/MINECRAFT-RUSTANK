@@ -559,9 +559,33 @@ class GameDatabase:
             return False
         with self.connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
-            battle = conn.execute("SELECT round,status,enemy_id FROM active_battles WHERE character_id=?", (character_id,)).fetchone()
+            battle = conn.execute(
+                "SELECT round,status,enemy_id,enemy_hp FROM active_battles WHERE character_id=?",
+                (character_id,),
+            ).fetchone()
             if not battle or battle["status"] != "active" or int(battle["round"]) != expected_round:
                 return False
+
+            stats = conn.execute(
+                "SELECT max_hp FROM character_stats WHERE character_id=?",
+                (character_id,),
+            ).fetchone()
+            if not stats:
+                raise ValueError("No existen estadísticas para el personaje")
+            max_hp = int(stats["max_hp"])
+
+            # La base aplica las mismas invariantes que el motor de combate:
+            # salud acotada, el enemigo no se cura por una respuesta vieja y
+            # cada resultado debe corresponder a una condición terminal real.
+            if player_hp > max_hp or enemy_hp > int(battle["enemy_hp"]):
+                return False
+            if outcome == "active" and (player_hp <= 0 or enemy_hp <= 0):
+                return False
+            if outcome == "won" and (enemy_hp != 0 or player_hp <= 0):
+                return False
+            if outcome == "defeated" and (player_hp != 0 or enemy_hp <= 0):
+                return False
+
             if outcome == "active":
                 conn.execute(
                     "UPDATE active_battles SET player_hp=?,enemy_hp=?,round=round+1 WHERE character_id=?",
@@ -569,13 +593,11 @@ class GameDatabase:
                 )
                 conn.execute("UPDATE character_stats SET hp=? WHERE character_id=?", (player_hp, character_id))
                 return True
+
             conn.execute(
                 "UPDATE active_battles SET player_hp=?,enemy_hp=?,status=?,finished_at=CURRENT_TIMESTAMP WHERE character_id=?",
                 (player_hp, enemy_hp, outcome, character_id),
             )
-            stats = conn.execute("SELECT max_hp FROM character_stats WHERE character_id=?", (character_id,)).fetchone()
-            if not stats:
-                raise ValueError("No existen estadísticas para el personaje")
             if outcome == "defeated":
                 conn.execute("UPDATE character_stats SET hp=max_hp WHERE character_id=?", (character_id,))
                 conn.execute("INSERT INTO audit_log(event,details) VALUES('combat_defeat',?)",
