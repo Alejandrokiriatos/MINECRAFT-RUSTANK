@@ -4,7 +4,7 @@
 **Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente para corregir y estabilizar el juego tal como existe hoy.  
 **Regla principal:** primero arreglamos lo existente. No empezamos a añadir grandes sistemas nuevos hasta cerrar esta fase.
-**Avance estimado de la fase: 61%** (aproximado; no significa que Telegram o Render estén ya verificados).
+**Avance estimado de la fase: 62%** (aproximado; no significa que Telegram o Render estén ya verificados).
 
 ---
 
@@ -296,6 +296,8 @@ Ya existe combate por turnos, enemigos, élites, jefes, habilidades y talentos. 
 - La pantalla permite cerrar el combate antiguo mediante la acción de huida ya existente. Se conserva la salud restante y no se entregan recompensas.
 - Se añadieron pruebas para comprobar que se muestra la opción de recuperación, que no aparecen botones para iniciar otro combate y que el botón cierra el combate guardado.
 - GitHub Actions pasó compilación y **154 pruebas** en el commit `42ddcfd4ca7dfd6948df6f10731d91f5b1399057` (run `48904511553`).
+- Si el jugador pulsa un botón de ataque que quedó en el mensaje antiguo, el handler ahora abre también la misma pantalla de recuperación y ofrece cerrar el encuentro en lugar de limitarse a mostrar un error.
+- GitHub Actions pasó compilación y **169 pruebas** en el commit `dc2bfe279ecedaed01a452ea69afce34d8145241` (run `48906049265`), incluyendo la regresión del botón antiguo.
 
 **Validación de estados de combate en la base de datos (2026-12-12):**
 - La base ya no acepta una victoria si el enemigo conserva salud ni una derrota si el jugador todavía tiene salud.
@@ -496,7 +498,8 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-12 | Verificar las columnas obligatorias del esquema versionado y rechazar tablas de progreso recortadas | `github_store.py`, `tests/test_github_store.py`; Actions: éxito, 162 pruebas (`48905637556`) | COMPLETADO EN CÓDIGO Y PRUEBAS / VALIDACIÓN REAL PENDIENTE |
 | 2026-12-12 | Limpiar WAL/SHM también después de validar una base restaurada en modo WAL | `main.py`, `tests/test_main.py`; Actions: éxito, 162 pruebas (`48905637556`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-12 | Rechazar estados de combate imposibles antes de modificar ronda, salud o recompensas | `database.py`, `tests/test_combat.py`; Actions: éxito, 168 pruebas (`48905855847`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
+| 2026-12-12 | Abrir la recuperación cuando se pulsa un botón de combate antiguo cuyo enemigo fue retirado | `handlers.py`, `tests/test_navigation.py`; Actions: éxito, 169 pruebas (`48906049265`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** comprobar el flujo de sincronización con credenciales de prueba contra un repositorio aislado, incluyendo conflicto real de SHA y recuperación tras interrupción; después continuar con callbacks antiguos y selección de personajes. No tocar el archivo real de los jugadores; Render y Telegram requieren validación separada. La tienda y el simulador de mazmorras quedan para fases posteriores.
+**Siguiente tarea:** probar el flujo de sincronización con credenciales de prueba contra un repositorio aislado y revisar los registros de bloqueo por conflicto; después continuar con la selección de personajes y los callbacks antiguos que puedan quedar guardados en el chat. No tocar el archivo real de los jugadores; Render y Telegram requieren validación separada. La tienda y el simulador de mazmorras quedan para fases posteriores.
