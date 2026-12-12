@@ -110,5 +110,58 @@ class DatabaseTests(unittest.TestCase):
                 "character_talents", "daily_quest_progress",
             }.issubset(tables))
 
+    def test_legacy_schema_migration_preserves_character_inventory_bank_and_quests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "legacy-progress.sqlite3"
+            db = GameDatabase(path)
+            db.initialize()
+            telegram_id = 78123
+            db.upsert_user(telegram_id, "legacy_player", "Legacy Player")
+            character_id = db.create_character(
+                telegram_id, "LegacyHero", "pacto", "auralis", "bastion"
+            )
+            self.assertTrue(db.add_item(character_id, "aster_blade", 1))
+            self.assertTrue(db.move_item(character_id, "aster_blade", 1, True))
+            self.assertTrue(db.start_quest(character_id, "caravana_01"))
+            with db.connection() as conn:
+                conn.execute(
+                    "UPDATE character_stats SET hp=73 WHERE character_id=?",
+                    (character_id,),
+                )
+                # Simula una versión antigua anterior a contratos diarios,
+                # talentos persistentes y al marcador de esquema.
+                conn.execute("DROP TABLE daily_quest_progress")
+                conn.execute("DROP TABLE character_talents")
+                conn.execute("DROP TABLE schema_meta")
+
+            migrated = GameDatabase(path)
+            migrated.initialize()
+
+            hero = migrated.get_character(character_id, telegram_id)
+            quest = migrated.get_quest(character_id, "caravana_01")
+            stats = migrated.get_character_stats(character_id)
+            bank_items = migrated.get_items(character_id, "bank_storage")
+            with sqlite3.connect(path) as conn:
+                version = conn.execute(
+                    "SELECT value FROM schema_meta WHERE key='schema_version'"
+                ).fetchone()
+                tables = {
+                    row[0] for row in conn.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table'"
+                    )
+                }
+
+            self.assertEqual(hero["name"], "LegacyHero")
+            self.assertEqual(stats["hp"], 73)
+            self.assertEqual(quest["status"], "active")
+            self.assertEqual(bank_items, [{"item_id": "aster_blade", "quantity": 1}])
+            self.assertIn(
+                {"item_id": "rusty_sword", "quantity": 1},
+                migrated.get_items(character_id),
+            )
+            self.assertEqual(version[0], "1")
+            self.assertIn("daily_quest_progress", tables)
+            self.assertIn("character_talents", tables)
+
 if __name__=="__main__":
     unittest.main()
