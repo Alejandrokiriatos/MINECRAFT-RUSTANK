@@ -86,6 +86,13 @@ async def prepare_database(store: GitHubStore, database_path: Path) -> None:
             "válido y tampoco existe una base local íntegra."
         )
 
+    if restored:
+        # La comprobación SQLite puede volver a crear sidecars al abrir una
+        # base restaurada cuyo journal_mode persistido sea WAL.
+        for suffix in ("-wal", "-shm"):
+            stale = database_path.with_name(database_path.name + suffix)
+            stale.unlink(missing_ok=True)
+
 
 async def keep_render_awake(public_url: str, interval: int) -> None:
     """Pide /health por la URL pública para generar tráfico entrante periódico."""
