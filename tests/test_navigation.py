@@ -778,7 +778,7 @@ def test_stale_faction_callback_cannot_reopen_a_cancelled_creation():
     asyncio.run(handlers.choose_faction(callback, db))
 
     callback.answer.assert_awaited_once_with(
-        "La selección caducó. Comienza otra creación desde el menú de personajes.",
+        "Este menú de creación ya no está vigente. Comienza otra creación desde el menú de personajes.",
         show_alert=True,
     )
     callback.message.edit_text.assert_not_awaited()
