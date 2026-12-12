@@ -574,16 +574,6 @@ def test_legacy_core_database_remains_eligible_for_schema_migration(tmp_path):
     assert is_valid_sqlite_database(legacy)
 
 
-def _is_valid_sqlite_bytes_for_test(data: bytes) -> bool:
-    path = Path(tempfile.mkdtemp()) / "check.sqlite3"
-    try:
-        path.write_bytes(data)
-        return is_valid_sqlite_database(path)
-    finally:
-        path.unlink(missing_ok=True)
-        path.parent.rmdir()
-
-
 def test_legacy_backup_restore_migrate_and_publish_preserves_player_progress(tmp_path, monkeypatch):
     from database import GameDatabase
 
@@ -686,5 +676,7 @@ def test_legacy_backup_restore_migrate_and_publish_preserves_player_progress(tmp
     assert uploaded_body.get("sha") == "legacy-backup-sha"
     assert remote["sha"] == "migrated-backup-sha"
     assert requests == {"get": 2, "put": 1}
-    assert _is_valid_sqlite_bytes_for_test(remote["data"])
+    uploaded_copy = tmp_path / "published-schema.sqlite3"
+    uploaded_copy.write_bytes(remote["data"])
+    assert is_valid_sqlite_database(uploaded_copy)
 
