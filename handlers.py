@@ -881,8 +881,7 @@ async def quest_choice(callback: CallbackQuery, db: GameDatabase) -> None:
         )
 
 
-@router.callback_query(F.data.startswith("quest:report:"))
-async def _new_gear_reward_text(item_ids: list[str] | tuple[str, ...]) -> str:
+def _new_gear_reward_text(item_ids: list[str] | tuple[str, ...]) -> str:
     """Describe el equipo nuevo y explica cómo inspeccionarlo y equiparlo."""
     lines = []
     for item_id in item_ids:
@@ -898,6 +897,7 @@ async def _new_gear_reward_text(item_ids: list[str] | tuple[str, ...]) -> str:
     )
 
 
+@router.callback_query(F.data.startswith("quest:report:"))
 async def quest_report(callback: CallbackQuery, db: GameDatabase) -> None:
     parts = callback.data.split(":")
     if len(parts) != 4:
