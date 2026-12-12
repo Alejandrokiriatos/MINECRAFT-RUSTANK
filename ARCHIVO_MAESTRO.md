@@ -687,6 +687,18 @@ Archivos modificados o añadidos:
 - GitHub Actions pasó compilación y **234 pruebas** en el commit `1dfc28e20364e19c04f7608a4b1f3ed1342b8dc3` (run `48978990151`).
 - **Pendiente:** ejecutar la prueba contra un repositorio privado de staging con una credencial separada, y completar la verificación funcional en Telegram/Render. El resultado de GitHub Actions no sustituye esas pruebas reales.
 
+### 13.15 — Auditoría de mitigación defensiva (2026-12-12)
+
+**Estado: HALLAZGO REPRODUCIDO POR PRUEBA AUTOMÁTICA; REBALANCE PENDIENTE.**
+
+- El motor reduce el daño entrante restando la defensa total del personaje al ataque enemigo, sus variaciones, ataque especial y furia, con un mínimo de 1 punto.
+- Se simuló una pieza de mayor defensa por ranura, usando únicamente objetos con fuente actual y requisito de nivel alcanzado. Se comparó la defensa base más equipo con el peor golpe disponible en cada nivel, incluyendo la coincidencia de ataque especial y furia.
+- Resultados: nivel 1, 14 de defensa frente a 11 de golpe máximo; nivel 5, 35 frente a 28; nivel 10, 83 frente a 44; nivel 15, 121 frente a 50; nivel 20, 161 frente a 83; nivel 25, 202 frente a 93; nivel 30, 267 frente a 140; nivel 35, 290 frente a 136; nivel 40, 380 frente a 192.
+- Con una configuración completa de ese techo teórico, el jugador recibe el mínimo de 1 punto por contraataque. En niveles 10–35 bastan tres ranuras con las mejores piezas disponibles para alcanzar el umbral; en niveles 5 y 40 bastan cuatro, y en nivel 1 cinco.
+- Es una simulación de techo de equipo alcanzable, no una predicción del equipo medio de cada jugador. Señala una posible trivialización de los encuentros cuando se completa parte del equipo.
+- Se añadió una prueba de caracterización en `tests/test_balance_audit.py`. GitHub Actions pasó compilación y **235 pruebas** en el commit `9573357ecf5fc4c383ad9816c3f5278416e6ae51` (run `48979409861`).
+- No se cambiaron las estadísticas ni la fórmula de combate. El rebalance debe simular las cuatro regiones, las diferencias de clase, las habilidades de curación, los escudos y la duración de los encuentros antes de modificar los valores.
+
 ## 14. Reglas de trabajo del proyecto
 
 1. Este archivo es la referencia principal del alcance y las decisiones.
