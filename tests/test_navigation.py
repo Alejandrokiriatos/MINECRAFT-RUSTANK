@@ -709,3 +709,60 @@ def test_stale_battle_attack_button_opens_recovery_screen_when_enemy_was_removed
     assert "Encuentro antiguo no disponible" in rendered
     assert "battle:flee:654" in actions
     assert "char:654" in actions
+
+def test_continue_intro_starts_a_clean_creation_session():
+    started = []
+    db = SimpleNamespace(begin_character_creation=lambda user_id: started.append(user_id))
+    message = SimpleNamespace(edit_text=AsyncMock())
+    callback = SimpleNamespace(
+        from_user=SimpleNamespace(id=456),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.continue_intro(callback, db))
+
+    assert started == [456]
+    callback.answer.assert_awaited_once()
+    message.edit_text.assert_awaited_once()
+    assert "El Pacto" in message.edit_text.await_args.args[0]
+
+
+def test_new_character_starts_a_clean_creation_session():
+    started = []
+    db = SimpleNamespace(begin_character_creation=lambda user_id: started.append(user_id))
+    message = SimpleNamespace(edit_text=AsyncMock())
+    callback = SimpleNamespace(
+        from_user=SimpleNamespace(id=457),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.new_character(callback, db))
+
+    assert started == [457]
+    callback.answer.assert_awaited_once()
+    message.edit_text.assert_awaited_once()
+
+
+def test_stale_faction_callback_cannot_reopen_a_cancelled_creation():
+    db = SimpleNamespace(
+        get_session=lambda user_id: None,
+        set_session=lambda *args, **kwargs: pytest.fail(
+            "A stale faction button must not create a new session"
+        ),
+    )
+    callback = SimpleNamespace(
+        data="faction:pacto",
+        from_user=SimpleNamespace(id=458),
+        message=SimpleNamespace(edit_text=AsyncMock()),
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.choose_faction(callback, db))
+
+    callback.answer.assert_awaited_once_with(
+        "La selección caducó. Comienza otra creación desde el menú de personajes.",
+        show_alert=True,
+    )
+    callback.message.edit_text.assert_not_awaited()
