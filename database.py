@@ -218,11 +218,17 @@ class GameDatabase:
                 (telegram_id, faction_id, race_id, class_id, step))
 
     def set_session_menu_message(self, telegram_id: int, chat_id: int, message_id: int) -> None:
-        """Asocia la sesión al mensaje de Telegram que se debe actualizar."""
+        """Guarda el mensaje reutilizable del menú, incluso fuera de una creación."""
         with self.connection() as conn:
             conn.execute(
-                "UPDATE creation_sessions SET menu_chat_id=?, menu_message_id=?, updated_at=CURRENT_TIMESTAMP WHERE telegram_id=?",
-                (chat_id, message_id, telegram_id),
+                """INSERT INTO creation_sessions(
+                       telegram_id,faction_id,race_id,class_id,step,menu_chat_id,menu_message_id
+                   ) VALUES(?,NULL,NULL,NULL,'idle',?,?)
+                   ON CONFLICT(telegram_id) DO UPDATE SET
+                       menu_chat_id=excluded.menu_chat_id,
+                       menu_message_id=excluded.menu_message_id,
+                       updated_at=CURRENT_TIMESTAMP""",
+                (telegram_id, chat_id, message_id),
             )
 
     def get_session(self, telegram_id: int) -> dict[str, Any] | None:
@@ -231,8 +237,15 @@ class GameDatabase:
             return dict(row) if row else None
 
     def cancel_session(self, telegram_id: int) -> None:
+        """Abandona la creación, pero conserva la referencia del menú principal."""
         with self.connection() as conn:
-            conn.execute("DELETE FROM creation_sessions WHERE telegram_id=?", (telegram_id,))
+            conn.execute(
+                """UPDATE creation_sessions
+                   SET faction_id=NULL,race_id=NULL,class_id=NULL,step='idle',
+                       updated_at=CURRENT_TIMESTAMP
+                   WHERE telegram_id=?""",
+                (telegram_id,),
+            )
 
 
     def begin_character_creation(self, telegram_id: int) -> None:
@@ -296,7 +309,10 @@ class GameDatabase:
                     (character_id, item_id),
                 )
             conn.execute(
-                "DELETE FROM creation_sessions WHERE telegram_id=? AND step='name'",
+                """UPDATE creation_sessions
+                   SET faction_id=NULL,race_id=NULL,class_id=NULL,step='idle',
+                       updated_at=CURRENT_TIMESTAMP
+                   WHERE telegram_id=? AND step='name'""",
                 (telegram_id,),
             )
             conn.execute(
@@ -323,7 +339,13 @@ class GameDatabase:
                     "INSERT INTO inventory(character_id,item_id,quantity) VALUES(?,?,1)",
                     (character_id, item_id),
                 )
-            conn.execute("DELETE FROM creation_sessions WHERE telegram_id=?", (telegram_id,))
+            conn.execute(
+                """UPDATE creation_sessions
+                   SET faction_id=NULL,race_id=NULL,class_id=NULL,step='idle',
+                       updated_at=CURRENT_TIMESTAMP
+                   WHERE telegram_id=?""",
+                (telegram_id,),
+            )
             conn.execute("INSERT INTO audit_log(telegram_id, event, details) VALUES(?, 'character_created', ?)",
                          (telegram_id, f"character_id={character_id}"))
             return character_id
