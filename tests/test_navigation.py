@@ -1084,9 +1084,9 @@ def test_saved_menu_from_another_chat_sends_new_screen_and_updates_reference():
         "menu_message_id": 71,
     }
     bot = SimpleNamespace(edit_message_text=AsyncMock())
-    sent = SimpleNamespace(chat=SimpleNamespace(id=-100new), message_id=72)
+    sent = SimpleNamespace(chat=SimpleNamespace(id=-100889), message_id=72)
     message = SimpleNamespace(
-        chat=SimpleNamespace(id=-100new),
+        chat=SimpleNamespace(id=-100889),
         bot=bot,
         answer=AsyncMock(return_value=sent),
     )
@@ -1100,7 +1100,7 @@ def test_saved_menu_from_another_chat_sends_new_screen_and_updates_reference():
 
     bot.edit_message_text.assert_not_awaited()
     message.answer.assert_awaited_once()
-    assert saved_refs == [(8805, -100new, 72)]
+    assert saved_refs == [(8805, -100889, 72)]
 
 
 def test_deleted_saved_menu_sends_replacement_and_saves_new_reference(monkeypatch):
