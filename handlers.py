@@ -10,7 +10,7 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandStart
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
-from database import GameDatabase
+from database import GameDatabase, health_regeneration_amount
 from game_data import (
     MAX_CHARACTER_LEVEL, FACTIONS, RACES, get_available_classes, get_class,
     get_race, is_class_compatible,
@@ -123,7 +123,7 @@ def _class_text(faction_id: str, race_id: str) -> str:
     return "\n".join(lines)
 
 
-def _character_text(character: dict) -> str:
+def _character_text(character: dict, stats: dict | None = None) -> str:
     faction = FACTIONS.get(character["faction_id"], {"name": character["faction_id"], "icon": "⚑"})
     race = get_race(character["faction_id"], character["race_id"])
     cls = get_class(character["class_id"])
@@ -132,6 +132,16 @@ def _character_text(character: dict) -> str:
     level = int(character["level"])
     gold = max(0, int(character.get("gold", 0)))
     gold_text = f"{gold:,}".replace(",", ".")
+    health_line = ""
+    if stats:
+        hp = max(0, int(stats["hp"]))
+        max_hp = max(1, int(stats["max_hp"]))
+        regen = health_regeneration_amount(max_hp)
+        health_line = (
+            f"❤️ Salud: <b>{min(hp, max_hp)}/{max_hp}</b>\n"
+            f"⏳ Regeneración: <b>+{regen} salud/minuto</b> fuera de combate "
+            "(también mientras estás desconectado).\n"
+        )
     if level >= MAX_CHARACTER_LEVEL:
         progress_line = (
             f"📈 Nivel {level} · <b>Límite actual alcanzado ({MAX_CHARACTER_LEVEL})</b> · "
@@ -144,7 +154,8 @@ def _character_text(character: dict) -> str:
         f"{faction.get('icon', '⚑')} {html.escape(faction['name'])} · "
         f"{html.escape(race_name)} · {html.escape(class_name)}\n"
         f"{progress_line}\n"
-        f"💰 Oro disponible: <b>{gold_text}</b>\n\n"
+        f"💰 Oro disponible: <b>{gold_text}</b>\n"
+        f"{health_line}\n"
         "🗺️ Tu viaje comienza en el Refugio de los Caminos. Aquí recibirás tus primeras noticias y encargos."
     )
 
@@ -446,7 +457,7 @@ async def open_character(callback: CallbackQuery, db: GameDatabase) -> None:
     # mensajes posteriores no deben interpretarse como el nombre de otro héroe.
     db.cancel_session(callback.from_user.id)
     await callback.answer()
-    await _edit_screen(callback.message,_character_text(character), reply_markup=character_actions_keyboard(character_id))
+    await _edit_screen(callback.message,_character_text(character, db.get_character_stats(character_id)), reply_markup=character_actions_keyboard(character_id))
 
 
 @router.message(Command("talentos"))
@@ -503,7 +514,7 @@ async def receive_character_name(message: Message, db: GameDatabase) -> None:
     character = db.get_character(character_id, message.from_user.id)
     await _edit_creation_prompt(
         message, session,
-        "<b>Tu historia ha comenzado.</b>\n\n" + _character_text(character),
+        "<b>Tu historia ha comenzado.</b>\n\n" + _character_text(character, db.get_character_stats(character_id)),
         reply_markup=character_actions_keyboard(character_id),
     )
 
