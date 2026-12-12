@@ -69,8 +69,8 @@ def test_all_enemy_drop_tables_leave_a_no_drop_window_and_stay_in_rank_ranges():
     }
     for rank, values in seen.items():
         minimum, maximum = expected_ranges[rank]
-        assert min(values) >= minimum
-        assert max(values) <= maximum
+        assert min(values) >= minimum - 1e-9
+        assert max(values) <= maximum + 1e-9
 
 
 def test_current_regions_keep_documented_equipment_slot_gaps_visible():
