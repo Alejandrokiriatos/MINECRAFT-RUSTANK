@@ -1355,6 +1355,21 @@ def test_healing_class_abilities_show_base_hp_restore_in_menu(monkeypatch):
 
 
 
+def test_new_character_sheet_explains_that_starter_gear_must_be_equipped(tmp_path):
+    db = GameDatabase(tmp_path / "starter-equipment-guidance.sqlite3")
+    db.initialize()
+    character_id = create_hero(db, 7890)
+    character = db.get_character(character_id, 7890)
+    stats = db.get_character_stats(character_id)
+    profile = player_profile(db, character, stats=stats)
+
+    assert profile["equipment_piece_count"] == 0
+    assert len(db.get_items(character_id)) > 0
+    rendered = _character_text(character, stats, profile)
+    assert "Tu kit inicial está en la mochila, todavía no equipado." in rendered
+    assert "pulsa «Equipar» antes de combatir" in rendered
+
+
 def test_character_sheet_displays_base_and_equipment_combat_stats(tmp_path):
     from combat_engine import player_profile
 
