@@ -19,20 +19,9 @@ def test_simulation_loadouts_only_include_items_allowed_by_level():
                 for item_ids in loadouts.values()
                 for item_id in item_ids
             )
-            assert set(get_starter_items_for_class(class_id)).issubset(
-                set(get_starter_items_for_class(class_id))
+            assert set(loadouts["kit_inicial"]) == set(
+                get_starter_items_for_class(class_id)
             )
-            assert loadouts["kit_inicial"] == [
-                next(
-                    item_id
-                    for item_id in get_starter_items_for_class(class_id)
-                    if get_item(item_id)["slot"] == slot
-                )
-                for slot in dict.fromkeys(
-                    get_item(item_id)["slot"]
-                    for item_id in get_starter_items_for_class(class_id)
-                )
-            ]
 
 
 def test_combat_audit_runs_the_real_engine_deterministically():
@@ -91,7 +80,7 @@ def test_simulation_accumulates_healing_across_all_turns(monkeypatch):
 def test_combat_audit_includes_all_ten_classes_and_equipment_scenarios():
     report = run_combat_balance_audit(
         trials=1,
-        levels=(1,),
+        levels=(5,),
         seed=54321,
     )
 
