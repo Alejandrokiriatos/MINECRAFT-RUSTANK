@@ -705,3 +705,53 @@ def test_push_rejects_current_schema_when_required_inventory_column_is_missing(t
     assert asyncio.run(store.push(source)) is False
     assert not (tmp_path / "missing-inventory-column.sqlite3.sync-conflict").exists()
 
+def test_pull_preserves_manual_conflict_marker_when_remote_backup_is_missing(tmp_path, monkeypatch):
+    local = tmp_path / "game.sqlite3"
+    make_valid_game_database(local, "LocalAfterConflict")
+    marker = tmp_path / "game.sqlite3.sync-conflict"
+    marker_contents = "local-digest\\nprevious-remote-sha\\nmanual\\n"
+    marker.write_text(marker_contents, encoding="utf-8")
+    requests = {"get": 0, "put": 0}
+
+    class MissingResponse:
+        status = 404
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+    class FakeSession:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        def get(self, url, params=None):
+            requests["get"] += 1
+            return MissingResponse()
+
+        def put(self, url, json=None):
+            requests["put"] += 1
+            pytest.fail("A missing remote backup must not clear an unresolved manual conflict")
+
+    monkeypatch.setattr(github_store.aiohttp, "ClientSession", FakeSession)
+    store = GitHubStore("token", "user/GAME-ANK-DATA", "game.sqlite3")
+
+    assert asyncio.run(store.pull(local)) is False
+    assert marker.read_text(encoding="utf-8") == marker_contents
+    assert store._baseline_ready is False
+
+    # push vuelve a consultar el remoto, pero no puede borrar el marcador ni
+    # intentar crear un respaldo hasta que el conflicto sea reconciliado.
+    assert asyncio.run(store.push(local)) is False
+    assert marker.read_text(encoding="utf-8") == marker_contents
+    assert store._baseline_ready is False
+    assert requests == {"get": 2, "put": 0}
+    assert is_valid_sqlite_database(local)
+
