@@ -288,7 +288,7 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 - Se añadieron pruebas para navegación entre páginas y compatibilidad del callback.
 - Commits: `a8f5d1e` (handler), `ecdd501` (teclado), `affe85f` (pruebas). GitHub Actions terminó correctamente (run `48898094332`, compilación y suite completa).
 
-**Prueba automática de balance diario añadida:** se comprueba en los 40 niveles que el contrato seleccionado exige 2 bajas normales o 1 élite y que la recompensa adicional sigue siendo la mitad de la XP base de sus objetivos y el oro completo de esas bajas. CI: pendiente.
+**Prueba automática de balance diario:** se comprueba en los 40 niveles que el contrato seleccionado exige 2 bajas normales o 1 élite y que la recompensa adicional sigue siendo la mitad de la XP base de sus objetivos y el oro completo de esas bajas. GitHub Actions pasó compilación y suite completa con **225 pruebas** en el commit `cf0a052e7f0c295ab50bf3ff7a15c464fbfe6e4e` (run `48973692258`).
 
 **Pendiente:** comprobar el ritmo real, revisar el balance de XP/oro y verificar manualmente la secuencia en Telegram. La variedad nueva de misiones (escolta, rescate, acertijos, etc.) queda para después.
 ### 4.2 Objetos, equipo y botín
@@ -614,6 +614,7 @@ La secuencia para terminar los arreglos de la versión actual es:
 
 | 2026-12-12 | Implementar regeneración de salud por tiempo transcurrido, pausarla durante combate, mostrarla en la ficha y migrar SQLite v1→v2 sin perder progreso | `database.py`, `handlers.py`, `github_store.py`, `tests/test_health_regeneration.py`, `tests/test_navigation.py`, `tests/test_database.py`; commits `93be455`, `b4f75ad`, `3804eea`, `c595d46`, `74b21fe`, `9452736`, `de660ef`, `3f1df6a`; Actions: éxito, compilación y 222 pruebas (`48969787342`) | COMPLETADO EN CÓDIGO Y PRUEBAS / VALIDACIÓN REAL TELEGRAM-RENDER PENDIENTE |
 | 2026-12-12 | Conservar el bloqueo de conflicto manual si GitHub responde 404 y alinear la documentación con el esquema SQLite v2 | `github_store.py`, `tests/test_github_store.py`, `ARREGLOS.md`; commit `ccfc98f0a94e87049687d058ae49ace02171f97d`; Actions: éxito, compilación y 224 pruebas (`48973272118`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REMOTA AISLADA REAL PENDIENTE |
+| 2026-12-12 | Verificar la fórmula de recompensa de los contratos diarios en los 40 niveles y ampliar la estimación de XP/oro | `daily_quest_data.py`, `tests/test_daily_quests.py`, `ARREGLOS.md`; commit `cf0a052e7f0c295ab50bf3ff7a15c464fbfe6e4e`; Actions: éxito, compilación y 225 pruebas (`48973692258`) | AUDITORÍA Y PRUEBAS COMPLETADAS / BALANCE REAL CON JUGADORES PENDIENTE |
 
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
