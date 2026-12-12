@@ -141,6 +141,7 @@ def _character_text(character: dict, stats: dict | None = None) -> str:
             f"❤️ Salud: <b>{min(hp, max_hp)}/{max_hp}</b>\n"
             f"⏳ Regeneración: <b>+{regen} salud/minuto</b> fuera de combate "
             "(también mientras estás desconectado).\n"
+            "Vuelve a abrir esta ficha después de un rato para ver la salud recuperada.\n"
         )
     if level >= MAX_CHARACTER_LEVEL:
         progress_line = (
