@@ -100,6 +100,18 @@ def test_each_class_has_five_powers_with_progressive_unlocks():
         assert len({ability["id"] for ability in abilities}) == 5
         assert all(ability["cooldown"] >= 2 for ability in abilities)
 
+def test_every_ability_that_restores_health_says_so_in_its_description():
+    healing_abilities = [
+        ability
+        for abilities in CLASS_ABILITIES.values()
+        for ability in abilities
+        if int(ability.get("heal", 0)) > 0
+    ]
+
+    assert len(healing_abilities) == 20
+    assert all("salud" in ability["description"].lower() for ability in healing_abilities)
+
+
 def test_character_only_sees_abilities_unlocked_by_level(tmp_path):
     db = GameDatabase(tmp_path / "game.sqlite3")
     db.initialize()
