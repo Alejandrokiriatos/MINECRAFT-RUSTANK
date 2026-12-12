@@ -837,3 +837,8 @@ Archivos modificados o añadidos:
 ## Registro histórico de cuentas e informes (implementación técnica v3)
 
 La tabla `users` sigue siendo la identidad maestra vinculada al ID numérico de Telegram. La versión 3 añade `account_activity` y triggers transaccionales para conservar eventos de cuenta y progreso: alta/actividad, creación y evolución de personajes, estadísticas, mochila, banco, equipo, misiones, encargos diarios, talentos y combates. El informe de base de datos debe poder reconstruir el estado actual de cada cuenta y consultar su historial. La migración es aditiva: no sustituye ni elimina el progreso existente. La API interna es `GameDatabase.get_accounts_report()` y `GameDatabase.get_account_activity(telegram_id)`.
+
+
+## Administración y control de cuentas (acceso privado)
+
+El bot valida los permisos de administración por el ID numérico de Telegram mediante la variable privada de entorno `ADMIN_TELEGRAM_IDS`, separada por comas. Los usernames no conceden permisos. Los comandos protegidos son `/admin`, `/cuentas` y `/cuenta ID_TELEGRAM`. La lista de administradores no se almacena en el repositorio público ni se puede modificar desde el propio bot; su gestión se hace en el entorno privado del hosting. La activación del ID propietario en producción requiere configurar `ADMIN_TELEGRAM_IDS` en Render y probar el acceso real.
