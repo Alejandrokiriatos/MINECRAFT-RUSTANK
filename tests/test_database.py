@@ -40,9 +40,6 @@ class DatabaseTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 db.create_character(77, "WrongPath", "pacto", "auralis", "vinculador")
 
-if __name__=="__main__":
-    unittest.main()
-
     def test_character_creation_session_can_only_be_consumed_once_concurrently(self):
         with tempfile.TemporaryDirectory() as tmp:
             db = GameDatabase(Path(tmp) / "single-create.sqlite3")
@@ -89,3 +86,5 @@ if __name__=="__main__":
             session = db.get_session(telegram_id)
             self.assertEqual(session["step"], "name")
 
+if __name__=="__main__":
+    unittest.main()
