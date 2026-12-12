@@ -624,3 +624,54 @@ def test_character_name_is_ignored_outside_the_chat_with_the_creation_menu():
     asyncio.run(handlers.receive_character_name(message, db))
 
     message.delete.assert_not_awaited()
+
+def test_active_battle_with_removed_enemy_shows_safe_recovery_instead_of_new_fights():
+    character = {"id": 321, "name": "OldHero", "level": 12}
+    battle = {
+        "character_id": 321, "enemy_id": "enemy_removed_in_update",
+        "status": "active", "player_hp": 64, "enemy_hp": 28, "round": 3,
+    }
+    db = SimpleNamespace(
+        get_character=lambda character_id, user_id: character,
+        get_battle=lambda character_id: battle,
+    )
+    message = SimpleNamespace(edit_text=AsyncMock(), answer=AsyncMock())
+
+    asyncio.run(
+        handlers._show_fight_menu(message, db, 321, 456, edit=True)
+    )
+
+    message.edit_text.assert_awaited_once()
+    rendered = message.edit_text.await_args.args[0]
+    markup = message.edit_text.await_args.kwargs["reply_markup"]
+    actions = callback_data(markup)
+    assert "Encuentro antiguo no disponible" in rendered
+    assert "salud restante" in rendered
+    assert "battle:flee:321" in actions
+    assert "char:321" in actions
+    assert not any(action.startswith("fight:start:") for action in actions)
+
+
+def test_flee_button_can_close_a_saved_battle_with_removed_enemy():
+    battle = {"status": "active", "round": 3}
+    flee_calls = []
+    db = SimpleNamespace(
+        get_character=lambda character_id, user_id: {"id": character_id},
+        get_battle=lambda character_id: battle,
+        flee_battle=lambda character_id, round_number: (
+            flee_calls.append((character_id, round_number)) or True
+        ),
+    )
+    message = SimpleNamespace(edit_text=AsyncMock())
+    callback = SimpleNamespace(
+        data="battle:flee:321",
+        from_user=SimpleNamespace(id=456),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.battle_flee_callback(callback, db))
+
+    assert flee_calls == [(321, 3)]
+    callback.answer.assert_awaited_once_with("Has escapado.")
+    message.edit_text.assert_awaited_once()
