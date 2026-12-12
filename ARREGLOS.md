@@ -250,6 +250,16 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 - **Validación automática más reciente:** GitHub Actions pasó compilación y **222 pruebas** en el commit `3f1df6adb08375f93761113078d8debd4c25bd02` (run `48969787342`).
 - **Pendiente:** comprobar en Telegram con el tester que el indicador se entiende y que la salud se recupera como se espera tras esperar/desconectarse; confirmar el despliegue de Render. Hasta esa prueba no se declara verificado en producción.
 
+### 3.7 Acceso administrativo y consulta protegida de cuentas
+**Estado: IMPLEMENTADO EN CÓDIGO Y PRUEBAS / CONFIGURACIÓN EN RENDER PENDIENTE**
+
+- Se añadió una comprobación central de permisos basada únicamente en IDs numéricos de Telegram leídos desde la variable de entorno `ADMIN_TELEGRAM_IDS`. No se confía en usernames y no se guarda el ID del propietario en el repositorio público.
+- `/admin` muestra el panel administrativo; `/cuentas` lista las cuentas registradas y sus personajes; `/cuenta ID_TELEGRAM` muestra el resumen de una cuenta y hasta 20 eventos recientes.
+- Las consultas están protegidas individualmente. Un usuario sin permiso no recibe datos de cuentas ni historial. Los informes se dividen en mensajes para respetar el límite de Telegram.
+- Para habilitar al propietario en producción, el entorno privado de Render debe tener `ADMIN_TELEGRAM_IDS=ID_NUMERICO_DEL_PROPIETARIO`. No se ha podido cambiar ni verificar esa variable desde GitHub; hasta que Render la tenga configurada, el ID no obtiene acceso administrativo real.
+- La función no permite que un administrador se otorgue permisos desde Telegram ni añade usuarios por username. La lista se cambia solo desde el entorno privado del hosting.
+- **Prueba pendiente:** CI y pruebas automatizadas; luego verificar en Telegram que la cuenta propietaria puede abrir `/admin`, `/cuentas` y `/cuenta ID_PROPIETARIO_CONFIGURADO`, y que una cuenta normal recibe acceso denegado.
+
 ## 4. Arreglos pendientes — sistemas que ya existen
 
 ### 4.1 Misiones y encargos
@@ -323,6 +333,7 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 **Inspección y comparación del equipo (2026-12-12):**
 - La mochila ya no equipa una pieza al tocar directamente su nombre: abre primero una pantalla de inspección con rareza, ranura, nivel requerido, ataque y defensa. Los botones de la mochila también muestran las dos bonificaciones para reconocer rápidamente cada pieza.
 - La inspección compara la pieza con la que ocupa actualmente esa ranura y calcula el cambio de ataque/defensa y los totales previstos en combate. Si no se alcanza el nivel requerido, se explica el requisito y no se muestra el botón de equipar.
+- **Mejora de visibilidad para testers:** la mochila muestra la comparación antes de abrir la ficha individual. Cada objeto indica cuánto cambian el ataque y la defensa frente a la pieza equipada en esa ranura; si está vacía, indica la bonificación que se añade. Se explica también que el botón 🔎 abre la inspección completa.
 - La pantalla de equipo lista nombre, ranura, rareza, nivel y bonificaciones de cada objeto, y muestra los atributos finales de combate: base + equipo + talento defensivo.
 - La ficha principal del personaje ahora también enseña ataque y defensa reales, desglosados en base, equipo y talento. Esto evita que el jugador tenga que deducir los atributos revisando varias pantallas.
 - Se confirmó en el motor que los objetos equipados ya aportaban ataque y defensa al perfil usado por el combate; el problema principal era que la ficha principal no mostraba esos valores y la mochila no permitía inspeccionar/comparar antes de equipar. Se añadieron pruebas para el perfil, la vista previa de sustitución, los requisitos de nivel y los totales de la pantalla de equipo.
@@ -690,7 +701,7 @@ La secuencia para terminar los arreglos de la versión actual es:
 
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** validar con jugadores que las piezas de misión y los drops se entienden, se inspeccionan y se equipan. Después revisar la cobertura de botas/mano secundaria en Nhalor/Orveth y los 12 objetos sin fuente, y medir si la recompensa de cada misión llega antes del encuentro que la necesita. No se deben rebajar los enemigos solo por el resultado con kit inicial: el perfil de recompensas de misiones ya completa la progresión en esta auditoría. También quedan pendientes la prueba real de regeneración, equipamiento y combate en Telegram/Render y la ejecución de `python verify_sync_staging.py` con `GH_STAGING_TOKEN`/`GH_STAGING_REPO` aislados de producción. No tocar la base de datos real de los jugadores. La tienda y el simulador de mazmorras siguen para fases posteriores.
+**Siguiente tarea:** integrar la comparación visible del equipo y las consultas administrativas protegidas; configurar el ID propietario en el entorno privado de Render; después validar con jugadores las piezas de misión y los drops, completar la prueba de regeneración y ejecutar el staging aislado. Después revisar la cobertura de botas/mano secundaria en Nhalor/Orveth y los 12 objetos sin fuente, y medir si la recompensa de cada misión llega antes del encuentro que la necesita. No se deben rebajar los enemigos solo por el resultado con kit inicial: el perfil de recompensas de misiones ya completa la progresión en esta auditoría. También quedan pendientes la prueba real de regeneración, equipamiento y combate en Telegram/Render y la ejecución de `python verify_sync_staging.py` con `GH_STAGING_TOKEN`/`GH_STAGING_REPO` aislados de producción. No tocar la base de datos real de los jugadores. La tienda y el simulador de mazmorras siguen para fases posteriores.
 
 
 ---
