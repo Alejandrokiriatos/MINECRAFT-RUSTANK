@@ -11,9 +11,9 @@ CLASS_ABILITIES = {
     ],
     "juramentado": [
         {"id":"juramentado_luminous_vow","name":"Voto luminoso","description":"Un golpe consagrado que restaura salud.","unlock_level":1,"multiplier":1.30,"heal":10,"shield":0,"pierce":0,"cooldown":3},
-        {"id":"juramentado_oath_shield","name":"Escudo del juramento","description":"Una barrera breve protege al juramentado.","unlock_level":5,"multiplier":1.15,"heal":4,"shield":8,"pierce":0,"cooldown":3},
-        {"id":"juramentado_sacred_edge","name":"Filo consagrado","description":"Una estocada de luz hiere y restaura vigor.","unlock_level":10,"multiplier":1.65,"heal":7,"shield":0,"pierce":1,"cooldown":3},
-        {"id":"juramentado_penitent_flame","name":"Llama penitente","description":"Una llamarada sagrada que atraviesa la defensa.","unlock_level":20,"multiplier":1.85,"heal":5,"shield":0,"pierce":3,"cooldown":4},
+        {"id":"juramentado_oath_shield","name":"Escudo del juramento","description":"Una barrera breve protege al juramentado y restaura una pequeña cantidad de salud.","unlock_level":5,"multiplier":1.15,"heal":4,"shield":8,"pierce":0,"cooldown":3},
+        {"id":"juramentado_sacred_edge","name":"Filo consagrado","description":"Una estocada de luz hiere y restaura parte de tu salud.","unlock_level":10,"multiplier":1.65,"heal":7,"shield":0,"pierce":1,"cooldown":3},
+        {"id":"juramentado_penitent_flame","name":"Llama penitente","description":"Una llamarada sagrada que atraviesa la defensa y devuelve salud.","unlock_level":20,"multiplier":1.85,"heal":5,"shield":0,"pierce":3,"cooldown":4},
         {"id":"juramentado_last_promise","name":"Última promesa","description":"Un voto desesperado que hiere y devuelve salud.","unlock_level":30,"multiplier":1.80,"heal":19,"shield":4,"pierce":0,"cooldown":5},
     ],
     "rastreador": [
@@ -33,7 +33,7 @@ CLASS_ABILITIES = {
     "luminar": [
         {"id":"luminar_restoring_light","name":"Luz restauradora","description":"Una luz que hiere y sana.","unlock_level":1,"multiplier":1.20,"heal":18,"shield":0,"pierce":0,"cooldown":3},
         {"id":"luminar_serene_ray","name":"Rayo sereno","description":"Un rayo controlado que devuelve algo de salud.","unlock_level":5,"multiplier":1.45,"heal":8,"shield":0,"pierce":0,"cooldown":2},
-        {"id":"luminar_guardian_circle","name":"Círculo protector","description":"Una descarga moderada que también crea protección.","unlock_level":10,"multiplier":1.35,"heal":10,"shield":7,"pierce":0,"cooldown":3},
+        {"id":"luminar_guardian_circle","name":"Círculo protector","description":"Una descarga moderada que hiere, crea protección y restaura salud.","unlock_level":10,"multiplier":1.35,"heal":10,"shield":7,"pierce":0,"cooldown":3},
         {"id":"luminar_solar_lance","name":"Lanza solar","description":"Una lanza de luz concentrada contra un único objetivo.","unlock_level":20,"multiplier":1.90,"heal":0,"shield":0,"pierce":2,"cooldown":4},
         {"id":"luminar_second_dawn","name":"Segundo amanecer","description":"Un estallido que hiere y restaura una gran cantidad de salud.","unlock_level":30,"multiplier":1.70,"heal":25,"shield":4,"pierce":0,"cooldown":5},
     ],
@@ -52,25 +52,25 @@ CLASS_ABILITIES = {
         {"id":"arcanista_primordial_collapse","name":"Colapso primordial","description":"Una descarga arcana de gran potencia y penetración.","unlock_level":30,"multiplier":2.25,"heal":0,"shield":0,"pierce":4,"cooldown":5},
     ],
     "vinculador": [
-        {"id":"vinculador_life_drain","name":"Drenaje vital","description":"Un vínculo que absorbe parte de la fuerza enemiga.","unlock_level":1,"multiplier":1.35,"heal":12,"shield":0,"pierce":0,"cooldown":3},
-        {"id":"vinculador_pain_link","name":"Vínculo de dolor","description":"Comparte el daño y te protege durante el intercambio.","unlock_level":5,"multiplier":1.50,"heal":5,"shield":4,"pierce":0,"cooldown":2},
-        {"id":"vinculador_life_transfer","name":"Transferencia vital","description":"Convierte una parte del vínculo en recuperación.","unlock_level":10,"multiplier":1.40,"heal":17,"shield":0,"pierce":0,"cooldown":3},
-        {"id":"vinculador_fate_knot","name":"Nudo del destino","description":"Un lazo arcano que perfora la defensa del objetivo.","unlock_level":20,"multiplier":1.85,"heal":8,"shield":0,"pierce":2,"cooldown":4},
-        {"id":"vinculador_devouring_pact","name":"Pacto devorador","description":"Un pacto intenso que hiere y restaura vigor.","unlock_level":30,"multiplier":2.05,"heal":18,"shield":0,"pierce":1,"cooldown":5},
+        {"id":"vinculador_life_drain","name":"Drenaje vital","description":"Un vínculo que absorbe parte de la fuerza enemiga y la convierte en salud.","unlock_level":1,"multiplier":1.35,"heal":12,"shield":0,"pierce":0,"cooldown":3},
+        {"id":"vinculador_pain_link","name":"Vínculo de dolor","description":"Comparte el daño, te protege durante el intercambio y restaura salud.","unlock_level":5,"multiplier":1.50,"heal":5,"shield":4,"pierce":0,"cooldown":2},
+        {"id":"vinculador_life_transfer","name":"Transferencia vital","description":"Convierte una parte del vínculo en salud para recuperar fuerzas.","unlock_level":10,"multiplier":1.40,"heal":17,"shield":0,"pierce":0,"cooldown":3},
+        {"id":"vinculador_fate_knot","name":"Nudo del destino","description":"Un lazo arcano que perfora la defensa del objetivo y restaura algo de salud.","unlock_level":20,"multiplier":1.85,"heal":8,"shield":0,"pierce":2,"cooldown":4},
+        {"id":"vinculador_devouring_pact","name":"Pacto devorador","description":"Un pacto intenso que hiere y restaura salud.","unlock_level":30,"multiplier":2.05,"heal":18,"shield":0,"pierce":1,"cooldown":5},
     ],
     "guardaverde": [
-        {"id":"guardaverde_living_root","name":"Raíz viviente","description":"Raíces que dañan y devuelven vigor.","unlock_level":1,"multiplier":1.25,"heal":16,"shield":0,"pierce":0,"cooldown":3},
+        {"id":"guardaverde_living_root","name":"Raíz viviente","description":"Raíces que dañan al enemigo y devuelven salud.","unlock_level":1,"multiplier":1.25,"heal":16,"shield":0,"pierce":0,"cooldown":3},
         {"id":"guardaverde_thorn_guard","name":"Espinas guardianas","description":"Espinas que hieren y protegen frente al contraataque.","unlock_level":5,"multiplier":1.45,"heal":0,"shield":7,"pierce":0,"cooldown":2},
         {"id":"guardaverde_healing_bloom","name":"Brote curativo","description":"Una floración que hiere poco y cura más.","unlock_level":10,"multiplier":1.20,"heal":22,"shield":0,"pierce":0,"cooldown":3},
         {"id":"guardaverde_feral_vine","name":"Enredadera feroz","description":"Una enredadera que atraviesa parte de la defensa.","unlock_level":20,"multiplier":1.85,"heal":0,"shield":0,"pierce":2,"cooldown":4},
         {"id":"guardaverde_forest_heart","name":"Corazón del bosque","description":"La fuerza del bosque hiere y recupera salud.","unlock_level":30,"multiplier":1.80,"heal":24,"shield":5,"pierce":0,"cooldown":5},
     ],
     "sepulcral": [
-        {"id":"sepulcral_threshold_touch","name":"Toque del umbral","description":"Un toque frío que roba aliento.","unlock_level":1,"multiplier":1.45,"heal":10,"shield":0,"pierce":0,"cooldown":3},
+        {"id":"sepulcral_threshold_touch","name":"Toque del umbral","description":"Un toque frío que roba aliento al objetivo y recupera salud para el sepulcral.","unlock_level":1,"multiplier":1.45,"heal":10,"shield":0,"pierce":0,"cooldown":3},
         {"id":"sepulcral_funeral_shroud","name":"Manto funerario","description":"Una bruma oscura que reduce el daño recibido.","unlock_level":5,"multiplier":1.35,"heal":0,"shield":8,"pierce":0,"cooldown":2},
         {"id":"sepulcral_spectral_spear","name":"Lanza espectral","description":"Un arma de sombra que atraviesa la guardia enemiga.","unlock_level":10,"multiplier":1.75,"heal":0,"shield":0,"pierce":2,"cooldown":3},
-        {"id":"sepulcral_echo_fallen","name":"Eco de los caídos","description":"Energía de los antiguos que hiere y restaura.","unlock_level":20,"multiplier":1.90,"heal":11,"shield":0,"pierce":1,"cooldown":4},
-        {"id":"sepulcral_threshold_judgement","name":"Juicio del umbral","description":"Un golpe definitivo alimentado por la energía del umbral.","unlock_level":30,"multiplier":2.15,"heal":13,"shield":0,"pierce":3,"cooldown":5},
+        {"id":"sepulcral_echo_fallen","name":"Eco de los caídos","description":"Energía de los antiguos que hiere y restaura salud.","unlock_level":20,"multiplier":1.90,"heal":11,"shield":0,"pierce":1,"cooldown":4},
+        {"id":"sepulcral_threshold_judgement","name":"Juicio del umbral","description":"Un golpe definitivo alimentado por la energía del umbral que devuelve salud.","unlock_level":30,"multiplier":2.15,"heal":13,"shield":0,"pierce":3,"cooldown":5},
     ],
 }
 
