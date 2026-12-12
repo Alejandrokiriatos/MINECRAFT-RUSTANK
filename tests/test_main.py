@@ -7,21 +7,11 @@ from pathlib import Path
 import pytest
 
 from main import prepare_database
+from database import GameDatabase
 
 
 def make_valid_database(path: Path) -> None:
-    with sqlite3.connect(path) as conn:
-        conn.execute("CREATE TABLE users (id INTEGER PRIMARY KEY)")
-        conn.execute("CREATE TABLE characters (id INTEGER PRIMARY KEY)")
-        conn.execute("CREATE TABLE character_stats (character_id INTEGER PRIMARY KEY)")
-        for table in (
-            "quest_progress", "inventory", "bank_storage", "equipment",
-            "active_battles", "character_talents", "daily_quest_progress",
-        ):
-            conn.execute(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY)")
-        conn.execute("CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
-        conn.execute("INSERT INTO schema_meta(key,value) VALUES('schema_version','1')")
-        conn.commit()
+    GameDatabase(path).initialize()
 
 
 def test_startup_stops_when_remote_restore_fails_and_no_local_database_exists(tmp_path):
