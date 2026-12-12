@@ -61,17 +61,65 @@ def _best_item_per_slot(item_ids: set[str] | list[str], level: int) -> list[str]
     return [best[slot][1] for slot in SLOTS if slot in best]
 
 
+def _earliest_enemy_level(enemy_id: str) -> int:
+    """Primer nivel en el que el enemigo aparece en los encuentros de su región."""
+    for player_level in range(1, 41):
+        if any(
+            available_id == enemy_id
+            for available_id, _enemy in available_enemies(player_level)
+        ):
+            return player_level
+    return 41
+
+
+def _quest_unlock_level(
+    quest_id: str,
+    memo: dict[str, int] | None = None,
+    visiting: set[str] | None = None,
+) -> int:
+    """Nivel mínimo teórico de una misión, respetando prerrequisitos y enemigo."""
+    memo = memo if memo is not None else {}
+    visiting = visiting if visiting is not None else set()
+    if quest_id in memo:
+        return memo[quest_id]
+    quest = QUESTS.get(quest_id)
+    if not quest or quest_id in visiting:
+        return 41
+    visiting.add(quest_id)
+    unlock_level = int(quest.get("level", 1))
+    for prerequisite in quest.get("prerequisites", []):
+        unlock_level = max(
+            unlock_level,
+            _quest_unlock_level(prerequisite, memo, visiting),
+        )
+    if quest.get("type") == "hunt" and quest.get("enemy_id"):
+        unlock_level = max(
+            unlock_level,
+            _earliest_enemy_level(str(quest["enemy_id"])),
+        )
+    visiting.remove(quest_id)
+    memo[quest_id] = unlock_level
+    return unlock_level
+
+
+def _quest_reward_item_ids(level: int) -> set[str]:
+    memo: dict[str, int] = {}
+    item_ids: set[str] = set()
+    for quest_id, quest in QUESTS.items():
+        if _quest_unlock_level(quest_id, memo) <= level:
+            item_ids.update(quest.get("items", []))
+    return item_ids
+
+
 def _reachable_item_ids(level: int, class_id: str) -> set[str]:
     item_ids = set(get_starter_items_for_class(class_id))
+    item_ids.update(_quest_reward_item_ids(level))
     for enemy in ENEMIES.values():
         if (
             int(enemy["level"]) <= level
             and level >= int(enemy.get("min_player_level", 1))
         ):
             item_ids.update(item_id for item_id, _chance in enemy.get("drops", []))
-    for quest in QUESTS.values():
-        if int(quest.get("level", 0)) <= level:
-            item_ids.update(quest.get("items", []))
     return item_ids
 
 
@@ -96,10 +144,13 @@ def build_loadouts(level: int, class_id: str) -> dict[str, list[str]]:
     """Compara vacío, kit real, equipo parcial y techo disponible por nivel."""
     starter_items = get_starter_items_for_class(class_id)
     starter = _best_item_per_slot(starter_items, level)
+    mission_item_ids = set(starter_items) | _quest_reward_item_ids(level)
+    mission_rewards = _best_item_per_slot(mission_item_ids, level)
     best = _best_item_per_slot(_reachable_item_ids(level, class_id), level)
     return {
         "sin_equipo": [],
         "kit_inicial": starter,
+        "recompensas_mision": mission_rewards,
         "mejor_parcial_3": _best_partial_loadout(best, 3),
         "mejor_parcial_6": _best_partial_loadout(best, 6),
         "mejor_disponible": best,
