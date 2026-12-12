@@ -4,7 +4,7 @@
 **Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente para corregir y estabilizar el juego tal como existe hoy.  
 **Regla principal:** primero arreglamos lo existente. No empezamos a añadir grandes sistemas nuevos hasta cerrar esta fase.
-**Avance estimado de la fase: 63%** (aproximado; no significa que Telegram o Render estén ya verificados).
+**Avance estimado de la fase: 64%** (aproximado; no significa que Telegram o Render estén ya verificados).
 
 ---
 
@@ -68,6 +68,20 @@ Cada vez que se continúe el trabajo, se debe:
 - Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/48888404955
 
 **Nota:** que GitHub Actions pase no demuestra por sí solo que Render esté desplegado ni que todas las funciones se comporten correctamente en Telegram.
+
+### 2.7 Vincular cada paso de creación al mensaje actual del menú
+**Estado: COMPLETADO EN CÓDIGO Y PRUEBAS AUTOMÁTICAS / FALTA PRUEBA REAL EN TELEGRAM**
+
+- Al iniciar la creación desde el prólogo o desde «Crear otro personaje», se guarda el chat y el identificador del mensaje que contiene el menú de facción.
+- Al elegir facción o raza, se actualiza esa misma referencia para que el siguiente paso quede vinculado al mismo mensaje.
+- Los callbacks de facción, raza y clase ahora deben proceder del chat y mensaje guardados para la sesión actual. Un botón antiguo en otro mensaje, aunque pertenezca al mismo chat y siga teniendo un dato válido, no puede modificar la selección.
+- Las sesiones antiguas sin referencia de mensaje conservan compatibilidad; si la referencia está parcialmente guardada o no coincide, el callback se rechaza.
+- Se añadieron pruebas para rechazar botones antiguos de las tres etapas, incluso cuando el chat coincide, y para comprobar que el comienzo del asistente guarda la referencia del menú.
+- GitHub Actions pasó compilación y **176 pruebas** en el commit `d0fac8aff315a78f77139f3a3961590b9722352d` (run `48906662125`).
+
+**Prueba pendiente:** abrir una creación en Telegram, iniciar otra en el mismo chat y pulsar botones del mensaje anterior para comprobar visualmente que se rechazan.
+
+---
 
 ### 2.6 Reiniciar correctamente una creación y rechazar botones de facción caducados
 **Estado: COMPLETADO EN CÓDIGO Y PRUEBAS AUTOMÁTICAS / FALTA PRUEBA REAL EN TELEGRAM**
@@ -513,7 +527,8 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-12 | Rechazar estados de combate imposibles antes de modificar ronda, salud o recompensas | `database.py`, `tests/test_combat.py`; Actions: éxito, 168 pruebas (`48905855847`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-12 | Abrir la recuperación cuando se pulsa un botón de combate antiguo cuyo enemigo fue retirado | `handlers.py`, `tests/test_navigation.py`; Actions: éxito, 169 pruebas (`48906049265`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-12 | Limpiar la sesión al comenzar otra creación y rechazar callbacks de facción sin sesión vigente | `database.py`, `handlers.py`, `tests/test_database.py`, `tests/test_navigation.py`; Actions: éxito, 173 pruebas (`48906336314`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
+| 2026-12-12 | Vincular facción, raza y clase al mensaje vigente y rechazar botones antiguos del mismo chat | `handlers.py`, `tests/test_navigation.py`; Actions: éxito, 176 pruebas (`48906662125`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** seguir auditando callbacks antiguos de selección y navegación de personajes; después probar la sincronización con credenciales de prueba contra un repositorio aislado y revisar los registros de bloqueo por conflicto. No tocar el archivo real de los jugadores; Render y Telegram requieren validación separada. La tienda y el simulador de mazmorras quedan para fases posteriores.
+**Siguiente tarea:** revisar los callbacks de apertura de personaje y de pantallas que puedan volver a editar mensajes antiguos; después probar la sincronización con credenciales de prueba contra un repositorio aislado y revisar los registros de bloqueo por conflicto. No tocar el archivo real de los jugadores; Render y Telegram requieren validación separada. La tienda y el simulador de mazmorras quedan para fases posteriores.
