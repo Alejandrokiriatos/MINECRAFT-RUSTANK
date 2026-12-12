@@ -82,3 +82,7 @@ def test_combat_audit_includes_all_ten_classes_and_equipment_scenarios():
         assert set(loadouts) == {
             "sin_equipo", "kit_inicial", "mejor_disponible"
         }
+    assert any(
+        key.endswith(":boss")
+        for key in report["by_class_rank"]
+    )
