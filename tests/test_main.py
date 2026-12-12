@@ -19,6 +19,8 @@ def make_valid_database(path: Path) -> None:
             "active_battles", "character_talents", "daily_quest_progress",
         ):
             conn.execute(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY)")
+        conn.execute("CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        conn.execute("INSERT INTO schema_meta(key,value) VALUES('schema_version','1')")
         conn.commit()
 
 
