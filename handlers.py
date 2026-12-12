@@ -365,7 +365,7 @@ async def receive_character_name(message: Message, db: GameDatabase) -> None:
         await _edit_creation_prompt(message, session, "La creación se había quedado incompleta. Comienza de nuevo con /start.")
         return
     try:
-        character_id = db.create_character(
+        character_id = db.create_character_from_session(
             message.from_user.id, name, session["faction_id"], session["race_id"], session["class_id"]
         )
     except ValueError:
@@ -376,6 +376,10 @@ async def receive_character_name(message: Message, db: GameDatabase) -> None:
         replacement = await _edit_creation_prompt(message, session, "Ese nombre ya está ocupado. Prueba con otro.")
         if replacement:
             db.set_session_menu_message(message.from_user.id, replacement.chat.id, replacement.message_id)
+        return
+    # Otro mensaje pudo completar la misma sesión mientras esta petición esperaba.
+    # La sesión ya consumida no debe crear otro héroe ni sobrescribir la pantalla final.
+    if character_id is None:
         return
     character = db.get_character(character_id, message.from_user.id)
     await _edit_creation_prompt(
