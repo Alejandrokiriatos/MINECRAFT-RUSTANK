@@ -4,7 +4,7 @@
 **Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente para corregir y estabilizar el juego tal como existe hoy.  
 **Regla principal:** primero arreglamos lo existente. No empezamos a añadir grandes sistemas nuevos hasta cerrar esta fase.
-**Avance estimado de la fase: 54%** (aproximado; no significa que Telegram o Render estén ya verificados).
+**Avance estimado de la fase: 55%** (aproximado; no significa que Telegram o Render estén ya verificados).
 
 ---
 
@@ -68,6 +68,19 @@ Cada vez que se continúe el trabajo, se debe:
 - Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/48888404955
 
 **Nota:** que GitHub Actions pase no demuestra por sí solo que Render esté desplegado ni que todas las funciones se comporten correctamente en Telegram.
+
+### 2.5 Evitar personajes duplicados por mensajes repetidos
+**Estado: COMPLETADO EN CÓDIGO Y PRUEBAS AUTOMÁTICAS / FALTA PRUEBA REAL EN TELEGRAM**
+
+- La creación desde el asistente ahora requiere que la sesión siga activa en el paso de nombre y que facción, raza y clase coincidan con la selección guardada.
+- La comprobación, inserción del personaje, entrega del equipo inicial y eliminación de la sesión ocurren dentro de una sola transacción SQLite con bloqueo de escritura.
+- Si llegan dos o más mensajes de nombre a la vez, solo la primera petición puede consumir la sesión. Las demás no crean personajes ni sobrescriben la pantalla final.
+- Los nombres enviados desde otro chat se ignoran; la sesión queda vinculada al chat que contiene el menú de creación.
+- Los comandos `/start` y `/personajes` cierran una creación incompleta para que los mensajes posteriores no se interpreten accidentalmente como un nombre.
+- Se añadieron pruebas para ocho peticiones concurrentes, sesión ausente o con selección diferente, salida del asistente y entrada desde un chat ajeno.
+- GitHub Actions pasó compilación y **152 pruebas** en el commit `52538b9e18be429d4fe6f03348328affcf4c3977` (run `48904344048`).
+
+**Prueba pendiente:** iniciar una creación real en Telegram, enviar dos mensajes de nombre rápidamente, probar `/start` antes de terminar y comprobar que ningún personaje previo se modifica.
 
 ---
 
@@ -453,7 +466,8 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-11 | Auditar las fuentes de obtención de los 107 objetos y las probabilidades de botín de las 42 criaturas | `item_data.py`, `combat_data.py`, `quest_data.py`; revisión de fuentes: 95 objetos con fuente actual, 12 pendientes de asignar | AUDITORÍA COMPLETADA / DECISIÓN DE FUENTE PENDIENTE |
 | 2026-12-11 | Evitar que restos de una restauración interrumpida o un conflicto queden ignorados en el primer arranque sin sincronización | `main.py`, `tests/test_main.py`; Actions: éxito, 147 pruebas (`48902254669`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-11 | Medir la cobertura de ranuras de equipo por región y detectar huecos de botas/mano secundaria | Catálogo y fuentes actuales: 46 objetos en Aster, 16 en Nhalor, 16 en Orveth y 17 en Vaelora | AUDITORÍA COMPLETADA / BALANCE Y FUENTES PENDIENTES |
+| 2026-12-12 | Evitar personajes duplicados por mensajes repetidos y vincular el nombre al chat del menú de creación | `database.py`, `handlers.py`, `tests/test_database.py`, `tests/test_navigation.py`; Actions: éxito, 152 pruebas (`48904344048`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 
-**Última revisión registrada:** 2026-12-11.  
+**Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** probar la descarga y publicación con una copia aislada del respaldo, revisar recuperación ante interrupciones y confirmar la sincronización real sin tocar el archivo de los jugadores; luego continuar con balance de XP/oro y revisión en Telegram. La tienda y el simulador de mazmorras quedan para fases posteriores.
+**Siguiente tarea:** continuar revisando los flujos de creación, selección de personaje y navegación para detectar callbacks antiguos o sesiones abandonadas; después probar la sincronización con una copia aislada del respaldo y comprobar el comportamiento real en Render y Telegram. La tienda y el simulador de mazmorras quedan para fases posteriores.
