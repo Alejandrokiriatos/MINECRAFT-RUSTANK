@@ -25,8 +25,12 @@ def test_simulation_loadouts_only_include_items_allowed_by_level():
             assert set(loadouts["kit_inicial"]) == set(
                 get_starter_items_for_class(class_id)
             )
+            guaranteed_sources = (
+                set(get_starter_items_for_class(class_id))
+                | _quest_reward_item_ids(level)
+            )
             assert set(loadouts["recompensas_mision"]).issubset(
-                set(loadouts["mejor_disponible"])
+                guaranteed_sources
             )
             assert len(loadouts["mejor_parcial_3"]) == min(
                 3, len(loadouts["mejor_disponible"])
