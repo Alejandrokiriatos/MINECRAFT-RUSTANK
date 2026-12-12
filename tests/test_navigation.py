@@ -587,18 +587,28 @@ def test_fight_start_allows_finishing_an_active_daily_contract_after_leveling_up
 @pytest.mark.parametrize("command_handler", [handlers.start, handlers.characters_command])
 def test_main_menu_commands_close_abandoned_character_creation(command_handler):
     cancelled = []
+    saved_refs = []
+    sent = SimpleNamespace(chat=SimpleNamespace(id=456), message_id=654)
     db = SimpleNamespace(
         upsert_user=lambda *args: None,
         cancel_session=lambda user_id: cancelled.append(user_id),
         list_characters=lambda user_id: [],
+        get_session=lambda user_id: None,
+        set_session_menu_message=lambda *args: saved_refs.append(args),
     )
     user = SimpleNamespace(id=456, username="tester", first_name="Tester")
-    message = SimpleNamespace(from_user=user, answer=AsyncMock())
+    message = SimpleNamespace(
+        from_user=user,
+        chat=SimpleNamespace(id=456),
+        bot=SimpleNamespace(edit_message_text=AsyncMock()),
+        answer=AsyncMock(return_value=sent),
+    )
 
     asyncio.run(command_handler(message, db))
 
     assert cancelled == [456]
     message.answer.assert_awaited_once()
+    assert saved_refs == [(456, 456, 654)]
 
 
 def test_character_name_is_ignored_outside_the_chat_with_the_creation_menu():
