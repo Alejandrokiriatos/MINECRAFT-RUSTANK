@@ -96,3 +96,4 @@ def test_combat_audit_includes_all_ten_classes_and_equipment_scenarios():
         key.endswith(":boss")
         for key in report["by_class_rank"]
     )
+    assert "kit_inicial:nivel_5" in report["by_level"]
