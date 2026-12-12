@@ -25,6 +25,12 @@ async def health(_: web.Request) -> web.Response:
 async def prepare_database(store: GitHubStore, database_path: Path) -> None:
     """Restaura o valida la base antes de permitir que el bot arranque."""
     if not store.enabled:
+        conflict_marker = database_path.with_name(database_path.name + ".sync-conflict")
+        if conflict_marker.exists():
+            raise RuntimeError(
+                "GAME ANK no arrancará: existe una marca de conflicto entre respaldos "
+                "que requiere reconciliación manual. Se conservan los archivos."
+            )
         if database_path.exists() and not is_valid_sqlite_database(database_path):
             raise RuntimeError(
                 "GAME ANK no arrancará: la base local existe, pero no pasó la "
