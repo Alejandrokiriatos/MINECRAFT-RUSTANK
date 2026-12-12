@@ -165,6 +165,8 @@ def _simulate_battle(
             "player_hp": int(profile["max_hp"]),
             "enemy_hp": int(enemy["hp"]),
         }
+        total_recovered = 0
+        total_incoming_damage = 0
         for turn_number in range(1, max_rounds + 1):
             action = choose_simulation_action(battle, enemy, profile)
             result = resolve_turn(battle, enemy, profile, action)
@@ -176,6 +178,14 @@ def _simulate_battle(
                     flags=re.IGNORECASE,
                 )
             )
+            total_recovered += recovered
+            incoming = re.search(
+                r"te causa\s+(\d+)\s+de daño",
+                str(result.get("log", "")),
+                flags=re.IGNORECASE,
+            )
+            if incoming:
+                total_incoming_damage += int(incoming.group(1))
             outcome = str(result["outcome"])
             if outcome != "active":
                 hp_pct = (
@@ -185,7 +195,8 @@ def _simulate_battle(
                     "outcome": outcome,
                     "turns": turn_number,
                     "remaining_hp_pct": hp_pct,
-                    "recovered_health": recovered,
+                    "recovered_health": total_recovered,
+                    "incoming_damage": total_incoming_damage,
                 }
             battle = {
                 "round": int(battle["round"]) + 1,
@@ -198,7 +209,8 @@ def _simulate_battle(
             "remaining_hp_pct": (
                 100.0 * int(battle["player_hp"]) / int(profile["max_hp"])
             ),
-            "recovered_health": 0,
+            "recovered_health": total_recovered,
+            "incoming_damage": total_incoming_damage,
         }
     finally:
         random.setstate(old_random_state)
@@ -213,12 +225,14 @@ def _new_bucket() -> dict[str, float]:
         "turns_on_wins": 0,
         "remaining_hp_pct_on_wins": 0.0,
         "healed_health": 0,
+        "incoming_damage": 0,
     }
 
 
 def _record(bucket: dict[str, float], result: dict[str, Any]) -> None:
     bucket["battles"] += 1
     bucket["healed_health"] += int(result["recovered_health"])
+    bucket["incoming_damage"] += int(result["incoming_damage"])
     if result["outcome"] == "won":
         bucket["wins"] += 1
         bucket["turns_on_wins"] += int(result["turns"])
@@ -251,6 +265,9 @@ def _finish_bucket(bucket: dict[str, float]) -> dict[str, Any]:
         "avg_healing_per_battle": (
             round(bucket["healed_health"] / battles, 2) if battles else 0.0
         ),
+        "avg_incoming_damage_per_battle": (
+            round(bucket["incoming_damage"] / battles, 2) if battles else 0.0
+        ),
     }
 
 
@@ -272,6 +289,8 @@ def run_combat_balance_audit(
         lambda: defaultdict(_new_bucket)
     )
     scenarios: dict[tuple, dict] = defaultdict(_new_bucket)
+    by_rank: dict[tuple, dict] = defaultdict(_new_bucket)
+    by_level: dict[tuple, dict] = defaultdict(_new_bucket)
     battle_seed = seed
     encounter_count = 0
 
@@ -309,6 +328,11 @@ def run_combat_balance_audit(
                         _record(overall[loadout_name], result)
                         _record(by_class[class_id][loadout_name], result)
                         _record(scenarios[scenario_key], result)
+                        _record(
+                            by_rank[(loadout_name, str(enemy.get("rank", "normal")))],
+                            result,
+                        )
+                        _record(by_level[(loadout_name, level)], result)
                         encounter_count += 1
 
     weakest = []
@@ -351,6 +375,14 @@ def run_combat_balance_audit(
             }
             for class_id, loadouts in by_class.items()
         },
+        "by_rank": {
+            f"{loadout_name}:{rank}": _finish_bucket(bucket)
+            for (loadout_name, rank), bucket in sorted(by_rank.items())
+        },
+        "by_level": {
+            f"{loadout_name}:nivel_{level}": _finish_bucket(bucket)
+            for (loadout_name, level), bucket in sorted(by_level.items())
+        },
         "weakest_scenarios": weakest[:10],
     }
 
@@ -379,6 +411,17 @@ def print_report(report: dict[str, Any]) -> None:
             f"{hp if hp is not None else '-'}%"
         )
 
+    print("\nRESULTADOS POR TIPO DE ENEMIGO")
+    print("EQUIPO | RANGO | BATALLAS | VICTORIA % | TURNOS/VIC. | CURACIÓN/BATALLA")
+    for key, result in report["by_rank"].items():
+        loadout_name, rank = key.split(":", 1)
+        print(
+            f"{loadout_name} | {rank} | {result['battles']} | "
+            f"{result['win_rate_pct']:.2f}% | "
+            f"{result['avg_turns_on_wins']} | "
+            f"{result['avg_healing_per_battle']}"
+        )
+
     print("\nCLASE | SIN EQUIPO | KIT INICIAL | MEJOR DISPONIBLE")
     for class_id, loadouts in report["by_class"].items():
         rates = [
@@ -388,6 +431,13 @@ def print_report(report: dict[str, Any]) -> None:
         print(
             f"{class_id} | {rates[0]:.2f}% | "
             f"{rates[1]:.2f}% | {rates[2]:.2f}%"
+        )
+
+    print("\nDAÑO RECIBIDO MEDIO POR COMBATE")
+    for name, result in report["by_loadout"].items():
+        print(
+            f"{name}: {result['avg_incoming_damage_per_battle']} puntos "
+            f"de daño entrante por batalla"
         )
 
     print("\n10 ESCENARIOS MÁS DIFÍCILES")
