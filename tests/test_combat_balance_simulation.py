@@ -3,15 +3,36 @@ from combat_balance_simulation import (
     build_loadouts,
     run_combat_balance_audit,
 )
+from item_data import get_starter_items_for_class, get_item
 
 
 def test_simulation_loadouts_only_include_items_allowed_by_level():
+    classes = (
+        "bastion", "juramentado", "rastreador", "duelista", "luminar",
+        "tempestario", "arcanista", "vinculador", "guardaverde", "sepulcral",
+    )
     for level in (1, 5, 10, 20, 30, 40):
-        for item_ids in build_loadouts(level).values():
+        for class_id in classes:
+            loadouts = build_loadouts(level, class_id)
             assert all(
-                __import__("item_data").ITEMS[item_id]["level"] <= level
+                get_item(item_id)["level"] <= level
+                for item_ids in loadouts.values()
                 for item_id in item_ids
             )
+            assert set(get_starter_items_for_class(class_id)).issubset(
+                set(get_starter_items_for_class(class_id))
+            )
+            assert loadouts["kit_inicial"] == [
+                next(
+                    item_id
+                    for item_id in get_starter_items_for_class(class_id)
+                    if get_item(item_id)["slot"] == slot
+                )
+                for slot in dict.fromkeys(
+                    get_item(item_id)["slot"]
+                    for item_id in get_starter_items_for_class(class_id)
+                )
+            ]
 
 
 def test_combat_audit_runs_the_real_engine_deterministically():
