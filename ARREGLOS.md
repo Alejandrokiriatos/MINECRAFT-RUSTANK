@@ -691,3 +691,18 @@ La secuencia para terminar los arreglos de la versión actual es:
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
 **Siguiente tarea:** validar con jugadores que las piezas de misión y los drops se entienden, se inspeccionan y se equipan. Después revisar la cobertura de botas/mano secundaria en Nhalor/Orveth y los 12 objetos sin fuente, y medir si la recompensa de cada misión llega antes del encuentro que la necesita. No se deben rebajar los enemigos solo por el resultado con kit inicial: el perfil de recompensas de misiones ya completa la progresión en esta auditoría. También quedan pendientes la prueba real de regeneración, equipamiento y combate en Telegram/Render y la ejecución de `python verify_sync_staging.py` con `GH_STAGING_TOKEN`/`GH_STAGING_REPO` aislados de producción. No tocar la base de datos real de los jugadores. La tienda y el simulador de mazmorras siguen para fases posteriores.
+
+
+---
+
+## 2026-12-12 — Registro histórico e informes completos de cuentas
+**Estado: IMPLEMENTADO EN RAMA DE TRABAJO / PRUEBAS AUTOMÁTICAS PENDIENTES**
+
+- Se conserva `users` como registro maestro de cuentas; no se crea una segunda identidad ni se duplica la información personal.
+- Se añade `account_activity`, con índices por cuenta/fecha y personaje/fecha.
+- Triggers SQLite registran altas y actividad de cuentas, creación y progresión de personajes, cambios de estadísticas, inventario, banco, equipo, misiones, encargos diarios, talentos y estados de combate.
+- `GameDatabase.get_accounts_report()` devuelve un informe por cuenta con sus personajes y los datos actuales de nivel, XP, oro, ubicación, salud/atributos, mochila, banco, equipo, misiones, talentos, combates e historial reciente.
+- `GameDatabase.get_account_activity()` permite consultar el historial cronológico de una cuenta.
+- La migración sube el esquema a v3 y no reemplaza ni reinicia la base existente. El validador de respaldos GitHub acepta v3 y sigue aceptando v1/v2 para migración.
+- Se añade una prueba que verifica la creación del registro, el informe y la conservación de eventos.
+- Pendiente: ejecutar CI completo y revisar los resultados antes de integrar en `main`. El despliegue de Render no se considera realizado hasta comprobarlo allí.
