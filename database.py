@@ -189,8 +189,9 @@ class GameDatabase:
                 )"""
             )
             conn.execute(
-                """INSERT OR IGNORE INTO schema_meta(key,value)
-                   VALUES('schema_version','1')"""
+                """INSERT INTO schema_meta(key,value)
+                   VALUES('schema_version','2')
+                   ON CONFLICT(key) DO UPDATE SET value=excluded.value"""
             )
 
     @staticmethod
