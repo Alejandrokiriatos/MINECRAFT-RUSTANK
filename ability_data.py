@@ -31,7 +31,7 @@ CLASS_ABILITIES = {
         {"id":"duelista_clean_execution","name":"Ejecución precisa","description":"Una técnica de cierre que concentra toda la fuerza del duelista.","unlock_level":30,"multiplier":2.15,"heal":0,"shield":0,"pierce":3,"cooldown":5},
     ],
     "luminar": [
-        {"id":"luminar_restoring_light","name":"Luz restauradora","description":"Una luz que hiere y sana.","unlock_level":1,"multiplier":1.20,"heal":18,"shield":0,"pierce":0,"cooldown":3},
+        {"id":"luminar_restoring_light","name":"Luz restauradora","description":"Una luz que hiere y restaura salud.","unlock_level":1,"multiplier":1.20,"heal":18,"shield":0,"pierce":0,"cooldown":3},
         {"id":"luminar_serene_ray","name":"Rayo sereno","description":"Un rayo controlado que devuelve algo de salud.","unlock_level":5,"multiplier":1.45,"heal":8,"shield":0,"pierce":0,"cooldown":2},
         {"id":"luminar_guardian_circle","name":"Círculo protector","description":"Una descarga moderada que hiere, crea protección y restaura salud.","unlock_level":10,"multiplier":1.35,"heal":10,"shield":7,"pierce":0,"cooldown":3},
         {"id":"luminar_solar_lance","name":"Lanza solar","description":"Una lanza de luz concentrada contra un único objetivo.","unlock_level":20,"multiplier":1.90,"heal":0,"shield":0,"pierce":2,"cooldown":4},
@@ -61,7 +61,7 @@ CLASS_ABILITIES = {
     "guardaverde": [
         {"id":"guardaverde_living_root","name":"Raíz viviente","description":"Raíces que dañan al enemigo y devuelven salud.","unlock_level":1,"multiplier":1.25,"heal":16,"shield":0,"pierce":0,"cooldown":3},
         {"id":"guardaverde_thorn_guard","name":"Espinas guardianas","description":"Espinas que hieren y protegen frente al contraataque.","unlock_level":5,"multiplier":1.45,"heal":0,"shield":7,"pierce":0,"cooldown":2},
-        {"id":"guardaverde_healing_bloom","name":"Brote curativo","description":"Una floración que hiere poco y cura más.","unlock_level":10,"multiplier":1.20,"heal":22,"shield":0,"pierce":0,"cooldown":3},
+        {"id":"guardaverde_healing_bloom","name":"Brote curativo","description":"Una floración que hiere poco y restaura una gran cantidad de salud.","unlock_level":10,"multiplier":1.20,"heal":22,"shield":0,"pierce":0,"cooldown":3},
         {"id":"guardaverde_feral_vine","name":"Enredadera feroz","description":"Una enredadera que atraviesa parte de la defensa.","unlock_level":20,"multiplier":1.85,"heal":0,"shield":0,"pierce":2,"cooldown":4},
         {"id":"guardaverde_forest_heart","name":"Corazón del bosque","description":"La fuerza del bosque hiere y recupera salud.","unlock_level":30,"multiplier":1.80,"heal":24,"shield":5,"pierce":0,"cooldown":5},
     ],
