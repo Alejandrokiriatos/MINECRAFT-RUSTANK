@@ -1168,3 +1168,36 @@ def test_unchanged_saved_menu_does_not_send_duplicate_or_replace_reference(monke
     bot.edit_message_text.assert_awaited_once()
     message.answer.assert_not_awaited()
 
+def test_saved_menu_that_cannot_be_edited_is_replaced(monkeypatch):
+    class FakeTelegramBadRequest(Exception):
+        pass
+
+    monkeypatch.setattr(handlers, "TelegramBadRequest", FakeTelegramBadRequest)
+    bot = SimpleNamespace(
+        edit_message_text=AsyncMock(
+            side_effect=FakeTelegramBadRequest("Bad Request: message can't be edited")
+        )
+    )
+    message = SimpleNamespace(
+        chat=SimpleNamespace(id=-100890),
+        bot=bot,
+        answer=AsyncMock(
+            return_value=SimpleNamespace(
+                chat=SimpleNamespace(id=-100890), message_id=891
+            )
+        ),
+    )
+    replacements = []
+    db = SimpleNamespace(
+        list_characters=lambda user_id: [],
+        get_session=lambda user_id: {
+            "step": "idle", "menu_chat_id": -100890, "menu_message_id": 890,
+        },
+        set_session_menu_message=lambda *args: replacements.append(args),
+    )
+
+    asyncio.run(handlers._show_characters_from_command(message, db, 8808))
+
+    bot.edit_message_text.assert_awaited_once()
+    message.answer.assert_awaited_once()
+    assert replacements == [(8808, -100890, 891)]
