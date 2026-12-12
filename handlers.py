@@ -167,12 +167,16 @@ async def start(message: Message, db: GameDatabase) -> None:
     if user is None:
         return
     db.upsert_user(user.id, user.username, user.first_name)
+    # /start vuelve al menú principal; una creación incompleta no debe seguir
+    # capturando mensajes normales después de abandonar el asistente.
+    db.cancel_session(user.id)
     await _show_characters(message, db, user.id)
 
 
 @router.message(Command("personajes", "personaje", "menu"))
 async def characters_command(message: Message, db: GameDatabase) -> None:
     if message.from_user:
+        db.cancel_session(message.from_user.id)
         await _show_characters(message, db, message.from_user.id)
 
 
@@ -216,6 +220,7 @@ async def lore_callback(callback: CallbackQuery, db: GameDatabase) -> None:
 
 @router.callback_query(F.data == "intro:back")
 async def intro_back(callback: CallbackQuery, db: GameDatabase) -> None:
+    db.cancel_session(callback.from_user.id)
     await callback.answer()
     if callback.message:
         await _show_characters(
@@ -311,6 +316,7 @@ async def new_character(callback: CallbackQuery, db: GameDatabase) -> None:
 
 @router.callback_query(F.data == "character:list")
 async def character_list(callback: CallbackQuery, db: GameDatabase) -> None:
+    db.cancel_session(callback.from_user.id)
     await callback.answer()
     if callback.message:
         await _show_characters(callback.message, db, callback.from_user.id, edit=True)
@@ -351,6 +357,10 @@ async def receive_character_name(message: Message, db: GameDatabase) -> None:
         return
     session = db.get_session(message.from_user.id)
     if not session or session["step"] != "name":
+        return
+    menu_chat_id = session.get("menu_chat_id")
+    if menu_chat_id is not None and int(menu_chat_id) != int(message.chat.id):
+        # La sesión pertenece al chat que contiene el menú de creación.
         return
     # Borra el mensaje entrante antes de actualizar el menú persistente.
     await _remove_name_input(message)
