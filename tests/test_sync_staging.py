@@ -1,6 +1,23 @@
 import pytest
 
 from verify_sync_staging import load_staging_config
+from verify_sync_staging import _validate_staging_repository_metadata
+
+
+def test_staging_repository_requires_private_visibility():
+    with pytest.raises(RuntimeError, match="debe ser privado"):
+        _validate_staging_repository_metadata({"private": False, "permissions": {"push": True}})
+
+
+@pytest.mark.parametrize("permissions", [None, {}, {"pull": True}, {"push": False}, {"push": None}])
+def test_staging_repository_fails_closed_without_confirmed_push_permission(permissions):
+    with pytest.raises(RuntimeError, match="no confirmó el permiso de escritura"):
+        _validate_staging_repository_metadata({"private": True, "permissions": permissions})
+
+
+def test_staging_repository_accepts_private_repo_with_explicit_push_permission():
+    _validate_staging_repository_metadata({"private": True, "permissions": {"pull": True, "push": True}})
+
 
 
 def test_staging_config_requires_its_own_token():
