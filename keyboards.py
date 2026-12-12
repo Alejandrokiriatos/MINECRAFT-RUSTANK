@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from game_data import FACTIONS, RACES, get_available_classes
-from item_data import get_item
+from item_data import get_item, SLOTS
 
 
 def intro_keyboard() -> InlineKeyboardMarkup:
@@ -120,8 +120,12 @@ def inventory_keyboard(
     visible_ids = item_ids[start:start + page_size]
     rows = [
         [InlineKeyboardButton(
-            text=f"⚔️ {(get_item(item_id) or {}).get('name', item_id)[:35]}",
-            callback_data=f"item:equip:{character_id}:{page}:{item_id}",
+            text=(
+                f"🔎 {(get_item(item_id) or {}).get('name', item_id)[:23]} · "
+                f"⚔️+{int((get_item(item_id) or {}).get('attack', 0))} "
+                f"🛡️+{int((get_item(item_id) or {}).get('defense', 0))}"
+            ),
+            callback_data=f"item:inspect:{character_id}:{page}:{item_id}",
         )]
         for item_id in visible_ids
     ]
@@ -148,9 +152,27 @@ def inventory_keyboard(
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
+def item_inspection_keyboard(
+    character_id: int, page: int, item_id: str, *, can_equip: bool = True
+) -> InlineKeyboardMarkup:
+    rows = []
+    if can_equip:
+        rows.append([InlineKeyboardButton(
+            text="✅ Equipar este objeto",
+            callback_data=f"item:equip:{character_id}:{page}:{item_id}",
+        )])
+    rows.append([InlineKeyboardButton(
+        text="⬅️ Volver a la mochila",
+        callback_data=f"item:page:{character_id}:{page}",
+    )])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
 def equipment_keyboard(character_id: int, slots: list[str]) -> InlineKeyboardMarkup:
-    rows = [[InlineKeyboardButton(text=f"Quitar: {slot}", callback_data=f"item:unequip:{character_id}:{slot}")]
-            for slot in slots]
+    rows = [[InlineKeyboardButton(
+        text=f"Quitar: {SLOTS.get(slot, slot)}",
+        callback_data=f"item:unequip:{character_id}:{slot}",
+    )] for slot in slots]
     rows.append([InlineKeyboardButton(text="🎒 Mochila", callback_data=f"item:bag:{character_id}")])
     rows.append([InlineKeyboardButton(text="↩️ Volver", callback_data=f"char:{character_id}")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
