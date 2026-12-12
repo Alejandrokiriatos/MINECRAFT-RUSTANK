@@ -4,7 +4,7 @@
 **Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente para corregir y estabilizar el juego tal como existe hoy.  
 **Regla principal:** primero arreglamos lo existente. No empezamos a añadir grandes sistemas nuevos hasta cerrar esta fase.
-**Avance estimado de la fase: 59%** (aproximado; no significa que Telegram o Render estén ya verificados).
+**Avance estimado de la fase: 60%** (aproximado; no significa que Telegram o Render estén ya verificados).
 
 ---
 
@@ -383,22 +383,23 @@ Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions
 - Si la sincronización está desactivada, una base local inválida o archivos de recuperación huérfanos (WAL, copia `.invalid`, temporal `.restore.tmp` o marca `.sync-conflict`) también detienen el arranque. Una marca `.sync-conflict` bloquea el arranque incluso si la base local parece válida; una primera instalación sin base local y sin restos de recuperación puede crear su base normalmente.
 - Se añadieron reglas `.gitignore` para no subir accidentalmente las marcas de conflicto, archivos temporales y copias SQLite de recuperación.
 - Se añadieron pruebas para rechazar instantáneas incompletas, impedir sobrescrituras después de que cambie el SHA remoto, mantener la protección ante fallos HTTP y comprobar el arranque con respaldo ausente, remoto inaccesible, base local válida e inválida.
-- Se añadió un marcador de esquema SQLite (`schema_meta`, versión 1). Las bases actuales con marcador deben conservar las diez tablas de progreso; una base actual con tablas de inventario, banco, misión, equipo o combate perdidas se rechaza.
-- La compatibilidad de migración se conserva: una base antigua sin marcador se acepta si mantiene las tres tablas históricas básicas. `GameDatabase.initialize()` crea las tablas nuevas y escribe el marcador después de aplicar las migraciones.
+- Se añadió un marcador de esquema SQLite (`schema_meta`, versión 1). Las bases actuales con marcador deben conservar las diez tablas de progreso y las columnas que utiliza cada sistema; una tabla presente pero recortada (por ejemplo, inventario sin `quantity`) también se rechaza.
+- La compatibilidad de migración se conserva: una base antigua sin marcador se acepta si mantiene las tres tablas históricas básicas y las columnas mínimas que permiten migrarlas. `GameDatabase.initialize()` crea las tablas nuevas, aplica las migraciones de oro/crecimiento y escribe el marcador después de las migraciones.
 - Se añadió una prueba de migración que parte de una base antigua con un personaje, salud personalizada, misión activa y un objeto en el banco; elimina las tablas introducidas posteriormente y verifica que la migración las recrea sin perder esos datos.
 - Se añadió una prueba de integración con transporte simulado: descarga una copia antigua desde un repositorio aislado, migra el esquema, verifica personaje/salud/misión/banco y publica la versión migrada usando el SHA remoto descargado. No llama al repositorio privado real ni altera datos de jugadores.
+- La validación moderna comprueba las columnas requeridas de usuarios, personajes, estadísticas, misiones, inventario, banco, equipo, combates, talentos, contratos diarios y `schema_meta`. Se añadieron pruebas para rechazar un inventario actual sin `quantity` y para exigir las columnas históricas necesarias antes de aceptar una migración antigua.
 - En modo sin sincronización, una marca de conflicto también detiene el arranque aunque la SQLite local sea válida; así no se continúa el juego cuando ya se sabe que las copias divergen.
 - Si no existe la base principal y la sincronización está desactivada, también se rechaza el arranque cuando quedan un temporal de restauración (`.restore.tmp`) o una marca de conflicto (`.sync-conflict`), además de WAL y copias `.invalid`.
 - Se añadió una prueba con dos instancias independientes: la primera publica una actualización y la segunda, que conserva el SHA anterior, queda bloqueada antes de enviar un segundo `PUT`.
 - Se añadió una prueba de interrupción en la que GitHub acepta la publicación, pero se pierde la respuesta; al reintentarlo, el proceso detecta que el SHA remoto cambió y no vuelve a escribir sobre él.
 - GitHub Actions terminó correctamente en el commit `7a8e197c88ac97ac4f613fc95efe4cc481b4ea3c`: compilación correcta y **143 pruebas superadas** (run `48901592621`).
 
-**Validación automática más reciente:** GitHub Actions pasó compilación y **161 pruebas** en el commit `1fac4e703f290e205de50f6f93642a49cefe96ff` (run `48905323981`). Incluye la restauración y publicación simulada de una base antigua migrada, además de las comprobaciones de esquema y de bloqueo por conflicto.
+**Validación automática más reciente:** GitHub Actions pasó compilación y **162 pruebas** en el commit `32c801aac5621411fb20d69d99da3bbd6290d514` (run `48905637556`). Incluye restauración/migración/publicación simulada, comprobación de columnas y detección de sidecars WAL/SHM que SQLite puede volver a crear durante la validación.
 
 **Pendiente:**
 - Comprobar la sincronización real con el repositorio privado `GAME-ANK-DATA` mediante una copia aislada y credenciales de prueba, sin modificar la base real de los jugadores. La restauración, migración y publicación están cubiertas con un transporte simulado, pero todavía no se ha hecho una petición real al repositorio privado.
 - La protección de SHA entre instancias ya está cubierta por pruebas automatizadas. Falta una prueba de extremo a extremo con dos instancias desplegadas y una copia aislada del respaldo, así como definir el procedimiento operativo de reconciliación manual.
-- Probar interrupciones durante descarga y creación de instantánea, y validar la recuperación de extremo a extremo en una copia aislada. La pérdida de respuesta después de una publicación está cubierta por prueba automatizada.
+- Probar interrupciones durante descarga y creación de instantánea y validar la recuperación real con un repositorio de prueba. La pérdida de respuesta después de una publicación está cubierta por prueba automatizada.
 - Revisar registros y alertas cuando el conflicto bloquea la sincronización para que el responsable sepa que requiere reconciliación manual.
 
 **Regla absoluta:** nunca ejecutar una limpieza o reinicio para solucionar un error normal. La base local válida se conserva como fuente principal; el respaldo remoto se usa cuando no existe una base local válida.
@@ -486,7 +487,9 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-12 | Mantener compatible la migración SQLite antigua y verificar que personaje, salud, inventario, banco y misiones sobrevivan | `database.py`, `github_store.py`, `tests/test_database.py`, `tests/test_github_store.py`; Actions: éxito, 160 pruebas (`48905172336`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA CON COPIA AISLADA PENDIENTE |
 | 2026-12-12 | Bloquear el arranque sin sincronización si queda un conflicto entre respaldos, aunque exista una base local válida | `main.py`, `tests/test_main.py`; Actions: éxito, 160 pruebas (`48905172336`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-12 | Probar restauración, migración y republicación de una base antigua con progreso conservado mediante transporte aislado | `tests/test_github_store.py`; Actions: éxito, 161 pruebas (`48905323981`) | COMPLETADO EN CÓDIGO Y PRUEBAS / REPOSITORIO REAL PENDIENTE |
+| 2026-12-12 | Verificar las columnas obligatorias del esquema versionado y rechazar tablas de progreso recortadas | `github_store.py`, `tests/test_github_store.py`; Actions: éxito, 162 pruebas (`48905637556`) | COMPLETADO EN CÓDIGO Y PRUEBAS / VALIDACIÓN REAL PENDIENTE |
+| 2026-12-12 | Limpiar WAL/SHM también después de validar una base restaurada en modo WAL | `main.py`, `tests/test_main.py`; Actions: éxito, 162 pruebas (`48905637556`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** revisar las columnas obligatorias del esquema versionado para detectar tablas incompletas, y después comprobar el flujo de sincronización con credenciales de prueba contra un repositorio aislado. No tocar el archivo real de los jugadores; Render y Telegram requieren validación separada. La tienda y el simulador de mazmorras quedan para fases posteriores.
+**Siguiente tarea:** comprobar el flujo de sincronización con credenciales de prueba contra un repositorio aislado, incluyendo conflicto real de SHA y recuperación tras interrupción; después continuar con callbacks antiguos y selección de personajes. No tocar el archivo real de los jugadores; Render y Telegram requieren validación separada. La tienda y el simulador de mazmorras quedan para fases posteriores.
