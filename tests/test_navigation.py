@@ -600,6 +600,36 @@ def test_inventory_callbacks_cannot_equip_or_unequip_another_users_character(tmp
     message.edit_text.assert_not_awaited()
 
 
+def test_exploration_screen_explains_periodic_health_regeneration(tmp_path):
+    import time
+
+    db = GameDatabase(tmp_path / "exploration-regeneration.sqlite3")
+    db.initialize()
+    telegram_id = 7631
+    character_id = create_hero(db, telegram_id)
+    with db.connection() as conn:
+        conn.execute(
+            """UPDATE character_stats
+               SET hp=50,health_regen_at=?
+               WHERE character_id=?""",
+            (time.time() - 60, character_id),
+        )
+
+    message = SimpleNamespace(edit_text=AsyncMock(), answer=AsyncMock())
+    asyncio.run(
+        handlers._show_fight_menu(
+            message, db, character_id, telegram_id, edit=True
+        )
+    )
+
+    rendered = message.edit_text.await_args.args[0]
+    assert "Tu salud: <b>55/100</b>" in rendered
+    assert "+5 salud" in rendered
+    assert "minuto completo fuera de combate" in rendered
+    assert "tiempo desconectado también cuenta" in rendered
+    assert "Vuelve a abrir Explorar" in rendered
+
+
 def test_fight_start_rejects_previous_region_boss_from_stale_keyboard():
     character = {"id": 123, "level": 21}
     start_battle = lambda *args: pytest.fail("A stale previous-region boss must not start")
