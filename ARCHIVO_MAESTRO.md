@@ -224,7 +224,9 @@ La rama de expediciones automáticas no sustituye ni aumenta automáticamente el
 - Ranuras de equipo definidas por el diseño.
 - Objetos con identificador estable, nombre, calidad, nivel requerido, estadísticas y descripción.
 - El juego tendrá dos espacios diferenciados: mochila/inventario personal para llevar objetos y banco/almacenamiento para guardar los que no se llevan encima. La mochila será mejorable. Capacidad inicial, ampliaciones, costes y capacidad del banco quedan pendientes.
-- Equipar, desequipar, comparar, vender, comerciar y destruir con confirmación.
+- Equipar, desequipar y comparar con confirmación. La mochila abre una pantalla de inspección que muestra rareza, ranura, nivel requerido, ataque y defensa, y compara la pieza con la que ocupa la misma ranura antes de confirmar el cambio.
+- La ficha del personaje y la pantalla de equipo muestran los atributos reales de combate desglosados en base, bonificación de equipo y talento defensivo. Los atributos del equipo se calculan desde las piezas equipadas en el perfil de combate; no se duplican ni se escriben como valores base en SQLite.
+- Venta, comercio y destrucción siguen pendientes de reglas y confirmación específicas.
 - Evitar pérdida accidental de objetos valiosos.
 - Botín generado en servidor y registrado en una transacción persistente.
 - En el futuro, los fragmentos o residuos de energía de Ankara podrán utilizarse en la fabricación de equipo, sujeto a reglas de historia y balance todavía pendientes.
@@ -691,13 +693,37 @@ Archivos modificados o añadidos:
 
 **Estado: HALLAZGO REPRODUCIDO POR PRUEBA AUTOMÁTICA; REBALANCE PENDIENTE.**
 
-- El motor reduce el daño entrante restando la defensa total del personaje al ataque enemigo, sus variaciones, ataque especial y furia, con un mínimo de 1 punto.
+- En el diagnóstico inicial el motor restaba la defensa como valor plano y varios golpes quedaban en 1 punto. Esa fórmula fue sustituida después por mitigación de rendimientos decrecientes; el comportamiento vigente se describe en 13.17.
 - Se simuló una pieza de mayor defensa por ranura, usando únicamente objetos con fuente actual y requisito de nivel alcanzado. Se comparó la defensa base más equipo con el peor golpe disponible en cada nivel, incluyendo la coincidencia de ataque especial y furia.
 - Resultados: nivel 1, 14 de defensa frente a 11 de golpe máximo; nivel 5, 35 frente a 28; nivel 10, 83 frente a 44; nivel 15, 121 frente a 50; nivel 20, 161 frente a 83; nivel 25, 202 frente a 93; nivel 30, 267 frente a 140; nivel 35, 290 frente a 136; nivel 40, 380 frente a 192.
 - Con una configuración completa de ese techo teórico, el jugador recibe el mínimo de 1 punto por contraataque. En niveles 10–35 bastan tres ranuras con las mejores piezas disponibles para alcanzar el umbral; en niveles 5 y 40 bastan cuatro, y en nivel 1 cinco.
 - Es una simulación de techo de equipo alcanzable, no una predicción del equipo medio de cada jugador. Señala una posible trivialización de los encuentros cuando se completa parte del equipo.
 - Se añadió una prueba de caracterización en `tests/test_balance_audit.py`. GitHub Actions pasó compilación y **235 pruebas** en el commit `9573357ecf5fc4c383ad9816c3f5278416e6ae51` (run `48979409861`).
-- No se cambiaron las estadísticas ni la fórmula de combate. El rebalance debe simular las cuatro regiones, las diferencias de clase, las habilidades de curación, los escudos y la duración de los encuentros antes de modificar los valores.
+- En esta revisión inicial no se cambiaron estadísticas de objetos; la fórmula se corrigió posteriormente en la sección 13.17 sin reducir los valores del catálogo. Sigue pendiente medir combates completos por clase, región y equipo.
+
+### 13.16 — Inspección del equipo y visualización de atributos (2026-12-12)
+
+**Estado: IMPLEMENTADO EN CÓDIGO Y PRUEBAS; VALIDACIÓN MANUAL EN TELEGRAM PENDIENTE.**
+
+- Los botones de la mochila muestran el nombre de la pieza y sus bonificaciones de ataque/defensa. Pulsarlos abre primero una ficha de inspección; ya no equipa automáticamente.
+- La ficha muestra rareza, ranura, nivel requerido, ataque y defensa de la pieza; identifica la pieza equipada actualmente en esa ranura y calcula el cambio de atributos y los totales previstos si se sustituye.
+- Una pieza bloqueada por nivel no ofrece el botón de equipar. La operación final sigue validándose en el servidor y en la transacción de la base de datos.
+- La pantalla de equipo enumera las piezas puestas y muestra el ataque y defensa finales que se usan en combate. La ficha principal también presenta base + equipo + talentos defensivos.
+- Se comprobó que `player_profile` ya sumaba correctamente el ataque y defensa del equipo. El vacío principal estaba en la información que veía el jugador: no aparecían esos totales en la ficha y el flujo de mochila no tenía una comparación previa.
+- Se añadieron pruebas para la inspección, comparación de una espada con la pieza actual, bloqueo por nivel, pantalla de equipo y actualización de los atributos del perfil.
+- GitHub Actions pasó compilación y **240 pruebas** en el commit `0443948f7406a9960003eaa31c394d5a0bfe3a54` (run `48980665699`).
+
+### 13.17 — Mitigación defensiva con rendimientos decrecientes (2026-12-12)
+
+**Estado: FÓRMULA CORREGIDA Y PRUEBAS AUTOMÁTICAS SUPERADAS; BALANCE COMPLETO DE ENCUENTROS PENDIENTE.**
+
+- La defensa ya no se resta punto por punto del ataque. El daño bruto se escala con `redondear(daño × 200 / (200 + defensa))`, con mínimo 1. El escudo se descuenta después de aplicar la mitigación.
+- Los valores de los objetos y los atributos base no se modificaron. La fórmula mantiene la mejora defensiva de las piezas, pero evita que acumular defensa anule por completo los ataques.
+- En los nueve controles del nivel 1 al 40, el peor golpe de referencia con defensa base y con el mejor conjunto completo queda así: nivel 1, 11→10; nivel 5, 27→24; nivel 10, 42→31; nivel 15, 46→31; nivel 20, 75→46; nivel 25, 82→46; nivel 30, 121→60; nivel 35, 115→56; nivel 40, 159→66.
+- El golpe de referencia de 192 puntos frente a 380 de defensa ahora produce 66 de daño, en vez de 1. El efecto del equipo sigue siendo importante sin volver invulnerable al personaje.
+- Se actualizaron las pruebas de escudos y navegación que reflejaban la antigua resta plana y se añadieron pruebas de la fórmula en el motor y en los nueve tramos de nivel.
+- GitHub Actions pasó compilación y **240 pruebas** en el commit `0443948f7406a9960003eaa31c394d5a0bfe3a54` (run `48980665699`).
+- **Pendiente:** simular combates completos con las diez clases y equipo parcial/completo contra enemigos normales, élites y jefes; medir duración, daño recibido y efecto de las veinte habilidades que curan. La fórmula ya está corregida, pero los valores finales aún necesitan balance por región y clase.
 
 ## 14. Reglas de trabajo del proyecto
 
