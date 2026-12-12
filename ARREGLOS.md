@@ -705,5 +705,5 @@ La secuencia para terminar los arreglos de la versión actual es:
 - `GameDatabase.get_account_activity()` permite consultar el historial cronológico de una cuenta.
 - La migración sube el esquema a v3 y no reemplaza ni reinicia la base existente. El validador exige `account_activity` para v3, y conserva conjuntos de columnas separados para aceptar copias v1/v2 antiguas y migrarlas de forma aditiva.
 - Las pruebas cubren el informe y el historial, la limitación de eventos de actividad, encargos diarios, reinicio de combates y validación estricta v3 con compatibilidad de copias v2.
-- GitHub Actions run `48993103914` superó compilación, **253 pruebas** y simulación de balance. La validación adicional de esquema v3 está ejecutándose en run `48993281455`; consultar su resultado antes de integrar.
-- No se ha integrado en `main`, desplegado en Render ni modificado `GAME-ANK-DATA`. El siguiente paso, tras cerrar CI y revisar el PR, es integrar y comprobar la migración sobre una copia aislada; la base real queda intacta hasta acordar el despliegue.
+- GitHub Actions run `48993281455` superó `compileall`, **255 pruebas** y la simulación de balance. La ejecución también validó el rechazo de copias v3 sin `account_activity` y la migración segura de copias v2.
+- La rama sigue en el PR #23; no se ha integrado en `main`, desplegado en Render ni modificado `GAME-ANK-DATA`. El siguiente paso es revisar e integrar el PR y comprobar la migración sobre una copia aislada; la base real queda intacta hasta autorizar y verificar el despliegue.
