@@ -230,7 +230,8 @@ async def intro_back(callback: CallbackQuery, db: GameDatabase) -> None:
 
 
 @router.callback_query(F.data == "intro:continue")
-async def continue_intro(callback: CallbackQuery) -> None:
+async def continue_intro(callback: CallbackQuery, db: GameDatabase) -> None:
+    db.begin_character_creation(callback.from_user.id)
     await callback.answer()
     if callback.message:
         await _edit_screen(callback.message,FACTION_PROMPT, reply_markup=faction_keyboard())
@@ -242,6 +243,13 @@ async def choose_faction(callback: CallbackQuery, db: GameDatabase) -> None:
         await callback.answer("No pude identificar tu cuenta.", show_alert=True)
         return
     faction_id = callback.data.split(":", 1)[1]
+    session = db.get_session(callback.from_user.id)
+    if not session or session["step"] != "faction":
+        await callback.answer(
+            "La selección caducó. Comienza otra creación desde el menú de personajes.",
+            show_alert=True,
+        )
+        return
     if faction_id not in FACTIONS:
         await callback.answer("Esa facción no existe.", show_alert=True)
         return
@@ -309,7 +317,7 @@ async def cancel_creation(callback: CallbackQuery, db: GameDatabase) -> None:
 
 @router.callback_query(F.data == "character:new")
 async def new_character(callback: CallbackQuery, db: GameDatabase) -> None:
-    db.set_session(callback.from_user.id, "faction")
+    db.begin_character_creation(callback.from_user.id)
     await callback.answer()
     if callback.message:
         await _edit_screen(callback.message,FACTION_PROMPT, reply_markup=faction_keyboard())
