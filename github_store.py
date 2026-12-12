@@ -49,10 +49,12 @@ CURRENT_DB_SCHEMA_VERSION = 1
 
 # Columnas mínimas del esquema histórico que GameDatabase puede migrar.
 LEGACY_REQUIRED_COLUMNS = {
-    "users": {"telegram_id"},
+    "users": {
+        "telegram_id", "username", "first_name", "created_at", "last_seen_at",
+    },
     "characters": {
         "id", "telegram_id", "name", "faction_id", "race_id", "class_id",
-        "level", "xp",
+        "level", "xp", "location_id", "created_at",
     },
     "character_stats": {"character_id", "hp", "max_hp", "attack", "defense"},
 }
