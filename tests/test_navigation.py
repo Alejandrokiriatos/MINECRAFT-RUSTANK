@@ -829,3 +829,100 @@ def test_old_creation_message_cannot_change_a_new_session(
     assert callback.answer.await_args.kwargs["show_alert"] is True
     callback.message.edit_text.assert_not_awaited()
 
+def test_current_faction_menu_advances_to_race_and_keeps_same_message_reference():
+    session = {
+        "step": "faction", "faction_id": None, "race_id": None, "class_id": None,
+        "menu_chat_id": -100700, "menu_message_id": 700,
+    }
+    updates = []
+    menu_refs = []
+    db = SimpleNamespace(
+        get_session=lambda user_id: session,
+        set_session=lambda user_id, step, **values: (
+            session.update({"step": step, **values}), updates.append((step, values))
+        ),
+        set_session_menu_message=lambda *args: menu_refs.append(args),
+    )
+    message = SimpleNamespace(
+        chat=SimpleNamespace(id=-100700), message_id=700, edit_text=AsyncMock()
+    )
+    callback = SimpleNamespace(
+        data="faction:legion",
+        from_user=SimpleNamespace(id=700),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.choose_faction(callback, db))
+
+    assert session["step"] == "race"
+    assert session["faction_id"] == "legion"
+    assert updates == [("race", {"faction_id": "legion"})]
+    assert menu_refs == [(700, -100700, 700)]
+    message.edit_text.assert_awaited_once()
+
+
+def test_current_race_menu_advances_to_class_and_keeps_same_message_reference():
+    session = {
+        "step": "race", "faction_id": "pacto", "race_id": None, "class_id": None,
+        "menu_chat_id": -100701, "menu_message_id": 701,
+    }
+    updates = []
+    menu_refs = []
+    db = SimpleNamespace(
+        get_session=lambda user_id: session,
+        set_session=lambda user_id, step, **values: (
+            session.update({"step": step, **values}), updates.append((step, values))
+        ),
+        set_session_menu_message=lambda *args: menu_refs.append(args),
+    )
+    message = SimpleNamespace(
+        chat=SimpleNamespace(id=-100701), message_id=701, edit_text=AsyncMock()
+    )
+    callback = SimpleNamespace(
+        data="race:auralis",
+        from_user=SimpleNamespace(id=701),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.choose_race(callback, db))
+
+    assert session["step"] == "class"
+    assert session["race_id"] == "auralis"
+    assert updates == [("class", {"race_id": "auralis"})]
+    assert menu_refs == [(701, -100701, 701)]
+    message.edit_text.assert_awaited_once()
+
+
+def test_current_class_menu_advances_to_name_and_keeps_same_message_reference():
+    session = {
+        "step": "class", "faction_id": "pacto", "race_id": "auralis", "class_id": None,
+        "menu_chat_id": -100702, "menu_message_id": 702,
+    }
+    updates = []
+    menu_refs = []
+    db = SimpleNamespace(
+        get_session=lambda user_id: session,
+        set_session=lambda user_id, step, **values: (
+            session.update({"step": step, **values}), updates.append((step, values))
+        ),
+        set_session_menu_message=lambda *args: menu_refs.append(args),
+    )
+    message = SimpleNamespace(
+        chat=SimpleNamespace(id=-100702), message_id=702, edit_text=AsyncMock()
+    )
+    callback = SimpleNamespace(
+        data="class:bastion",
+        from_user=SimpleNamespace(id=702),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.choose_class(callback, db))
+
+    assert session["step"] == "name"
+    assert session["class_id"] == "bastion"
+    assert updates == [("name", {"class_id": "bastion"})]
+    assert menu_refs == [(702, -100702, 702)]
+    message.edit_text.assert_awaited_once()
