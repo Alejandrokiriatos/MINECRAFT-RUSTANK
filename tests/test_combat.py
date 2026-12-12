@@ -553,3 +553,35 @@ def test_diminishing_defense_keeps_gear_relevant_without_nullifying_enemy_hits(m
     )
     assert result["player_hp"] == 736
     assert "66 de daño" in result["log"]
+
+
+def test_equipment_replacement_and_unequip_never_stack_old_stats(tmp_path):
+    db = GameDatabase(tmp_path / "equipment-no-stacking.sqlite3")
+    db.initialize()
+    cid = make_character(db, 7041, "arcanista")
+    with db.connection() as conn:
+        conn.execute("UPDATE characters SET level=8 WHERE id=?", (cid,))
+    character = db.get_character(cid, 7041)
+    base = player_profile(db, character)
+
+    assert db.add_item(cid, "aster_blade")
+    assert db.add_item(cid, "storm_staff")
+    assert db.equip_item(cid, "aster_blade", "weapon", 8)
+    first = player_profile(db, character)
+    assert first["equipment_attack_bonus"] == 9
+    assert first["equipment_defense_bonus"] == 1
+
+    assert db.equip_item(cid, "storm_staff", "weapon", 8)
+    replaced = player_profile(db, character)
+    assert replaced["equipment_attack_bonus"] == 8
+    assert replaced["equipment_defense_bonus"] == 2
+    assert replaced["attack"] == base["attack"] + 8
+    assert replaced["defense"] == base["defense"] + 2
+    assert {"item_id": "aster_blade", "quantity": 1} in db.get_items(cid)
+
+    assert db.unequip_item(cid, "weapon")
+    unequipped = player_profile(db, character)
+    assert unequipped["equipment_attack_bonus"] == 0
+    assert unequipped["equipment_defense_bonus"] == 0
+    assert unequipped["attack"] == base["attack"]
+    assert unequipped["defense"] == base["defense"]
