@@ -672,9 +672,10 @@ class GameDatabase:
             if not stats:
                 return False
             player_hp = int(stats["hp"])
+            # La regeneración periódica también debe aplicarse desde 0 HP.
+            # No se concede una curación completa gratuita al iniciar un combate.
             if player_hp <= 0:
-                player_hp = int(stats["max_hp"])
-                conn.execute("UPDATE character_stats SET hp=?,health_regen_at=? WHERE character_id=?", (player_hp, time.time(), character_id))
+                return False
             conn.execute(
                 """INSERT INTO active_battles(character_id,enemy_id,enemy_hp,player_hp,round,status,started_at,finished_at)
                    VALUES(?,?,?,?,1,'active',CURRENT_TIMESTAMP,NULL)
