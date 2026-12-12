@@ -162,6 +162,52 @@ async def _show_characters(message: Message, db: GameDatabase, telegram_id: int,
     )
 
 
+async def _show_characters_from_command(
+    message: Message, db: GameDatabase, telegram_id: int,
+) -> None:
+    """Reutiliza el último menú del usuario al ejecutar /start o /personajes."""
+    characters = db.list_characters(telegram_id)
+    if not characters:
+        screen_text, markup = PROLOGUE, intro_keyboard()
+    else:
+        screen_text = (
+            "<b>Tus personajes</b>\n"
+            "Selecciona a quién quieres continuar controlando o crea otro héroe."
+        )
+        markup = character_list_keyboard(characters)
+
+    session = db.get_session(telegram_id)
+    if (
+        session
+        and session.get("menu_chat_id") is not None
+        and session.get("menu_message_id") is not None
+        and int(session["menu_chat_id"]) == int(message.chat.id)
+    ):
+        try:
+            await message.bot.edit_message_text(
+                chat_id=int(session["menu_chat_id"]),
+                message_id=int(session["menu_message_id"]),
+                text=screen_text,
+                reply_markup=markup,
+            )
+            return
+        except TelegramBadRequest as exc:
+            error_text = str(exc).lower()
+            if "message is not modified" in error_text:
+                return
+            if (
+                "message to edit not found" not in error_text
+                and "message can't be edited" not in error_text
+                and "message identifier is not specified" not in error_text
+            ):
+                raise
+
+    sent = await message.answer(screen_text, reply_markup=markup)
+    db.set_session_menu_message(
+        telegram_id, sent.chat.id, sent.message_id
+    )
+
+
 @router.message(CommandStart())
 async def start(message: Message, db: GameDatabase) -> None:
     user = message.from_user
@@ -171,14 +217,14 @@ async def start(message: Message, db: GameDatabase) -> None:
     # /start vuelve al menú principal; una creación incompleta no debe seguir
     # capturando mensajes normales después de abandonar el asistente.
     db.cancel_session(user.id)
-    await _show_characters(message, db, user.id)
+    await _show_characters_from_command(message, db, user.id)
 
 
 @router.message(Command("personajes", "personaje", "menu"))
 async def characters_command(message: Message, db: GameDatabase) -> None:
     if message.from_user:
         db.cancel_session(message.from_user.id)
-        await _show_characters(message, db, message.from_user.id)
+        await _show_characters_from_command(message, db, message.from_user.id)
 
 
 @router.message(Command("lore", "historia"))
