@@ -147,7 +147,11 @@ def test_startup_refuses_orphan_restore_and_conflict_markers_when_sync_is_disabl
             async def pull(self, destination):
                 pytest.fail("Disabled store must not be contacted")
 
-        with pytest.raises(RuntimeError, match="archivos de recuperación"):
+        expected_error = (
+            "reconciliación manual" if suffix == ".sync-conflict"
+            else "archivos de recuperación"
+        )
+        with pytest.raises(RuntimeError, match=expected_error):
             asyncio.run(prepare_database(DisabledStore(), database_path))
 
         assert not database_path.exists()
