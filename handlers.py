@@ -291,7 +291,12 @@ def _admin_chunks(blocks: list[str], limit: int = 3800) -> list[str]:
 
 
 async def _deny_admin(message: Message) -> bool:
-    """Devuelve True y responde si el remitente no tiene permiso administrativo."""
+    """Restringe los informes administrativos al chat privado y a IDs autorizados."""
+    if not message.chat or message.chat.type != "private":
+        await message.answer(
+            "⛔ Las funciones administrativas solo están disponibles en el chat privado con el bot."
+        )
+        return True
     if message.from_user and is_admin(message.from_user.id):
         return False
     await message.answer("⛔ No tienes permiso para utilizar esta función.")
