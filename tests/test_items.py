@@ -71,6 +71,35 @@ def test_character_creation_grants_starter_kit_once(tmp_path):
 
 
 
+def test_show_bag_displays_direct_stat_comparison_against_equipped_slot(tmp_path):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    db = GameDatabase(tmp_path / "inventory-stat-comparison.sqlite3")
+    db.initialize()
+    cid = make_character(db, 559)
+    with db.connection() as conn:
+        conn.execute("UPDATE characters SET level=8 WHERE id=?", (cid,))
+
+    assert db.add_item(cid, "rusty_sword")
+    assert db.add_item(cid, "patched_vest")
+    assert db.equip_item(cid, "rusty_sword", "weapon", 1)
+    assert db.equip_item(cid, "patched_vest", "chest", 1)
+    assert db.add_item(cid, "aster_blade")
+    assert db.add_item(cid, "beetle_shell_vest")
+
+    message = SimpleNamespace(edit_text=AsyncMock())
+    asyncio.run(_show_bag(message, db, cid, edit=True))
+
+    rendered = message.edit_text.await_args.args[0]
+    assert "Pulsa el botón 🔎 de una pieza para inspeccionarla" in rendered
+    assert "Filo de Aster" in rendered
+    assert "Frente a Espada de guardia gastada: ⚔️ +7 · 🛡️ +1" in rendered
+    assert "Chaleco de caparazón" in rendered
+    assert "Frente a Jubón de viaje remendado: ⚔️ +0 · 🛡️ +2" in rendered
+
+
 def test_inventory_keyboard_pages_all_items_without_hiding_later_objects():
     item_ids = list(ITEMS.keys())[:27]
 
