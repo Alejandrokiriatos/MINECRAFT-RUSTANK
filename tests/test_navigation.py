@@ -1356,6 +1356,8 @@ def test_healing_class_abilities_show_base_hp_restore_in_menu(monkeypatch):
 
 
 def test_new_character_sheet_explains_that_starter_gear_must_be_equipped(tmp_path):
+    from combat_engine import player_profile
+
     db = GameDatabase(tmp_path / "starter-equipment-guidance.sqlite3")
     db.initialize()
     character_id = create_hero(db, 7890)
