@@ -473,3 +473,40 @@ def test_kharvek_lifesteal_uses_damage_actually_dealt_when_overkilling(monkeypat
     # Solo se infligió 1 punto efectivo; 0,5% de 1 no debe curar 1 HP.
     assert result["player_hp"] == 90
     assert "Hambre de hierro" not in result["log"]
+
+@pytest.mark.parametrize(
+    ("class_id", "ability_id", "expected_heal"),
+    [
+        (class_id, ability["id"], int(ability["heal"]))
+        for class_id, abilities in CLASS_ABILITIES.items()
+        for ability in abilities
+        if int(ability.get("heal", 0)) > 0
+    ],
+)
+def test_healing_abilities_restore_health_and_still_damage(
+    class_id, ability_id, expected_heal, monkeypatch
+):
+    """Las técnicas híbridas deben herir al enemigo y curar al héroe que las usa."""
+    monkeypatch.setattr("combat_engine.random.randint", lambda low, high: 0)
+    ability = next(
+        ability for ability in CLASS_ABILITIES[class_id]
+        if ability["id"] == ability_id
+    )
+    profile = {
+        "attack": 20,
+        "defense": 0,
+        "max_hp": 100,
+        "abilities": [ability],
+        "talent_effects": {},
+        "racial_effects": {},
+    }
+    result = resolve_turn(
+        {"round": 1, "player_hp": 50, "enemy_hp": 100},
+        {"hp": 100, "attack": 0, "defense": 0},
+        profile,
+        ability_id,
+    )
+    assert result["player_hp"] == min(100, 50 + expected_heal)
+    assert result["enemy_hp"] < 100
+    assert f"recuperas {expected_heal} de salud" in result["log"].lower()
+
