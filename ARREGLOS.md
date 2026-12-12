@@ -311,6 +311,13 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 - **Cobertura de equipo por región (objetos con fuente actual):** Aster 1–10: 46 objetos y los 10 espacios representados; Cuenca de Nhalor 11–20: 16 objetos, sin botas; Salinas de Orveth 21–30: 16 objetos, sin botas ni mano secundaria; Bosque de Vaelora 31–40: 17 objetos, pero solo una alternativa de botas, anillo y mano secundaria. Esto puede dejar piezas equipadas durante demasiados niveles.
 - No se alteran todavía las tablas para rellenar esos huecos: hace falta decidir si se cubrirán con botín, misiones o compra, y comprobar la progresión de estadísticas para evitar reemplazos desbalanceados.
 
+**Guardas automáticas de la auditoría (2026-12-12):**
+- Se añadió `tests/test_balance_audit.py` para que la revisión no dependa solo de notas manuales: verifica que el catálogo conserva 107 objetos, 87 IDs distintos en botín, 45 IDs como recompensas de misión y 11 IDs de equipo inicial; en total, 95 objetos con fuente.
+- La prueba fija como pendientes exactamente los 12 objetos sin fuente ya enumerados arriba. También falla si aparece un identificador de objeto desconocido en botín, misiones o equipo inicial.
+- Las 42 tablas de botín dejan una ventana sin objeto: normales 32–50%, élites 36–47% y jefes 42,5–47,5%. Ninguna tabla supera el 100% ni tiene probabilidades individuales fuera de 0–100%.
+- La prueba conserva visibles las lagunas por región: Nhalor no tiene botas; Orveth no tiene botas ni mano secundaria. Aster y Vaelora cubren los diez espacios.
+- Esto completa la comprobación estática de consistencia, no el balance final: no se cambiaron probabilidades, estadísticas, fuentes ni recompensas. Las decisiones de cómo obtener los 12 objetos y cómo cubrir los huecos siguen pendientes.
+
 **Pendiente en esta fase:**
 - Revisar que las recompensas de misiones y enemigos siempre correspondan a objetos existentes.
 - Revisar que los drops se almacenen y se muestren correctamente.
@@ -495,6 +502,13 @@ Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions
 - Probar interrupciones durante descarga y creación de instantánea y validar la recuperación real con un repositorio de prueba. La pérdida de respuesta después de una publicación está cubierta por prueba automatizada.
 - Revisar registros y alertas cuando el conflicto bloquea la sincronización para que el responsable sepa que requiere reconciliación manual.
 
+**Herramienta preparada para la prueba real aislada (2026-12-12):**
+- Se añadió `verify_sync_staging.py`. Exige `GH_STAGING_TOKEN` y `GH_STAGING_REPO` propios; rechaza reutilizar el token de producción o apuntar a `GH_DATA_REPO`. Comprueba que el repositorio de staging sea privado y que la credencial pueda escribir.
+- La herramienta crea una SQLite ficticia con un personaje, inventario y misión bajo un nombre UUID dentro de `GH_STAGING_PATH_PREFIX`. Publica, restaura y comprueba esos datos; después simula dos instancias con una copia atrasada y confirma que la segunda no sobrescribe la copia remota más nueva.
+- Al terminar, elimina únicamente el archivo temporal que creó. Si la limpieza falla, imprime la ruta exacta que necesita limpieza manual. No lee, copia ni escribe en `GAME-ANK-DATA`.
+- `tests/test_sync_staging.py` prueba que la configuración falla de forma segura cuando faltan credenciales, se repite repositorio/token de producción o se entrega una ruta inválida.
+- **Estado:** herramienta y pruebas de sus barreras integradas; todavía no ejecutada contra GitHub real porque falta crear/configurar el repositorio privado aislado y sus credenciales. No se debe cambiar el bloqueo actual ni experimentar en la rama `main` de datos de jugadores.
+
 **Regla absoluta:** nunca ejecutar una limpieza o reinicio para solucionar un error normal. La base local válida se conserva como fuente principal; el respaldo remoto se usa cuando no existe una base local válida.
 ## 7. Documentación del proyecto
 
@@ -619,4 +633,4 @@ La secuencia para terminar los arreglos de la versión actual es:
 
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** comprobar la sincronización con credenciales de prueba contra un repositorio aislado, incluyendo fallos HTTP/409; después verificar los comandos de menú en Telegram y el despliegue en Render. No tocar el archivo real de los jugadores. La tienda y el simulador de mazmorras quedan para fases posteriores.
+**Siguiente tarea:** ejecutar `python verify_sync_staging.py` con `GH_STAGING_TOKEN`, `GH_STAGING_REPO` (repositorio privado distinto de `GAME-ANK-DATA`) y, opcionalmente, `GH_STAGING_BRANCH`/`GH_STAGING_PATH_PREFIX`; después verificar los comandos de menú y la regeneración en Telegram/Render. No tocar el archivo real de los jugadores. La tienda y el simulador de mazmorras quedan para fases posteriores.
