@@ -318,6 +318,15 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 - La prueba conserva visibles las lagunas por región: Nhalor no tiene botas; Orveth no tiene botas ni mano secundaria. Aster y Vaelora cubren los diez espacios.
 - Esto completa la comprobación estática de consistencia, no el balance final: no se cambiaron probabilidades, estadísticas, fuentes ni recompensas. Las decisiones de cómo obtener los 12 objetos y cómo cubrir los huecos siguen pendientes.
 
+**Inspección y comparación del equipo (2026-12-12):**
+- La mochila ya no equipa una pieza al tocar directamente su nombre: abre primero una pantalla de inspección con rareza, ranura, nivel requerido, ataque y defensa. Los botones de la mochila también muestran las dos bonificaciones para reconocer rápidamente cada pieza.
+- La inspección compara la pieza con la que ocupa actualmente esa ranura y calcula el cambio de ataque/defensa y los totales previstos en combate. Si no se alcanza el nivel requerido, se explica el requisito y no se muestra el botón de equipar.
+- La pantalla de equipo lista nombre, ranura, rareza, nivel y bonificaciones de cada objeto, y muestra los atributos finales de combate: base + equipo + talento defensivo.
+- La ficha principal del personaje ahora también enseña ataque y defensa reales, desglosados en base, equipo y talento. Esto evita que el jugador tenga que deducir los atributos revisando varias pantallas.
+- Se confirmó en el motor que los objetos equipados ya aportaban ataque y defensa al perfil usado por el combate; el problema principal era que la ficha principal no mostraba esos valores y la mochila no permitía inspeccionar/comparar antes de equipar. Se añadieron pruebas para el perfil, la vista previa de sustitución, los requisitos de nivel y los totales de la pantalla de equipo.
+- Archivos: `keyboards.py`, `handlers.py`, `combat_engine.py`, `tests/test_items.py`, `tests/test_combat.py`, `tests/test_navigation.py`.
+- **Validación:** GitHub Actions pasó compilación y **240 pruebas** en el commit `0443948f7406a9960003eaa31c394d5a0bfe3a54` (run `48980665699`).
+
 **Pendiente en esta fase:**
 - Revisar que las recompensas de misiones y enemigos siempre correspondan a objetos existentes.
 - Revisar que los drops se almacenen y se muestren correctamente.
@@ -408,6 +417,16 @@ Ya existe combate por turnos, enemigos, élites, jefes, habilidades y talentos. 
 - Es un techo teórico de equipo obtenible, no la media ni una garantía de que cada jugador tenga esas piezas. Aun así, demuestra que la defensa del catálogo puede superar demasiado pronto el daño de los encuentros y trivializar la supervivencia cuando se completa parte del equipo.
 - Se añadió una prueba de caracterización en `tests/test_balance_audit.py` para reproducir la medición en los nueve puntos de control. GitHub Actions pasó compilación y **235 pruebas** en el commit `9573357ecf5fc4c383ad9816c3f5278416e6ae51` (run `48979409861`).
 - **No se cambiaron todavía las estadísticas del equipo ni las fórmulas:** hace falta una pasada de balance integral para conservar diferencias entre clases, progresión de las cuatro regiones, utilidad de escudos y tiempos de combate. Esta es ahora una tarea prioritaria de la sección.
+
+**Corrección de la mitigación defensiva (2026-12-12):**
+- La auditoría anterior encontró que la resta plana `ataque enemigo - defensa` convertía demasiados contraataques en el mínimo de 1 punto cuando el jugador llevaba varias piezas de alto nivel.
+- Se sustituyó esa resta por mitigación con rendimientos decrecientes: `daño = max(1, redondear(daño_bruto × 200 / (200 + defensa)))`. El redondeo es al entero más cercano y el escudo se resta después de aplicar la armadura.
+- Las estadísticas de los 107 objetos no se redujeron ni se cambiaron. La defensa sigue siendo útil, pero cada punto adicional protege menos que el anterior; el golpe no se anula por acumular mucha armadura.
+- **Auditoría de nueve niveles con el mejor conjunto defensivo obtenible por nivel:** el daño del peor golpe de referencia pasa de defensa base a conjunto completo así: nivel 1, 11→10; 5, 27→24; 10, 42→31; 15, 46→31; 20, 75→46; 25, 82→46; 30, 121→60; 35, 115→56; 40, 159→66. Incluye ataque especial y bonificación de furia en el peor caso disponible.
+- La mitigación se probó también con un golpe de 192 y defensa 380: ahora causa 66 de daño, no 1. Se mantuvo el escudo como reducción adicional tras la armadura.
+- Se actualizaron las expectativas del escudo del Bastión y las pruebas de combate/navegación que dependían del daño plano anterior. Se añadieron pruebas de mitigación, aplicación de los atributos de equipo y verificación de la fórmula en todos los tramos de nivel.
+- **Validación automática:** GitHub Actions pasó compilación y **240 pruebas** en el commit `0443948f7406a9960003eaa31c394d5a0bfe3a54` (run `48980665699`).
+- **Pendiente:** medir combates completos y duración por clase contra normales, élites y jefes con equipo parcial y completo. La nueva escala es una primera corrección de la fórmula; todavía no es un balance final de todas las clases.
 
 **Trabajo necesario en esta fase:**
 - Probar ataques, habilidades, defensa, victoria, derrota y huida.
@@ -501,7 +520,7 @@ Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions
 - Se añadió una prueba de interrupción en la que GitHub acepta la publicación, pero se pierde la respuesta; al reintentarlo, el proceso detecta que el SHA remoto cambió y no vuelve a escribir sobre él.
 - GitHub Actions terminó correctamente en el commit `7a8e197c88ac97ac4f613fc95efe4cc481b4ea3c`: compilación correcta y **143 pruebas superadas** (run `48901592621`).
 
-**Validación automática más reciente:** GitHub Actions pasó compilación y **235 pruebas** en el commit `9573357ecf5fc4c383ad9816c3f5278416e6ae51` (run `48979409861`). Incluye seis pruebas de configuración segura para staging, auditoría del catálogo y una prueba de caracterización que mide el exceso de mitigación defensiva en los niveles 1–40.
+**Validación automática más reciente:** GitHub Actions pasó compilación y **240 pruebas** en el commit `0443948f7406a9960003eaa31c394d5a0bfe3a54` (run `48980665699`). Incluye la inspección y comparación del equipo, la ficha con atributos reales de combate, el perfil de equipo y la mitigación defensiva con rendimientos decrecientes.
 
 **Pendiente:**
 - Comprobar la sincronización real con el repositorio privado `GAME-ANK-DATA` mediante una copia aislada y credenciales de prueba, sin modificar la base real de los jugadores. La restauración, migración y publicación están cubiertas con un transporte simulado, pero todavía no se ha hecho una petición real al repositorio privado.
@@ -644,7 +663,10 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-12 | Auditar automáticamente fuentes de objetos, probabilidades de botín y cobertura de ranuras por región | `tests/test_balance_audit.py`; commit `c5a4f251af5d54b4a9f8f6a198b363a82ba67049`; Actions: éxito | AUDITORÍA ESTÁTICA COMPLETADA / DECISIONES DE FUENTE Y BALANCE PENDIENTES |
 | 2026-12-12 | Actualizar ambos documentos maestros con la herramienta de staging y los hallazgos de cobertura | `ARREGLOS.md`, `ARCHIVO_MAESTRO.md`; commit `1dfc28e20364e19c04f7608a4b1f3ed1342b8dc3`; Actions: éxito, compilación y 234 pruebas (`48978990151`) | COMPLETADO |
 | 2026-12-12 | Caracterizar el exceso de defensa frente al daño máximo de enemigos y registrar el balance pendiente | `tests/test_balance_audit.py`; commit `9573357ecf5fc4c383ad9816c3f5278416e6ae51`; Actions: éxito, compilación y 235 pruebas (`48979409861`) | HALLAZGO REPRODUCIDO / REBALANCE PENDIENTE |
+| 2026-12-12 | Añadir inspección de objetos antes de equipar, comparación con la pieza actual y totales previstos | `keyboards.py`, `handlers.py`, `tests/test_items.py`; commits `263fdf9`, `876523d`, `70d8966`; integrado y probado en la validación final | COMPLETADO EN CÓDIGO Y PRUEBAS |
+| 2026-12-12 | Mostrar los atributos reales de combate en la ficha y pantalla de equipo y confirmar ataque/defensa del perfil | `combat_engine.py`, `handlers.py`, `tests/test_combat.py`, `tests/test_navigation.py`; commits `65b86c6`, `a86e222`, `5a8e985`; CI final: 240 pruebas (`48980665699`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
+| 2026-12-12 | Sustituir la resta plana de defensa por mitigación decreciente y actualizar pruebas de golpes/escudos | `combat_engine.py`, `tests/test_combat.py`, `tests/test_balance_audit.py`, `tests/test_navigation.py`; commits `7cb0959`, `4080ce7`, `084ed16`, `0443948`; CI: 240 pruebas (`48980665699`) | CORREGIDO EN CÓDIGO Y PRUEBAS / BALANCE DE COMBATE COMPLETO PENDIENTE |
 
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** ejecutar `python verify_sync_staging.py` con `GH_STAGING_TOKEN`, `GH_STAGING_REPO` (repositorio privado distinto de `GAME-ANK-DATA`) y, opcionalmente, `GH_STAGING_BRANCH`/`GH_STAGING_PATH_PREFIX`; después verificar los comandos de menú y la regeneración en Telegram/Render. No tocar el archivo real de los jugadores. La tienda y el simulador de mazmorras quedan para fases posteriores.
+**Siguiente tarea:** medir la duración de combate y el daño recibido por las diez clases contra enemigos normales, élites y jefes con equipo parcial/completo; revisar después la cobertura de equipo de Nhalor/Orveth y los 12 objetos sin fuente. En paralelo queda pendiente ejecutar `python verify_sync_staging.py` con `GH_STAGING_TOKEN` y `GH_STAGING_REPO` privados y separados de producción, y la validación real de Telegram/Render. No tocar el archivo real de los jugadores. La tienda y el simulador de mazmorras quedan para fases posteriores.
