@@ -705,14 +705,14 @@ def test_push_rejects_current_schema_when_required_inventory_column_is_missing(t
     assert asyncio.run(store.push(source)) is False
     assert not (tmp_path / "missing-inventory-column.sqlite3.sync-conflict").exists()
 
-def test_push_rejects_schema_v2_without_health_regen_timestamp(tmp_path, monkeypatch):
+def test_push_rejects_current_schema_without_health_regen_timestamp(tmp_path, monkeypatch):
     source = tmp_path / "missing-health-regeneration-column.sqlite3"
     make_valid_game_database(source, "HealthColumnLost")
     with sqlite3.connect(source) as conn:
         conn.execute("ALTER TABLE character_stats DROP COLUMN health_regen_at")
 
     def github_must_not_be_called(**kwargs):
-        pytest.fail("Schema v2 without health_regen_at must not be published")
+        pytest.fail("Current schema without health_regen_at must not be published")
 
     monkeypatch.setattr(github_store.aiohttp, "ClientSession", github_must_not_be_called)
     store = GitHubStore(
@@ -726,6 +726,49 @@ def test_push_rejects_schema_v2_without_health_regen_timestamp(tmp_path, monkeyp
         tmp_path
         / "missing-health-regeneration-column.sqlite3.sync-conflict"
     ).exists()
+
+
+def test_v3_backup_without_account_activity_is_rejected(tmp_path, monkeypatch):
+    source = tmp_path / "missing-account-activity.sqlite3"
+    make_valid_game_database(source, "MissingActivity")
+    with sqlite3.connect(source) as conn:
+        conn.execute("DROP TABLE account_activity")
+
+    assert is_valid_sqlite_database(source) is False
+
+    def github_must_not_be_called(**kwargs):
+        pytest.fail("A v3 backup missing account_activity must not be published")
+
+    monkeypatch.setattr(github_store.aiohttp, "ClientSession", github_must_not_be_called)
+    store = GitHubStore("token", "user/GAME-ANK-DATA", source.name)
+    assert asyncio.run(store.push(source)) is False
+
+
+def test_v2_backup_without_account_activity_remains_migratable(tmp_path):
+    source = tmp_path / "schema-v2.sqlite3"
+    make_valid_game_database(source, "LegacyV2")
+    with sqlite3.connect(source) as conn:
+        conn.execute("DROP TABLE account_activity")
+        conn.execute(
+            "UPDATE schema_meta SET value='2' WHERE key='schema_version'"
+        )
+
+    assert is_valid_sqlite_database(source) is True
+
+    migrated = GameDatabase(source)
+    migrated.initialize()
+    with sqlite3.connect(source) as conn:
+        version = conn.execute(
+            "SELECT value FROM schema_meta WHERE key='schema_version'"
+        ).fetchone()[0]
+        tables = {
+            row[0] for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+    assert version == "3"
+    assert "account_activity" in tables
+    assert is_valid_sqlite_database(source) is True
 
 
 def test_pull_preserves_manual_conflict_marker_when_remote_backup_is_missing(tmp_path, monkeypatch):

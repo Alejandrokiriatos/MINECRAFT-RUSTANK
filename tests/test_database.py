@@ -103,7 +103,7 @@ class DatabaseTests(unittest.TestCase):
                     )
                 }
 
-            self.assertEqual(version[0], "2")
+            self.assertEqual(version[0], "3")
             self.assertTrue({
                 "users", "characters", "character_stats", "quest_progress",
                 "inventory", "bank_storage", "equipment", "active_battles",
@@ -159,10 +159,95 @@ class DatabaseTests(unittest.TestCase):
                 {"item_id": "rusty_sword", "quantity": 1},
                 migrated.get_items(character_id),
             )
-            self.assertEqual(version[0], "2")
+            self.assertEqual(version[0], "3")
             self.assertIn("daily_quest_progress", tables)
             self.assertIn("character_talents", tables)
 
+
+    def test_account_report_contains_all_character_data_and_activity_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = GameDatabase(Path(tmp) / "account-report.sqlite3")
+            db.initialize()
+            telegram_id = 90123
+            db.upsert_user(telegram_id, "reporter", "Report Player")
+            character_id = db.create_character(
+                telegram_id, "ReportHero", "pacto", "auralis", "bastion"
+            )
+            db.add_item(character_id, "aster_blade", 2)
+            db.start_quest(character_id, "caravana_01")
+            db.assign_daily_quest(
+                character_id, "2026-12-12", "daily_report", "wolf", 2, 10, 5, None
+            )
+            report = db.get_accounts_report()
+
+            self.assertEqual(len(report), 1)
+            account = report[0]
+            self.assertEqual(account["telegram_id"], telegram_id)
+            self.assertEqual(account["username"], "reporter")
+            self.assertEqual(account["character_count"], 1)
+            self.assertEqual(len(account["characters"]), 1)
+            hero = account["characters"][0]
+            self.assertEqual(hero["name"], "ReportHero")
+            self.assertEqual(hero["level"], 1)
+            self.assertIsNotNone(hero["stats"])
+            self.assertTrue(any(
+                item["item_id"] == "aster_blade" and item["quantity"] == 2
+                for item in hero["inventory"]
+            ))
+            self.assertTrue(any(
+                event["event_type"] == "character_created"
+                for event in hero["activity"]
+            ))
+            self.assertTrue(any(
+                event["event_type"] == "daily_quest_started"
+                for event in hero["activity"]
+            ))
+            self.assertTrue(any(
+                event["event_type"] == "account_registered"
+                for event in account["activity"]
+            ))
+            self.assertGreaterEqual(
+                len(db.get_account_activity(telegram_id)), 2
+            )
+
+    def test_account_seen_activity_is_not_written_for_every_message(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = GameDatabase(Path(tmp) / "account-seen.sqlite3")
+            db.initialize()
+            telegram_id = 90124
+            db.upsert_user(telegram_id, "active_user", "Active User")
+
+            for _ in range(10):
+                db.upsert_user(telegram_id, "active_user", "Active User")
+
+            events = db.get_account_activity(telegram_id)
+            self.assertEqual(
+                sum(event["event_type"] == "account_seen" for event in events), 0
+            )
+
+    def test_restarting_battle_is_logged_as_started_not_finished(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = GameDatabase(Path(tmp) / "battle-history.sqlite3")
+            db.initialize()
+            telegram_id = 90125
+            db.upsert_user(telegram_id, "fighter", "Fighter")
+            character_id = db.create_character(
+                telegram_id, "BattleHero", "pacto", "auralis", "bastion"
+            )
+
+            self.assertTrue(db.start_battle(character_id, "wolf", 20))
+            with db.connection() as conn:
+                conn.execute(
+                    "UPDATE active_battles SET status='won',finished_at=CURRENT_TIMESTAMP "
+                    "WHERE character_id=?",
+                    (character_id,),
+                )
+            self.assertTrue(db.start_battle(character_id, "boar", 25))
+
+            events = db.get_account_activity(telegram_id)
+            event_types = [event["event_type"] for event in events]
+            self.assertEqual(event_types.count("battle_started"), 2)
+            self.assertEqual(event_types.count("battle_finished"), 1)
 
     def test_cancel_session_preserves_reusable_menu_message(self):
         with tempfile.TemporaryDirectory() as tmp:

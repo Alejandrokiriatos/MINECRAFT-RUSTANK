@@ -11,6 +11,10 @@ Bot MMORPG de Telegram en Python + aiogram 3.34.0. La versión actual implementa
 
 El proceso usa long polling; el hosting debe permitir un worker persistente y almacenamiento persistente para `DATA_DIR` (por defecto `data`). Si el proveedor borra el disco al reiniciar o redeplegar, SQLite no podrá conservar los personajes: para eso está el respaldo en GitHub.
 
+## Registro de cuentas e informes
+
+La base SQLite conserva el registro de cada cuenta de Telegram y, desde el esquema v3, mantiene un historial de eventos para altas, actividad, creación y progreso de personajes, estadísticas, inventario, banco, equipo, misiones, talentos y combates. `GameDatabase.get_accounts_report()` genera un informe completo de todas las cuentas y sus personajes; `get_account_activity(telegram_id)` consulta el historial reciente. La migración es automática y conserva los datos anteriores.
+
 ## Persistencia y alojamiento en Render
 
 El despliegue reportado utiliza Render. Como el almacenamiento local puede ser efímero, el proyecto mantiene un respaldo periódico de la base SQLite en el repositorio privado GAME-ANK-DATA. El respaldo reduce el riesgo de pérdida, pero no equivale a una base de datos multiusuario administrada y puede existir una ventana de datos aún no sincronizados. El bot:

@@ -146,6 +146,186 @@ class GameDatabase:
                     FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
                 );
             """)
+            # Registro histórico de cuentas y cambios de progreso.
+            conn.executescript("""
+                CREATE TABLE IF NOT EXISTS account_activity (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    telegram_id INTEGER NOT NULL,
+                    character_id INTEGER,
+                    event_type TEXT NOT NULL,
+                    entity TEXT NOT NULL,
+                    details TEXT,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY(telegram_id) REFERENCES users(telegram_id) ON DELETE CASCADE,
+                    FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE SET NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_account_activity_user_time
+                    ON account_activity(telegram_id, created_at DESC);
+                CREATE INDEX IF NOT EXISTS idx_account_activity_character_time
+                    ON account_activity(character_id, created_at DESC);
+
+                CREATE TRIGGER IF NOT EXISTS trg_account_registered
+                AFTER INSERT ON users BEGIN
+                    INSERT INTO account_activity(telegram_id,event_type,entity,details)
+                    VALUES(NEW.telegram_id,'account_registered','account',
+                           'username='||COALESCE(NEW.username,'')||';first_name='||COALESCE(NEW.first_name,''));
+                END;
+                CREATE TRIGGER IF NOT EXISTS trg_account_seen
+                AFTER UPDATE OF last_seen_at ON users
+                WHEN NEW.last_seen_at <> OLD.last_seen_at
+                  AND date(NEW.last_seen_at) <> date(OLD.last_seen_at) BEGIN
+                    INSERT INTO account_activity(telegram_id,event_type,entity,details)
+                    VALUES(NEW.telegram_id,'account_seen','account',
+                           'username='||COALESCE(NEW.username,'')||';first_name='||COALESCE(NEW.first_name,''));
+                END;
+
+                CREATE TRIGGER IF NOT EXISTS trg_character_created_activity
+                AFTER INSERT ON characters BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    VALUES(NEW.telegram_id,NEW.id,'character_created','character',
+                           'name='||NEW.name||';level='||NEW.level||';class='||NEW.class_id);
+                END;
+                CREATE TRIGGER IF NOT EXISTS trg_character_updated_activity
+                AFTER UPDATE OF level,xp,gold,location_id ON characters
+                WHEN NEW.level<>OLD.level OR NEW.xp<>OLD.xp OR NEW.gold<>OLD.gold
+                     OR NEW.location_id<>OLD.location_id BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    VALUES(NEW.telegram_id,NEW.id,'character_progressed','character',
+                           'level='||NEW.level||';xp='||NEW.xp||';gold='||NEW.gold||';location='||NEW.location_id);
+                END;
+                CREATE TRIGGER IF NOT EXISTS trg_character_stats_activity
+                AFTER UPDATE OF hp,max_hp,attack,defense ON character_stats
+                WHEN NEW.hp<>OLD.hp OR NEW.max_hp<>OLD.max_hp OR NEW.attack<>OLD.attack OR NEW.defense<>OLD.defense BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    SELECT c.telegram_id,NEW.character_id,'character_stats_changed','stats',
+                           'hp='||NEW.hp||';max_hp='||NEW.max_hp||';attack='||NEW.attack||';defense='||NEW.defense
+                    FROM characters c WHERE c.id=NEW.character_id;
+                END;
+
+                CREATE TRIGGER IF NOT EXISTS trg_inventory_insert_activity AFTER INSERT ON inventory BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    SELECT c.telegram_id,NEW.character_id,'inventory_added','inventory',
+                           'item='||NEW.item_id||';quantity='||NEW.quantity FROM characters c WHERE c.id=NEW.character_id;
+                END;
+                CREATE TRIGGER IF NOT EXISTS trg_inventory_update_activity AFTER UPDATE ON inventory BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    SELECT c.telegram_id,NEW.character_id,'inventory_changed','inventory',
+                           'item='||NEW.item_id||';quantity='||NEW.quantity FROM characters c WHERE c.id=NEW.character_id;
+                END;
+                CREATE TRIGGER IF NOT EXISTS trg_inventory_delete_activity AFTER DELETE ON inventory BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    SELECT c.telegram_id,OLD.character_id,'inventory_removed','inventory',
+                           'item='||OLD.item_id||';quantity='||OLD.quantity FROM characters c WHERE c.id=OLD.character_id;
+                END;
+
+                CREATE TRIGGER IF NOT EXISTS trg_bank_insert_activity AFTER INSERT ON bank_storage BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    SELECT c.telegram_id,NEW.character_id,'bank_item_added','bank',
+                           'item='||NEW.item_id||';quantity='||NEW.quantity FROM characters c WHERE c.id=NEW.character_id;
+                END;
+                CREATE TRIGGER IF NOT EXISTS trg_bank_update_activity AFTER UPDATE ON bank_storage BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    SELECT c.telegram_id,NEW.character_id,'bank_item_changed','bank',
+                           'item='||NEW.item_id||';quantity='||NEW.quantity FROM characters c WHERE c.id=NEW.character_id;
+                END;
+                CREATE TRIGGER IF NOT EXISTS trg_bank_delete_activity AFTER DELETE ON bank_storage BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    SELECT c.telegram_id,OLD.character_id,'bank_item_removed','bank',
+                           'item='||OLD.item_id||';quantity='||OLD.quantity FROM characters c WHERE c.id=OLD.character_id;
+                END;
+
+                CREATE TRIGGER IF NOT EXISTS trg_equipment_insert_activity AFTER INSERT ON equipment BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    SELECT c.telegram_id,NEW.character_id,'equipment_changed','equipment',
+                           'slot='||NEW.slot||';item='||NEW.item_id FROM characters c WHERE c.id=NEW.character_id;
+                END;
+                CREATE TRIGGER IF NOT EXISTS trg_equipment_update_activity AFTER UPDATE ON equipment BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    SELECT c.telegram_id,NEW.character_id,'equipment_changed','equipment',
+                           'slot='||NEW.slot||';item='||NEW.item_id FROM characters c WHERE c.id=NEW.character_id;
+                END;
+                CREATE TRIGGER IF NOT EXISTS trg_equipment_delete_activity AFTER DELETE ON equipment BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    SELECT c.telegram_id,OLD.character_id,'equipment_removed','equipment',
+                           'slot='||OLD.slot||';item='||OLD.item_id FROM characters c WHERE c.id=OLD.character_id;
+                END;
+
+                CREATE TRIGGER IF NOT EXISTS trg_quest_insert_activity AFTER INSERT ON quest_progress BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    SELECT c.telegram_id,NEW.character_id,'quest_started','quest',
+                           'quest='||NEW.quest_id||';status='||NEW.status FROM characters c WHERE c.id=NEW.character_id;
+                END;
+                CREATE TRIGGER IF NOT EXISTS trg_quest_update_activity AFTER UPDATE ON quest_progress BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    SELECT c.telegram_id,NEW.character_id,'quest_progressed','quest',
+                           'quest='||NEW.quest_id||';progress='||NEW.progress||';status='||NEW.status FROM characters c WHERE c.id=NEW.character_id;
+                END;
+                CREATE TRIGGER IF NOT EXISTS trg_daily_quest_update_activity AFTER UPDATE ON daily_quest_progress BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    SELECT c.telegram_id,NEW.character_id,'daily_quest_progressed','daily_quest',
+                           'day='||NEW.day_key||';progress='||NEW.progress||';status='||NEW.status FROM characters c WHERE c.id=NEW.character_id;
+                END;
+                CREATE TRIGGER IF NOT EXISTS trg_daily_quest_insert_activity AFTER INSERT ON daily_quest_progress BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    SELECT c.telegram_id,NEW.character_id,'daily_quest_started','daily_quest',
+                           'day='||NEW.day_key||';quest='||NEW.quest_id||';target='||NEW.target_count FROM characters c WHERE c.id=NEW.character_id;
+                END;
+                CREATE TRIGGER IF NOT EXISTS trg_talent_insert_activity AFTER INSERT ON character_talents BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    SELECT c.telegram_id,NEW.character_id,'talent_improved','talent',
+                           'branch='||NEW.branch_id||';talent='||NEW.talent_id||';rank='||NEW.rank FROM characters c WHERE c.id=NEW.character_id;
+                END;
+                CREATE TRIGGER IF NOT EXISTS trg_talent_update_activity AFTER UPDATE ON character_talents BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    SELECT c.telegram_id,NEW.character_id,'talent_improved','talent',
+                           'branch='||NEW.branch_id||';talent='||NEW.talent_id||';rank='||NEW.rank FROM characters c WHERE c.id=NEW.character_id;
+                END;
+                CREATE TRIGGER IF NOT EXISTS trg_battle_insert_activity AFTER INSERT ON active_battles BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    SELECT c.telegram_id,NEW.character_id,'battle_started','battle',
+                           'enemy='||NEW.enemy_id FROM characters c WHERE c.id=NEW.character_id;
+                END;
+                CREATE TRIGGER IF NOT EXISTS trg_battle_update_activity AFTER UPDATE OF status ON active_battles
+                WHEN NEW.status<>OLD.status BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    SELECT c.telegram_id,NEW.character_id,
+                           CASE WHEN NEW.status='active' THEN 'battle_started' ELSE 'battle_finished' END,
+                           'battle','enemy='||NEW.enemy_id||';status='||NEW.status
+                    FROM characters c WHERE c.id=NEW.character_id;
+                END;
+            """);
+
+            # Punto de partida para cuentas/personajes que ya existían antes de v3.
+            # NOT EXISTS hace que la migración sea idempotente: no duplica eventos al reiniciar.
+            conn.execute("""
+                INSERT INTO account_activity(
+                    telegram_id,event_type,entity,details,created_at
+                )
+                SELECT u.telegram_id,'account_registered','account',
+                       'username='||COALESCE(u.username,'')||';first_name='||COALESCE(u.first_name,''),
+                       u.created_at
+                FROM users u
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM account_activity a
+                    WHERE a.telegram_id=u.telegram_id
+                      AND a.event_type='account_registered'
+                )
+            """)
+            conn.execute("""
+                INSERT INTO account_activity(
+                    telegram_id,character_id,event_type,entity,details,created_at
+                )
+                SELECT c.telegram_id,c.id,'character_created','character',
+                       'name='||c.name||';level='||c.level||';class='||c.class_id,
+                       c.created_at
+                FROM characters c
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM account_activity a
+                    WHERE a.character_id=c.id
+                      AND a.event_type='character_created'
+                )
+            """)
+
             # Migración segura para sesiones de creación antiguas.
             session_columns = {row["name"] for row in conn.execute("PRAGMA table_info(creation_sessions)").fetchall()}
             if "menu_chat_id" not in session_columns:
@@ -190,9 +370,74 @@ class GameDatabase:
             )
             conn.execute(
                 """INSERT INTO schema_meta(key,value)
-                   VALUES('schema_version','2')
+                   VALUES('schema_version','3')
                    ON CONFLICT(key) DO UPDATE SET value=excluded.value"""
             )
+
+    def get_accounts_report(self, activity_limit: int = 50) -> list[dict[str, Any]]:
+        """Devuelve un informe completo de cuentas y todos sus personajes."""
+        limit = max(0, min(int(activity_limit), 500))
+        with self.connection() as conn:
+            users = conn.execute(
+                """SELECT u.telegram_id,u.username,u.first_name,u.created_at,u.last_seen_at,
+                          COUNT(DISTINCT c.id) AS character_count
+                   FROM users u LEFT JOIN characters c ON c.telegram_id=u.telegram_id
+                   GROUP BY u.telegram_id ORDER BY u.created_at"""
+            ).fetchall()
+            report: list[dict[str, Any]] = []
+            for user in users:
+                account = dict(user)
+                account["characters"] = []
+                character_rows = conn.execute(
+                    "SELECT * FROM characters WHERE telegram_id=? ORDER BY created_at,id",
+                    (user["telegram_id"],),
+                ).fetchall()
+                for row in character_rows:
+                    character = dict(row)
+                    cid = int(row["id"])
+                    stats = conn.execute(
+                        "SELECT * FROM character_stats WHERE character_id=?", (cid,)
+                    ).fetchone()
+                    character["stats"] = dict(stats) if stats else None
+                    for key, query in {
+                        "inventory": "SELECT item_id,quantity FROM inventory WHERE character_id=? ORDER BY item_id",
+                        "bank": "SELECT item_id,quantity FROM bank_storage WHERE character_id=? ORDER BY item_id",
+                        "equipment": "SELECT slot,item_id FROM equipment WHERE character_id=? ORDER BY slot",
+                        "quests": "SELECT quest_id,stage,progress,status,started_at,completed_at FROM quest_progress WHERE character_id=? ORDER BY started_at",
+                        "daily_quests": "SELECT day_key,quest_id,enemy_id,target_count,progress,status,xp_reward,gold_reward,item_reward,started_at,claimed_at FROM daily_quest_progress WHERE character_id=? ORDER BY day_key DESC",
+                        "talents": "SELECT branch_id,talent_id,rank,updated_at FROM character_talents WHERE character_id=? ORDER BY branch_id,talent_id",
+                        "battles": "SELECT enemy_id,enemy_hp,player_hp,round,status,started_at,finished_at FROM active_battles WHERE character_id=?",
+                    }.items():
+                        character[key] = [dict(item) for item in conn.execute(query, (cid,)).fetchall()]
+                    character["activity"] = [
+                        dict(item) for item in conn.execute(
+                            """SELECT event_type,entity,details,created_at FROM account_activity
+                               WHERE character_id=? ORDER BY id DESC LIMIT ?""",
+                            (cid, limit),
+                        ).fetchall()
+                    ]
+                    account["characters"].append(character)
+                account["activity"] = [
+                    dict(item) for item in conn.execute(
+                        """SELECT event_type,entity,details,created_at FROM account_activity
+                           WHERE telegram_id=? AND character_id IS NULL
+                           ORDER BY id DESC LIMIT ?""",
+                        (user["telegram_id"], limit),
+                    ).fetchall()
+                ]
+                report.append(account)
+            return report
+
+    def get_account_activity(self, telegram_id: int, limit: int = 100) -> list[dict[str, Any]]:
+        """Consulta el historial cronológico reciente de una cuenta."""
+        safe_limit = max(1, min(int(limit), 1000))
+        with self.connection() as conn:
+            rows = conn.execute(
+                """SELECT id,character_id,event_type,entity,details,created_at
+                   FROM account_activity WHERE telegram_id=? ORDER BY id DESC LIMIT ?""",
+                (telegram_id, safe_limit),
+            ).fetchall()
+            return [dict(row) for row in rows]
 
     @staticmethod
     def _apply_level_growth(conn: sqlite3.Connection, character_id: int, target_level: int) -> None:

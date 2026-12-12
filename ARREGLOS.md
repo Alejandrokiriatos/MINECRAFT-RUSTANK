@@ -491,7 +491,7 @@ Las mazmorras automáticas son una de las características centrales del proyect
 
 **Corregido:**
 - Al arrancar, una base SQLite local válida ya no se sobrescribe automáticamente con una copia remota que pudiera estar atrasada.
-- Se comprueba la integridad SQLite (`quick_check`). Las bases actuales que tienen marcador `schema_meta` deben declarar la versión 2 y conservar las diez tablas de progreso: usuarios, personajes, estadísticas, misiones, inventario, banco, equipo, combates, talentos y contratos diarios. En `character_stats` también es obligatoria la columna `health_regen_at`.
+- Se comprueba la integridad SQLite (`quick_check`). Las bases actuales marcadas con `schema_meta` deben conservar sus tablas y columnas según la versión declarada. El esquema v3 exige además `account_activity` y sus columnas; también mantiene obligatorias las diez tablas de progreso y `character_stats.health_regen_at`.
 - Un respaldo remoto debe superar la validación antes de poder restaurar.
 - La restauración escribe primero un archivo temporal y luego lo reemplaza de forma atómica.
 - Si se encuentra una base local inválida, se conserva una copia con extensión `.invalid` antes de restaurar; si el respaldo remoto también es inválido, se rechaza sin reemplazar el archivo local.
@@ -691,3 +691,23 @@ La secuencia para terminar los arreglos de la versión actual es:
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
 **Siguiente tarea:** validar con jugadores que las piezas de misión y los drops se entienden, se inspeccionan y se equipan. Después revisar la cobertura de botas/mano secundaria en Nhalor/Orveth y los 12 objetos sin fuente, y medir si la recompensa de cada misión llega antes del encuentro que la necesita. No se deben rebajar los enemigos solo por el resultado con kit inicial: el perfil de recompensas de misiones ya completa la progresión en esta auditoría. También quedan pendientes la prueba real de regeneración, equipamiento y combate en Telegram/Render y la ejecución de `python verify_sync_staging.py` con `GH_STAGING_TOKEN`/`GH_STAGING_REPO` aislados de producción. No tocar la base de datos real de los jugadores. La tienda y el simulador de mazmorras siguen para fases posteriores.
+
+
+---
+
+## 2026-12-12 — Registro histórico e informes completos de cuentas
+**Estado: IMPLEMENTADO EN RAMA DE TRABAJO / CI COMPLETO SUPERADO / INTEGRACIÓN Y DESPLIEGUE PENDIENTES**
+
+- Se conserva `users` como registro maestro de cuentas; no se crea una segunda identidad ni se duplica la información personal.
+- Se añade `account_activity`, con índices por cuenta/fecha y personaje/fecha.
+- Triggers SQLite registran altas y actividad de cuentas, creación y progresión de personajes, cambios de estadísticas, inventario, banco, equipo, misiones, encargos diarios, talentos y estados de combate. Los accesos se limitan a un evento por cambio de día para no guardar una fila por cada mensaje; también se registra el inicio de encargos diarios y la reapertura de un combate.
+- `GameDatabase.get_accounts_report()` devuelve un informe por cuenta con sus personajes y los datos actuales de nivel, XP, oro, ubicación, salud/atributos, mochila, banco, equipo, misiones, talentos, combates e historial reciente.
+- `GameDatabase.get_account_activity()` permite consultar el historial cronológico de una cuenta.
+- La migración sube el esquema a v3 y no reemplaza ni reinicia la base existente. El validador exige `account_activity` para v3, y conserva conjuntos de columnas separados para aceptar copias v1/v2 antiguas y migrarlas de forma aditiva.
+- Las pruebas cubren el informe y el historial, la limitación de eventos de actividad, encargos diarios, reinicio de combates y validación estricta v3 con compatibilidad de copias v2.
+- GitHub Actions run `48993281455` superó `compileall`, **255 pruebas** y la simulación de balance. La ejecución también validó el rechazo de copias v3 sin `account_activity` y la migración segura de copias v2.
+- La rama sigue en el PR #23; no se ha integrado en `main`, desplegado en Render ni modificado `GAME-ANK-DATA`. El siguiente paso es revisar e integrar el PR y comprobar la migración sobre una copia aislada; la base real queda intacta hasta autorizar y verificar el despliegue.
+
+- Se generó el informe real de la última copia disponible: **5 cuentas y 5 personajes**. La lectura fue de solo lectura, con `quick_check=ok`; el archivo de producción sigue en esquema v2. Fuente: commit SQLite `471b8e8e00111dfa01ede9031a701f12dd4695cc`, SHA-256 `9f207d82eea23b24ccbbf613a5fd335555d7d6fb5a6afe8601e1ecc9f74e6bc3`. El informe detallado se entregó fuera del repositorio para no publicar los ID de Telegram ni el inventario de jugadores.
+- Se eliminó el workflow temporal de lectura del repositorio privado después de la extracción; se verificó que el YAML ya no existe y que el archivo `kame_ank.sqlite3` conserva el mismo último commit de sincronización.
+- La identificación de la cuenta del propietario y cualquier asignación de permisos administrativos siguen pendientes de que el usuario indique el ID exacto. No se modificó ningún rol.
