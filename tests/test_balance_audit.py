@@ -96,15 +96,15 @@ def test_current_regions_keep_documented_equipment_slot_gaps_visible():
         assert {slot for slot in {"feet", "offhand", "cloak"} if slot not in actual_slots} == missing_slots
 
 
-def test_equipment_defense_audit_records_current_overmitigation_baseline():
-    """Caracteriza el problema actual; no declara que este nivel de defensa esté equilibrado."""
+def test_equipment_defense_audit_proves_full_gear_reduces_but_does_not_nullify_hits():
+    """Compara la mejor defensa obtenible con la fórmula de mitigación actual."""
     from combat_data import ENEMIES, available_enemies
-    from item_data import ITEMS, SLOTS, STARTER_ITEMS
+    from combat_engine import mitigate_incoming_damage
+    from item_data import SLOTS
 
     checkpoints = (1, 5, 10, 15, 20, 25, 30, 35, 40)
-    expected_slots_needed = (5, 4, 3, 3, 3, 3, 3, 3, 4)
 
-    for level, expected_slots in zip(checkpoints, expected_slots_needed):
+    for level in checkpoints:
         reachable_item_ids = set(STARTER_ITEMS)
         for enemy in ENEMIES.values():
             if (
@@ -133,6 +133,7 @@ def test_equipment_defense_audit_records_current_overmitigation_baseline():
                 )
 
         base_defense = 3 + (level - 1)
+        full_loadout_defense = base_defense + sum(best_defense_by_slot)
         enemy_spikes = [
             int(enemy["attack"])
             + 2
@@ -143,16 +144,9 @@ def test_equipment_defense_audit_records_current_overmitigation_baseline():
         assert enemy_spikes, f"No hay encuentros disponibles en nivel {level}"
         worst_enemy_spike = max(enemy_spikes)
 
-        # Cuenta cuántas de las mejores piezas hacen falta para llegar al
-        # umbral en que la fórmula actual deja el golpe entrante en su mínimo.
-        total_defense = base_defense
-        slots_needed = 0
-        for defense in sorted(best_defense_by_slot, reverse=True):
-            if total_defense >= worst_enemy_spike:
-                break
-            total_defense += defense
-            slots_needed += 1
-
-        full_loadout_defense = base_defense + sum(best_defense_by_slot)
-        assert full_loadout_defense >= worst_enemy_spike
-        assert slots_needed == expected_slots
+        base_damage = mitigate_incoming_damage(worst_enemy_spike, base_defense)
+        geared_damage = mitigate_incoming_damage(
+            worst_enemy_spike, full_loadout_defense
+        )
+        assert 1 < geared_damage < worst_enemy_spike
+        assert geared_damage < base_damage
