@@ -562,18 +562,22 @@ def test_push_blocks_after_server_commits_but_response_is_lost(tmp_path, monkeyp
 def test_legacy_core_database_remains_eligible_for_schema_migration(tmp_path):
     legacy = tmp_path / "legacy.sqlite3"
     with sqlite3.connect(legacy) as conn:
-        conn.execute("CREATE TABLE users (telegram_id INTEGER PRIMARY KEY)")
+        conn.execute("""CREATE TABLE users (
+            telegram_id INTEGER PRIMARY KEY, username TEXT, first_name TEXT,
+            created_at TEXT, last_seen_at TEXT
+        )""")
         conn.execute("""CREATE TABLE characters (
             id INTEGER PRIMARY KEY, telegram_id INTEGER, name TEXT, faction_id TEXT,
-            race_id TEXT, class_id TEXT, level INTEGER, xp INTEGER
+            race_id TEXT, class_id TEXT, level INTEGER, xp INTEGER,
+            location_id TEXT, created_at TEXT
         )""")
         conn.execute("""CREATE TABLE character_stats (
             character_id INTEGER PRIMARY KEY, hp INTEGER, max_hp INTEGER,
             attack INTEGER, defense INTEGER
         )""")
 
-    # Sin marcador, las tres tablas históricas permiten que initialize()
-    # cree las tablas añadidas por versiones posteriores.
+    # Sin marcador, las tres tablas históricas completas permiten que
+    # initialize() cree tablas posteriores y añada columnas migrables.
     assert is_valid_sqlite_database(legacy)
 
 
