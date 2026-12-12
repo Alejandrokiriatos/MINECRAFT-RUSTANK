@@ -8,8 +8,12 @@ from item_data import get_item
 from talent_data import calculate_talent_effects
 from game_data import get_racial_combat_effects
 
-def player_profile(db: Any, character: dict) -> dict:
-    stats = db.get_character_stats(character["id"])
+def player_profile(
+    db: Any, character: dict, stats: dict | None = None
+) -> dict:
+    """Calcula una sola ficha de combate con atributos base, equipo y talentos."""
+    if stats is None:
+        stats = db.get_character_stats(character["id"])
     if not stats:
         raise ValueError("No existen estadísticas para el personaje")
     bonus_attack = bonus_defense = 0
@@ -26,6 +30,11 @@ def player_profile(db: Any, character: dict) -> dict:
     return {"hp":int(stats["hp"]),"max_hp":int(stats["max_hp"]),
             "attack":int(stats["attack"])+bonus_attack,
             "defense":int(stats["defense"])+bonus_defense+int(talent_effects["defense_bonus"]),
+            "base_attack":int(stats["attack"]),
+            "base_defense":int(stats["defense"]),
+            "equipment_attack_bonus":bonus_attack,
+            "equipment_defense_bonus":bonus_defense,
+            "talent_defense_bonus":int(talent_effects["defense_bonus"]),
             "skill":CLASS_SKILLS.get(class_id,CLASS_SKILLS["bastion"]),
             "abilities":get_class_abilities(class_id, level),
             "locked_abilities":get_locked_class_abilities(class_id, level),
