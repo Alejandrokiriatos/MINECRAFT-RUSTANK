@@ -15,6 +15,19 @@ El proceso usa long polling; el hosting debe permitir un worker persistente y al
 
 La base SQLite conserva el registro de cada cuenta de Telegram y, desde el esquema v3, mantiene un historial de eventos para altas, actividad, creación y progreso de personajes, estadísticas, inventario, banco, equipo, misiones, talentos y combates. `GameDatabase.get_accounts_report()` genera un informe completo de todas las cuentas y sus personajes; `get_account_activity(telegram_id)` consulta el historial reciente. La migración es automática y conserva los datos anteriores.
 
+## Administración y consultas protegidas
+
+Las funciones administrativas se autorizan exclusivamente por el ID numérico de Telegram, nunca por el username (que puede cambiar). Configura la variable secreta de entorno `ADMIN_TELEGRAM_IDS` con uno o varios IDs separados por comas. No escribas esos IDs en el código ni en este repositorio.
+
+Ejemplo de configuración del propietario en el entorno privado del hosting: `ADMIN_TELEGRAM_IDS=1562745564`. Este valor es una instrucción para la configuración del servicio, no está guardado en GitHub.
+
+Comandos disponibles para los IDs autorizados:
+- `/admin`: muestra las funciones administrativas.
+- `/cuentas`: lista los IDs de Telegram, nombres de usuario y personajes.
+- `/cuenta ID_TELEGRAM`: muestra el resumen de una cuenta y hasta 20 eventos recientes.
+
+Los demás usuarios reciben una respuesta de acceso denegado. Cambiar el username no concede permisos. Para añadir o revocar administradores, modifica la variable en el hosting y reinicia/redespliega el servicio.
+
 ## Persistencia y alojamiento en Render
 
 El despliegue reportado utiliza Render. Como el almacenamiento local puede ser efímero, el proyecto mantiene un respaldo periódico de la base SQLite en el repositorio privado GAME-ANK-DATA. El respaldo reduce el riesgo de pérdida, pero no equivale a una base de datos multiusuario administrada y puede existir una ventana de datos aún no sincronizados. El bot:
