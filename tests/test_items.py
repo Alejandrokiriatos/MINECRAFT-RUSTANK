@@ -90,18 +90,18 @@ def test_inventory_keyboard_pages_all_items_without_hiding_later_objects():
         for button in row
     ]
 
-    assert f"item:equip:500:0:{item_ids[0]}" in first
-    assert f"item:equip:500:0:{item_ids[11]}" in first
-    assert f"item:equip:500:0:{item_ids[12]}" not in first
+    assert f"item:inspect:500:0:{item_ids[0]}" in first
+    assert f"item:inspect:500:0:{item_ids[11]}" in first
+    assert f"item:inspect:500:0:{item_ids[12]}" not in first
     assert "item:page:500:1" in first
 
-    assert f"item:equip:500:1:{item_ids[12]}" in second
-    assert f"item:equip:500:1:{item_ids[23]}" in second
+    assert f"item:inspect:500:1:{item_ids[12]}" in second
+    assert f"item:inspect:500:1:{item_ids[23]}" in second
     assert "item:page:500:0" in second
     assert "item:page:500:2" in second
 
-    assert f"item:equip:500:2:{item_ids[24]}" in third
-    assert f"item:equip:500:2:{item_ids[26]}" in third
+    assert f"item:inspect:500:2:{item_ids[24]}" in third
+    assert f"item:inspect:500:2:{item_ids[26]}" in third
     assert "item:page:500:1" in third
 
 
@@ -132,7 +132,7 @@ def test_show_bag_renders_only_selected_inventory_page(tmp_path):
         for row in markup.inline_keyboard
         for button in row
     ]
-    assert f"item:equip:{cid}:1:{ordered_ids[12]}" in actions
+    assert f"item:inspect:{cid}:1:{ordered_ids[12]}" in actions
     assert f"item:page:{cid}:0" in actions
 
 
@@ -204,3 +204,118 @@ def test_every_catalog_item_has_valid_equipment_data_and_reference_price():
         int(item.get("attack", -1)) >= 0 and int(item.get("defense", -1)) >= 0
         for item in ITEMS.values()
     )
+
+
+def test_item_inspection_compares_equipped_slot_and_predicted_combat_totals(tmp_path):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from combat_engine import player_profile
+    from handlers import item_inspection_callback
+
+    db = GameDatabase(tmp_path / "item-inspection.sqlite3")
+    db.initialize()
+    cid = make_character(db, 680)
+    with db.connection() as conn:
+        conn.execute("UPDATE characters SET level=8 WHERE id=?", (cid,))
+
+    assert db.add_item(cid, "rusty_sword")
+    assert db.add_item(cid, "aster_blade")
+    assert db.equip_item(cid, "rusty_sword", "weapon", 1)
+    before = player_profile(db, db.get_character(cid, 680))
+
+    message = SimpleNamespace(edit_text=AsyncMock())
+    callback = SimpleNamespace(
+        data=f"item:inspect:{cid}:0:aster_blade",
+        from_user=SimpleNamespace(id=680),
+        message=message,
+        answer=AsyncMock(),
+    )
+    asyncio.run(item_inspection_callback(callback, db))
+
+    rendered = message.edit_text.await_args.args[0]
+    markup = message.edit_text.await_args.kwargs["reply_markup"]
+    actions = [
+        button.callback_data
+        for row in markup.inline_keyboard
+        for button in row
+    ]
+    assert "Filo de Aster" in rendered
+    assert "Ataque: <b>+9</b>" in rendered
+    assert "Defensa: <b>+1</b>" in rendered
+    assert "Espada de guardia gastada" in rendered
+    assert "Cambio al sustituirlo: ataque +7 · defensa +1" in rendered
+    assert f"Ataque total: <b>{before['attack'] + 7}</b>" in rendered
+    assert f"Defensa total: <b>{before['defense'] + 1}</b>" in rendered
+    assert f"item:equip:{cid}:0:aster_blade" in actions
+
+    assert db.equip_item(cid, "aster_blade", "weapon", 8)
+    after = player_profile(db, db.get_character(cid, 680))
+    assert after["attack"] == before["attack"] + 7
+    assert after["defense"] == before["defense"] + 1
+
+
+def test_item_inspection_hides_equip_action_until_required_level(tmp_path):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from handlers import item_inspection_callback
+
+    db = GameDatabase(tmp_path / "item-level-inspection.sqlite3")
+    db.initialize()
+    cid = make_character(db, 681)
+    assert db.add_item(cid, "aster_blade")
+
+    message = SimpleNamespace(edit_text=AsyncMock())
+    callback = SimpleNamespace(
+        data=f"item:inspect:{cid}:0:aster_blade",
+        from_user=SimpleNamespace(id=681),
+        message=message,
+        answer=AsyncMock(),
+    )
+    asyncio.run(item_inspection_callback(callback, db))
+
+    rendered = message.edit_text.await_args.args[0]
+    actions = [
+        button.callback_data
+        for row in message.edit_text.await_args.kwargs["reply_markup"].inline_keyboard
+        for button in row
+    ]
+    assert "Necesitas nivel 8" in rendered
+    assert not any(action.startswith("item:equip:") for action in actions)
+    assert f"item:page:{cid}:0" in actions
+
+
+def test_equipment_screen_shows_actual_equipped_bonuses_and_combat_totals(tmp_path):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from handlers import equipment_callback
+
+    db = GameDatabase(tmp_path / "equipment-summary.sqlite3")
+    db.initialize()
+    cid = make_character(db, 682)
+    with db.connection() as conn:
+        conn.execute("UPDATE characters SET level=2 WHERE id=?", (cid,))
+    assert db.add_item(cid, "rusty_sword")
+    assert db.add_item(cid, "beetle_shell_vest")
+    assert db.equip_item(cid, "rusty_sword", "weapon", 1)
+    assert db.equip_item(cid, "beetle_shell_vest", "chest", 2)
+
+    message = SimpleNamespace(edit_text=AsyncMock())
+    callback = SimpleNamespace(
+        data=f"item:equipment:{cid}",
+        from_user=SimpleNamespace(id=682),
+        message=message,
+        answer=AsyncMock(),
+    )
+    asyncio.run(equipment_callback(callback, db))
+
+    rendered = message.edit_text.await_args.args[0]
+    assert "Espada de guardia gastada" in rendered
+    assert "Chaleco de caparazón" in rendered
+    assert "Ataque total: <b>12</b> (base 10 + equipo 2)" in rendered
+    assert "Defensa total: <b>7</b> (base 4 + equipo 4" in rendered
