@@ -1355,6 +1355,21 @@ def test_healing_class_abilities_show_base_hp_restore_in_menu(monkeypatch):
 
 
 
+def test_new_gear_reward_explains_stats_and_how_to_equip():
+    item = handlers.get_item("wolf_pelt_boots")
+    rendered = handlers._new_gear_reward_text(["wolf_pelt_boots"])
+
+    assert item is not None
+    assert "Equipo nuevo:" in rendered
+    assert item["name"] in rendered
+    assert handlers.SLOTS[item["slot"]] in rendered
+    assert f"⚔️ +{item['attack']}" in rendered
+    assert f"🛡️ +{item['defense']}" in rendered
+    assert f"Nv. {item['level']}" in rendered
+    assert "Abre <b>Mochila</b>" in rendered
+    assert "pulsa «Equipar»" in rendered
+
+
 def test_new_character_sheet_explains_that_starter_gear_must_be_equipped(tmp_path):
     from combat_engine import player_profile
 
