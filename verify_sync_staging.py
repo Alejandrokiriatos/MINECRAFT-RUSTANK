@@ -60,6 +60,17 @@ def _headers(token: str) -> dict[str, str]:
     }
 
 
+def _validate_staging_repository_metadata(metadata: Mapping[str, object]) -> None:
+    """Exige repositorio privado y permiso de escritura confirmado por GitHub."""
+    if metadata.get("private") is not True:
+        raise RuntimeError("El repositorio de staging debe ser privado; no se escribirá en uno público.")
+    permissions = metadata.get("permissions")
+    if not isinstance(permissions, Mapping) or permissions.get("push") is not True:
+        raise RuntimeError(
+            "GitHub no confirmó el permiso de escritura de la credencial de staging; no se publicará ninguna prueba."
+        )
+
+
 async def _assert_private_repository(session: aiohttp.ClientSession, repository: str) -> None:
     async with session.get(f"{API_BASE}/repos/{repository}") as response:
         if response.status != 200:
@@ -67,11 +78,7 @@ async def _assert_private_repository(session: aiohttp.ClientSession, repository:
                 f"No se pudo verificar el repositorio privado de staging (HTTP {response.status})."
             )
         metadata = await response.json()
-    if metadata.get("private") is not True:
-        raise RuntimeError("El repositorio de staging debe ser privado; no se escribirá en uno público.")
-    permissions = metadata.get("permissions") or {}
-    if permissions.get("push") is False:
-        raise RuntimeError("La credencial de staging no tiene permiso de escritura en el repositorio aislado.")
+    _validate_staging_repository_metadata(metadata)
 
 
 async def _delete_probe(
