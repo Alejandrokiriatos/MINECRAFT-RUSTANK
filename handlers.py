@@ -882,6 +882,22 @@ async def quest_choice(callback: CallbackQuery, db: GameDatabase) -> None:
 
 
 @router.callback_query(F.data.startswith("quest:report:"))
+async def _new_gear_reward_text(item_ids: list[str] | tuple[str, ...]) -> str:
+    """Describe el equipo nuevo y explica cómo inspeccionarlo y equiparlo."""
+    lines = []
+    for item_id in item_ids:
+        if get_item(item_id):
+            lines.append(_item_line(item_id, 1))
+    if not lines:
+        return ""
+    return (
+        "\n🎁 <b>Equipo nuevo:</b>\n"
+        + "\n".join(lines)
+        + "\n\n🎒 Abre <b>Mochila</b>, inspecciona la pieza y pulsa "
+          "«Equipar» para aplicar sus bonificaciones."
+    )
+
+
 async def quest_report(callback: CallbackQuery, db: GameDatabase) -> None:
     parts = callback.data.split(":")
     if len(parts) != 4:
@@ -914,12 +930,7 @@ async def quest_report(callback: CallbackQuery, db: GameDatabase) -> None:
     updated = db.get_character(character_id, callback.from_user.id)
     await callback.answer("Misión completada. Recompensa recibida.")
     if callback.message:
-        reward_items = []
-        for item_id in quest.get("items", []):
-            item = get_item(item_id)
-            if item:
-                reward_items.append(html.escape(item["name"]))
-        reward_text = "\n🎁 Objetos: " + ", ".join(reward_items) if reward_items else ""
+        reward_text = _new_gear_reward_text(quest.get("items", []))
         level_text = f"\n🎉 ¡Has subido al nivel {updated['level']}!" if updated["level"] > character["level"] else ""
         await _edit_screen(callback.message,
             f"✅ <b>Misión completada: {html.escape(quest['title'])}</b>\n\n"
@@ -1613,11 +1624,7 @@ async def _handle_battle_action(
         updated_character = db.get_character(character_id, callback.from_user.id)
         level_text = (f"\n🎉 ¡Has subido al nivel {updated_character['level']}!"
                       if updated_character["level"] > character["level"] else "")
-        loot_text = ""
-        if drop:
-            dropped = get_item(drop)
-            if dropped:
-                loot_text = f"\n🎁 Botín: <b>{html.escape(dropped['name'])}</b>"
+        loot_text = _new_gear_reward_text([drop]) if drop else ""
         quest_text = ""
         today_key = datetime.now(timezone.utc).date().isoformat()
         daily = db.get_daily_quest(character_id, today_key)
