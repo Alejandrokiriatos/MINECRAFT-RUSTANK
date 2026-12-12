@@ -348,8 +348,10 @@ def _creation_menu_is_current(callback: CallbackQuery, session: dict) -> bool:
     chat_id = session.get("menu_chat_id")
     message_id = session.get("menu_message_id")
     # Compatibilidad con sesiones antiguas que todavía no guardaban referencia.
-    if chat_id is None or message_id is None:
+    if chat_id is None and message_id is None:
         return True
+    if chat_id is None or message_id is None:
+        return False
     try:
         return (
             int(chat_id) == int(message.chat.id)
