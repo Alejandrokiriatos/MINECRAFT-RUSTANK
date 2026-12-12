@@ -47,6 +47,48 @@ REQUIRED_DB_TABLES = {
 SCHEMA_META_TABLE = "schema_meta"
 CURRENT_DB_SCHEMA_VERSION = 1
 
+# Columnas mínimas del esquema histórico que GameDatabase puede migrar.
+LEGACY_REQUIRED_COLUMNS = {
+    "users": {"telegram_id"},
+    "characters": {
+        "id", "telegram_id", "name", "faction_id", "race_id", "class_id",
+        "level", "xp",
+    },
+    "character_stats": {"character_id", "hp", "max_hp", "attack", "defense"},
+}
+
+# Columnas que deben existir una vez marcado el esquema actual.
+CURRENT_SCHEMA_REQUIRED_COLUMNS = {
+    "users": {"telegram_id", "username", "first_name", "created_at", "last_seen_at"},
+    "characters": {
+        "id", "telegram_id", "name", "faction_id", "race_id", "class_id",
+        "level", "xp", "gold", "location_id", "created_at",
+    },
+    "character_stats": {
+        "character_id", "hp", "max_hp", "attack", "defense", "growth_level",
+    },
+    "quest_progress": {
+        "character_id", "quest_id", "stage", "progress", "status",
+        "started_at", "completed_at",
+    },
+    "inventory": {"character_id", "item_id", "quantity"},
+    "bank_storage": {"character_id", "item_id", "quantity"},
+    "equipment": {"character_id", "slot", "item_id"},
+    "active_battles": {
+        "character_id", "enemy_id", "enemy_hp", "player_hp", "round",
+        "status", "started_at", "finished_at",
+    },
+    "character_talents": {
+        "character_id", "branch_id", "talent_id", "rank", "updated_at",
+    },
+    "daily_quest_progress": {
+        "character_id", "day_key", "quest_id", "enemy_id", "target_count",
+        "progress", "status", "xp_reward", "gold_reward", "item_reward",
+        "started_at", "claimed_at",
+    },
+    "schema_meta": {"key", "value"},
+}
+
 
 def _is_valid_sqlite(path: Path) -> bool:
     """Comprueba integridad básica y tablas esenciales sin modificar la base."""
@@ -65,10 +107,20 @@ def _is_valid_sqlite(path: Path) -> bool:
             }
             if not LEGACY_REQUIRED_DB_TABLES.issubset(tables):
                 return False
+
             if SCHEMA_META_TABLE not in tables:
-                # Esquema antiguo: la aplicación añadirá las tablas nuevas
-                # mediante CREATE TABLE IF NOT EXISTS y migraciones seguras.
+                # Esquema antiguo: se comprueban las columnas mínimas que
+                # permiten a initialize() ejecutar sus migraciones seguras.
+                for table, required_columns in LEGACY_REQUIRED_COLUMNS.items():
+                    actual_columns = {
+                        row[1] for row in conn.execute(
+                            f"PRAGMA table_info({table})"
+                        ).fetchall()
+                    }
+                    if not required_columns.issubset(actual_columns):
+                        return False
                 return True
+
             version_row = conn.execute(
                 "SELECT value FROM schema_meta WHERE key='schema_version'"
             ).fetchone()
@@ -78,10 +130,23 @@ def _is_valid_sqlite(path: Path) -> bool:
                 version = int(version_row[0])
             except (TypeError, ValueError):
                 return False
-            return (
-                version == CURRENT_DB_SCHEMA_VERSION
-                and REQUIRED_DB_TABLES.issubset(tables)
-            )
+            if version != CURRENT_DB_SCHEMA_VERSION:
+                return False
+
+            # Una base marcada como actual debe tener todas las tablas y
+            # columnas requeridas. La presencia de una tabla vacía o recortada
+            # ya no basta para declararla íntegra.
+            if not REQUIRED_DB_TABLES.issubset(tables):
+                return False
+            for table, required_columns in CURRENT_SCHEMA_REQUIRED_COLUMNS.items():
+                actual_columns = {
+                    row[1] for row in conn.execute(
+                        f"PRAGMA table_info({table})"
+                    ).fetchall()
+                }
+                if not required_columns.issubset(actual_columns):
+                    return False
+            return True
     except (OSError, sqlite3.Error, ValueError):
         return False
 
