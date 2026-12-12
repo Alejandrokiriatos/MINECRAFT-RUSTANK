@@ -1201,3 +1201,36 @@ def test_saved_menu_that_cannot_be_edited_is_replaced(monkeypatch):
     bot.edit_message_text.assert_awaited_once()
     message.answer.assert_awaited_once()
     assert replacements == [(8808, -100890, 891)]
+
+def test_healing_class_abilities_show_base_hp_restore_in_menu(monkeypatch):
+    character = {"id": 42}
+    profile = {
+        "abilities": [{
+            "id": "luminar_restoring_light",
+            "name": "Luz restauradora",
+            "description": "Una luz que hiere y sana.",
+            "cooldown": 3,
+            "heal": 18,
+        }],
+        "locked_abilities": [],
+    }
+    db = SimpleNamespace(
+        get_character=lambda character_id, user_id: character,
+        get_battle=lambda character_id: {"status": "active"},
+    )
+    monkeypatch.setattr(handlers, "player_profile", lambda database, hero: profile)
+    message = SimpleNamespace(edit_text=AsyncMock())
+    callback = SimpleNamespace(
+        data="battle:abilities:42",
+        from_user=SimpleNamespace(id=700),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.battle_abilities_callback(callback, db))
+
+    rendered = message.edit_text.await_args.args[0]
+    assert "Luz restauradora" in rendered
+    assert "Curación base: +18 de salud" in rendered
+    assert "Recarga: cada 3 rondas" in rendered
+
