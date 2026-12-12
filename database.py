@@ -1,6 +1,7 @@
 """Persistencia SQLite con operaciones pequeñas y transacciones."""
 from __future__ import annotations
 import sqlite3
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -8,6 +9,15 @@ from game_data import MAX_CHARACTER_LEVEL, is_class_compatible
 from item_data import get_item, get_starter_items_for_class
 from talent_data import get_talent_definition, talent_points_for_level, get_class_talents
 from typing import Any, Iterator
+
+HEALTH_REGEN_INTERVAL_SECONDS = 60
+HEALTH_REGEN_PERCENT_PER_INTERVAL = 5
+
+
+def health_regeneration_amount(max_hp: int) -> int:
+    """Salud restaurada por cada intervalo completo de descanso."""
+    return max(1, (max(0, int(max_hp)) * HEALTH_REGEN_PERCENT_PER_INTERVAL + 99) // 100)
+
 
 class GameDatabase:
     def __init__(self, path: Path):
@@ -70,6 +80,7 @@ class GameDatabase:
                     character_id INTEGER PRIMARY KEY,
                     hp INTEGER NOT NULL DEFAULT 100,
                     max_hp INTEGER NOT NULL DEFAULT 100,
+                    health_regen_at REAL NOT NULL DEFAULT 0,
                     attack INTEGER NOT NULL DEFAULT 10,
                     defense INTEGER NOT NULL DEFAULT 3,
                     FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
@@ -153,6 +164,14 @@ class GameDatabase:
             stats_columns = {row["name"] for row in conn.execute("PRAGMA table_info(character_stats)").fetchall()}
             if "growth_level" not in stats_columns:
                 conn.execute("ALTER TABLE character_stats ADD COLUMN growth_level INTEGER NOT NULL DEFAULT 1")
+            if "health_regen_at" not in stats_columns:
+                conn.execute("ALTER TABLE character_stats ADD COLUMN health_regen_at REAL NOT NULL DEFAULT 0")
+            # Los personajes existentes comienzan a acumular regeneración desde
+            # la migración; no reciben salud retroactiva por tiempo anterior.
+            conn.execute(
+                "UPDATE character_stats SET health_regen_at=? WHERE health_regen_at IS NULL OR health_regen_at<=0",
+                (time.time(),),
+            )
             existing = conn.execute(
                 """SELECT cs.character_id, c.level FROM character_stats cs
                    JOIN characters c ON c.id=cs.character_id
@@ -194,9 +213,10 @@ class GameDatabase:
                    hp=MIN(max_hp+?,hp+?),
                    attack=attack+?,
                    defense=defense+?,
-                   growth_level=?
+                   growth_level=?,
+                   health_regen_at=?
                WHERE character_id=?""",
-            (hp_gain, hp_gain, hp_gain, delta * 2, delta, target_level, character_id),
+            (hp_gain, hp_gain, hp_gain, delta * 2, delta, target_level, time.time(), character_id),
         )
 
     def upsert_user(self, telegram_id: int, username: str | None, first_name: str | None) -> None:
@@ -300,8 +320,8 @@ class GameDatabase:
             )
             character_id = int(cursor.lastrowid)
             conn.execute(
-                "INSERT INTO character_stats(character_id) VALUES(?)",
-                (character_id,),
+                "INSERT INTO character_stats(character_id,health_regen_at) VALUES(?,?)",
+                (character_id, time.time()),
             )
             for item_id in get_starter_items_for_class(class_id):
                 conn.execute(
@@ -331,7 +351,10 @@ class GameDatabase:
             cursor = conn.execute("""INSERT INTO characters(telegram_id, name, faction_id, race_id, class_id)
                 VALUES(?, ?, ?, ?, ?)""", (telegram_id, name, faction_id, race_id, class_id))
             character_id = int(cursor.lastrowid)
-            conn.execute("INSERT INTO character_stats(character_id) VALUES(?)", (character_id,))
+            conn.execute(
+                "INSERT INTO character_stats(character_id,health_regen_at) VALUES(?,?)",
+                (character_id, time.time()),
+            )
             # El equipo se entrega en la misma transacción que el personaje: o se
             # guarda todo el kit inicial, o no se crea el personaje parcialmente.
             for item_id in get_starter_items_for_class(class_id):
@@ -552,7 +575,80 @@ class GameDatabase:
 
 
     # --- Combate persistente ---
+    @staticmethod
+    def _regenerate_health_in_connection(
+        conn: sqlite3.Connection, character_id: int, now: float
+    ) -> int:
+        stats = conn.execute(
+            "SELECT hp,max_hp,health_regen_at FROM character_stats WHERE character_id=?",
+            (character_id,),
+        ).fetchone()
+        if not stats:
+            return 0
+        active_battle = conn.execute(
+            "SELECT 1 FROM active_battles WHERE character_id=? AND status='active'",
+            (character_id,),
+        ).fetchone()
+        if active_battle:
+            return 0
+
+        hp, max_hp = max(0, int(stats["hp"])), max(1, int(stats["max_hp"]))
+        try:
+            last_regen = float(stats["health_regen_at"])
+        except (TypeError, ValueError):
+            last_regen = 0.0
+        if last_regen <= 0:
+            conn.execute(
+                "UPDATE character_stats SET health_regen_at=? WHERE character_id=?",
+                (now, character_id),
+            )
+            return 0
+        if now < last_regen:
+            # El reloj del servidor retrocedió: nunca regalamos salud por ello.
+            return 0
+        if hp >= max_hp:
+            conn.execute(
+                "UPDATE character_stats SET health_regen_at=? WHERE character_id=?",
+                (now, character_id),
+            )
+            return 0
+
+        elapsed_intervals = int(
+            (now - last_regen) // HEALTH_REGEN_INTERVAL_SECONDS
+        )
+        if elapsed_intervals <= 0:
+            return 0
+
+        restore_per_interval = health_regeneration_amount(max_hp)
+        restored = min(
+            max_hp - hp,
+            elapsed_intervals * restore_per_interval,
+        )
+        new_hp = hp + restored
+        next_regen_at = (
+            now
+            if new_hp >= max_hp
+            else last_regen + elapsed_intervals * HEALTH_REGEN_INTERVAL_SECONDS
+        )
+        conn.execute(
+            "UPDATE character_stats SET hp=?,health_regen_at=? WHERE character_id=?",
+            (new_hp, next_regen_at, character_id),
+        )
+        return restored
+
+    def regenerate_health(self, character_id: int, now: float | None = None) -> int:
+        """Aplica intervalos completos de descanso fuera de combate, una sola vez."""
+        current_time = float(time.time() if now is None else now)
+        with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            return self._regenerate_health_in_connection(
+                conn, character_id, current_time
+            )
+
     def get_character_stats(self, character_id: int) -> dict[str, Any] | None:
+        # La recuperación se calcula al consultar la ficha/perfil. No requiere
+        # mantener un temporizador ni que el jugador permanezca conectado.
+        self.regenerate_health(character_id)
         with self.connection() as conn:
             row = conn.execute("SELECT * FROM character_stats WHERE character_id=?", (character_id,)).fetchone()
             return dict(row) if row else None
@@ -570,13 +666,14 @@ class GameDatabase:
             active = conn.execute("SELECT status FROM active_battles WHERE character_id=?", (character_id,)).fetchone()
             if active and active["status"] == "active":
                 return False
+            self._regenerate_health_in_connection(conn, character_id, time.time())
             stats = conn.execute("SELECT hp,max_hp FROM character_stats WHERE character_id=?", (character_id,)).fetchone()
             if not stats:
                 return False
             player_hp = int(stats["hp"])
             if player_hp <= 0:
                 player_hp = int(stats["max_hp"])
-                conn.execute("UPDATE character_stats SET hp=? WHERE character_id=?", (player_hp, character_id))
+                conn.execute("UPDATE character_stats SET hp=?,health_regen_at=? WHERE character_id=?", (player_hp, time.time(), character_id))
             conn.execute(
                 """INSERT INTO active_battles(character_id,enemy_id,enemy_hp,player_hp,round,status,started_at,finished_at)
                    VALUES(?,?,?,?,1,'active',CURRENT_TIMESTAMP,NULL)
@@ -633,7 +730,7 @@ class GameDatabase:
                     "UPDATE active_battles SET player_hp=?,enemy_hp=?,round=round+1 WHERE character_id=?",
                     (player_hp, enemy_hp, character_id),
                 )
-                conn.execute("UPDATE character_stats SET hp=? WHERE character_id=?", (player_hp, character_id))
+                conn.execute("UPDATE character_stats SET hp=?,health_regen_at=? WHERE character_id=?", (player_hp, time.time(), character_id))
                 return True
 
             conn.execute(
@@ -641,11 +738,11 @@ class GameDatabase:
                 (player_hp, enemy_hp, outcome, character_id),
             )
             if outcome == "defeated":
-                conn.execute("UPDATE character_stats SET hp=max_hp WHERE character_id=?", (character_id,))
+                conn.execute("UPDATE character_stats SET hp=max_hp,health_regen_at=? WHERE character_id=?", (time.time(), character_id))
                 conn.execute("INSERT INTO audit_log(event,details) VALUES('combat_defeat',?)",
                              (f"character_id={character_id}",))
                 return True
-            conn.execute("UPDATE character_stats SET hp=? WHERE character_id=?", (player_hp, character_id))
+            conn.execute("UPDATE character_stats SET hp=?,health_regen_at=? WHERE character_id=?", (player_hp, time.time(), character_id))
             row = conn.execute("SELECT level,xp FROM characters WHERE id=?", (character_id,)).fetchone()
             if not row:
                 raise ValueError("Personaje inexistente")
@@ -693,8 +790,8 @@ class GameDatabase:
                 return False
             conn.execute("UPDATE active_battles SET status='fled',finished_at=CURRENT_TIMESTAMP WHERE character_id=?",
                          (character_id,))
-            conn.execute("UPDATE character_stats SET hp=? WHERE character_id=?",
-                         (int(battle["player_hp"]), character_id))
+            conn.execute("UPDATE character_stats SET hp=?,health_regen_at=? WHERE character_id=?",
+                         (int(battle["player_hp"]), time.time(), character_id))
             return True
 
 
