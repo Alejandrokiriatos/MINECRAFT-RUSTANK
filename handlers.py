@@ -1279,7 +1279,14 @@ async def _handle_battle_action(
         return
     enemy = ENEMIES.get(battle["enemy_id"])
     if not enemy:
-        await callback.answer("No se encontró el enemigo.", show_alert=True)
+        await callback.answer(
+            "El enemigo ya no está disponible. Cierra el encuentro antiguo para continuar.",
+            show_alert=True,
+        )
+        if callback.message:
+            await _show_fight_menu(
+                callback.message, db, character_id, callback.from_user.id, edit=True
+            )
         return
     profile = player_profile(db, character)
     try:
