@@ -267,8 +267,10 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 - El contrato normal pide 2 bajas y paga una recompensa XP equivalente aproximadamente a una de esas bajas (50% de la XP de sus objetivos); en oro, paga una cantidad equivalente al oro de las dos bajas (100% adicional respecto a esas bajas).
 - En un escenario ilustrativo de un contrato completado en cada uno de los 40 niveles, el promedio de los enemigos disponibles daría unos 34.536 XP y 17.701 de oro adicionales por reclamar contratos. No es un resultado garantizado: el contrato es determinista por personaje/fecha y el jugador puede pasar varios niveles en un mismo día o quedarse en uno durante varios días.
 - Las bajas del contrato también pagan XP y oro de combate. Algunas pueden coincidir con enemigos que pide la campaña, por lo que no se deben sumar todas como si fueran combates independientes.
+- **Auditoría adicional de las bajas diarias:** promediando los enemigos no-jefe disponibles para cada nivel 1–40 y aplicando la reducción de recompensas cuando el personaje supera al enemigo por 3 niveles o más, un contrato por nivel produciría aproximadamente **63.341 XP y 16.230 de oro** en recompensas de combate por sus bajas. Es una estimación media de candidatos, no una promesa para cada personaje.
+- En el escenario hipotético de un contrato terminado en cada nivel y sin que ninguna de sus bajas coincida con las 63 bajas de campaña, el total teórico sería aproximadamente **227.977 XP** (120,4% de los 189.397 necesarios para el nivel 40) y **67.299 de oro**. Si algunas bajas coinciden con objetivos de campaña, el extra real baja; si el personaje permanece varios días en un mismo nivel y completa más contratos, puede subir.
 - Sumando solo la recompensa de campaña y la reclamación diaria hipotética, el total sería aproximadamente 164.636 XP (86,9% del objetivo 1–40), antes de contabilizar las bajas adicionales de los contratos. La progresión real necesita medición con jugadores.
-- Las misiones y bajas obligatorias entregan unos 33.368 de oro; las reclamaciones diarias hipotéticas añadirían alrededor de 17.701, sin contar bajas diarias adicionales. Como todavía no hay un sistema que consuma oro, no se suben recompensas ni se ajusta la economía sin observar primero la acumulación real.
+- Las misiones y bajas obligatorias entregan unos 33.368 de oro; las reclamaciones diarias hipotéticas añaden alrededor de 17.701 y las bajas diarias modeladas, hasta unos 16.230 más si no se solapan con la campaña. Como todavía no hay un sistema que consuma oro, no se suben recompensas ni se ajusta la economía sin observar primero la acumulación real.
 
 **Decisión de esta auditoría:** no cambiar todavía los valores de XP/oro. Primero medir el avance por día, las derrotas por nivel y el saldo acumulado con personajes reales. La tienda y los sumideros de oro siguen fuera de esta fase.
 
@@ -285,6 +287,8 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 - Se limita el número de botones mostrados por pantalla y se valida el número de página.
 - Se añadieron pruebas para navegación entre páginas y compatibilidad del callback.
 - Commits: `a8f5d1e` (handler), `ecdd501` (teclado), `affe85f` (pruebas). GitHub Actions terminó correctamente (run `48898094332`, compilación y suite completa).
+
+**Prueba automática de balance diario añadida:** se comprueba en los 40 niveles que el contrato seleccionado exige 2 bajas normales o 1 élite y que la recompensa adicional sigue siendo la mitad de la XP base de sus objetivos y el oro completo de esas bajas. CI: pendiente.
 
 **Pendiente:** comprobar el ritmo real, revisar el balance de XP/oro y verificar manualmente la secuencia en Telegram. La variedad nueva de misiones (escolta, rescate, acertijos, etc.) queda para después.
 ### 4.2 Objetos, equipo y botín
