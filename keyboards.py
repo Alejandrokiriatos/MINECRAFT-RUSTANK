@@ -222,6 +222,14 @@ def battle_keyboard(character_id: int) -> InlineKeyboardMarkup:
     ])
 
 
+def battle_recovery_keyboard(character_id: int) -> InlineKeyboardMarkup:
+    """Permite cerrar con seguridad un combate cuyo enemigo ya no existe."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🏃 Cerrar encuentro antiguo", callback_data=f"battle:flee:{character_id}")],
+        [InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")],
+    ])
+
+
 def daily_quest_keyboard(character_id: int, enemy_id: str, ready_to_claim: bool):
     rows = []
     if ready_to_claim:
