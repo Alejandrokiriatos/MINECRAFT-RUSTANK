@@ -34,8 +34,6 @@ def test_combat_audit_runs_the_real_engine_deterministically():
 
 
 def test_simulation_accumulates_healing_across_all_turns(monkeypatch):
-    from ability_data import get_class_abilities
-
     ability = {
         "id": "test_heal",
         "name": "Prueba curativa",
@@ -62,6 +60,7 @@ def test_simulation_accumulates_healing_across_all_turns(monkeypatch):
         {"hp": 10000, "attack": 1, "defense": 0},
         seed=10,
         max_rounds=3,
+        initial_hp=50,
     )
     assert result["outcome"] == "timeout"
     assert result["recovered_health"] == 30
