@@ -9,7 +9,7 @@ import sqlite3
 import pytest
 
 import github_store
-from github_store import GitHubStore, GitHubStoreError, snapshot_sqlite
+from github_store import GitHubStore, GitHubStoreError, is_valid_sqlite_database, snapshot_sqlite
 
 
 def test_snapshot_incluye_wal(tmp_path):
@@ -561,3 +561,15 @@ def test_push_blocks_after_server_commits_but_response_is_lost(tmp_path, monkeyp
     marker = tmp_path / "interrupted.sqlite3.sync-conflict"
     assert marker.exists()
     assert marker.read_text(encoding="utf-8").splitlines()[2] == "manual"
+
+def test_legacy_core_database_remains_eligible_for_schema_migration(tmp_path):
+    legacy = tmp_path / "legacy.sqlite3"
+    with sqlite3.connect(legacy) as conn:
+        conn.execute("CREATE TABLE users (id INTEGER PRIMARY KEY)")
+        conn.execute("CREATE TABLE characters (id INTEGER PRIMARY KEY)")
+        conn.execute("CREATE TABLE character_stats (character_id INTEGER PRIMARY KEY)")
+
+    # Sin marcador, las tres tablas históricas permiten que initialize()
+    # cree las tablas añadidas por versiones posteriores.
+    assert is_valid_sqlite_database(legacy)
+
