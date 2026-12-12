@@ -107,6 +107,26 @@ def test_health_regeneration_is_paused_in_battle_and_restarts_after_flee(tmp_pat
     assert read_stats(db, character_id)["hp"] == 45
 
 
+def test_zero_health_must_regenerate_before_a_battle_can_start(tmp_path, monkeypatch):
+    db, character_id = make_character(tmp_path)
+    set_health(db, character_id, hp=0, last_regen=5000)
+    enemy = ENEMIES["road_wolf"]
+
+    monkeypatch.setattr("database.time.time", lambda: 5000)
+    assert not db.start_battle(character_id, "road_wolf", enemy["hp"])
+    assert db.get_battle(character_id) is None
+    assert read_stats(db, character_id)["hp"] == 0
+
+    monkeypatch.setattr(
+        "database.time.time",
+        lambda: 5000 + HEALTH_REGEN_INTERVAL_SECONDS,
+    )
+    assert db.start_battle(character_id, "road_wolf", enemy["hp"])
+    battle = db.get_battle(character_id)
+    assert battle["player_hp"] == health_regeneration_amount(100)
+    assert read_stats(db, character_id)["hp"] == health_regeneration_amount(100)
+
+
 def test_simultaneous_health_regeneration_cannot_pay_same_interval_twice(tmp_path):
     db, character_id = make_character(tmp_path)
     set_health(db, character_id, hp=40, last_regen=1000)
