@@ -172,7 +172,8 @@ class GameDatabase:
                 END;
                 CREATE TRIGGER IF NOT EXISTS trg_account_seen
                 AFTER UPDATE OF last_seen_at ON users
-                WHEN NEW.last_seen_at <> OLD.last_seen_at BEGIN
+                WHEN NEW.last_seen_at <> OLD.last_seen_at
+                  AND date(NEW.last_seen_at) <> date(OLD.last_seen_at) BEGIN
                     INSERT INTO account_activity(telegram_id,event_type,entity,details)
                     VALUES(NEW.telegram_id,'account_seen','account',
                            'username='||COALESCE(NEW.username,'')||';first_name='||COALESCE(NEW.first_name,''));
@@ -264,6 +265,11 @@ class GameDatabase:
                     SELECT c.telegram_id,NEW.character_id,'daily_quest_progressed','daily_quest',
                            'day='||NEW.day_key||';progress='||NEW.progress||';status='||NEW.status FROM characters c WHERE c.id=NEW.character_id;
                 END;
+                CREATE TRIGGER IF NOT EXISTS trg_daily_quest_insert_activity AFTER INSERT ON daily_quest_progress BEGIN
+                    INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
+                    SELECT c.telegram_id,NEW.character_id,'daily_quest_started','daily_quest',
+                           'day='||NEW.day_key||';quest='||NEW.quest_id||';target='||NEW.target_count FROM characters c WHERE c.id=NEW.character_id;
+                END;
                 CREATE TRIGGER IF NOT EXISTS trg_talent_insert_activity AFTER INSERT ON character_talents BEGIN
                     INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
                     SELECT c.telegram_id,NEW.character_id,'talent_improved','talent',
@@ -282,8 +288,10 @@ class GameDatabase:
                 CREATE TRIGGER IF NOT EXISTS trg_battle_update_activity AFTER UPDATE OF status ON active_battles
                 WHEN NEW.status<>OLD.status BEGIN
                     INSERT INTO account_activity(telegram_id,character_id,event_type,entity,details)
-                    SELECT c.telegram_id,NEW.character_id,'battle_finished','battle',
-                           'enemy='||NEW.enemy_id||';status='||NEW.status FROM characters c WHERE c.id=NEW.character_id;
+                    SELECT c.telegram_id,NEW.character_id,
+                           CASE WHEN NEW.status='active' THEN 'battle_started' ELSE 'battle_finished' END,
+                           'battle','enemy='||NEW.enemy_id||';status='||NEW.status
+                    FROM characters c WHERE c.id=NEW.character_id;
                 END;
             """);
 
