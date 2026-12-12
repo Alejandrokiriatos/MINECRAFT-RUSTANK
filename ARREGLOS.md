@@ -437,7 +437,7 @@ Las mazmorras automáticas son una de las características centrales del proyect
 
 **Corregido:**
 - Al arrancar, una base SQLite local válida ya no se sobrescribe automáticamente con una copia remota que pudiera estar atrasada.
-- Se comprueba la integridad SQLite (`quick_check`). Las bases actuales que tienen marcador `schema_meta` deben declarar la versión 1 y conservar las diez tablas de progreso: usuarios, personajes, estadísticas, misiones, inventario, banco, equipo, combates, talentos y contratos diarios.
+- Se comprueba la integridad SQLite (`quick_check`). Las bases actuales que tienen marcador `schema_meta` deben declarar la versión 2 y conservar las diez tablas de progreso: usuarios, personajes, estadísticas, misiones, inventario, banco, equipo, combates, talentos y contratos diarios. En `character_stats` también es obligatoria la columna `health_regen_at`.
 - Un respaldo remoto debe superar la validación antes de poder restaurar.
 - La restauración escribe primero un archivo temporal y luego lo reemplaza de forma atómica.
 - Si se encuentra una base local inválida, se conserva una copia con extensión `.invalid` antes de restaurar; si el respaldo remoto también es inválido, se rechaza sin reemplazar el archivo local.
@@ -458,8 +458,8 @@ Las mazmorras automáticas son una de las características centrales del proyect
 Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/48895085747
 
 **Ampliación de la auditoría (2026-12-11):**
-- Antes de publicar, `push` crea una instantánea SQLite consistente y valida `quick_check` y el esquema. Si existe `schema_meta`, exige la versión 1 y las diez tablas de progreso; una base actual a la que le falte inventario, misiones, equipo u otra tabla se rechaza antes de llamar a la API de GitHub.
-- Para no bloquear migraciones antiguas, una base sin `schema_meta` se acepta solo si conserva las tres tablas históricas básicas (`users`, `characters`, `character_stats`). `GameDatabase.initialize()` crea las tablas añadidas por versiones posteriores y escribe `schema_version=1` al terminar las migraciones.
+- Antes de publicar, `push` crea una instantánea SQLite consistente y valida `quick_check` y el esquema. Si existe `schema_meta`, exige la versión 2 y las diez tablas de progreso, incluida `character_stats.health_regen_at`; una base actual a la que le falte inventario, misiones, equipo u otra columna obligatoria se rechaza antes de llamar a la API de GitHub.
+- Para no bloquear migraciones antiguas, una base sin `schema_meta` se acepta solo si conserva las tres tablas históricas básicas (`users`, `characters`, `character_stats`). `GameDatabase.initialize()` crea las tablas añadidas por versiones posteriores, aplica las migraciones y escribe `schema_version=2` al terminar. La versión 1 marcada es compatible con el validador de respaldos y se migra a la versión 2 al inicializar.
 - Cada instancia fija el SHA de la copia remota desde la que partió. Antes de publicar vuelve a comprobarlo y solo actualiza si sigue siendo exactamente el mismo; no adopta silenciosamente el SHA más nuevo de otra instancia.
 - Cuando la base local es válida, se compara con el respaldo remoto. Si difieren, ninguna copia reemplaza a la otra: se conserva la local y se crea una marca de reconciliación manual que bloquea las publicaciones automáticas.
 - Tras una publicación correcta, se adopta el SHA devuelto por GitHub como nueva base de la siguiente sincronización.
@@ -470,8 +470,8 @@ Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions
 - Si la sincronización está desactivada, una base local inválida o archivos de recuperación huérfanos (WAL, copia `.invalid`, temporal `.restore.tmp` o marca `.sync-conflict`) también detienen el arranque. Una marca `.sync-conflict` bloquea el arranque incluso si la base local parece válida; una primera instalación sin base local y sin restos de recuperación puede crear su base normalmente.
 - Se añadieron reglas `.gitignore` para no subir accidentalmente las marcas de conflicto, archivos temporales y copias SQLite de recuperación.
 - Se añadieron pruebas para rechazar instantáneas incompletas, impedir sobrescrituras después de que cambie el SHA remoto, mantener la protección ante fallos HTTP y comprobar el arranque con respaldo ausente, remoto inaccesible, base local válida e inválida.
-- Se añadió un marcador de esquema SQLite (`schema_meta`, versión 1). Las bases actuales con marcador deben conservar las diez tablas de progreso y las columnas que utiliza cada sistema; una tabla presente pero recortada (por ejemplo, inventario sin `quantity`) también se rechaza.
-- La compatibilidad de migración se conserva: una base antigua sin marcador se acepta si mantiene las tres tablas históricas básicas y las columnas mínimas que permiten migrarlas. `GameDatabase.initialize()` crea las tablas nuevas, aplica las migraciones de oro/crecimiento y escribe el marcador después de las migraciones.
+- Se añadió un marcador de esquema SQLite (`schema_meta`, versión 2). Las bases actuales con marcador deben conservar las diez tablas de progreso y las columnas que utiliza cada sistema, incluida `character_stats.health_regen_at`; una tabla presente pero recortada (por ejemplo, inventario sin `quantity`) también se rechaza. Las copias marcadas con versión 1 se aceptan con su conjunto de columnas anterior únicamente para poder migrarlas de forma segura.
+- La compatibilidad de migración se conserva: una base antigua sin marcador se acepta si mantiene las tres tablas históricas básicas y las columnas mínimas que permiten migrarlas. `GameDatabase.initialize()` crea las tablas nuevas, aplica las migraciones de oro/crecimiento/regeneración y escribe el marcador versión 2 después de las migraciones.
 - Se añadió una prueba de migración que parte de una base antigua con un personaje, salud personalizada, misión activa y un objeto en el banco; elimina las tablas introducidas posteriormente y verifica que la migración las recrea sin perder esos datos.
 - Se añadió una prueba de integración con transporte simulado: descarga una copia antigua desde un repositorio aislado, migra el esquema, verifica personaje/salud/misión/banco y publica la versión migrada usando el SHA remoto descargado. No llama al repositorio privado real ni altera datos de jugadores.
 - La validación moderna comprueba las columnas requeridas de usuarios, personajes, estadísticas, misiones, inventario, banco, equipo, combates, talentos, contratos diarios y `schema_meta`. Se añadieron pruebas para rechazar un inventario actual sin `quantity` y para exigir las columnas históricas necesarias antes de aceptar una migración antigua.
@@ -486,6 +486,7 @@ Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions
 **Pendiente:**
 - Comprobar la sincronización real con el repositorio privado `GAME-ANK-DATA` mediante una copia aislada y credenciales de prueba, sin modificar la base real de los jugadores. La restauración, migración y publicación están cubiertas con un transporte simulado, pero todavía no se ha hecho una petición real al repositorio privado.
 - La protección de SHA entre instancias ya está cubierta por pruebas automatizadas. Falta una prueba de extremo a extremo con dos instancias desplegadas y una copia aislada del respaldo, así como definir el procedimiento operativo de reconciliación manual.
+- Se protege también el caso en que una marca de conflicto manual persiste y GitHub responde `404`: la ausencia del respaldo remoto ya no elimina el bloqueo ni permite crear uno nuevo automáticamente. Se añadió una prueba que comprueba dos consultas sin ningún `PUT`.
 - Probar interrupciones durante descarga y creación de instantánea y validar la recuperación real con un repositorio de prueba. La pérdida de respuesta después de una publicación está cubierta por prueba automatizada.
 - Revisar registros y alertas cuando el conflicto bloquea la sincronización para que el responsable sepa que requiere reconciliación manual.
 
@@ -608,6 +609,7 @@ La secuencia para terminar los arreglos de la versión actual es:
 
 
 | 2026-12-12 | Implementar regeneración de salud por tiempo transcurrido, pausarla durante combate, mostrarla en la ficha y migrar SQLite v1→v2 sin perder progreso | `database.py`, `handlers.py`, `github_store.py`, `tests/test_health_regeneration.py`, `tests/test_navigation.py`, `tests/test_database.py`; commits `93be455`, `b4f75ad`, `3804eea`, `c595d46`, `74b21fe`, `9452736`, `de660ef`, `3f1df6a`; Actions: éxito, compilación y 222 pruebas (`48969787342`) | COMPLETADO EN CÓDIGO Y PRUEBAS / VALIDACIÓN REAL TELEGRAM-RENDER PENDIENTE |
+| 2026-12-12 | Conservar el bloqueo de conflicto manual si GitHub responde 404 y alinear la documentación con el esquema SQLite v2 | `github_store.py`, `tests/test_github_store.py`, `ARREGLOS.md`; CI pendiente de ejecución | PENDIENTE DE VALIDACIÓN AUTOMÁTICA |
 
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
