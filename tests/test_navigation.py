@@ -511,6 +511,45 @@ def test_malformed_inventory_and_equipment_callbacks_return_alerts_instead_of_cr
 
         callback.answer.assert_awaited_once_with(expected_message, show_alert=True)
 
+def test_inventory_callbacks_cannot_equip_or_unequip_another_users_character(tmp_path):
+    db = GameDatabase(tmp_path / "inventory-owner.sqlite3")
+    db.initialize()
+    owner_id, other_user_id = 1201, 1202
+    character_id = create_hero(db, owner_id)
+
+    assert db.add_item(character_id, "rusty_sword")
+    assert db.equip_item(character_id, "rusty_sword", "weapon", 1)
+    equipment_before = db.get_equipment(character_id)
+    inventory_before = db.get_items(character_id)
+
+    message = SimpleNamespace(edit_text=AsyncMock())
+    equip_callback = SimpleNamespace(
+        data=f"item:equip:{character_id}:0:rusty_sword",
+        from_user=SimpleNamespace(id=other_user_id),
+        message=message,
+        answer=AsyncMock(),
+    )
+    unequip_callback = SimpleNamespace(
+        data=f"item:unequip:{character_id}:weapon",
+        from_user=SimpleNamespace(id=other_user_id),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.item_equip_callback(equip_callback, db))
+    asyncio.run(handlers.item_unequip_callback(unequip_callback, db))
+
+    assert db.get_equipment(character_id) == equipment_before
+    assert db.get_items(character_id) == inventory_before
+    equip_callback.answer.assert_awaited_once_with(
+        "Objeto o personaje inválido.", show_alert=True
+    )
+    unequip_callback.answer.assert_awaited_once_with(
+        "Personaje ajeno.", show_alert=True
+    )
+    message.edit_text.assert_not_awaited()
+
+
 def test_fight_start_rejects_previous_region_boss_from_stale_keyboard():
     character = {"id": 123, "level": 21}
     start_battle = lambda *args: pytest.fail("A stale previous-region boss must not start")
