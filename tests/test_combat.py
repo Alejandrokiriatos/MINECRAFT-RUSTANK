@@ -416,6 +416,41 @@ def test_battle_reward_rejects_unknown_drop_without_finishing_battle(tmp_path):
     assert battle["round"] == 1
     assert hero["xp"] == 0 and hero["gold"] == 0
 
+@pytest.mark.parametrize(
+    ("outcome", "player_hp", "enemy_hp"),
+    [
+        ("won", 80, 20),
+        ("defeated", 50, 25),
+        ("active", 0, 30),
+        ("active", 80, 0),
+        ("active", 101, 30),
+        ("active", 80, 35),
+    ],
+)
+def test_database_rejects_impossible_combat_states_without_rewards(
+    tmp_path, outcome, player_hp, enemy_hp
+):
+    db = GameDatabase(tmp_path / f"invalid-state-{outcome}-{player_hp}-{enemy_hp}.sqlite3")
+    db.initialize()
+    cid = make_character(db, 9910)
+    assert db.start_battle(cid, "road_wolf", 34)
+
+    assert not db.resolve_battle_round(
+        cid, 1, player_hp, enemy_hp, outcome, 50, 100, "wolf_pelt_boots"
+    )
+
+    battle = db.get_battle(cid)
+    hero = db.get_character(cid, 9910)
+    stats = db.get_character_stats(cid)
+    assert battle["status"] == "active"
+    assert battle["round"] == 1
+    assert battle["player_hp"] == 100
+    assert battle["enemy_hp"] == 34
+    assert hero["xp"] == 0 and hero["gold"] == 0
+    assert stats["hp"] == 100
+    assert not any(item["item_id"] == "wolf_pelt_boots" for item in db.get_items(cid))
+
+
 def test_kharvek_lifesteal_uses_damage_actually_dealt_when_overkilling(monkeypatch):
     monkeypatch.setattr("combat_engine.random.randint", lambda low, high: 0)
     monkeypatch.setattr("combat_engine.random.random", lambda: 0.05)
