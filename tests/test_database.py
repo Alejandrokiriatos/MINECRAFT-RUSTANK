@@ -1,4 +1,5 @@
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 import unittest
 from pathlib import Path
 from database import GameDatabase
@@ -41,3 +42,50 @@ class DatabaseTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+    def test_character_creation_session_can_only_be_consumed_once_concurrently(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = GameDatabase(Path(tmp) / "single-create.sqlite3")
+            db.initialize()
+            telegram_id = 54321
+            db.upsert_user(telegram_id, "creator", "Creator")
+            db.set_session(telegram_id, "race", faction_id="pacto")
+            db.set_session(telegram_id, "class", race_id="auralis")
+            db.set_session(telegram_id, "name", class_id="bastion")
+
+            def create():
+                return db.create_character_from_session(
+                    telegram_id, "Aurelio", "pacto", "auralis", "bastion"
+                )
+
+            with ThreadPoolExecutor(max_workers=8) as executor:
+                results = list(executor.map(lambda _: create(), range(8)))
+
+            created_ids = [character_id for character_id in results if character_id is not None]
+            self.assertEqual(len(created_ids), 1)
+            self.assertEqual(len(db.list_characters(telegram_id)), 1)
+            self.assertIsNone(db.get_session(telegram_id))
+            # El héroe ganador conserva su kit completo; las peticiones repetidas
+            # no crean otros personajes ni duplican el inventario.
+            self.assertEqual(len(db.get_items(created_ids[0])), 9)
+
+    def test_character_creation_refuses_stale_or_mismatched_session(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = GameDatabase(Path(tmp) / "stale-create.sqlite3")
+            db.initialize()
+            telegram_id = 54322
+            db.upsert_user(telegram_id, "creator", "Creator")
+            db.set_session(telegram_id, "race", faction_id="pacto")
+            db.set_session(telegram_id, "class", race_id="auralis")
+            db.set_session(telegram_id, "name", class_id="bastion")
+
+            result = db.create_character_from_session(
+                telegram_id, "OtherFaction", "legion", "varkh", "bastion"
+            )
+
+            self.assertIsNone(result)
+            self.assertEqual(db.list_characters(telegram_id), [])
+            # Una solicitud incorrecta no consume la sesión válida del jugador.
+            session = db.get_session(telegram_id)
+            self.assertEqual(session["step"], "name")
+
