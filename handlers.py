@@ -11,6 +11,7 @@ from aiogram.filters import Command, CommandStart
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
 from database import GameDatabase, health_regeneration_amount
+from admin_access import is_admin
 from game_data import (
     MAX_CHARACTER_LEVEL, FACTIONS, RACES, get_available_classes, get_class,
     get_race, is_class_compatible,
@@ -270,6 +271,144 @@ async def cancel_command(message: Message, db: GameDatabase) -> None:
     if message.from_user:
         db.cancel_session(message.from_user.id)
     await message.answer("Creación cancelada. Tu progreso anterior no ha cambiado.")
+
+
+
+def _admin_chunks(blocks: list[str], limit: int = 3800) -> list[str]:
+    """Divide los informes para respetar el límite de mensajes de Telegram."""
+    chunks: list[str] = []
+    current = ""
+    for block in blocks:
+        candidate = f"{current}\n\n{block}" if current else block
+        if len(candidate) > limit and current:
+            chunks.append(current)
+            current = block
+        else:
+            current = candidate
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+async def _deny_admin(message: Message) -> bool:
+    """Devuelve True y responde si el remitente no tiene permiso administrativo."""
+    if message.from_user and is_admin(message.from_user.id):
+        return False
+    await message.answer("⛔ No tienes permiso para utilizar esta función.")
+    return True
+
+
+@router.message(Command("admin"))
+async def admin_command(message: Message) -> None:
+    if await _deny_admin(message):
+        return
+    await message.answer(
+        "<b>🛡️ Administración de GAME ANK</b>\n"
+        "/cuentas — listar las cuentas registradas y sus personajes.\n"
+        "/cuenta ID — consultar una cuenta y su actividad reciente.\n\n"
+        "El acceso se valida por el ID numérico de Telegram."
+    )
+
+
+@router.message(Command("cuentas"))
+async def accounts_command(message: Message, db: GameDatabase) -> None:
+    if await _deny_admin(message):
+        return
+    accounts = db.get_accounts_report(activity_limit=0)
+    if not accounts:
+        await message.answer("Todavía no hay cuentas registradas.")
+        return
+
+    blocks = [f"<b>👥 Cuentas registradas: {len(accounts)}</b>"]
+    for index, account in enumerate(accounts, start=1):
+        username = (
+            f"@{html.escape(str(account['username']))}"
+            if account.get("username")
+            else "<i>sin username</i>"
+        )
+        character_lines = []
+        for character in account.get("characters", []):
+            character_lines.append(
+                "  • "
+                f"<b>{html.escape(str(character.get('name', 'Sin nombre')))}</b> "
+                f"(ID {int(character['id'])}) · Nv. {int(character.get('level', 1))} · "
+                f"XP {int(character.get('xp', 0))} · Oro {int(character.get('gold', 0))}"
+            )
+        characters_text = "\n".join(character_lines) if character_lines else "  Sin personajes"
+        blocks.append(
+            f"<b>{index}. {username}</b>\n"
+            f"ID Telegram: <code>{int(account['telegram_id'])}</code>\n"
+            f"Personajes: {int(account.get('character_count', len(account.get('characters', []))))}\n"
+            f"{characters_text}"
+        )
+
+    for chunk in _admin_chunks(blocks):
+        await message.answer(chunk)
+
+
+@router.message(Command("cuenta"))
+async def account_command(message: Message, db: GameDatabase) -> None:
+    if await _deny_admin(message):
+        return
+
+    parts = (message.text or "").split(maxsplit=1)
+    if len(parts) != 2 or not re.fullmatch(r"[0-9]+", parts[1].strip()):
+        await message.answer("Uso: <code>/cuenta ID_TELEGRAM</code>")
+        return
+    target_id = int(parts[1].strip())
+    accounts = db.get_accounts_report(activity_limit=0)
+    account = next(
+        (item for item in accounts if int(item["telegram_id"]) == target_id),
+        None,
+    )
+    if account is None:
+        await message.answer("No encontré una cuenta con ese ID.")
+        return
+
+    username = (
+        f"@{html.escape(str(account['username']))}"
+        if account.get("username")
+        else "<i>sin username</i>"
+    )
+    blocks = [
+        "<b>📄 Informe de cuenta</b>\n"
+        f"Username: {username}\n"
+        f"ID Telegram: <code>{target_id}</code>\n"
+        f"Registrada: {html.escape(str(account.get('created_at', 'No disponible')))}\n"
+        f"Última actividad: {html.escape(str(account.get('last_seen_at', 'No disponible')))}"
+    ]
+    for character in account.get("characters", []):
+        stats = character.get("stats") or {}
+        blocks.append(
+            f"<b>🧙 {html.escape(str(character.get('name', 'Sin nombre')))}</b>\n"
+            f"ID personaje: <code>{int(character['id'])}</code> · "
+            f"Nivel {int(character.get('level', 1))} · "
+            f"XP {int(character.get('xp', 0))} · Oro {int(character.get('gold', 0))}\n"
+            f"Salud: {int(stats.get('hp', 0))}/{int(stats.get('max_hp', 0))} · "
+            f"Ataque {int(stats.get('attack', 0))} · Defensa {int(stats.get('defense', 0))}\n"
+            f"Inventario: {len(character.get('inventory', []))} tipos · "
+            f"Banco: {len(character.get('bank', []))} tipos · "
+            f"Misiones: {len(character.get('quests', []))}"
+        )
+
+    activity = db.get_account_activity(target_id, limit=20)
+    if activity:
+        activity_lines = []
+        for event in activity:
+            details = str(event.get("details") or "")
+            if len(details) > 180:
+                details = details[:177] + "..."
+            activity_lines.append(
+                f"• {html.escape(str(event.get('created_at', '')))} — "
+                f"<b>{html.escape(str(event.get('event_type', 'evento')))}</b> "
+                f"{html.escape(details)}"
+            )
+        blocks.append("<b>Actividad reciente</b>\n" + "\n".join(activity_lines))
+    else:
+        blocks.append("<b>Actividad reciente</b>\nSin eventos registrados.")
+
+    for chunk in _admin_chunks(blocks):
+        await message.answer(chunk)
 
 
 @router.callback_query(F.data.startswith("lore:show"))
@@ -943,15 +1082,37 @@ async def quest_report(callback: CallbackQuery, db: GameDatabase) -> None:
 
 
 # --- Inventario y equipo persistentes ---
-def _item_line(item_id: str, quantity: int) -> str:
+def _item_line(
+    item_id: str,
+    quantity: int,
+    equipped_by_slot: dict[str, str] | None = None,
+) -> str:
     item = get_item(item_id)
     if not item:
         return f"Objeto desconocido ({html.escape(item_id)}) ×{quantity}"
     rarity_name, rarity_icon = RARITIES[item["rarity"]]
     slot = SLOTS[item["slot"]]
     stats = f"⚔️ +{item['attack']} · 🛡️ +{item['defense']}"
-    return (f"{rarity_icon} <b>{html.escape(item['name'])}</b> ×{quantity}\n"
-            f"   {rarity_name} · {slot} · Nv. {item['level']} · {stats}")
+
+    current_id = (equipped_by_slot or {}).get(item["slot"])
+    current_item = get_item(current_id) if current_id else None
+    if current_item:
+        attack_change = int(item["attack"]) - int(current_item["attack"])
+        defense_change = int(item["defense"]) - int(current_item["defense"])
+        comparison = (
+            f"   Frente a {html.escape(current_item['name'])}: "
+            f"⚔️ {attack_change:+d} · 🛡️ {defense_change:+d}"
+        )
+    else:
+        comparison = (
+            f"   Ranura vacía: ⚔️ +{item['attack']} · 🛡️ +{item['defense']}"
+        )
+
+    return (
+        f"{rarity_icon} <b>{html.escape(item['name'])}</b> ×{quantity}\n"
+        f"   {rarity_name} · {slot} · Nv. {item['level']} · {stats}\n"
+        f"{comparison}"
+    )
 
 
 @router.message(Command("mochila", "inventario"))
@@ -981,10 +1142,20 @@ async def _show_bag(
     page_count = max(1, (len(rows) + page_size - 1) // page_size)
     page = max(0, min(int(page), page_count - 1))
     visible = rows[page * page_size:(page + 1) * page_size]
-    lines = ["🎒 <b>Mochila</b>"]
+    equipped_by_slot = {
+        row["slot"]: row["item_id"] for row in db.get_equipment(character_id)
+    }
+    lines = [
+        "🎒 <b>Mochila</b>",
+        "Pulsa el botón 🔎 de una pieza para inspeccionarla. Aquí puedes comparar "
+        "directamente cuánto cambian el ataque y la defensa frente a lo que llevas.",
+    ]
     if page_count > 1:
         lines.append(f"Página {page + 1}/{page_count} · {len(rows)} objetos distintos")
-    lines.extend(_item_line(row["item_id"], row["quantity"]) for row in visible)
+    lines.extend(
+        _item_line(row["item_id"], row["quantity"], equipped_by_slot)
+        for row in visible
+    )
     await _render_screen(
         message,
         "\n\n".join(lines),
