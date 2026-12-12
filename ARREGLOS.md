@@ -4,7 +4,7 @@
 **Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente para corregir y estabilizar el juego tal como existe hoy.  
 **Regla principal:** primero arreglamos lo existente. No empezamos a añadir grandes sistemas nuevos hasta cerrar esta fase.
-**Avance estimado de la fase: 55%** (aproximado; no significa que Telegram o Render estén ya verificados).
+**Avance estimado de la fase: 56%** (aproximado; no significa que Telegram o Render estén ya verificados).
 
 ---
 
@@ -291,6 +291,12 @@ Ya existe combate por turnos, enemigos, élites, jefes, habilidades y talentos. 
 - Se añadieron pruebas para rechazar un jefe de una región anterior y permitir terminar objetivos de caza/diarios válidos.
 - GitHub Actions pasó compilación y suite completa en el commit `ea8616a3451833bb1c5d119fb04340f64549bb79` (run `48901962971`): **146 pruebas superadas**.
 
+**Recuperación de combates con enemigos retirados (2026-12-12):**
+- Si un personaje tenía un combate activo contra un enemigo que ya no existe en el catálogo actual, el menú de exploración ahora muestra una pantalla de recuperación en vez de ofrecer encuentros nuevos que luego no se pueden iniciar.
+- La pantalla permite cerrar el combate antiguo mediante la acción de huida ya existente. Se conserva la salud restante y no se entregan recompensas.
+- Se añadieron pruebas para comprobar que se muestra la opción de recuperación, que no aparecen botones para iniciar otro combate y que el botón cierra el combate guardado.
+- GitHub Actions pasó compilación y **154 pruebas** en el commit `42ddcfd4ca7dfd6948df6f10731d91f5b1399057` (run `48904511553`).
+
 **Corrección de cálculo (2026-12-11):**
 - El robo de vida de Kharvek ahora se calcula con el daño que realmente recibió el enemigo, limitado a su salud restante; el exceso de daño de un golpe final no produce curación adicional.
 - Se añadió una prueba de regresión con un enemigo a 1 HP y un golpe de 100 de daño. Comprueba que solo se considera 1 punto efectivo para el robo de vida.
@@ -467,6 +473,7 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-11 | Evitar que restos de una restauración interrumpida o un conflicto queden ignorados en el primer arranque sin sincronización | `main.py`, `tests/test_main.py`; Actions: éxito, 147 pruebas (`48902254669`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-11 | Medir la cobertura de ranuras de equipo por región y detectar huecos de botas/mano secundaria | Catálogo y fuentes actuales: 46 objetos en Aster, 16 en Nhalor, 16 en Orveth y 17 en Vaelora | AUDITORÍA COMPLETADA / BALANCE Y FUENTES PENDIENTES |
 | 2026-12-12 | Evitar personajes duplicados por mensajes repetidos y vincular el nombre al chat del menú de creación | `database.py`, `handlers.py`, `tests/test_database.py`, `tests/test_navigation.py`; Actions: éxito, 152 pruebas (`48904344048`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
+| 2026-12-12 | Recuperar combates activos que apunten a enemigos retirados del catálogo | `keyboards.py`, `handlers.py`, `tests/test_navigation.py`; Actions: éxito, 154 pruebas (`48904511553`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
