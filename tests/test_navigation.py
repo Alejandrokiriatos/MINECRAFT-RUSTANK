@@ -831,8 +831,8 @@ def test_old_creation_message_cannot_change_a_new_session(
 
 
 
-def test_opening_existing_character_cancels_incomplete_creation_without_changing_character():
-    db = GameDatabase(":memory:")
+def test_opening_existing_character_cancels_incomplete_creation_without_changing_character(tmp_path):
+    db = GameDatabase(tmp_path / "open-existing-character.sqlite3")
     db.initialize()
     character_id = create_hero(db, 7701)
     db.begin_character_creation(7701)
@@ -856,8 +856,8 @@ def test_opening_existing_character_cancels_incomplete_creation_without_changing
     assert "HistoryHero7701" in message.edit_text.await_args.args[0]
 
 
-def test_opening_another_users_character_does_not_cancel_callers_creation():
-    db = GameDatabase(":memory:")
+def test_opening_another_users_character_does_not_cancel_callers_creation(tmp_path):
+    db = GameDatabase(tmp_path / "open-other-character.sqlite3")
     db.initialize()
     owned_character_id = create_hero(db, 7702)
     db.upsert_user(7703, "other", "Other")
