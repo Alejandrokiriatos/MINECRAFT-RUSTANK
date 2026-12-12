@@ -4,7 +4,7 @@
 **Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente para corregir y estabilizar el juego tal como existe hoy.  
 **Regla principal:** primero arreglamos lo existente. No empezamos a añadir grandes sistemas nuevos hasta cerrar esta fase.
-**Avance estimado de la fase: 53%** (aproximado; no significa que Telegram o Render estén ya verificados).
+**Avance estimado de la fase: 54%** (aproximado; no significa que Telegram o Render estén ya verificados).
 
 ---
 
@@ -362,9 +362,12 @@ Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions
 - Si la sincronización está desactivada, una base local inválida o archivos de recuperación huérfanos (WAL, copia `.invalid`, temporal `.restore.tmp` o marca `.sync-conflict`) también detienen el arranque. Una primera instalación sin base local y sin restos de recuperación puede crear su base normalmente.
 - Se añadieron reglas `.gitignore` para no subir accidentalmente las marcas de conflicto, archivos temporales y copias SQLite de recuperación.
 - Se añadieron pruebas para rechazar instantáneas incompletas, impedir sobrescrituras después de que cambie el SHA remoto, mantener la protección ante fallos HTTP y comprobar el arranque con respaldo ausente, remoto inaccesible, base local válida e inválida.
+- Si no existe la base principal y la sincronización está desactivada, también se rechaza el arranque cuando quedan un temporal de restauración (`.restore.tmp`) o una marca de conflicto (`.sync-conflict`), además de WAL y copias `.invalid`.
 - Se añadió una prueba con dos instancias independientes: la primera publica una actualización y la segunda, que conserva el SHA anterior, queda bloqueada antes de enviar un segundo `PUT`.
 - Se añadió una prueba de interrupción en la que GitHub acepta la publicación, pero se pierde la respuesta; al reintentarlo, el proceso detecta que el SHA remoto cambió y no vuelve a escribir sobre él.
 - GitHub Actions terminó correctamente en el commit `7a8e197c88ac97ac4f613fc95efe4cc481b4ea3c`: compilación correcta y **143 pruebas superadas** (run `48901592621`).
+
+**Validación automática más reciente:** GitHub Actions pasó compilación y **147 pruebas** en el commit `065751c954b6dfd99ba88d85f387b7d71fbb88c8` (run `48902254669`).
 
 **Pendiente:**
 - Comprobar la sincronización real con el repositorio privado `GAME-ANK-DATA` mediante una copia de prueba, sin modificar la base real de los jugadores.
@@ -448,7 +451,7 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-11 | Proteger la sincronización cuando GitHub guarda una copia pero se pierde la respuesta HTTP | `tests/test_github_store.py`; Actions: éxito, 143 pruebas (`48901592621`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-11 | Impedir combates contra jefes de otras regiones mediante botones antiguos y conservar objetivos activos | `handlers.py`, `tests/test_navigation.py`; Actions: éxito, 146 pruebas (`48901962971`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-11 | Auditar las fuentes de obtención de los 107 objetos y las probabilidades de botín de las 42 criaturas | `item_data.py`, `combat_data.py`, `quest_data.py`; revisión de fuentes: 95 objetos con fuente actual, 12 pendientes de asignar | AUDITORÍA COMPLETADA / DECISIÓN DE FUENTE PENDIENTE |
-| 2026-12-11 | Evitar que restos de una restauración interrumpida o un conflicto queden ignorados en el primer arranque sin sincronización | `main.py`, `tests/test_main.py`; Actions pendiente de confirmación | IMPLEMENTADO / VALIDACIÓN AUTOMÁTICA PENDIENTE |
+| 2026-12-11 | Evitar que restos de una restauración interrumpida o un conflicto queden ignorados en el primer arranque sin sincronización | `main.py`, `tests/test_main.py`; Actions: éxito, 147 pruebas (`48902254669`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-11 | Medir la cobertura de ranuras de equipo por región y detectar huecos de botas/mano secundaria | Catálogo y fuentes actuales: 46 objetos en Aster, 16 en Nhalor, 16 en Orveth y 17 en Vaelora | AUDITORÍA COMPLETADA / BALANCE Y FUENTES PENDIENTES |
 
 **Última revisión registrada:** 2026-12-11.  
