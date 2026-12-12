@@ -190,3 +190,21 @@ def test_startup_does_not_ignore_a_previous_manual_conflict_when_github_is_down(
 
     assert database_path.exists()
     assert marker.exists()
+
+def test_offline_startup_stops_on_conflict_marker_even_when_local_database_is_valid(tmp_path):
+    database_path = tmp_path / "kame_ank.sqlite3"
+    make_valid_database(database_path)
+    marker = database_path.with_name(database_path.name + ".sync-conflict")
+    marker.write_text("local-digest\\nremote-sha\\nmanual\\n", encoding="utf-8")
+
+    class DisabledStore:
+        enabled = False
+
+        async def pull(self, destination):
+            pytest.fail("Disabled store must not be contacted")
+
+    with pytest.raises(RuntimeError, match="reconciliación manual"):
+        asyncio.run(prepare_database(DisabledStore(), database_path))
+
+    assert database_path.exists()
+    assert marker.exists()
