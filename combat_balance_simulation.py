@@ -103,10 +103,17 @@ def _quest_unlock_level(
 
 
 def _quest_reward_item_ids(level: int) -> set[str]:
+    """Objetos de misiones completables antes de empezar el nivel indicado.
+
+    Se usa un límite estricto: una recompensa de una misión cuyo objetivo
+    aparece en este mismo nivel no se considera equipada antes de esos
+    encuentros. Es una aproximación conservadora que evita contar como
+    equipo previo el objeto que entrega el propio enemigo que se está midiendo.
+    """
     memo: dict[str, int] = {}
     item_ids: set[str] = set()
     for quest_id, quest in QUESTS.items():
-        if _quest_unlock_level(quest_id, memo) <= level:
+        if _quest_unlock_level(quest_id, memo) < level:
             item_ids.update(quest.get("items", []))
     return item_ids
 
