@@ -1076,3 +1076,95 @@ def test_personajes_command_registers_first_time_user_before_saving_menu_state(t
     assert db.get_character(1, 8804) is None
     message.answer.assert_awaited_once()
 
+def test_saved_menu_from_another_chat_sends_new_screen_and_updates_reference():
+    saved_refs = []
+    session = {
+        "step": "idle",
+        "menu_chat_id": -100880,
+        "menu_message_id": 71,
+    }
+    bot = SimpleNamespace(edit_message_text=AsyncMock())
+    sent = SimpleNamespace(chat=SimpleNamespace(id=-100new), message_id=72)
+    message = SimpleNamespace(
+        chat=SimpleNamespace(id=-100new),
+        bot=bot,
+        answer=AsyncMock(return_value=sent),
+    )
+    db = SimpleNamespace(
+        list_characters=lambda user_id: [],
+        get_session=lambda user_id: session,
+        set_session_menu_message=lambda *args: saved_refs.append(args),
+    )
+
+    asyncio.run(handlers._show_characters_from_command(message, db, 8805))
+
+    bot.edit_message_text.assert_not_awaited()
+    message.answer.assert_awaited_once()
+    assert saved_refs == [(8805, -100new, 72)]
+
+
+def test_deleted_saved_menu_sends_replacement_and_saves_new_reference(monkeypatch):
+    class FakeTelegramBadRequest(Exception):
+        pass
+
+    monkeypatch.setattr(handlers, "TelegramBadRequest", FakeTelegramBadRequest)
+    session = {
+        "step": "idle",
+        "menu_chat_id": -100881,
+        "menu_message_id": 881,
+    }
+    bot = SimpleNamespace(
+        edit_message_text=AsyncMock(
+            side_effect=FakeTelegramBadRequest("Bad Request: message to edit not found")
+        )
+    )
+    sent = SimpleNamespace(chat=SimpleNamespace(id=-100881), message_id=882)
+    message = SimpleNamespace(
+        chat=SimpleNamespace(id=-100881),
+        bot=bot,
+        answer=AsyncMock(return_value=sent),
+    )
+    saved_refs = []
+    db = SimpleNamespace(
+        list_characters=lambda user_id: [],
+        get_session=lambda user_id: session,
+        set_session_menu_message=lambda *args: saved_refs.append(args),
+    )
+
+    asyncio.run(handlers._show_characters_from_command(message, db, 8806))
+
+    bot.edit_message_text.assert_awaited_once()
+    message.answer.assert_awaited_once()
+    assert saved_refs == [(8806, -100881, 882)]
+
+
+def test_unchanged_saved_menu_does_not_send_duplicate_or_replace_reference(monkeypatch):
+    class FakeTelegramBadRequest(Exception):
+        pass
+
+    monkeypatch.setattr(handlers, "TelegramBadRequest", FakeTelegramBadRequest)
+    bot = SimpleNamespace(
+        edit_message_text=AsyncMock(
+            side_effect=FakeTelegramBadRequest("Bad Request: message is not modified")
+        )
+    )
+    message = SimpleNamespace(
+        chat=SimpleNamespace(id=-100882),
+        bot=bot,
+        answer=AsyncMock(),
+    )
+    db = SimpleNamespace(
+        list_characters=lambda user_id: [],
+        get_session=lambda user_id: {
+            "step": "idle", "menu_chat_id": -100882, "menu_message_id": 883,
+        },
+        set_session_menu_message=lambda *args: pytest.fail(
+            "An unchanged saved menu must not create a replacement"
+        ),
+    )
+
+    asyncio.run(handlers._show_characters_from_command(message, db, 8807))
+
+    bot.edit_message_text.assert_awaited_once()
+    message.answer.assert_not_awaited()
+
