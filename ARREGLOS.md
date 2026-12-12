@@ -239,6 +239,8 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 - Se corrigió el problema reportado por el tester: ahora el personaje recupera automáticamente **el 5% de su salud máxima por cada minuto completo** fuera de combate (se redondea hacia arriba, con un mínimo de 1 punto).
 - El tiempo desconectado también cuenta. La recuperación se liquida al consultar las estadísticas/ficha o al iniciar un nuevo combate, por lo que no depende de que el jugador permanezca conectado ni de mantener un temporizador individual activo.
 - La recuperación no supera `max_hp`, puede levantar la salud desde 0 y conserva los segundos sobrantes entre intervalos.
+- **Corrección del caso de 0 salud (2026-12-12):** si termina un combate con 0 HP, no puede comenzar otro ni recibe una restauración gratuita a toda la salud. Debe esperar los intervalos de regeneración hasta recuperar al menos 1 punto. Se añadió una prueba que verifica el bloqueo antes del minuto completo y el inicio permitido después de recuperar 5/100 HP.
+- La pantalla Explorar muestra la salud actual, cuánto recupera por minuto, que el tiempo desconectado cuenta y que la regeneración se pausa mientras el combate está activo. La pantalla de combate también recuerda esa pausa.
 - Mientras hay un combate activo, la regeneración se pausa. Al huir, vencer o ser derrotado se reinicia el reloj de descanso; el tiempo pasado dentro del encuentro no se acumula como regeneración.
 - Las consultas y actualizaciones usan una transacción SQLite con bloqueo, para que dos peticiones simultáneas no cobren dos veces el mismo intervalo.
 - La ficha del personaje muestra la salud actual/máxima y el ritmo de recuperación: por ejemplo, `+5 salud/minuto` para un personaje con 100 de salud máxima.
@@ -428,6 +430,17 @@ Ya existe combate por turnos, enemigos, élites, jefes, habilidades y talentos. 
 - **Validación automática:** GitHub Actions pasó compilación y **240 pruebas** en el commit `0443948f7406a9960003eaa31c394d5a0bfe3a54` (run `48980665699`).
 - **Pendiente:** medir combates completos y duración por clase contra normales, élites y jefes con equipo parcial y completo. La nueva escala es una primera corrección de la fórmula; todavía no es un balance final de todas las clases.
 
+**Simulación reproducible del combate (2026-12-12):**
+- Se añadió `combat_balance_simulation.py`, que usa el motor real `player_profile`/`resolve_turn`; no escribe en ninguna base de datos. GitHub Actions la ejecuta con 32 repeticiones por encuentro.
+- Se comparan diez clases en los nueve niveles de control (1, 5, 10, 15, 20, 25, 30, 35 y 40), con cinco perfiles: sin equipo, kit inicial propio de cada clase, mejores 3 piezas disponibles, mejores 6 piezas y mejor conjunto teórico disponible.
+- En la última ejecución se simularon **64.000 combates**. Victoria global: sin equipo 43,41%; kit inicial 48,46%; 3 mejores piezas 93,24%; 6 mejores piezas 100%; conjunto completo 100%.
+- Con el kit inicial, los normales quedan en 56,44% de victorias, los élites en 37,45% y los jefes en 38,19%. Por nivel, el kit inicial cae de 57,42% en nivel 20 a 0% en los niveles 25, 30, 35 y 40.
+- Con tres mejores piezas, los niveles 25, 30, 35 y 40 registran 100%, 75%, 95,94% y 62,50%; con seis, todos los puntos de control llegan al 100%. Son conjuntos parciales teóricos elegidos por suma de ataque+defensa, no una estimación de la cantidad que el jugador promedio posee.
+- La auditoría separa también el resultado por clase y rango de enemigo, así como la curación total acumulada por combate. Muestra diferencias entre las clases de apoyo: por ejemplo, con kit inicial, Juramentado cura de media 26,1 puntos por encuentro, Luminar 49,7 y Guardaverde 53,56. Estos valores dependen de la estrategia heurística de la simulación.
+- **Limitaciones:** la política de decisión es automática y heurística; se aíslan las pasivas raciales y los talentos; cada combate empieza con salud completa; el mejor equipo depende de las fuentes declaradas y se equipa como techo teórico. No sustituye una prueba con jugadores ni confirma el comportamiento real en Telegram. No se cambiaron todavía estadísticas, daño, XP, oro ni botín por estos resultados.
+- La ficha del personaje ahora detecta cuando el kit inicial sigue en la mochila sin equipar y enseña cómo inspeccionar y equipar piezas antes de combatir.
+- GitHub Actions pasó compilación, **248 pruebas** y la simulación de 64.000 combates en el run `48986277892` (commit `ee18fbd1b085036954c45f17bf0818951dbb17ba`).
+
 **Trabajo necesario en esta fase:**
 - Probar ataques, habilidades, defensa, victoria, derrota y huida.
 - Comprobar que la salud y los recursos se actualicen y persistan.
@@ -553,12 +566,13 @@ Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions
 Estos sistemas se conservan como ideas de expansión. No deben desplazar los arreglos actuales:
 
 ### 8.1 Profundizar las habilidades de sanación de las clases de apoyo
-**Estado: PARA DESPUÉS DE LOS ARREGLOS — DISEÑO Y AUDITORÍA PENDIENTES**
+**Estado: CURACIÓN PROPIA IMPLEMENTADA EN CINCO CLASES; EQUILIBRIO Y CURACIÓN DE GRUPO PENDIENTES**
 
-- Las clases con rol sanador deben conservar capacidad de causar daño y, además, contar con poderes de curación útiles; no deben quedar reducidas a atacar únicamente.
-- El catálogo actual ya contiene algunas habilidades con valor de curación y el motor puede devolver salud al propio personaje durante el combate. Esto no demuestra que toda la progresión de cada clase sanadora esté completa ni que exista curación a compañeros.
-- Después de estabilizar la versión actual, revisar las habilidades por clase, niveles de desbloqueo, cantidades curadas, recargas y equilibrio entre daño y sanación.
-- La curación de aliados o de un grupo se diseñará cuando exista un sistema de grupos y objetivos que permita aplicarla de forma segura.
+- El catálogo contiene **20 habilidades activas** que restauran salud sin dejar de causar daño al enemigo. Las habilidades con curación propia aparecen en Juramentado, Luminar, Vinculador, Guardaverde y Sepulcral; las descripciones y el menú muestran la curación base y la recarga.
+- La curación actual se aplica al personaje que usa la habilidad. No cura a compañeros porque aún no existe un sistema de grupos y objetivos.
+- La simulación del motor real registra curación acumulada: con el kit inicial, Juramentado promedia 26,1 por encuentro, Luminar 49,7, Guardaverde 53,56 y Vinculador 56,5. No es todavía una medida definitiva de balance, porque depende de la estrategia automática y del encuentro.
+- Revisar la progresión por niveles, el daño que acompaña a cada curación, las recargas y el rendimiento contra élites/jefes. No subir las curaciones globalmente sin comprobar primero la diferencia entre clases y el peso del equipo.
+- La curación de aliados/grupo se diseñará cuando exista un sistema de grupos y objetivos que permita aplicarla de forma segura.
 
 ### 8.2 Mercado de comida y consumibles restauradores
 **Estado: PARA DESPUÉS DE LOS ARREGLOS — SISTEMA NUEVO**
@@ -590,7 +604,7 @@ La secuencia para terminar los arreglos de la versión actual es:
 5. Confirmar la sincronización con un repositorio aislado y credenciales de prueba; nunca usar la base real para pruebas de escritura.
 6. Actualizar este documento y cerrar la estabilización de la versión actual.
 7. **Después de esta fase**, diseñar e implementar el simulador de mazmorras automáticas y conectar los talentos de expedición. El archivo maestro deja pendiente definir formación de grupo, flujo, duración, informe, derrotas, consumibles, botín y repetición; no debemos inventar esas reglas antes de acordarlas.
-8. En una etapa posterior, completar las pasivas raciales que requieren mecánicas todavía inexistentes, ampliar las habilidades sanadoras (sección 8.1) y diseñar el mercado de comida/maná (sección 8.2).
+8. En una etapa posterior, completar las pasivas raciales que requieren mecánicas todavía inexistentes, ampliar la curación de aliados (sección 8.1) y diseñar el mercado de comida/maná (sección 8.2).
 
 ## 10. Registro de cambios
 
@@ -667,6 +681,10 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-12 | Mostrar los atributos reales de combate en la ficha y pantalla de equipo y confirmar ataque/defensa del perfil | `combat_engine.py`, `handlers.py`, `tests/test_combat.py`, `tests/test_navigation.py`; commits `65b86c6`, `a86e222`, `5a8e985`; CI final: 240 pruebas (`48980665699`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-12 | Sustituir la resta plana de defensa por mitigación decreciente y actualizar pruebas de golpes/escudos | `combat_engine.py`, `tests/test_combat.py`, `tests/test_balance_audit.py`, `tests/test_navigation.py`; commits `7cb0959`, `4080ce7`, `084ed16`, `0443948`; CI: 240 pruebas (`48980665699`) | CORREGIDO EN CÓDIGO Y PRUEBAS / BALANCE DE COMBATE COMPLETO PENDIENTE |
 
+| 2026-12-12 | Impedir el reinicio gratuito a salud completa al iniciar combate con 0 HP y explicar la regeneración en Explorar | `database.py`, `handlers.py`, `tests/test_health_regeneration.py`, `tests/test_navigation.py`; Actions: éxito, 248 pruebas en run `48986277892` | COMPLETADO EN CÓDIGO Y PRUEBAS / TELEGRAM-RENDER PENDIENTE |
+| 2026-12-12 | Crear simulación reproducible con el motor real para comparar clases, rangos de enemigos, progresión y cinco niveles de equipo | `combat_balance_simulation.py`, `tests/test_combat_balance_simulation.py`, workflow; run `48986277892`: 64.000 combates y 248 pruebas | HERRAMIENTA Y AUDITORÍA AUTOMÁTICA COMPLETADAS / BALANCE Y ADQUISICIÓN REAL DE EQUIPO PENDIENTES |
+| 2026-12-12 | Explicar en la ficha que el kit inicial está en la mochila y debe equiparse antes de combatir | `combat_engine.py`, `handlers.py`, `tests/test_navigation.py`; incluido en run `48986277892` | COMPLETADO EN CÓDIGO Y PRUEBAS / VALIDACIÓN MANUAL PENDIENTE |
+
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** medir la duración de combate y el daño recibido por las diez clases contra enemigos normales, élites y jefes con equipo parcial/completo; revisar después la cobertura de equipo de Nhalor/Orveth y los 12 objetos sin fuente. En paralelo queda pendiente ejecutar `python verify_sync_staging.py` con `GH_STAGING_TOKEN` y `GH_STAGING_REPO` privados y separados de producción, y la validación real de Telegram/Render. No tocar el archivo real de los jugadores. La tienda y el simulador de mazmorras quedan para fases posteriores.
+**Siguiente tarea:** comprobar cómo se obtienen de verdad las piezas que explican el salto de dificultad de Orveth y Vaelora; revisar la cobertura de botas/mano secundaria en Nhalor/Orveth y los 12 objetos sin fuente; después probar la progresión con equipo parcial más realista antes de tocar atributos de enemigos o recompensas. También quedan pendientes la prueba real de regeneración, equipamiento y combate en Telegram/Render y la ejecución de `python verify_sync_staging.py` con `GH_STAGING_TOKEN`/`GH_STAGING_REPO` aislados de producción. No tocar la base de datos real de los jugadores. La tienda y el simulador de mazmorras siguen para fases posteriores.
