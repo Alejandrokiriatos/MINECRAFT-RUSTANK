@@ -258,7 +258,7 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 - Las consultas están protegidas individualmente. Un usuario sin permiso no recibe datos de cuentas ni historial. Los informes se dividen en mensajes para respetar el límite de Telegram.
 - Para habilitar al propietario en producción, el entorno privado de Render debe tener `ADMIN_TELEGRAM_IDS=ID_NUMERICO_DEL_PROPIETARIO`. No se ha podido cambiar ni verificar esa variable desde GitHub; hasta que Render la tenga configurada, el ID no obtiene acceso administrativo real.
 - La función no permite que un administrador se otorgue permisos desde Telegram ni añade usuarios por username. La lista se cambia solo desde el entorno privado del hosting.
-- **Prueba pendiente:** CI y pruebas automatizadas; luego verificar en Telegram que la cuenta propietaria puede abrir `/admin`, `/cuentas` y `/cuenta ID_PROPIETARIO_CONFIGURADO`, y que una cuenta normal recibe acceso denegado.
+- **Validación automática:** GitHub Actions ejecutó `compileall`, **265 pruebas** y la simulación de combate correctamente (run `48995120763`). **Pendiente:** configurar `ADMIN_TELEGRAM_IDS` en el servicio privado de Render y verificar en Telegram que la cuenta propietaria accede a `/admin`, `/cuentas` y `/cuenta ID_PROPIETARIO_CONFIGURADO`, mientras una cuenta normal recibe acceso denegado.
 
 ## 4. Arreglos pendientes — sistemas que ya existen
 
@@ -721,4 +721,4 @@ La secuencia para terminar los arreglos de la versión actual es:
 
 - Se generó el informe real de la última copia disponible: **5 cuentas y 5 personajes**. La lectura fue de solo lectura, con `quick_check=ok`; el archivo de producción sigue en esquema v2. Fuente: commit SQLite `471b8e8e00111dfa01ede9031a701f12dd4695cc`, SHA-256 `9f207d82eea23b24ccbbf613a5fd335555d7d6fb5a6afe8601e1ecc9f74e6bc3`. El informe detallado se entregó fuera del repositorio para no publicar los ID de Telegram ni el inventario de jugadores.
 - Se eliminó el workflow temporal de lectura del repositorio privado después de la extracción; se verificó que el YAML ya no existe y que el archivo `kame_ank.sqlite3` conserva el mismo último commit de sincronización.
-- La identificación de la cuenta del propietario y cualquier asignación de permisos administrativos siguen pendientes de que el usuario indique el ID exacto. No se modificó ningún rol.
+- El propietario confirmó qué cuenta le pertenece. Por privacidad, el ID exacto no se publica en este repositorio. El código de administración y la comprobación por ID numérico ya están integrados; la activación efectiva se realizará configurando el ID confirmado en `ADMIN_TELEGRAM_IDS` dentro de Render. No se modificó la base SQLite real ni se afirma que el rol esté activo antes de esa configuración.
