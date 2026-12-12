@@ -45,7 +45,7 @@ REQUIRED_DB_TABLES = {
     "daily_quest_progress",
 }
 SCHEMA_META_TABLE = "schema_meta"
-CURRENT_DB_SCHEMA_VERSION = 2
+CURRENT_DB_SCHEMA_VERSION = 3
 
 # Columnas mínimas del esquema histórico que GameDatabase puede migrar.
 LEGACY_REQUIRED_COLUMNS = {
@@ -102,6 +102,7 @@ SCHEMA_V1_REQUIRED_COLUMNS["character_stats"].discard("health_regen_at")
 
 SCHEMA_REQUIRED_COLUMNS_BY_VERSION = {
     1: SCHEMA_V1_REQUIRED_COLUMNS,
+    2: CURRENT_SCHEMA_REQUIRED_COLUMNS,
     CURRENT_DB_SCHEMA_VERSION: CURRENT_SCHEMA_REQUIRED_COLUMNS,
 }
 
