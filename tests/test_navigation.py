@@ -675,3 +675,37 @@ def test_flee_button_can_close_a_saved_battle_with_removed_enemy():
     assert flee_calls == [(321, 3)]
     callback.answer.assert_awaited_once_with("Has escapado.")
     message.edit_text.assert_awaited_once()
+
+def test_stale_battle_attack_button_opens_recovery_screen_when_enemy_was_removed():
+    character = {"id": 654, "level": 12}
+    battle = {
+        "character_id": 654, "enemy_id": "enemy_removed_in_update",
+        "status": "active", "player_hp": 61, "enemy_hp": 19, "round": 4,
+    }
+    db = SimpleNamespace(
+        get_character=lambda character_id, user_id: character,
+        get_battle=lambda character_id: battle,
+    )
+    message = SimpleNamespace(edit_text=AsyncMock())
+    callback = SimpleNamespace(
+        data="battle:attack:654",
+        from_user=SimpleNamespace(id=456),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(
+        handlers._handle_battle_action(callback, db, "attack", character_id=654)
+    )
+
+    callback.answer.assert_awaited_once_with(
+        "El enemigo ya no está disponible. Cierra el encuentro antiguo para continuar.",
+        show_alert=True,
+    )
+    message.edit_text.assert_awaited_once()
+    rendered = message.edit_text.await_args.args[0]
+    markup = message.edit_text.await_args.kwargs["reply_markup"]
+    actions = callback_data(markup)
+    assert "Encuentro antiguo no disponible" in rendered
+    assert "battle:flee:654" in actions
+    assert "char:654" in actions
