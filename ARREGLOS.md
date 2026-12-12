@@ -4,7 +4,7 @@
 **Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente para corregir y estabilizar el juego tal como existe hoy.  
 **Regla principal:** primero arreglamos lo existente. No empezamos a añadir grandes sistemas nuevos hasta cerrar esta fase.
-**Avance estimado de la fase: 57%** (aproximado; no significa que Telegram o Render estén ya verificados).
+**Avance estimado de la fase: 58%** (aproximado; no significa que Telegram o Render estén ya verificados).
 
 ---
 
@@ -380,15 +380,19 @@ Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions
 - La marca de conflicto permanece hasta que una publicación termine correctamente; un error HTTP temporal ya no elimina la protección.
 - El arranque valida la base antes de inicializar el juego. Si el repositorio remoto no se puede consultar o no contiene respaldo y tampoco hay una base local válida, el proceso se detiene en lugar de crear una base vacía.
 - Si `pull` detecta que la base local y el respaldo remoto divergen, crea una marca de conflicto manual. `prepare_database()` detiene el arranque aunque exista una SQLite local aparentemente válida; así no se ejecuta el juego eligiendo una de las dos copias a ciegas.
-- Si la sincronización está desactivada, una base local inválida o archivos de recuperación huérfanos (WAL, copia `.invalid`, temporal `.restore.tmp` o marca `.sync-conflict`) también detienen el arranque. Una primera instalación sin base local y sin restos de recuperación puede crear su base normalmente.
+- Si la sincronización está desactivada, una base local inválida o archivos de recuperación huérfanos (WAL, copia `.invalid`, temporal `.restore.tmp` o marca `.sync-conflict`) también detienen el arranque. Una marca `.sync-conflict` bloquea el arranque incluso si la base local parece válida; una primera instalación sin base local y sin restos de recuperación puede crear su base normalmente.
 - Se añadieron reglas `.gitignore` para no subir accidentalmente las marcas de conflicto, archivos temporales y copias SQLite de recuperación.
 - Se añadieron pruebas para rechazar instantáneas incompletas, impedir sobrescrituras después de que cambie el SHA remoto, mantener la protección ante fallos HTTP y comprobar el arranque con respaldo ausente, remoto inaccesible, base local válida e inválida.
+- Se añadió un marcador de esquema SQLite (`schema_meta`, versión 1). Las bases actuales con marcador deben conservar las diez tablas de progreso; una base actual con tablas de inventario, banco, misión, equipo o combate perdidas se rechaza.
+- La compatibilidad de migración se conserva: una base antigua sin marcador se acepta si mantiene las tres tablas históricas básicas. `GameDatabase.initialize()` crea las tablas nuevas y escribe el marcador después de aplicar las migraciones.
+- Se añadió una prueba de migración que parte de una base antigua con un personaje, salud personalizada, misión activa y un objeto en el banco; elimina las tablas introducidas posteriormente y verifica que la migración las recrea sin perder esos datos.
+- En modo sin sincronización, una marca de conflicto también detiene el arranque aunque la SQLite local sea válida; así no se continúa el juego cuando ya se sabe que las copias divergen.
 - Si no existe la base principal y la sincronización está desactivada, también se rechaza el arranque cuando quedan un temporal de restauración (`.restore.tmp`) o una marca de conflicto (`.sync-conflict`), además de WAL y copias `.invalid`.
 - Se añadió una prueba con dos instancias independientes: la primera publica una actualización y la segunda, que conserva el SHA anterior, queda bloqueada antes de enviar un segundo `PUT`.
 - Se añadió una prueba de interrupción en la que GitHub acepta la publicación, pero se pierde la respuesta; al reintentarlo, el proceso detecta que el SHA remoto cambió y no vuelve a escribir sobre él.
 - GitHub Actions terminó correctamente en el commit `7a8e197c88ac97ac4f613fc95efe4cc481b4ea3c`: compilación correcta y **143 pruebas superadas** (run `48901592621`).
 
-**Validación automática más reciente:** GitHub Actions pasó compilación y **158 pruebas** en el commit `718759078185d988ac52bc1087eb23f695724693` (run `48904900315`). Incluye pruebas para crear y verificar el marcador de esquema, rechazar una base actual a la que le faltan tablas de progreso, permitir que una base antigua sin marcador siga el camino de migración, y detener el arranque cuando hay divergencia manual entre respaldos.
+**Validación automática más reciente:** GitHub Actions pasó compilación y **160 pruebas** en el commit `fa08ee2fdfbd83986009be9d0132bf57f2c7cc48` (run `48905172336`). Incluye la migración de una base antigua conservando progreso, la validación de tablas para el esquema actual y el bloqueo del arranque ante conflictos manuales incluso cuando la sincronización está desactivada.
 
 **Pendiente:**
 - Comprobar la sincronización real con el repositorio privado `GAME-ANK-DATA` mediante una copia de prueba, sin modificar la base real de los jugadores.
@@ -478,7 +482,9 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-12 | Recuperar combates activos que apunten a enemigos retirados del catálogo | `keyboards.py`, `handlers.py`, `tests/test_navigation.py`; Actions: éxito, 154 pruebas (`48904511553`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-12 | Versionar el esquema SQLite y rechazar bases actuales a las que les falten tablas de progreso, sin bloquear migraciones antiguas | `github_store.py`, `database.py`, `tests/test_github_store.py`, `tests/test_database.py`, `tests/test_main.py`; Actions: éxito, 158 pruebas (`48904900315`) | COMPLETADO EN CÓDIGO Y PRUEBAS / COPIA REAL AISLADA PENDIENTE |
 | 2026-12-12 | Detener el arranque cuando una divergencia entre copia local y respaldo remoto requiere reconciliación manual | `main.py`, `tests/test_main.py`; Actions: éxito, 158 pruebas (`48904900315`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
+| 2026-12-12 | Mantener compatible la migración SQLite antigua y verificar que personaje, salud, inventario, banco y misiones sobrevivan | `database.py`, `github_store.py`, `tests/test_database.py`, `tests/test_github_store.py`; Actions: éxito, 160 pruebas (`48905172336`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA CON COPIA AISLADA PENDIENTE |
+| 2026-12-12 | Bloquear el arranque sin sincronización si queda un conflicto entre respaldos, aunque exista una base local válida | `main.py`, `tests/test_main.py`; Actions: éxito, 160 pruebas (`48905172336`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** añadir una prueba de migración de una base antigua con progreso ya guardado (inventario, banco y misiones), confirmar que la migración conserva esos registros y solo crea las tablas nuevas; después probar la sincronización con una copia aislada del respaldo y comprobar el comportamiento real en Render y Telegram. La tienda y el simulador de mazmorras quedan para fases posteriores.
+**Siguiente tarea:** probar descarga, comparación y publicación contra una copia aislada de `GAME-ANK-DATA`, incluyendo un respaldo antiguo sin marcador y un esquema actual versionado, sin tocar el archivo real de los jugadores; después continuar con verificaciones funcionales en Render y Telegram. La tienda y el simulador de mazmorras quedan para fases posteriores.
