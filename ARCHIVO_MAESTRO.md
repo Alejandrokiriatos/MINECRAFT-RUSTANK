@@ -732,13 +732,15 @@ Archivos modificados o añadidos:
 - Si un personaje termina un combate con 0 HP, ya no recibe salud completa gratis al intentar iniciar otro. El inicio se bloquea hasta que la regeneración por tiempo le devuelva al menos 1 punto. La prueba cubre el estado antes del intervalo y después de un minuto completo.
 - El menú Explorar comunica salud actual, cantidad regenerada por minuto, que el tiempo desconectado cuenta y que la recuperación se pausa en combate. La pantalla de combate recuerda esa pausa.
 - El perfil de combate expone el número de piezas equipadas. Cuando el personaje no lleva ninguna, la ficha indica que el kit inicial está en la mochila y explica cómo inspeccionarlo y equiparlo.
-- Se añadió `combat_balance_simulation.py`, ejecutado automáticamente en GitHub Actions. Llama a `player_profile` y `resolve_turn`, no modifica SQLite y compara diez clases, nueve niveles de control, todos los encuentros disponibles y cinco perfiles de equipo: sin equipo, kit inicial específico de clase, tres mejores piezas, seis mejores piezas y conjunto teórico completo.
-- La ejecución de 32 repeticiones por encuentro produjo **64.000 combates**. Victorias globales: sin equipo 43,41%; kit inicial 48,46%; tres mejores piezas 93,24%; seis piezas 100%; conjunto completo 100%.
-- Con kit inicial, la tasa global por rango es 56,44% contra normales, 37,45% contra élites y 38,19% contra jefes. Por nivel, el kit inicial pasa de 57,42% en nivel 20 a 0% en 25, 30, 35 y 40.
-- Con tres mejores piezas, las victorias por nivel 25/30/35/40 son 100%/75%/95,94%/62,50%; con seis piezas son 100% en todos los puntos de control. Este equipo parcial es teórico: el simulador elige las piezas de mayor suma ataque+defensa y no asegura que un jugador las haya obtenido ni que sea el conjunto óptimo real.
+- Se añadió `combat_balance_simulation.py`, ejecutado automáticamente en GitHub Actions. Llama a `player_profile` y `resolve_turn`, no modifica SQLite y compara diez clases, nueve niveles de control, todos los encuentros disponibles y seis perfiles de equipo: sin equipo, kit inicial específico de clase, solo recompensas garantizadas de misiones, tres mejores piezas, seis mejores piezas y conjunto teórico completo.
+- La ejecución de 32 repeticiones por encuentro produjo **76.800 combates**. Victorias globales: sin equipo 43,50%; kit inicial 48,45%; recompensas garantizadas de misiones 100%; tres mejores piezas 93,23%; seis mejores piezas 100%; conjunto completo 100%.
+- Con kit inicial, la tasa global por rango es 56,48% contra normales, 37,34% contra élites y 38,19% contra jefes. Por nivel, el kit inicial pasa de 57,42% en nivel 20 a 0% en 25, 30, 35 y 40.
+- **Hallazgo principal:** equipando las mejores piezas que ya se habrían recibido al completar las misiones principales desbloqueadas, la tasa de victoria es 100% en los nueve puntos de control, incluidos élites y jefes. El perfil no usa drops aleatorios, pero supone completar la cadena principal y equipar las recompensas.
+- Con tres mejores piezas de cualquier fuente, las victorias por nivel 25/30/35/40 son 100%/75%/95,88%/62,50%; con seis piezas son 100% en todos los puntos de control. Los perfiles de tres y seis piezas siguen siendo conjuntos teóricos elegidos por suma de ataque+defensa, no una estimación de la posesión media de los jugadores.
 - La herramienta informa también curación acumulada. Con kit inicial, los valores medios de muestra son Juramentado 26,1, Luminar 49,7, Guardaverde 53,56 y Vinculador 56,5 puntos por combate. La política de acción es heurística, se desactivan talentos y pasivas raciales, y cada encuentro empieza con salud completa; los resultados sirven para localizar riesgos, no para declarar el balance terminado.
-- No se cambiaron los atributos de enemigos, habilidades, objetos, XP, oro ni botín. Se prioriza investigar la obtención de equipo de las regiones altas y validar la progresión con jugadores.
-- GitHub Actions pasó compilación, **248 pruebas** y el simulador en el run `48986277892`, commit `ee18fbd1b085036954c45f17bf0818951dbb17ba`.
+- No se cambiaron los atributos de enemigos, habilidades, objetos, XP, oro ni botín. Se prioriza mejorar la claridad de las recompensas y comprobar la progresión con jugadores antes de alterar valores.
+- Las recompensas de misiones y los drops ahora presentan estadísticas de la pieza y una instrucción para abrir Mochila, inspeccionar y equipar. La ficha del personaje también advierte cuando el kit inicial sigue sin equipar.
+- GitHub Actions pasó compilación, **250 pruebas** y el simulador en el run `48986873153`, commit `d915483e2b6568bb7d051027fe521e1428a3fcdf`.
 
 ## 14. Reglas de trabajo del proyecto
 
@@ -790,13 +792,13 @@ Archivos modificados o añadidos:
 | Control de existencias, reaparición y rendimiento de recursos para evitar farmeo abusivo | Propuesta de diseño en estudio |
 | Nombres y talentos de las razas | Borradores creados para probar el flujo; pendientes de aprobación y balance |
 | Clases de lanzamiento y cinco poderes de cada una | Diez clases candidatas; cinco técnicas activas provisionales implementadas por clase, pendientes de aprobación y balance |
-| Balance de combate, atributos y progresión | Auditoría reproducible integrada; salto de dificultad y dependencia del equipo detectados desde nivel 25; falta validar la adquisición real del equipo y ajustar progresión |
+| Balance de combate, atributos y progresión | Auditoría reproducible integrada; las recompensas garantizadas de misiones ganan el 100% de la muestra al equiparse; falta comprobar uso real, drops y ritmo de adquisición antes de ajustar valores |
 | Entidad del Devorador y secreto de los fragmentos | Propuesta narrativa pendiente de aprobación |
 | Python 3.11+ + aiogram 3.34.0 + SQLite | Implementado; CI de main superada; despliegue en Render reportado como operativo, pero este último código aún requiere verificación funcional en Telegram |
 | Alojamiento Render | Configuración y estado saludable reportados el 11 de diciembre de 2026; no implica garantía de uptime |
 | Cadena principal de misiones niveles 1–40 | 46 misiones implementadas (5 investigaciones y 41 cacerías), con prerrequisitos encadenados, recompensas y pruebas; CI superada |
 | Combate por turnos | 42 criaturas, cinco técnicas activas por clase, cuatro regiones, botín y recompensas; callbacks, visualización de estadísticas y mitigación de defensa corregidos; simulación de 64.000 combates integrada; balance final y validación manual pendientes |
-| Kit inicial del personaje | Se entrega en la mochila con arma adaptada a clase; la ficha guía al jugador para inspeccionar y equipar antes de luchar |
+| Kit inicial y recompensas de equipo | Se entrega en la mochila con arma adaptada a clase; ficha, recompensa de misión y botín muestran estadísticas y guían al jugador para inspeccionar y equipar antes de luchar |
 
 ### Historial
 - Se creó la primera base funcional del bot: inicio narrativo, selección de facción/raza/clase, creación de personajes y persistencia SQLite. El despliegue en Render y el polling de Telegram fueron reportados como operativos el 11 de diciembre de 2026; quedan pruebas funcionales recurrentes y verificación de recuperación de datos.
