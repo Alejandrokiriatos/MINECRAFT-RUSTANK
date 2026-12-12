@@ -62,6 +62,13 @@ async def prepare_database(store: GitHubStore, database_path: Path) -> None:
                 "una base local íntegra. Se evita crear una base vacía sobre el progreso."
             ) from exc
 
+    conflict_marker = database_path.with_name(database_path.name + ".sync-conflict")
+    if conflict_marker.exists():
+        raise RuntimeError(
+            "GAME ANK no arrancará: la copia local y el respaldo remoto presentan "
+            "un conflicto que requiere reconciliación manual. Se conservan ambas copias."
+        )
+
     if restored:
         for suffix in ("-wal", "-shm"):
             stale = database_path.with_name(database_path.name + suffix)
