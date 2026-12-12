@@ -75,14 +75,33 @@ def _reachable_item_ids(level: int, class_id: str) -> set[str]:
     return item_ids
 
 
+def _best_partial_loadout(best_items: list[str], piece_count: int) -> list[str]:
+    """Elige las mejores N ranuras del conjunto disponible y conserva su orden."""
+    ranked = sorted(
+        best_items,
+        key=lambda item_id: (
+            int(get_item(item_id).get("attack", 0))
+            + int(get_item(item_id).get("defense", 0)),
+            int(get_item(item_id).get("attack", 0)),
+            int(get_item(item_id).get("defense", 0)),
+            item_id,
+        ),
+        reverse=True,
+    )
+    selected = set(ranked[:max(0, int(piece_count))])
+    return [item_id for item_id in best_items if item_id in selected]
+
+
 def build_loadouts(level: int, class_id: str) -> dict[str, list[str]]:
-    """Tres puntos de comparación: vacío, kit propio de clase y techo disponible."""
+    """Compara vacío, kit real, equipo parcial y techo disponible por nivel."""
     starter_items = get_starter_items_for_class(class_id)
     starter = _best_item_per_slot(starter_items, level)
     best = _best_item_per_slot(_reachable_item_ids(level, class_id), level)
     return {
         "sin_equipo": [],
         "kit_inicial": starter,
+        "mejor_parcial_3": _best_partial_loadout(best, 3),
+        "mejor_parcial_6": _best_partial_loadout(best, 6),
         "mejor_disponible": best,
     }
 
@@ -461,7 +480,13 @@ def print_report(report: dict[str, Any]) -> None:
 
     print("\nCLASE | EQUIPO | NORMALES | ÉLITES | JEFES | CURACIÓN/BATALLA")
     for class_id in sorted(report["by_class"]):
-        for loadout_name in ("sin_equipo", "kit_inicial", "mejor_disponible"):
+        for loadout_name in (
+            "sin_equipo",
+            "kit_inicial",
+            "mejor_parcial_3",
+            "mejor_parcial_6",
+            "mejor_disponible",
+        ):
             if loadout_name not in report["by_class"][class_id]:
                 continue
             rates = []
