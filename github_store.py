@@ -45,7 +45,7 @@ REQUIRED_DB_TABLES = {
     "daily_quest_progress",
 }
 SCHEMA_META_TABLE = "schema_meta"
-CURRENT_DB_SCHEMA_VERSION = 1
+CURRENT_DB_SCHEMA_VERSION = 2
 
 # Columnas mínimas del esquema histórico que GameDatabase puede migrar.
 LEGACY_REQUIRED_COLUMNS = {
@@ -68,6 +68,7 @@ CURRENT_SCHEMA_REQUIRED_COLUMNS = {
     },
     "character_stats": {
         "character_id", "hp", "max_hp", "attack", "defense", "growth_level",
+        "health_regen_at",
     },
     "quest_progress": {
         "character_id", "quest_id", "stage", "progress", "status",
@@ -89,6 +90,19 @@ CURRENT_SCHEMA_REQUIRED_COLUMNS = {
         "started_at", "claimed_at",
     },
     "schema_meta": {"key", "value"},
+}
+
+# Las copias con versión 1 siguen siendo restaurables para que initialize()
+# pueda añadir el marcador de regeneración sin descartar progreso anterior.
+SCHEMA_V1_REQUIRED_COLUMNS = {
+    table: set(columns)
+    for table, columns in CURRENT_SCHEMA_REQUIRED_COLUMNS.items()
+}
+SCHEMA_V1_REQUIRED_COLUMNS["character_stats"].discard("health_regen_at")
+
+SCHEMA_REQUIRED_COLUMNS_BY_VERSION = {
+    1: SCHEMA_V1_REQUIRED_COLUMNS,
+    CURRENT_DB_SCHEMA_VERSION: CURRENT_SCHEMA_REQUIRED_COLUMNS,
 }
 
 
@@ -132,15 +146,15 @@ def _is_valid_sqlite(path: Path) -> bool:
                 version = int(version_row[0])
             except (TypeError, ValueError):
                 return False
-            if version != CURRENT_DB_SCHEMA_VERSION:
+            required_schema_columns = SCHEMA_REQUIRED_COLUMNS_BY_VERSION.get(version)
+            if required_schema_columns is None:
                 return False
 
-            # Una base marcada como actual debe tener todas las tablas y
-            # columnas requeridas. La presencia de una tabla vacía o recortada
-            # ya no basta para declararla íntegra.
+            # Las versiones conocidas se validan de forma estricta. La versión
+            # 1 se acepta solo para migrarla de forma segura a la versión actual.
             if not REQUIRED_DB_TABLES.issubset(tables):
                 return False
-            for table, required_columns in CURRENT_SCHEMA_REQUIRED_COLUMNS.items():
+            for table, required_columns in required_schema_columns.items():
                 actual_columns = {
                     row[1] for row in conn.execute(
                         f"PRAGMA table_info({table})"
