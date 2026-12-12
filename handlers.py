@@ -1491,10 +1491,16 @@ async def battle_abilities_callback(callback: CallbackQuery, db: GameDatabase) -
     locked = profile["locked_abilities"]
     lines = ["📖 <b>Habilidades de clase</b>"]
     for ability in available:
+        healing = max(0, int(ability.get("heal", 0)))
+        healing_text = (
+            f"\\n   ❤️ Curación base: +{healing} de salud"
+            if healing else ""
+        )
         lines.append(
-            f"\n✨ <b>{html.escape(ability['name'])}</b> · desbloqueada"
-            f"\n   {html.escape(ability['description'])}"
-            f"\n   Recarga: cada {ability['cooldown']} rondas"
+            f"\\n✨ <b>{html.escape(ability['name'])}</b> · desbloqueada"
+            f"\\n   {html.escape(ability['description'])}"
+            f"\\n   Recarga: cada {ability['cooldown']} rondas"
+            f"{healing_text}"
         )
     for ability in locked:
         lines.append(
