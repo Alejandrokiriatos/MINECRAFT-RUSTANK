@@ -280,12 +280,22 @@ class GitHubStore:
                 if response.status == 404:
                     logger.info("Sin base remota en %s; no hay respaldo que restaurar", self.path)
                     if local_valid:
+                        marker = destination.with_name(destination.name + ".sync-conflict")
+                        if marker.exists():
+                            # La ausencia remota no resuelve un conflicto anterior:
+                            # podría tratarse de un respaldo eliminado o de una ruta
+                            # equivocada. Se conserva el bloqueo hasta reconciliación.
+                            self._base_remote_sha = None
+                            self._baseline_ready = False
+                            self._last_hash = None
+                            logger.error(
+                                "No existe el respaldo remoto, pero permanece una marca "
+                                "de conflicto previa. Se conserva el bloqueo manual."
+                            )
+                            return False
                         self._base_remote_sha = None
                         self._baseline_ready = True
                         self._last_hash = None
-                        destination.with_name(destination.name + ".sync-conflict").unlink(
-                            missing_ok=True
-                        )
                     elif destination.exists():
                         _preserve_invalid_file(destination)
                     return False
