@@ -1,0 +1,430 @@
+"""Auditoría Monte Carlo del combate usando el motor real de GAME ANK.
+
+No escribe en SQLite ni modifica recompensas. La carga completa representa el
+mejor objeto conocido por ranura con fuente desbloqueada hasta ese nivel; no
+es una promesa de que un jugador medio posea todas esas piezas.
+"""
+from __future__ import annotations
+
+import argparse
+import random
+import re
+from collections import defaultdict
+from typing import Any
+
+from ability_data import CLASS_ABILITIES
+from combat_data import ENEMIES, available_enemies
+from combat_engine import player_profile, resolve_turn
+from item_data import ITEMS, SLOTS, STARTER_ITEMS, get_item
+from quest_data import QUESTS
+
+
+LEVEL_CHECKPOINTS = (1, 5, 10, 15, 20, 25, 30, 35, 40)
+NEUTRAL_RACE_ID = "combat_simulation_neutral"
+
+
+class _SimulationProfileSource:
+    """Fuente de solo lectura para construir el mismo perfil que usa el combate."""
+
+    def __init__(self, equipment_ids: list[str]) -> None:
+        self._equipment = [{"item_id": item_id} for item_id in equipment_ids]
+
+    def get_equipment(self, character_id: int) -> list[dict[str, str]]:
+        return list(self._equipment)
+
+    def get_character_talents(
+        self, character_id: int, branch_id: str = "combat"
+    ) -> list[dict[str, Any]]:
+        return []
+
+
+def _best_item_per_slot(item_ids: set[str] | list[str], level: int) -> list[str]:
+    best: dict[str, tuple[tuple[int, int, int, str], str]] = {}
+    for item_id in sorted(set(item_ids)):
+        item = get_item(item_id)
+        if not item or int(item["level"]) > level:
+            continue
+        slot = str(item["slot"])
+        score = (
+            int(item.get("attack", 0)) + int(item.get("defense", 0)),
+            int(item.get("attack", 0)),
+            int(item.get("defense", 0)),
+            item_id,
+        )
+        if slot not in best or score > best[slot][0]:
+            best[slot] = (score, item_id)
+    return [best[slot][1] for slot in SLOTS if slot in best]
+
+
+def _reachable_item_ids(level: int) -> set[str]:
+    item_ids = set(STARTER_ITEMS)
+    for enemy in ENEMIES.values():
+        if (
+            int(enemy["level"]) <= level
+            and level >= int(enemy.get("min_player_level", 1))
+        ):
+            item_ids.update(item_id for item_id, _chance in enemy.get("drops", []))
+    for quest in QUESTS.values():
+        if int(quest.get("level", 0)) <= level:
+            item_ids.update(quest.get("items", []))
+    return item_ids
+
+
+def build_loadouts(level: int) -> dict[str, list[str]]:
+    """Tres puntos de comparación: sin equipo, kit inicial y techo disponible."""
+    starter = _best_item_per_slot(STARTER_ITEMS, level)
+    best = _best_item_per_slot(_reachable_item_ids(level), level)
+    return {
+        "sin_equipo": [],
+        "kit_inicial": starter,
+        "mejor_disponible": best,
+    }
+
+
+def _build_profile(class_id: str, level: int, equipment_ids: list[str]) -> dict:
+    max_hp = 100 + 18 * (level - 1)
+    stats = {
+        "hp": max_hp,
+        "max_hp": max_hp,
+        "attack": 10 + 2 * (level - 1),
+        "defense": 3 + (level - 1),
+    }
+    character = {
+        "id": 1,
+        "class_id": class_id,
+        "level": level,
+        "race_id": NEUTRAL_RACE_ID,
+    }
+    profile = player_profile(
+        _SimulationProfileSource(equipment_ids), character, stats=stats
+    )
+    # Se aísla el balance de clase; las pasivas raciales se auditan aparte.
+    profile["racial_effects"] = {}
+    return profile
+
+
+def choose_simulation_action(
+    battle: dict, enemy: dict, profile: dict
+) -> str:
+    """Política heurística explícita: daño, curación útil y escudo."""
+    round_number = int(battle["round"])
+    hp = int(battle["player_hp"])
+    max_hp = max(1, int(profile["max_hp"]))
+    health_ratio = hp / max_hp
+    missing_hp = max(0, max_hp - hp)
+
+    basic_damage = max(
+        1,
+        int(profile["attack"]) + 1 - int(enemy.get("defense", 0)),
+    )
+    best_action = "attack"
+    best_score = float(basic_damage)
+
+    if health_ratio <= 0.35:
+        heal_weight, shield_weight = 2.2, 0.85
+    elif health_ratio <= 0.60:
+        heal_weight, shield_weight = 1.6, 0.65
+    elif health_ratio <= 0.80:
+        heal_weight, shield_weight = 0.9, 0.40
+    else:
+        heal_weight, shield_weight = 0.20, 0.15
+
+    for ability in profile.get("abilities", []):
+        cooldown = max(1, int(ability.get("cooldown", 3)))
+        if (round_number - 1) % cooldown != 0:
+            continue
+        pierce = max(0, int(ability.get("pierce", 0)))
+        enemy_defense = max(0, int(enemy.get("defense", 0)) - pierce)
+        expected_damage = max(
+            1,
+            int(int(profile["attack"]) * float(ability["multiplier"]))
+            + 1
+            - enemy_defense,
+        )
+        useful_heal = min(missing_hp, max(0, int(ability.get("heal", 0))))
+        shield = max(0, int(ability.get("shield", 0)))
+        score = (
+            expected_damage
+            + useful_heal * heal_weight
+            + shield * shield_weight
+        )
+        if score > best_score:
+            best_score = score
+            best_action = str(ability["id"])
+    return best_action
+
+
+def _simulate_battle(
+    profile: dict, enemy: dict, *, seed: int, max_rounds: int
+) -> dict[str, Any]:
+    old_random_state = random.getstate()
+    random.seed(seed)
+    try:
+        battle = {
+            "round": 1,
+            "player_hp": int(profile["max_hp"]),
+            "enemy_hp": int(enemy["hp"]),
+        }
+        for turn_number in range(1, max_rounds + 1):
+            action = choose_simulation_action(battle, enemy, profile)
+            result = resolve_turn(battle, enemy, profile, action)
+            recovered = sum(
+                int(amount)
+                for amount in re.findall(
+                    r"recuperas\s+(\d+)\s+de salud",
+                    str(result.get("log", "")),
+                    flags=re.IGNORECASE,
+                )
+            )
+            outcome = str(result["outcome"])
+            if outcome != "active":
+                hp_pct = (
+                    100.0 * int(result["player_hp"]) / int(profile["max_hp"])
+                )
+                return {
+                    "outcome": outcome,
+                    "turns": turn_number,
+                    "remaining_hp_pct": hp_pct,
+                    "recovered_health": recovered,
+                }
+            battle = {
+                "round": int(battle["round"]) + 1,
+                "player_hp": int(result["player_hp"]),
+                "enemy_hp": int(result["enemy_hp"]),
+            }
+        return {
+            "outcome": "timeout",
+            "turns": max_rounds,
+            "remaining_hp_pct": (
+                100.0 * int(battle["player_hp"]) / int(profile["max_hp"])
+            ),
+            "recovered_health": 0,
+        }
+    finally:
+        random.setstate(old_random_state)
+
+
+def _new_bucket() -> dict[str, float]:
+    return {
+        "battles": 0,
+        "wins": 0,
+        "defeats": 0,
+        "timeouts": 0,
+        "turns_on_wins": 0,
+        "remaining_hp_pct_on_wins": 0.0,
+        "healed_health": 0,
+    }
+
+
+def _record(bucket: dict[str, float], result: dict[str, Any]) -> None:
+    bucket["battles"] += 1
+    bucket["healed_health"] += int(result["recovered_health"])
+    if result["outcome"] == "won":
+        bucket["wins"] += 1
+        bucket["turns_on_wins"] += int(result["turns"])
+        bucket["remaining_hp_pct_on_wins"] += float(
+            result["remaining_hp_pct"]
+        )
+    elif result["outcome"] == "defeated":
+        bucket["defeats"] += 1
+    else:
+        bucket["timeouts"] += 1
+
+
+def _finish_bucket(bucket: dict[str, float]) -> dict[str, Any]:
+    battles = int(bucket["battles"])
+    wins = int(bucket["wins"])
+    return {
+        "battles": battles,
+        "wins": wins,
+        "defeats": int(bucket["defeats"]),
+        "timeouts": int(bucket["timeouts"]),
+        "win_rate_pct": round(100.0 * wins / battles, 2) if battles else 0.0,
+        "avg_turns_on_wins": (
+            round(bucket["turns_on_wins"] / wins, 2) if wins else None
+        ),
+        "avg_hp_pct_on_wins": (
+            round(bucket["remaining_hp_pct_on_wins"] / wins, 2)
+            if wins
+            else None
+        ),
+        "avg_healing_per_battle": (
+            round(bucket["healed_health"] / battles, 2) if battles else 0.0
+        ),
+    }
+
+
+def run_combat_balance_audit(
+    *,
+    trials: int = 12,
+    levels: tuple[int, ...] = LEVEL_CHECKPOINTS,
+    class_ids: tuple[str, ...] | None = None,
+    loadout_names: tuple[str, ...] | None = None,
+    seed: int = 20261212,
+    max_rounds: int = 200,
+) -> dict[str, Any]:
+    """Ejecuta encuentros disponibles por nivel, clase, equipo y semilla."""
+    if trials < 1 or max_rounds < 1:
+        raise ValueError("trials y max_rounds deben ser positivos")
+    selected_classes = class_ids or tuple(CLASS_ABILITIES)
+    overall: dict[str, dict] = defaultdict(_new_bucket)
+    by_class: dict[str, dict[str, dict]] = defaultdict(
+        lambda: defaultdict(_new_bucket)
+    )
+    scenarios: dict[tuple, dict] = defaultdict(_new_bucket)
+    battle_seed = seed
+    encounter_count = 0
+
+    for level in levels:
+        encounters = available_enemies(level)
+        if not encounters:
+            continue
+        loadouts = build_loadouts(level)
+        selected_loadouts = loadout_names or tuple(loadouts)
+        for class_id in selected_classes:
+            if class_id not in CLASS_ABILITIES:
+                raise ValueError(f"Clase no reconocida: {class_id}")
+            for loadout_name in selected_loadouts:
+                if loadout_name not in loadouts:
+                    raise ValueError(f"Equipo no reconocido: {loadout_name}")
+                profile = _build_profile(
+                    class_id, level, loadouts[loadout_name]
+                )
+                for enemy_id, enemy in encounters:
+                    scenario_key = (
+                        class_id,
+                        level,
+                        enemy_id,
+                        loadout_name,
+                        str(enemy.get("rank", "normal")),
+                    )
+                    for _ in range(trials):
+                        result = _simulate_battle(
+                            profile,
+                            enemy,
+                            seed=battle_seed,
+                            max_rounds=max_rounds,
+                        )
+                        battle_seed += 1
+                        _record(overall[loadout_name], result)
+                        _record(by_class[class_id][loadout_name], result)
+                        _record(scenarios[scenario_key], result)
+                        encounter_count += 1
+
+    weakest = []
+    for key, bucket in scenarios.items():
+        class_id, level, enemy_id, loadout_name, rank = key
+        finished = _finish_bucket(bucket)
+        weakest.append({
+            "class": class_id,
+            "level": level,
+            "enemy_id": enemy_id,
+            "rank": rank,
+            "loadout": loadout_name,
+            **finished,
+        })
+    weakest.sort(
+        key=lambda row: (
+            row["win_rate_pct"],
+            row["avg_hp_pct_on_wins"]
+            if row["avg_hp_pct_on_wins"] is not None
+            else -1,
+            row["avg_turns_on_wins"]
+            if row["avg_turns_on_wins"] is not None
+            else max_rounds,
+        )
+    )
+
+    return {
+        "trials": trials,
+        "max_rounds": max_rounds,
+        "levels": list(levels),
+        "encounter_count": encounter_count,
+        "by_loadout": {
+            name: _finish_bucket(bucket)
+            for name, bucket in overall.items()
+        },
+        "by_class": {
+            class_id: {
+                loadout_name: _finish_bucket(bucket)
+                for loadout_name, bucket in loadouts.items()
+            }
+            for class_id, loadouts in by_class.items()
+        },
+        "weakest_scenarios": weakest[:10],
+    }
+
+
+def print_report(report: dict[str, Any]) -> None:
+    print(
+        "AUDITORÍA DE COMBATE · resolve_turn real · sin escrituras en la base"
+    )
+    print(
+        f"Intentos por encuentro: {report['trials']} · "
+        f"niveles: {','.join(map(str, report['levels']))} · "
+        f"batallas simuladas: {report['encounter_count']}"
+    )
+    print(
+        "\nEQUIPO | BATALLAS | VICTORIAS | DERROTAS | LÍMITE | "
+        "VICTORIA % | TURNOS/VIC. | HP FINAL/VIC."
+    )
+    for name, result in report["by_loadout"].items():
+        turns = result["avg_turns_on_wins"]
+        hp = result["avg_hp_pct_on_wins"]
+        print(
+            f"{name} | {result['battles']} | {result['wins']} | "
+            f"{result['defeats']} | {result['timeouts']} | "
+            f"{result['win_rate_pct']:.2f}% | "
+            f"{turns if turns is not None else '-'} | "
+            f"{hp if hp is not None else '-'}%"
+        )
+
+    print("\nCLASE | SIN EQUIPO | KIT INICIAL | MEJOR DISPONIBLE")
+    for class_id, loadouts in report["by_class"].items():
+        rates = [
+            loadouts.get(name, {}).get("win_rate_pct", 0.0)
+            for name in ("sin_equipo", "kit_inicial", "mejor_disponible")
+        ]
+        print(
+            f"{class_id} | {rates[0]:.2f}% | "
+            f"{rates[1]:.2f}% | {rates[2]:.2f}%"
+        )
+
+    print("\n10 ESCENARIOS MÁS DIFÍCILES")
+    for row in report["weakest_scenarios"]:
+        print(
+            f"{row['class']} · Nv.{row['level']} · {row['enemy_id']} "
+            f"({row['rank']}) · {row['loadout']}: "
+            f"{row['win_rate_pct']:.2f}% victorias, "
+            f"{row['defeats']} derrotas, "
+            f"{row['timeouts']} límites, "
+            f"HP final {row['avg_hp_pct_on_wins']}%"
+        )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Audita el balance del motor real de combate GAME ANK."
+    )
+    parser.add_argument("--trials", type=int, default=12)
+    parser.add_argument("--seed", type=int, default=20261212)
+    parser.add_argument("--max-rounds", type=int, default=200)
+    parser.add_argument(
+        "--levels",
+        default=",".join(map(str, LEVEL_CHECKPOINTS)),
+        help="Niveles separados por comas; por defecto 1,5,10,...,40.",
+    )
+    args = parser.parse_args()
+    levels = tuple(int(value) for value in args.levels.split(",") if value)
+    print_report(
+        run_combat_balance_audit(
+            trials=args.trials,
+            levels=levels,
+            seed=args.seed,
+            max_rounds=args.max_rounds,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()
