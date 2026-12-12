@@ -132,10 +132,24 @@ def test_quest_item_rewards_respect_prerequisites_and_enemy_availability():
     assert _earliest_enemy_level("saltcrawler") == 21
     assert _quest_unlock_level("saltcrawlers_26") >= 22
 
+    # Las recompensas de objetivos del mismo nivel no están disponibles
+    # antes de combatirlos; pasan a estarlo en el nivel siguiente.
     level_one = _quest_reward_item_ids(1)
-    assert "wolf_pelt_boots" in level_one
-    assert "bandit_sabre" in level_one
+    assert "wolf_pelt_boots" not in level_one
+    assert "bandit_sabre" not in level_one
     assert "beetle_shell_vest" not in level_one
 
     level_two = _quest_reward_item_ids(2)
-    assert "beetle_shell_vest" in level_two
+    assert "wolf_pelt_boots" in level_two
+    assert "bandit_sabre" in level_two
+    assert "beetle_shell_vest" not in level_two
+
+    level_three = _quest_reward_item_ids(3)
+    assert "beetle_shell_vest" in level_three
+
+    # El botín/recompensa del jefe de nivel 5 no puede inflar su propia
+    # simulación como si ya estuviera equipado antes del encuentro.
+    level_five = _quest_reward_item_ids(5)
+    level_six = _quest_reward_item_ids(6)
+    assert "treaty_sentinel_plate" not in level_five
+    assert "treaty_sentinel_plate" in level_six
