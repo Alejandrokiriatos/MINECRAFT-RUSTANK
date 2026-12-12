@@ -256,7 +256,7 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 - Se añadió una comprobación central de permisos basada únicamente en IDs numéricos de Telegram leídos desde la variable de entorno `ADMIN_TELEGRAM_IDS`. No se confía en usernames y no se guarda el ID del propietario en el repositorio público.
 - `/admin` muestra el panel administrativo; `/cuentas` lista las cuentas registradas y sus personajes; `/cuenta ID_TELEGRAM` muestra el resumen de una cuenta y hasta 20 eventos recientes.
 - Las consultas están protegidas individualmente. Un usuario sin permiso no recibe datos de cuentas ni historial. Los informes se dividen en mensajes para respetar el límite de Telegram.
-- Para habilitar al propietario en producción, el entorno privado de Render debe tener `ADMIN_TELEGRAM_IDS=1562745564`. No se ha podido cambiar ni verificar esa variable desde GitHub; hasta que Render la tenga configurada, el ID no obtiene acceso administrativo real.
+- Para habilitar al propietario en producción, el entorno privado de Render debe tener `ADMIN_TELEGRAM_IDS=ID_NUMERICO_DEL_PROPIETARIO`. No se ha podido cambiar ni verificar esa variable desde GitHub; hasta que Render la tenga configurada, el ID no obtiene acceso administrativo real.
 - La función no permite que un administrador se otorgue permisos desde Telegram ni añade usuarios por username. La lista se cambia solo desde el entorno privado del hosting.
 - **Prueba pendiente:** CI y pruebas automatizadas; luego verificar en Telegram que `@nandos00` puede abrir `/admin`, `/cuentas` y `/cuenta 1562745564`, y que una cuenta normal recibe acceso denegado.
 
