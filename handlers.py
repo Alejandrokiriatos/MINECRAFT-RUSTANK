@@ -1359,7 +1359,8 @@ async def _show_fight_menu(
                 f"Tu salud: <b>{battle['player_hp']}/{profile['max_hp']}</b>\n"
                 f"Salud enemiga: <b>{battle['enemy_hp']}/{enemy['hp']}</b>\n"
                 f"Ronda: {battle['round']} · Ataque: {profile['attack']} · Defensa: {profile['defense']}\n"
-                f"Especial: <b>{html.escape(skill['name'])}</b> (disponible cada 3 rondas, comenzando en la 1).",
+                f"Especial: <b>{html.escape(skill['name'])}</b> (disponible cada 3 rondas, comenzando en la 1).\n"
+            f"🌿 La regeneración periódica está pausada durante el combate.",
                 reply_markup=battle_keyboard(character_id),
                 edit=edit,
             )
@@ -1374,16 +1375,36 @@ async def _show_fight_menu(
             edit=edit,
         )
         return
+    profile = player_profile(db, character)
+    regen_amount = health_regeneration_amount(profile["max_hp"])
+    health_lines = [
+        f"❤️ Tu salud: <b>{profile['hp']}/{profile['max_hp']}</b>",
+    ]
+    if profile["hp"] < profile["max_hp"]:
+        health_lines.append(
+            f"🌿 Recuperas <b>+{regen_amount} salud</b> por cada minuto completo "
+            "fuera de combate. El tiempo desconectado también cuenta."
+        )
+        health_lines.append(
+            "La regeneración se pausa al combatir. Vuelve a abrir Explorar para actualizar tu salud."
+        )
+    else:
+        health_lines.append(
+            f"🌿 Salud completa. Fuera de combate recuperas +{regen_amount} salud por minuto."
+        )
     choices = available_enemies(character["level"])
     if not choices:
         await _render_screen(
-            message, "No hay criaturas disponibles en esta zona para tu nivel.",
+            message,
+            "No hay criaturas disponibles en esta zona para tu nivel.\n\n"
+            + "\n".join(health_lines),
             fight_keyboard(character_id, []), edit=edit,
         )
         return
     zone_title = ("Bosque de Vaelora · Explorar" if character["level"] >= 31 else "Salinas de Orveth · Explorar" if character["level"] >= 21 else "Cuenca de Nhalor · Explorar" if character["level"] >= 11 else "Senderos de Aster · Explorar")
     lines = [f"🗺️ <b>{zone_title}</b>",
-             "Elige un encuentro. Los enemigos cercanos a tu nivel ofrecen mejores recompensas."]
+             "Elige un encuentro. Los enemigos cercanos a tu nivel ofrecen mejores recompensas.",
+             *health_lines]
     for _, enemy in choices:
         rank = enemy.get("rank", "normal")
         rank_mark = "👑 JEFE · " if rank == "boss" else "⚠️ ÉLITE · " if rank == "elite" else ""
@@ -1488,6 +1509,16 @@ async def fight_start_callback(callback: CallbackQuery, db: GameDatabase) -> Non
         )
         return
     if not db.start_battle(character_id, parts[3], enemy["hp"]):
+        stats = db.get_character_stats(character_id)
+        if stats and int(stats["hp"]) <= 0:
+            regen_amount = health_regeneration_amount(int(stats["max_hp"]))
+            await callback.answer(
+                f"No tienes salud para combatir todavía. Recuperas +{regen_amount} "
+                "salud por minuto completo fuera de combate; vuelve cuando recuperes "
+                "al menos 1 punto.",
+                show_alert=True,
+            )
+            return
         await callback.answer("Ya tienes un combate activo.", show_alert=True)
         if callback.message:
             await _show_fight_menu(callback.message, db, character_id, callback.from_user.id, edit=True)
