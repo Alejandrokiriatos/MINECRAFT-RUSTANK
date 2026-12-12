@@ -849,7 +849,7 @@ def test_opening_existing_character_cancels_incomplete_creation_without_changing
 
     asyncio.run(handlers.open_character(callback, db))
 
-    assert db.get_session(7701) is None
+    assert db.get_session(7701)["step"] == "idle"
     assert db.get_character(character_id, 7701)["name"] == "HistoryHero7701"
     callback.answer.assert_awaited_once()
     message.edit_text.assert_awaited_once()
