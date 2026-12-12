@@ -155,14 +155,25 @@ def choose_simulation_action(
 
 
 def _simulate_battle(
-    profile: dict, enemy: dict, *, seed: int, max_rounds: int
+    profile: dict,
+    enemy: dict,
+    *,
+    seed: int,
+    max_rounds: int,
+    initial_hp: int | None = None,
 ) -> dict[str, Any]:
     old_random_state = random.getstate()
     random.seed(seed)
     try:
+        max_hp = max(1, int(profile["max_hp"]))
+        starting_hp = (
+            max_hp
+            if initial_hp is None
+            else max(0, min(max_hp, int(initial_hp)))
+        )
         battle = {
             "round": 1,
-            "player_hp": int(profile["max_hp"]),
+            "player_hp": starting_hp,
             "enemy_hp": int(enemy["hp"]),
         }
         total_recovered = 0
