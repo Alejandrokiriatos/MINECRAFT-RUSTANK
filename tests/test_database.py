@@ -163,5 +163,27 @@ class DatabaseTests(unittest.TestCase):
             self.assertIn("daily_quest_progress", tables)
             self.assertIn("character_talents", tables)
 
+
+    def test_begin_character_creation_clears_previous_choices_and_menu_reference(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = GameDatabase(Path(tmp) / "restart-creation.sqlite3")
+            db.initialize()
+            telegram_id = 54323
+            db.upsert_user(telegram_id, "creator", "Creator")
+            db.set_session(telegram_id, "race", faction_id="pacto")
+            db.set_session(telegram_id, "class", race_id="auralis")
+            db.set_session(telegram_id, "name", class_id="bastion")
+            db.set_session_menu_message(telegram_id, -100123, 987)
+
+            db.begin_character_creation(telegram_id)
+
+            session = db.get_session(telegram_id)
+            self.assertEqual(session["step"], "faction")
+            self.assertIsNone(session["faction_id"])
+            self.assertIsNone(session["race_id"])
+            self.assertIsNone(session["class_id"])
+            self.assertIsNone(session["menu_chat_id"])
+            self.assertIsNone(session["menu_message_id"])
+
 if __name__=="__main__":
     unittest.main()
