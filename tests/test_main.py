@@ -151,3 +151,42 @@ def test_startup_refuses_orphan_restore_and_conflict_markers_when_sync_is_disabl
             asyncio.run(prepare_database(DisabledStore(), database_path))
 
         assert not database_path.exists()
+
+def test_startup_stops_when_local_and_remote_bases_need_manual_reconciliation(tmp_path):
+    database_path = tmp_path / "kame_ank.sqlite3"
+    make_valid_database(database_path)
+    marker = database_path.with_name(database_path.name + ".sync-conflict")
+
+    class DivergentStore:
+        enabled = True
+
+        async def pull(self, destination):
+            marker.write_text("local-digest\\nremote-sha\\nmanual\\n", encoding="utf-8")
+            return False
+
+    with pytest.raises(RuntimeError, match="reconciliación manual"):
+        asyncio.run(prepare_database(DivergentStore(), database_path))
+
+    # El archivo local permanece disponible para reconciliación; no se inicia
+    # el juego con una de dos copias que ya sabemos que son diferentes.
+    assert database_path.exists()
+    assert marker.exists()
+
+
+def test_startup_does_not_ignore_a_previous_manual_conflict_when_github_is_down(tmp_path):
+    database_path = tmp_path / "kame_ank.sqlite3"
+    make_valid_database(database_path)
+    marker = database_path.with_name(database_path.name + ".sync-conflict")
+    marker.write_text("local-digest\\nremote-sha\\nmanual\\n", encoding="utf-8")
+
+    class UnavailableStore:
+        enabled = True
+
+        async def pull(self, destination):
+            raise OSError("GitHub unavailable")
+
+    with pytest.raises(RuntimeError, match="reconciliación manual"):
+        asyncio.run(prepare_database(UnavailableStore(), database_path))
+
+    assert database_path.exists()
+    assert marker.exists()
