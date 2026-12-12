@@ -50,6 +50,11 @@ def test_equipment_changes_combat_profile_and_each_class_has_skill(tmp_path):
     db.add_item(cid, "aster_blade"); assert db.equip_item(cid, "aster_blade", "weapon", 8)
     stronger = player_profile(db, db.get_character(cid, 704))
     assert stronger["attack"] == base["attack"] + 9
+    assert stronger["defense"] == base["defense"] + 1
+    assert stronger["equipment_attack_bonus"] == base["equipment_attack_bonus"] + 9
+    assert stronger["equipment_defense_bonus"] == base["equipment_defense_bonus"] + 1
+    assert stronger["base_attack"] == base["base_attack"]
+    assert stronger["base_defense"] == base["base_defense"]
     assert set(CLASS_SKILLS) == {"bastion","juramentado","rastreador","duelista","luminar","tempestario","arcanista","vinculador","guardaverde","sepulcral"}
     assert scaled_rewards(5, ENEMIES["road_wolf"]) == (11, 2)
 
