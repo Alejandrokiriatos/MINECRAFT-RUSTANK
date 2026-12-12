@@ -143,7 +143,7 @@ def test_selected_class_ability_deals_damage_uses_shield_and_has_cooldown(tmp_pa
     battle = {"round":1,"player_hp":100,"enemy_hp":100}
     result = resolve_turn(battle, enemy, profile, "bastion_iron_guard")
     assert result["enemy_hp"] == 88
-    assert result["player_hp"] == 97
+    assert result["player_hp"] == 94
     assert "escudo de 7" in result["log"]
     with pytest.raises(ValueError):
         resolve_turn({"round":2,"player_hp":97,"enemy_hp":88}, enemy, profile, "bastion_iron_guard")
@@ -527,3 +527,29 @@ def test_healing_abilities_restore_health_and_still_damage(
     assert result["enemy_hp"] < 100
     assert f"recuperas {expected_heal} de salud" in result["log"].lower()
 
+
+
+def test_diminishing_defense_keeps_gear_relevant_without_nullifying_enemy_hits(monkeypatch):
+    from combat_engine import mitigate_incoming_damage
+
+    assert mitigate_incoming_damage(100, 0) == 100
+    assert mitigate_incoming_damage(100, 100) == 67
+    assert mitigate_incoming_damage(192, 380) == 66
+    assert mitigate_incoming_damage(192, 42) == 159
+    assert mitigate_incoming_damage(192, 380) > 1
+
+    monkeypatch.setattr("combat_engine.random.randint", lambda low, high: 0)
+    profile = {
+        "attack": 1,
+        "defense": 380,
+        "max_hp": 802,
+        "skill": CLASS_SKILLS["bastion"],
+    }
+    result = resolve_turn(
+        {"round": 1, "player_hp": 802, "enemy_hp": 1000},
+        {"hp": 1000, "attack": 192, "defense": 0},
+        profile,
+        "attack",
+    )
+    assert result["player_hp"] == 736
+    assert "66 de daño" in result["log"]
