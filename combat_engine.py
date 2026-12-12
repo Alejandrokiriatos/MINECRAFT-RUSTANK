@@ -33,9 +33,11 @@ def player_profile(
     if not stats:
         raise ValueError("No existen estadísticas para el personaje")
     bonus_attack = bonus_defense = 0
+    equipment_piece_count = 0
     for entry in db.get_equipment(character["id"]):
         item = get_item(entry["item_id"])
         if item:
+            equipment_piece_count += 1
             bonus_attack += item["attack"]
             bonus_defense += item["defense"]
     class_id = character["class_id"]
@@ -50,6 +52,7 @@ def player_profile(
             "base_defense":int(stats["defense"]),
             "equipment_attack_bonus":bonus_attack,
             "equipment_defense_bonus":bonus_defense,
+            "equipment_piece_count":equipment_piece_count,
             "talent_defense_bonus":int(talent_effects["defense_bonus"]),
             "skill":CLASS_SKILLS.get(class_id,CLASS_SKILLS["bastion"]),
             "abilities":get_class_abilities(class_id, level),
