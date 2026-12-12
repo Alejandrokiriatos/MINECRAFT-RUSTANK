@@ -979,3 +979,68 @@ def test_current_class_menu_advances_to_name_and_keeps_same_message_reference():
     assert updates == [("name", {"class_id": "bastion"})]
     assert menu_refs == [(702, -100702, 702)]
     message.edit_text.assert_awaited_once()
+
+@pytest.mark.parametrize(
+    ("command_handler", "user_id"),
+    [(handlers.start, 8801), (handlers.characters_command, 8802)],
+)
+def test_start_and_personajes_edit_the_saved_menu_instead_of_sending_another_message(
+    command_handler, user_id
+):
+    calls = []
+    session = {
+        "step": "idle",
+        "menu_chat_id": -100880,
+        "menu_message_id": 880,
+    }
+    bot = SimpleNamespace(edit_message_text=AsyncMock(return_value=True))
+    message = SimpleNamespace(
+        from_user=SimpleNamespace(id=user_id, username="menu", first_name="Menu"),
+        chat=SimpleNamespace(id=-100880),
+        bot=bot,
+        answer=AsyncMock(),
+    )
+    db = SimpleNamespace(
+        upsert_user=lambda *args: None,
+        cancel_session=lambda user: calls.append(("cancel", user)),
+        get_session=lambda user: session,
+        list_characters=lambda user: [],
+        set_session_menu_message=lambda *args: pytest.fail(
+            "Editing an existing menu must not create a new menu reference"
+        ),
+    )
+
+    asyncio.run(command_handler(message, db))
+
+    assert calls == [("cancel", user_id)]
+    bot.edit_message_text.assert_awaited_once()
+    kwargs = bot.edit_message_text.await_args.kwargs
+    assert kwargs["chat_id"] == -100880
+    assert kwargs["message_id"] == 880
+    assert "PROLOGUE" not in kwargs["text"]
+    message.answer.assert_not_awaited()
+
+
+def test_start_sends_and_saves_a_menu_when_no_previous_menu_exists():
+    saved_refs = []
+    sent = SimpleNamespace(chat=SimpleNamespace(id=123), message_id=456)
+    bot = SimpleNamespace(edit_message_text=AsyncMock())
+    message = SimpleNamespace(
+        from_user=SimpleNamespace(id=8803, username="new", first_name="New"),
+        chat=SimpleNamespace(id=123),
+        bot=bot,
+        answer=AsyncMock(return_value=sent),
+    )
+    db = SimpleNamespace(
+        upsert_user=lambda *args: None,
+        cancel_session=lambda user: None,
+        get_session=lambda user: None,
+        list_characters=lambda user: [],
+        set_session_menu_message=lambda *args: saved_refs.append(args),
+    )
+
+    asyncio.run(handlers.start(message, db))
+
+    message.answer.assert_awaited_once()
+    bot.edit_message_text.assert_not_awaited()
+    assert saved_refs == [(8803, 123, 456)]
