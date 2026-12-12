@@ -675,6 +675,17 @@ Archivos modificados o añadidos:
 - La segunda rama de talentos ya permite inversión independiente para las diez clases. Los efectos se calcularán y guardarán, pero aún falta el simulador para que influyan en las mazmorras.
 - El detalle de tareas, commits, pruebas y estados de Telegram se mantiene en `ARREGLOS.md`.
 
+### 13.14 — Auditoría de sincronización y cobertura del equipo (2026-12-12)
+
+**Estado: CONTROLES AUTOMÁTICOS AÑADIDOS; PRUEBA EXTERNA DE STAGING PENDIENTE.**
+
+- Se incorporó `verify_sync_staging.py` para probar el `GitHubStore` real contra un repositorio privado aislado. La herramienta exige credenciales `GH_STAGING_*` separadas, rechaza reutilizar `GH_DATA_REPO` o `GH_TOKEN`, verifica que el repositorio remoto sea privado y crea un archivo de prueba con nombre único.
+- La prueba de staging publica y restaura datos ficticios de personaje, inventario y misión; también comprueba que una segunda instancia con una copia antigua no sobrescriba el respaldo más reciente. El archivo temporal se elimina al terminar. No se debe ejecutar contra `GAME-ANK-DATA`.
+- Se añadió `tests/test_sync_staging.py` para comprobar que la configuración de staging falla de forma segura ante credenciales ausentes, repositorio/token de producción o rutas inválidas.
+- Se añadió `tests/test_balance_audit.py` para vigilar la cobertura del catálogo: 107 objetos, 95 con fuente actual y 12 sin fuente aprobada; 87 IDs en botín, 45 como recompensas de misión y 11 en el kit inicial. Las referencias desconocidas y los cambios inesperados de cobertura hacen fallar las pruebas.
+- Las pruebas también registran las ventanas actuales de botín y los huecos de equipo por región: faltan botas en Nhalor y botas/mano secundaria en Orveth. No se han alterado las probabilidades, el equipo ni las recompensas; esas decisiones siguen pendientes de balance y aprobación.
+- **Pendiente:** ejecutar la prueba contra un repositorio privado de staging con una credencial separada, y completar la verificación funcional en Telegram/Render. El resultado de GitHub Actions no sustituye esas pruebas reales.
+
 ## 14. Reglas de trabajo del proyecto
 
 1. Este archivo es la referencia principal del alcance y las decisiones.
