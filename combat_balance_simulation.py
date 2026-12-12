@@ -301,6 +301,7 @@ def run_combat_balance_audit(
     )
     scenarios: dict[tuple, dict] = defaultdict(_new_bucket)
     by_rank: dict[tuple, dict] = defaultdict(_new_bucket)
+    by_class_rank: dict[tuple, dict] = defaultdict(_new_bucket)
     by_level: dict[tuple, dict] = defaultdict(_new_bucket)
     battle_seed = seed
     encounter_count = 0
@@ -339,8 +340,10 @@ def run_combat_balance_audit(
                         _record(overall[loadout_name], result)
                         _record(by_class[class_id][loadout_name], result)
                         _record(scenarios[scenario_key], result)
+                        enemy_rank = str(enemy.get("rank", "normal"))
+                        _record(by_rank[(loadout_name, enemy_rank)], result)
                         _record(
-                            by_rank[(loadout_name, str(enemy.get("rank", "normal")))],
+                            by_class_rank[(class_id, loadout_name, enemy_rank)],
                             result,
                         )
                         _record(by_level[(loadout_name, level)], result)
@@ -390,6 +393,12 @@ def run_combat_balance_audit(
             f"{loadout_name}:{rank}": _finish_bucket(bucket)
             for (loadout_name, rank), bucket in sorted(by_rank.items())
         },
+        "by_class_rank": {
+            f"{class_id}:{loadout_name}:{rank}": _finish_bucket(bucket)
+            for (class_id, loadout_name, rank), bucket in sorted(
+                by_class_rank.items()
+            )
+        },
         "by_level": {
             f"{loadout_name}:nivel_{level}": _finish_bucket(bucket)
             for (loadout_name, level), bucket in sorted(by_level.items())
@@ -433,16 +442,26 @@ def print_report(report: dict[str, Any]) -> None:
             f"{result['avg_healing_per_battle']}"
         )
 
-    print("\nCLASE | SIN EQUIPO | KIT INICIAL | MEJOR DISPONIBLE")
-    for class_id, loadouts in report["by_class"].items():
-        rates = [
-            loadouts.get(name, {}).get("win_rate_pct", 0.0)
-            for name in ("sin_equipo", "kit_inicial", "mejor_disponible")
-        ]
-        print(
-            f"{class_id} | {rates[0]:.2f}% | "
-            f"{rates[1]:.2f}% | {rates[2]:.2f}%"
-        )
+    print("\nCLASE | EQUIPO | NORMALES | ÉLITES | JEFES | CURACIÓN/BATALLA")
+    for class_id in sorted(report["by_class"]):
+        for loadout_name in ("sin_equipo", "kit_inicial", "mejor_disponible"):
+            if loadout_name not in report["by_class"][class_id]:
+                continue
+            rates = []
+            for rank in ("normal", "elite", "boss"):
+                key = f"{class_id}:{loadout_name}:{rank}"
+                rank_result = report["by_class_rank"].get(key)
+                rates.append(
+                    f"{rank_result['win_rate_pct']:.2f}%"
+                    if rank_result else "—"
+                )
+            healing = report["by_class"][class_id][loadout_name][
+                "avg_healing_per_battle"
+            ]
+            print(
+                f"{class_id} | {loadout_name} | {rates[0]} | "
+                f"{rates[1]} | {rates[2]} | {healing}"
+            )
 
     print("\nDAÑO RECIBIDO MEDIO POR COMBATE")
     for name, result in report["by_loadout"].items():
