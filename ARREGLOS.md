@@ -400,6 +400,15 @@ Ya existe combate por turnos, enemigos, élites, jefes, habilidades y talentos. 
 - Se añadió una prueba de regresión con un enemigo a 1 HP y un golpe de 100 de daño. Comprueba que solo se considera 1 punto efectivo para el robo de vida.
 - GitHub Actions pasó compilación y suite completa en el commit de prueba `e7c145740f644e76abda5e0cf9a59145f7096e82` (run `48899674573`).
 
+**Auditoría de escala defensiva (2026-12-12) — hallazgo que requiere corrección de balance:**
+- El combate calcula el daño entrante como `max(1, ataque enemigo + variación + ataque especial + furia - defensa del jugador - escudo)`. El perfil suma la defensa base y toda la defensa de las piezas equipadas.
+- Se simuló una configuración teórica: una pieza de mayor defensa por ranura, limitada a objetos con fuente actual y requisito de nivel alcanzado; se comparó con el peor golpe disponible en cada nivel, sumando ataque especial y furia cuando ambos coinciden.
+- Resultado (defensa base + equipo frente al peor golpe): nivel 1, **14 vs 11**; nivel 5, **35 vs 28**; nivel 10, **83 vs 44**; nivel 15, **121 vs 50**; nivel 20, **161 vs 83**; nivel 25, **202 vs 93**; nivel 30, **267 vs 140**; nivel 35, **290 vs 136**; nivel 40, **380 vs 192**.
+- Con ese conjunto, los contraataques quedan en el mínimo de **1 punto**. En la misma simulación bastan cinco ranuras con las mejores piezas disponibles en nivel 1, cuatro en niveles 5 y 40, y tres en niveles 10–35 para alcanzar ese umbral.
+- Es un techo teórico de equipo obtenible, no la media ni una garantía de que cada jugador tenga esas piezas. Aun así, demuestra que la defensa del catálogo puede superar demasiado pronto el daño de los encuentros y trivializar la supervivencia cuando se completa parte del equipo.
+- Se añadió una prueba de caracterización en `tests/test_balance_audit.py` para reproducir la medición en los nueve puntos de control. GitHub Actions pasó compilación y **235 pruebas** en el commit `9573357ecf5fc4c383ad9816c3f5278416e6ae51` (run `48979409861`).
+- **No se cambiaron todavía las estadísticas del equipo ni las fórmulas:** hace falta una pasada de balance integral para conservar diferencias entre clases, progresión de las cuatro regiones, utilidad de escudos y tiempos de combate. Esta es ahora una tarea prioritaria de la sección.
+
 **Trabajo necesario en esta fase:**
 - Probar ataques, habilidades, defensa, victoria, derrota y huida.
 - Comprobar que la salud y los recursos se actualicen y persistan.
@@ -492,7 +501,7 @@ Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions
 - Se añadió una prueba de interrupción en la que GitHub acepta la publicación, pero se pierde la respuesta; al reintentarlo, el proceso detecta que el SHA remoto cambió y no vuelve a escribir sobre él.
 - GitHub Actions terminó correctamente en el commit `7a8e197c88ac97ac4f613fc95efe4cc481b4ea3c`: compilación correcta y **143 pruebas superadas** (run `48901592621`).
 
-**Validación automática más reciente:** GitHub Actions pasó compilación y **234 pruebas** en el commit `1dfc28e20364e19c04f7608a4b1f3ed1342b8dc3` (run `48978990151`). Además de la cobertura previa de sincronización, migración, regeneración y contratos diarios, incluye seis pruebas de configuración segura para staging y tres pruebas de auditoría de fuentes de objetos, probabilidades de botín y huecos de equipo por región.
+**Validación automática más reciente:** GitHub Actions pasó compilación y **235 pruebas** en el commit `9573357ecf5fc4c383ad9816c3f5278416e6ae51` (run `48979409861`). Incluye seis pruebas de configuración segura para staging, auditoría del catálogo y una prueba de caracterización que mide el exceso de mitigación defensiva en los niveles 1–40.
 
 **Pendiente:**
 - Comprobar la sincronización real con el repositorio privado `GAME-ANK-DATA` mediante una copia aislada y credenciales de prueba, sin modificar la base real de los jugadores. La restauración, migración y publicación están cubiertas con un transporte simulado, pero todavía no se ha hecho una petición real al repositorio privado.
@@ -634,6 +643,7 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-12 | Proteger la configuración de staging para que no use el token ni el repositorio de producción | `tests/test_sync_staging.py`; commit `08de03107767051430a32a9aec9de50b391d3f77`; Actions: éxito | COMPLETADO EN CÓDIGO Y PRUEBAS |
 | 2026-12-12 | Auditar automáticamente fuentes de objetos, probabilidades de botín y cobertura de ranuras por región | `tests/test_balance_audit.py`; commit `c5a4f251af5d54b4a9f8f6a198b363a82ba67049`; Actions: éxito | AUDITORÍA ESTÁTICA COMPLETADA / DECISIONES DE FUENTE Y BALANCE PENDIENTES |
 | 2026-12-12 | Actualizar ambos documentos maestros con la herramienta de staging y los hallazgos de cobertura | `ARREGLOS.md`, `ARCHIVO_MAESTRO.md`; commit `1dfc28e20364e19c04f7608a4b1f3ed1342b8dc3`; Actions: éxito, compilación y 234 pruebas (`48978990151`) | COMPLETADO |
+| 2026-12-12 | Caracterizar el exceso de defensa frente al daño máximo de enemigos y registrar el balance pendiente | `tests/test_balance_audit.py`; commit `9573357ecf5fc4c383ad9816c3f5278416e6ae51`; Actions: éxito, compilación y 235 pruebas (`48979409861`) | HALLAZGO REPRODUCIDO / REBALANCE PENDIENTE |
 
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
