@@ -4,7 +4,7 @@
 **Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente para corregir y estabilizar el juego tal como existe hoy.  
 **Regla principal:** primero arreglamos lo existente. No empezamos a añadir grandes sistemas nuevos hasta cerrar esta fase.
-**Avance estimado de la fase: 62%** (aproximado; no significa que Telegram o Render estén ya verificados).
+**Avance estimado de la fase: 63%** (aproximado; no significa que Telegram o Render estén ya verificados).
 
 ---
 
@@ -68,6 +68,19 @@ Cada vez que se continúe el trabajo, se debe:
 - Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/48888404955
 
 **Nota:** que GitHub Actions pase no demuestra por sí solo que Render esté desplegado ni que todas las funciones se comporten correctamente en Telegram.
+
+### 2.6 Reiniciar correctamente una creación y rechazar botones de facción caducados
+**Estado: COMPLETADO EN CÓDIGO Y PRUEBAS AUTOMÁTICAS / FALTA PRUEBA REAL EN TELEGRAM**
+
+- Se añadió `begin_character_creation()`, que inicia una sesión en el paso de facción y limpia las selecciones anteriores de facción/raza/clase y la referencia del menú.
+- Tanto `/start` (al continuar desde el prólogo) como «Crear otro personaje» usan ese inicio limpio, evitando que una sesión incompleta anterior contamine la nueva.
+- `choose_faction` ahora exige que exista una sesión en el paso `faction`; un botón de facción que quedó en el chat después de cancelar o abandonar la creación no puede volver a crear una sesión por sí solo.
+- Se añadieron pruebas para el reinicio de los campos, el inicio desde prólogo, el botón de nuevo personaje y el rechazo de un callback de facción sin sesión activa.
+- GitHub Actions pasó compilación y **173 pruebas** en el commit `da7a90d0a8ab2c294513886ea4ecb8e867b062bc` (run `48906336314`).
+
+**Prueba pendiente:** repetir el flujo en Telegram: empezar una creación, retroceder/cancelarla, comenzar otra y pulsar un botón antiguo de la creación anterior.
+
+---
 
 ### 2.5 Evitar personajes duplicados por mensajes repetidos
 **Estado: COMPLETADO EN CÓDIGO Y PRUEBAS AUTOMÁTICAS / FALTA PRUEBA REAL EN TELEGRAM**
@@ -499,7 +512,8 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-12 | Limpiar WAL/SHM también después de validar una base restaurada en modo WAL | `main.py`, `tests/test_main.py`; Actions: éxito, 162 pruebas (`48905637556`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-12 | Rechazar estados de combate imposibles antes de modificar ronda, salud o recompensas | `database.py`, `tests/test_combat.py`; Actions: éxito, 168 pruebas (`48905855847`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-12 | Abrir la recuperación cuando se pulsa un botón de combate antiguo cuyo enemigo fue retirado | `handlers.py`, `tests/test_navigation.py`; Actions: éxito, 169 pruebas (`48906049265`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
+| 2026-12-12 | Limpiar la sesión al comenzar otra creación y rechazar callbacks de facción sin sesión vigente | `database.py`, `handlers.py`, `tests/test_database.py`, `tests/test_navigation.py`; Actions: éxito, 173 pruebas (`48906336314`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** probar el flujo de sincronización con credenciales de prueba contra un repositorio aislado y revisar los registros de bloqueo por conflicto; después continuar con la selección de personajes y los callbacks antiguos que puedan quedar guardados en el chat. No tocar el archivo real de los jugadores; Render y Telegram requieren validación separada. La tienda y el simulador de mazmorras quedan para fases posteriores.
+**Siguiente tarea:** seguir auditando callbacks antiguos de selección y navegación de personajes; después probar la sincronización con credenciales de prueba contra un repositorio aislado y revisar los registros de bloqueo por conflicto. No tocar el archivo real de los jugadores; Render y Telegram requieren validación separada. La tienda y el simulador de mazmorras quedan para fases posteriores.
