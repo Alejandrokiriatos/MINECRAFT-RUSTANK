@@ -832,3 +832,8 @@ Archivos modificados o añadidos:
 - Se aprobaron dos ramas de talentos por clase: una rama normal de combate y otra especializada en el desempeño de las mazmorras automáticas. La inversión en la rama automática mejorará la calidad del desempeño del personaje en la simulación; los talentos concretos, rangos y reglas de esa simulación quedan pendientes de diseño.
 
 - Se inició el diseño de la progresión hasta nivel 60 y de las profesiones de recolección. Se documentó como propuesta en estudio separar XP del personaje y XP profesional, limitar la progresión profesional por zona y controlar la disponibilidad, reaparición y rendimiento de los recursos. No se fijaron cifras definitivas; quedan sujetas a simulaciones y aprobación.
+
+
+## Registro histórico de cuentas e informes (implementación técnica v3)
+
+La tabla `users` sigue siendo la identidad maestra vinculada al ID numérico de Telegram. La versión 3 añade `account_activity` y triggers transaccionales para conservar eventos de cuenta y progreso: alta/actividad, creación y evolución de personajes, estadísticas, mochila, banco, equipo, misiones, encargos diarios, talentos y combates. El informe de base de datos debe poder reconstruir el estado actual de cada cuenta y consultar su historial. La migración es aditiva: no sustituye ni elimina el progreso existente. La API interna es `GameDatabase.get_accounts_report()` y `GameDatabase.get_account_activity(telegram_id)`.
