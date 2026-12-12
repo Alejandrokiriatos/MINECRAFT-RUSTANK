@@ -16,4 +16,4 @@ jobs:
       - run: python -m compileall -q .
       - run: pytest -q
       - name: Simulate current combat balance
-        run: python combat_balance_simulation.py --trials 8
+        run: python combat_balance_simulation.py --trials 32
