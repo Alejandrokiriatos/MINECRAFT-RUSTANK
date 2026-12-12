@@ -26,7 +26,7 @@ Comandos disponibles para los IDs autorizados:
 - `/cuentas`: lista los IDs de Telegram, nombres de usuario y personajes.
 - `/cuenta ID_TELEGRAM`: muestra el resumen de una cuenta y hasta 20 eventos recientes.
 
-Los demás usuarios reciben una respuesta de acceso denegado. Cambiar el username no concede permisos. Para añadir o revocar administradores, modifica la variable en el hosting y reinicia/redespliega el servicio.
+Los comandos administrativos solo funcionan en el chat privado con el bot. En grupos y supergrupos se rechazan incluso para administradores, para evitar publicar IDs o datos de jugadores ante otros miembros. Los demás usuarios reciben una respuesta de acceso denegado. Cambiar el username no concede permisos. Para añadir o revocar administradores, modifica la variable en el hosting y reinicia/redespliega el servicio.
 
 ## Persistencia y alojamiento en Render
 
