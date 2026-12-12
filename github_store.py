@@ -26,8 +26,12 @@ import aiohttp
 API_BASE = "https://api.github.com"
 logger = logging.getLogger(__name__)
 
-# Tablas que contienen progreso persistente del jugador. Las sesiones de
-# creación y el registro de auditoría son auxiliares y pueden recrearse.
+# Las bases antiguas pueden carecer de tablas añadidas por expansiones
+# anteriores; se aceptan para que GameDatabase.initialize las migre.
+LEGACY_REQUIRED_DB_TABLES = {"users", "characters", "character_stats"}
+
+# Una base que ya tiene marcador de esquema debe conservar todas las tablas
+# que almacenan progreso actual del jugador.
 REQUIRED_DB_TABLES = {
     "users",
     "characters",
@@ -40,6 +44,8 @@ REQUIRED_DB_TABLES = {
     "character_talents",
     "daily_quest_progress",
 }
+SCHEMA_META_TABLE = "schema_meta"
+CURRENT_DB_SCHEMA_VERSION = 1
 
 
 def _is_valid_sqlite(path: Path) -> bool:
@@ -57,7 +63,25 @@ def _is_valid_sqlite(path: Path) -> bool:
                     "SELECT name FROM sqlite_master WHERE type='table'"
                 ).fetchall()
             }
-            return REQUIRED_DB_TABLES.issubset(tables)
+            if not LEGACY_REQUIRED_DB_TABLES.issubset(tables):
+                return False
+            if SCHEMA_META_TABLE not in tables:
+                # Esquema antiguo: la aplicación añadirá las tablas nuevas
+                # mediante CREATE TABLE IF NOT EXISTS y migraciones seguras.
+                return True
+            version_row = conn.execute(
+                "SELECT value FROM schema_meta WHERE key='schema_version'"
+            ).fetchone()
+            if not version_row:
+                return False
+            try:
+                version = int(version_row[0])
+            except (TypeError, ValueError):
+                return False
+            return (
+                version == CURRENT_DB_SCHEMA_VERSION
+                and REQUIRED_DB_TABLES.issubset(tables)
+            )
     except (OSError, sqlite3.Error, ValueError):
         return False
 
