@@ -235,6 +235,9 @@ async def continue_intro(callback: CallbackQuery, db: GameDatabase) -> None:
     await callback.answer()
     if callback.message:
         await _edit_screen(callback.message,FACTION_PROMPT, reply_markup=faction_keyboard())
+        db.set_session_menu_message(
+            callback.from_user.id, callback.message.chat.id, callback.message.message_id
+        )
 
 
 @router.callback_query(F.data.startswith("faction:"))
@@ -244,9 +247,13 @@ async def choose_faction(callback: CallbackQuery, db: GameDatabase) -> None:
         return
     faction_id = callback.data.split(":", 1)[1]
     session = db.get_session(callback.from_user.id)
-    if not session or session["step"] != "faction":
+    if (
+        not session
+        or session["step"] != "faction"
+        or not _creation_menu_is_current(callback, session)
+    ):
         await callback.answer(
-            "La selección caducó. Comienza otra creación desde el menú de personajes.",
+            "Este menú de creación ya no está vigente. Comienza otra creación desde el menú de personajes.",
             show_alert=True,
         )
         return
@@ -256,6 +263,9 @@ async def choose_faction(callback: CallbackQuery, db: GameDatabase) -> None:
     db.set_session(callback.from_user.id, "race", faction_id=faction_id)
     await callback.answer()
     await _edit_screen(callback.message,_faction_race_text(faction_id), reply_markup=race_keyboard(faction_id))
+    db.set_session_menu_message(
+        callback.from_user.id, callback.message.chat.id, callback.message.message_id
+    )
 
 
 @router.callback_query(F.data.startswith("race:"))
@@ -265,8 +275,14 @@ async def choose_race(callback: CallbackQuery, db: GameDatabase) -> None:
         return
     session = db.get_session(callback.from_user.id)
     race_id = callback.data.split(":", 1)[1]
-    if not session or session["step"] != "race" or not session["faction_id"] or not get_race(session["faction_id"], race_id):
-        await callback.answer("La selección caducó. Vuelve a elegir facción.", show_alert=True)
+    if (
+        not session
+        or session["step"] != "race"
+        or not session["faction_id"]
+        or not get_race(session["faction_id"], race_id)
+        or not _creation_menu_is_current(callback, session)
+    ):
+        await callback.answer("La selección caducó o pertenece a un menú anterior. Vuelve a elegir facción.", show_alert=True)
         return
     db.set_session(callback.from_user.id, "class", race_id=race_id)
     race = get_race(session["faction_id"], race_id)
@@ -277,6 +293,9 @@ async def choose_race(callback: CallbackQuery, db: GameDatabase) -> None:
         + _class_text(session["faction_id"], race_id),
         reply_markup=class_keyboard(session["faction_id"], race_id),
     )
+    db.set_session_menu_message(
+        callback.from_user.id, callback.message.chat.id, callback.message.message_id
+    )
 
 
 @router.callback_query(F.data.startswith("class:"))
@@ -286,8 +305,14 @@ async def choose_class(callback: CallbackQuery, db: GameDatabase) -> None:
         return
     session = db.get_session(callback.from_user.id)
     class_id = callback.data.split(":", 1)[1]
-    if not session or session["step"] != "class" or not session["faction_id"] or not session["race_id"]:
-        await callback.answer("La selección caducó. Vuelve a comenzar.", show_alert=True)
+    if (
+        not session
+        or session["step"] != "class"
+        or not session["faction_id"]
+        or not session["race_id"]
+        or not _creation_menu_is_current(callback, session)
+    ):
+        await callback.answer("La selección caducó o pertenece a un menú anterior. Vuelve a comenzar.", show_alert=True)
         return
     if not get_class(class_id) or not is_class_compatible(session["faction_id"], session["race_id"], class_id):
         await callback.answer("Esa clase no está disponible para tu raza.", show_alert=True)
@@ -315,12 +340,34 @@ async def cancel_creation(callback: CallbackQuery, db: GameDatabase) -> None:
         )
 
 
+def _creation_menu_is_current(callback: CallbackQuery, session: dict) -> bool:
+    """Rechaza botones de mensajes de creación anteriores al asistente actual."""
+    message = callback.message
+    if not message:
+        return False
+    chat_id = session.get("menu_chat_id")
+    message_id = session.get("menu_message_id")
+    # Compatibilidad con sesiones antiguas que todavía no guardaban referencia.
+    if chat_id is None or message_id is None:
+        return True
+    try:
+        return (
+            int(chat_id) == int(message.chat.id)
+            and int(message_id) == int(message.message_id)
+        )
+    except (AttributeError, TypeError, ValueError):
+        return False
+
+
 @router.callback_query(F.data == "character:new")
 async def new_character(callback: CallbackQuery, db: GameDatabase) -> None:
     db.begin_character_creation(callback.from_user.id)
     await callback.answer()
     if callback.message:
         await _edit_screen(callback.message,FACTION_PROMPT, reply_markup=faction_keyboard())
+        db.set_session_menu_message(
+            callback.from_user.id, callback.message.chat.id, callback.message.message_id
+        )
 
 
 @router.callback_query(F.data == "character:list")
