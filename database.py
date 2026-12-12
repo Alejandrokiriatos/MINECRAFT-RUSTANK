@@ -234,6 +234,26 @@ class GameDatabase:
         with self.connection() as conn:
             conn.execute("DELETE FROM creation_sessions WHERE telegram_id=?", (telegram_id,))
 
+
+    def begin_character_creation(self, telegram_id: int) -> None:
+        """Inicia una creación nueva limpiando cualquier selección anterior."""
+        with self.connection() as conn:
+            conn.execute(
+                """INSERT INTO creation_sessions(
+                       telegram_id,faction_id,race_id,class_id,step,
+                       menu_chat_id,menu_message_id
+                   ) VALUES(?,NULL,NULL,NULL,'faction',NULL,NULL)
+                   ON CONFLICT(telegram_id) DO UPDATE SET
+                       faction_id=NULL,
+                       race_id=NULL,
+                       class_id=NULL,
+                       step='faction',
+                       menu_chat_id=NULL,
+                       menu_message_id=NULL,
+                       updated_at=CURRENT_TIMESTAMP""",
+                (telegram_id,),
+            )
+
     def create_character_from_session(
         self, telegram_id: int, name: str, faction_id: str, race_id: str, class_id: str,
     ) -> int | None:
