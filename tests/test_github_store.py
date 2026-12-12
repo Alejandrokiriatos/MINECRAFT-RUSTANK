@@ -705,6 +705,29 @@ def test_push_rejects_current_schema_when_required_inventory_column_is_missing(t
     assert asyncio.run(store.push(source)) is False
     assert not (tmp_path / "missing-inventory-column.sqlite3.sync-conflict").exists()
 
+def test_push_rejects_schema_v2_without_health_regen_timestamp(tmp_path, monkeypatch):
+    source = tmp_path / "missing-health-regeneration-column.sqlite3"
+    make_valid_game_database(source, "HealthColumnLost")
+    with sqlite3.connect(source) as conn:
+        conn.execute("ALTER TABLE character_stats DROP COLUMN health_regen_at")
+
+    def github_must_not_be_called(**kwargs):
+        pytest.fail("Schema v2 without health_regen_at must not be published")
+
+    monkeypatch.setattr(github_store.aiohttp, "ClientSession", github_must_not_be_called)
+    store = GitHubStore(
+        "token",
+        "user/GAME-ANK-DATA",
+        "missing-health-regeneration-column.sqlite3",
+    )
+
+    assert asyncio.run(store.push(source)) is False
+    assert not (
+        tmp_path
+        / "missing-health-regeneration-column.sqlite3.sync-conflict"
+    ).exists()
+
+
 def test_pull_preserves_manual_conflict_marker_when_remote_backup_is_missing(tmp_path, monkeypatch):
     local = tmp_path / "game.sqlite3"
     make_valid_game_database(local, "LocalAfterConflict")
