@@ -1,5 +1,8 @@
 from combat_balance_simulation import (
     _simulate_battle,
+    _earliest_enemy_level,
+    _quest_reward_item_ids,
+    _quest_unlock_level,
     build_loadouts,
     run_combat_balance_audit,
 )
@@ -21,6 +24,9 @@ def test_simulation_loadouts_only_include_items_allowed_by_level():
             )
             assert set(loadouts["kit_inicial"]) == set(
                 get_starter_items_for_class(class_id)
+            )
+            assert set(loadouts["recompensas_mision"]).issubset(
+                set(loadouts["mejor_disponible"])
             )
             assert len(loadouts["mejor_parcial_3"]) == min(
                 3, len(loadouts["mejor_disponible"])
@@ -104,6 +110,7 @@ def test_combat_audit_includes_all_ten_classes_and_equipment_scenarios():
         assert set(loadouts) == {
             "sin_equipo",
             "kit_inicial",
+            "recompensas_mision",
             "mejor_parcial_3",
             "mejor_parcial_6",
             "mejor_disponible",
@@ -113,3 +120,18 @@ def test_combat_audit_includes_all_ten_classes_and_equipment_scenarios():
         for key in report["by_class_rank"]
     )
     assert "kit_inicial:nivel_5" in report["by_level"]
+    assert "recompensas_mision:nivel_5" in report["by_level"]
+
+
+
+def test_quest_item_rewards_respect_prerequisites_and_enemy_availability():
+    assert _earliest_enemy_level("saltcrawler") == 21
+    assert _quest_unlock_level("saltcrawlers_26") >= 22
+
+    level_one = _quest_reward_item_ids(1)
+    assert "wolf_pelt_boots" in level_one
+    assert "bandit_sabre" in level_one
+    assert "beetle_shell_vest" not in level_one
+
+    level_two = _quest_reward_item_ids(2)
+    assert "beetle_shell_vest" in level_two
