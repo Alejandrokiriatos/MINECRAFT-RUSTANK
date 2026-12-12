@@ -14,6 +14,11 @@ def make_valid_database(path: Path) -> None:
         conn.execute("CREATE TABLE users (id INTEGER PRIMARY KEY)")
         conn.execute("CREATE TABLE characters (id INTEGER PRIMARY KEY)")
         conn.execute("CREATE TABLE character_stats (character_id INTEGER PRIMARY KEY)")
+        for table in (
+            "quest_progress", "inventory", "bank_storage", "equipment",
+            "active_battles", "character_talents", "daily_quest_progress",
+        ):
+            conn.execute(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY)")
         conn.commit()
 
 
