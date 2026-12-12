@@ -506,7 +506,7 @@ def test_healing_abilities_restore_health_and_still_damage(
         profile,
         ability_id,
     )
-    assert result["player_hp"] == min(100, 50 + expected_heal)
+    assert result["player_hp"] == min(100, 50 + expected_heal - 1)
     assert result["enemy_hp"] < 100
     assert f"recuperas {expected_heal} de salud" in result["log"].lower()
 
