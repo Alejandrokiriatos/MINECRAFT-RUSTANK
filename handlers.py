@@ -19,7 +19,7 @@ from keyboards import (
     character_actions_keyboard, character_list_keyboard, class_keyboard,
     faction_keyboard, intro_keyboard, race_keyboard, lore_keyboard, quest_accept_keyboard,
     quest_choice_keyboard, quest_investigate_keyboard, quest_report_keyboard,
-    inventory_keyboard, equipment_keyboard, bank_keyboard, fight_keyboard, battle_keyboard,
+    inventory_keyboard, item_inspection_keyboard, equipment_keyboard, bank_keyboard, fight_keyboard, battle_keyboard,
     battle_recovery_keyboard,
     quest_board_keyboard, daily_quest_keyboard, ability_keyboard, talent_board_keyboard,
 )
@@ -123,7 +123,9 @@ def _class_text(faction_id: str, race_id: str) -> str:
     return "\n".join(lines)
 
 
-def _character_text(character: dict, stats: dict | None = None) -> str:
+def _character_text(
+    character: dict, stats: dict | None = None, profile: dict | None = None
+) -> str:
     faction = FACTIONS.get(character["faction_id"], {"name": character["faction_id"], "icon": "⚑"})
     race = get_race(character["faction_id"], character["race_id"])
     cls = get_class(character["class_id"])
@@ -150,6 +152,15 @@ def _character_text(character: dict, stats: dict | None = None) -> str:
         )
     else:
         progress_line = f"📈 Nivel {level} · Experiencia {int(character['xp'])}"
+    combat_line = ""
+    if stats and profile:
+        combat_line = (
+            f"⚔️ Ataque: <b>{profile['attack']}</b> "
+            f"(base {profile['base_attack']} + equipo {profile['equipment_attack_bonus']}) · "
+            f"🛡️ Defensa: <b>{profile['defense']}</b> "
+            f"(base {profile['base_defense']} + equipo {profile['equipment_defense_bonus']}"
+            f" + talentos {profile['talent_defense_bonus']})."
+        )
     return (
         f"🧙 <b>{html.escape(character['name'])}</b>\n"
         f"{faction.get('icon', '⚑')} {html.escape(faction['name'])} · "
@@ -157,6 +168,7 @@ def _character_text(character: dict, stats: dict | None = None) -> str:
         f"{progress_line}\n"
         f"💰 Oro disponible: <b>{gold_text}</b>\n"
         f"{health_line}\n"
+        f"{combat_line}\n"
         "🗺️ Tu viaje comienza en el Refugio de los Caminos. Aquí recibirás tus primeras noticias y encargos."
     )
 
@@ -458,7 +470,13 @@ async def open_character(callback: CallbackQuery, db: GameDatabase) -> None:
     # mensajes posteriores no deben interpretarse como el nombre de otro héroe.
     db.cancel_session(callback.from_user.id)
     await callback.answer()
-    await _edit_screen(callback.message,_character_text(character, db.get_character_stats(character_id)), reply_markup=character_actions_keyboard(character_id))
+    stats = db.get_character_stats(character_id)
+    profile = player_profile(db, character, stats=stats)
+    await _edit_screen(
+        callback.message,
+        _character_text(character, stats, profile),
+        reply_markup=character_actions_keyboard(character_id),
+    )
 
 
 @router.message(Command("talentos"))
@@ -513,9 +531,11 @@ async def receive_character_name(message: Message, db: GameDatabase) -> None:
     if character_id is None:
         return
     character = db.get_character(character_id, message.from_user.id)
+    stats = db.get_character_stats(character_id)
+    profile = player_profile(db, character, stats=stats)
     await _edit_creation_prompt(
         message, session,
-        "<b>Tu historia ha comenzado.</b>\n\n" + _character_text(character, db.get_character_stats(character_id)),
+        "<b>Tu historia ha comenzado.</b>\n\n" + _character_text(character, stats, profile),
         reply_markup=character_actions_keyboard(character_id),
     )
 
@@ -996,6 +1016,90 @@ async def item_bag_page_callback(callback: CallbackQuery, db: GameDatabase) -> N
         await _show_bag(callback.message, db, character_id, page=page, edit=True)
 
 
+@router.callback_query(F.data.startswith("item:inspect:"))
+async def item_inspection_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    parts = callback.data.split(":") if isinstance(callback.data, str) else []
+    if len(parts) != 5:
+        await callback.answer("Solicitud de inspección inválida.", show_alert=True)
+        return
+    try:
+        character_id, page = int(parts[2]), int(parts[3])
+    except (TypeError, ValueError):
+        await callback.answer("Personaje o página inválidos.", show_alert=True)
+        return
+    item_id = parts[4]
+    character = db.get_character(character_id, callback.from_user.id)
+    item = get_item(item_id)
+    if not character or not item:
+        await callback.answer("Objeto o personaje inválido.", show_alert=True)
+        return
+
+    inventory = db.get_items(character_id)
+    owned_ids = {row["item_id"] for row in inventory}
+    if item_id not in owned_ids:
+        await callback.answer("Ese objeto ya no está en tu mochila.", show_alert=True)
+        return
+    page_count = max(1, (len(inventory) + 11) // 12)
+    if page < 0:
+        await callback.answer("Página inválida.", show_alert=True)
+        return
+    page = min(page, page_count - 1)
+
+    equipped = db.get_equipment(character_id)
+    current_entry = next(
+        (row for row in equipped if row["slot"] == item["slot"]), None
+    )
+    current_item = get_item(current_entry["item_id"]) if current_entry else None
+    stats = db.get_character_stats(character_id)
+    profile = player_profile(db, character, stats=stats)
+
+    old_attack = int(current_item["attack"]) if current_item else 0
+    old_defense = int(current_item["defense"]) if current_item else 0
+    preview_attack = profile["attack"] - old_attack + int(item["attack"])
+    preview_defense = profile["defense"] - old_defense + int(item["defense"])
+    attack_change = preview_attack - int(profile["attack"])
+    defense_change = preview_defense - int(profile["defense"])
+
+    rarity_name, rarity_icon = RARITIES[item["rarity"]]
+    slot_name = SLOTS[item["slot"]]
+    current_text = (
+        f"{html.escape(current_item['name'])} "
+        f"(⚔️ +{old_attack} · 🛡️ +{old_defense})"
+        if current_item else "Espacio vacío"
+    )
+    lines = [
+        f"{rarity_icon} <b>{html.escape(item['name'])}</b>",
+        f"{rarity_name} · {slot_name} · Nivel requerido: {item['level']}",
+        "",
+        "<b>Estadísticas de esta pieza</b>",
+        f"⚔️ Ataque: <b>+{item['attack']}</b>",
+        f"🛡️ Defensa: <b>+{item['defense']}</b>",
+        "",
+        f"<b>Actualmente equipado en {slot_name}:</b>",
+        current_text,
+        f"Cambio al sustituirlo: ataque {attack_change:+d} · defensa {defense_change:+d}",
+        "",
+        "<b>Totales si equipas esta pieza</b>",
+        f"⚔️ Ataque total: <b>{preview_attack}</b>",
+        f"🛡️ Defensa total: <b>{preview_defense}</b>",
+    ]
+    can_equip = int(character["level"]) >= int(item["level"])
+    if not can_equip:
+        lines.extend([
+            "",
+            f"🔒 Necesitas nivel {item['level']} para equiparlo. Tu nivel actual es {character['level']}.",
+        ])
+    await callback.answer()
+    if callback.message:
+        await _edit_screen(
+            callback.message,
+            "\n".join(lines),
+            reply_markup=item_inspection_keyboard(
+                character_id, page, item_id, can_equip=can_equip
+            ),
+        )
+
+
 @router.callback_query(F.data.startswith("item:equip:"))
 async def item_equip_callback(callback: CallbackQuery, db: GameDatabase) -> None:
     parts = callback.data.split(":")
@@ -1024,6 +1128,32 @@ async def item_equip_callback(callback: CallbackQuery, db: GameDatabase) -> None
         await _show_bag(callback.message, db, character_id, page=page, edit=True)
 
 
+def _equipment_screen_text(character: dict, stats: dict, profile: dict, equipped: list[dict]) -> str:
+    lines = ["🧰 <b>Equipo equipado</b>"]
+    if not equipped:
+        lines.append("Todavía no llevas piezas equipadas.")
+    else:
+        for row in equipped:
+            item = get_item(row["item_id"])
+            if item:
+                rarity_name, rarity_icon = RARITIES[item["rarity"]]
+                lines.append(
+                    f"\n<b>{SLOTS[row['slot']]}:</b> {html.escape(item['name'])}"
+                    f"\n   {rarity_icon} {rarity_name} · Nv. {item['level']}"
+                    f"\n   ⚔️ Ataque +{item['attack']} · 🛡️ Defensa +{item['defense']}"
+                )
+    lines.extend([
+        "",
+        "📊 <b>Estadísticas finales en combate</b>",
+        f"⚔️ Ataque total: <b>{profile['attack']}</b> "
+        f"(base {profile['base_attack']} + equipo {profile['equipment_attack_bonus']})",
+        f"🛡️ Defensa total: <b>{profile['defense']}</b> "
+        f"(base {profile['base_defense']} + equipo {profile['equipment_defense_bonus']} "
+        f"+ talentos {profile['talent_defense_bonus']})",
+    ])
+    return "\n".join(lines)
+
+
 @router.callback_query(F.data.startswith("item:equipment:"))
 async def equipment_callback(callback: CallbackQuery, db: GameDatabase) -> None:
     try:
@@ -1031,24 +1161,20 @@ async def equipment_callback(callback: CallbackQuery, db: GameDatabase) -> None:
     except (AttributeError, IndexError, TypeError, ValueError):
         await callback.answer("Personaje inválido.", show_alert=True)
         return
-    if not db.get_character(character_id, callback.from_user.id):
-        await callback.answer("Personaje ajeno.", show_alert=True); return
+    character = db.get_character(character_id, callback.from_user.id)
+    if not character:
+        await callback.answer("Personaje ajeno.", show_alert=True)
+        return
     equipped = db.get_equipment(character_id)
+    stats = db.get_character_stats(character_id)
+    profile = player_profile(db, character, stats=stats)
     await callback.answer()
     if callback.message:
-        if not equipped:
-            await _edit_screen(
-                callback.message,
-                "🧰 Todavía no llevas equipo puesto.",
-                reply_markup=character_actions_keyboard(character_id),
-            )
-        else:
-            lines = ["🧰 <b>Equipo equipado</b>"]
-            for row in equipped:
-                item = get_item(row["item_id"])
-                if item:
-                    lines.append(f"\n<b>{SLOTS[row['slot']]}:</b> {html.escape(item['name'])} · ⚔️ +{item['attack']} · 🛡️ +{item['defense']}")
-            await _edit_screen(callback.message,"\n".join(lines), reply_markup=equipment_keyboard(character_id, [r["slot"] for r in equipped]))
+        await _edit_screen(
+            callback.message,
+            _equipment_screen_text(character, stats, profile, equipped),
+            reply_markup=equipment_keyboard(character_id, [r["slot"] for r in equipped]),
+        )
 
 
 @router.callback_query(F.data.startswith("item:unequip:"))
@@ -1065,28 +1191,25 @@ async def item_unequip_callback(callback: CallbackQuery, db: GameDatabase) -> No
     if slot not in SLOTS:
         await callback.answer("Espacio de equipo inválido.", show_alert=True)
         return
-    if not db.get_character(character_id, callback.from_user.id):
+    character = db.get_character(character_id, callback.from_user.id)
+    if not character:
         await callback.answer("Personaje ajeno.", show_alert=True); return
     if not db.unequip_item(character_id, slot):
         await callback.answer("Ese espacio está vacío.", show_alert=True); return
     await callback.answer("Objeto guardado en la mochila.")
     if callback.message:
-        await equipment_callback_refresh(callback.message, db, character_id)
+        await equipment_callback_refresh(callback.message, db, character_id, character)
 
 
-async def equipment_callback_refresh(message: Message, db: GameDatabase, character_id: int) -> None:
+async def equipment_callback_refresh(
+    message: Message, db: GameDatabase, character_id: int, character: dict
+) -> None:
     equipped = db.get_equipment(character_id)
-    if not equipped:
-        await _edit_screen(message, "🧰 Ya no llevas equipo puesto.",
-                           reply_markup=character_actions_keyboard(character_id))
-        return
-    lines = ["🧰 <b>Equipo equipado</b>"]
-    for row in equipped:
-        item = get_item(row["item_id"])
-        if item:
-            lines.append(f"\n<b>{SLOTS[row['slot']]}:</b> {html.escape(item['name'])} · ⚔️ +{item['attack']} · 🛡️ +{item['defense']}")
+    stats = db.get_character_stats(character_id)
+    profile = player_profile(db, character, stats=stats)
     await _edit_screen(
-        message, "\n".join(lines),
+        message,
+        _equipment_screen_text(character, stats, profile, equipped),
         reply_markup=equipment_keyboard(character_id, [r["slot"] for r in equipped]),
     )
 
