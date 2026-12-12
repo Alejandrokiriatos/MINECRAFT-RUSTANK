@@ -161,6 +161,19 @@ class GameDatabase:
             for row in existing:
                 self._apply_level_growth(conn, int(row["character_id"]), int(row["level"]))
 
+            # Marca el esquema después de aplicar todas las tablas y migraciones.
+            # Las bases antiguas sin este marcador se migran una sola vez.
+            conn.execute(
+                """CREATE TABLE IF NOT EXISTS schema_meta (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                )"""
+            )
+            conn.execute(
+                """INSERT OR IGNORE INTO schema_meta(key,value)
+                   VALUES('schema_version','1')"""
+            )
+
     @staticmethod
     def _apply_level_growth(conn: sqlite3.Connection, character_id: int, target_level: int) -> None:
         """Aplica una sola vez los atributos ganados al subir de nivel."""
