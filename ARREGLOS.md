@@ -370,6 +370,15 @@ Ya existe combate por turnos, enemigos, élites, jefes, habilidades y talentos. 
 - Se añadieron seis casos de prueba para estos estados imposibles. En todos se comprueba que no cambia la ronda ni el combate y que no se entregan XP, oro o botín.
 - GitHub Actions pasó compilación y **168 pruebas** en el commit `dc2bfe279ecedaed01a452ea69afce34d8145241` (run `48905855847`).
 
+**Información de curación visible en las habilidades (2026-12-12):**
+- El menú «Habilidades de clase» ahora muestra la curación base de cada habilidad desbloqueada que restaura salud, además de su descripción y tiempo de recarga. También se corrigió el formato de saltos de línea para que la información aparezca separada correctamente.
+- Se añadieron pruebas parametrizadas para las **20 habilidades activas** que tienen curación: verifican que la habilidad recupera salud sin dejar de causar daño al enemigo.
+- Se añadió una prueba de navegación que confirma que el menú muestra, por ejemplo, «Curación base: +18 de salud».
+- La prueba contempla el contraataque mínimo del enemigo, por lo que el resultado final de salud también refleja el daño recibido en esa ronda.
+- Archivos: `handlers.py`, `tests/test_combat.py`, `tests/test_navigation.py`.
+- Commits: `4c1e3805833cccfe0ca41d28139cd0b173258a9f` (menú), `26318565fd8008014ba038da9cc37eb6537ff611` (prueba de pantalla), `8a8eb4f6e458a59ab3157ac13531b4ba8e9d86a6` (pruebas de las 20 habilidades) y `933aa41fb55ae284401496891a65f76e41beb6dd` (corrección de formato).
+- GitHub Actions pasó compilación y **211 pruebas** en el commit `933aa41fb55ae284401496891a65f76e41beb6dd` (run `48968678921`).
+
 **Corrección de cálculo (2026-12-11):**
 - El robo de vida de Kharvek ahora se calcula con el daño que realmente recibió el enemigo, limitado a su salud restante; el exceso de daño de un golpe final no produce curación adicional.
 - Se añadió una prueba de regresión con un enemigo a 1 HP y un golpe de 100 de daño. Comprueba que solo se considera 1 punto efectivo para el robo de vida.
@@ -590,6 +599,7 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-12 | Recuperar el menú si su mensaje fue borrado, no editable, no cambió o pertenece a otro chat | `handlers.py`, `tests/test_navigation.py`; Actions: éxito, 189 pruebas (`48908064412`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-12 | Probar el reemplazo del menú cuando Telegram ya no permite editar el mensaje guardado | `tests/test_navigation.py`; commit `4bed5208278b59354362f535ae120a27074995e2`; Actions: éxito, compilación y 190 pruebas (`48908225838`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL PENDIENTE |
 | 2026-12-12 | Registrar el reporte de regeneración periódica, ampliación de poderes sanadores y mercado de comida | `ARREGLOS.md`; revisión de código: curación durante combate sí, proceso periódico fuera de combate no localizado; maná no operativo | REGENERACIÓN: ARREGLO PENDIENTE / SANACIÓN AMPLIADA Y MERCADO: PARA DESPUÉS |
+| 2026-12-12 | Mostrar la curación base en el menú de habilidades y probar las 20 habilidades que restauran salud | `handlers.py`, `tests/test_combat.py`, `tests/test_navigation.py`; commits `4c1e380`, `2631856`, `8a8eb4f`, `933aa41`; Actions: éxito, compilación y 211 pruebas (`48968678921`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA REAL EN TELEGRAM PENDIENTE |
 
 **Última revisión registrada:** 2026-12-12.  
 **Estado general de la fase:** en curso.  
