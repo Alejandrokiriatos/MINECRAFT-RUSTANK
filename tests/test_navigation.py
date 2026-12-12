@@ -588,9 +588,10 @@ def test_fight_start_allows_finishing_an_active_daily_contract_after_leveling_up
 def test_main_menu_commands_close_abandoned_character_creation(command_handler):
     cancelled = []
     saved_refs = []
+    user_updates = []
     sent = SimpleNamespace(chat=SimpleNamespace(id=456), message_id=654)
     db = SimpleNamespace(
-        upsert_user=lambda *args: None,
+        upsert_user=lambda *args: user_updates.append(args),
         cancel_session=lambda user_id: cancelled.append(user_id),
         list_characters=lambda user_id: [],
         get_session=lambda user_id: None,
@@ -607,6 +608,7 @@ def test_main_menu_commands_close_abandoned_character_creation(command_handler):
     asyncio.run(command_handler(message, db))
 
     assert cancelled == [456]
+    assert user_updates == [(456, "tester", "Tester")]
     message.answer.assert_awaited_once()
     assert saved_refs == [(456, 456, 654)]
 
@@ -1054,3 +1056,23 @@ def test_start_sends_and_saves_a_menu_when_no_previous_menu_exists():
     message.answer.assert_awaited_once()
     bot.edit_message_text.assert_not_awaited()
     assert saved_refs == [(8803, 123, 456)]
+
+def test_personajes_command_registers_first_time_user_before_saving_menu_state(tmp_path):
+    db = GameDatabase(tmp_path / "first-personajes.sqlite3")
+    db.initialize()
+    sent = SimpleNamespace(chat=SimpleNamespace(id=1234), message_id=5678)
+    message = SimpleNamespace(
+        from_user=SimpleNamespace(id=8804, username="first", first_name="First"),
+        chat=SimpleNamespace(id=1234),
+        bot=SimpleNamespace(edit_message_text=AsyncMock()),
+        answer=AsyncMock(return_value=sent),
+    )
+
+    asyncio.run(handlers.characters_command(message, db))
+
+    assert db.get_session(8804)["step"] == "idle"
+    assert db.get_session(8804)["menu_chat_id"] == 1234
+    assert db.get_session(8804)["menu_message_id"] == 5678
+    assert db.get_character(1, 8804) is None
+    message.answer.assert_awaited_once()
+
