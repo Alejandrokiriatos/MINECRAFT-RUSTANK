@@ -583,3 +583,44 @@ def test_fight_start_allows_finishing_an_active_daily_contract_after_leveling_up
 
     assert len(start_calls) == 1
     callback.answer.assert_awaited_once_with("¡El encuentro ha comenzado!")
+
+@pytest.mark.parametrize("command_handler", [handlers.start, handlers.characters_command])
+def test_main_menu_commands_close_abandoned_character_creation(command_handler):
+    cancelled = []
+    db = SimpleNamespace(
+        upsert_user=lambda *args: None,
+        cancel_session=lambda user_id: cancelled.append(user_id),
+        list_characters=lambda user_id: [],
+    )
+    user = SimpleNamespace(id=456, username="tester", first_name="Tester")
+    message = SimpleNamespace(from_user=user, answer=AsyncMock())
+
+    asyncio.run(command_handler(message, db))
+
+    assert cancelled == [456]
+    message.answer.assert_awaited_once()
+
+
+def test_character_name_is_ignored_outside_the_chat_with_the_creation_menu():
+    db = SimpleNamespace(
+        get_session=lambda user_id: {
+            "step": "name",
+            "menu_chat_id": -100123,
+            "faction_id": "pacto",
+            "race_id": "auralis",
+            "class_id": "bastion",
+        },
+        create_character_from_session=lambda *args: pytest.fail(
+            "A name from another chat must not consume the creation session"
+        ),
+    )
+    message = SimpleNamespace(
+        from_user=SimpleNamespace(id=456),
+        chat=SimpleNamespace(id=-100999),
+        text="Nombre no solicitado",
+        delete=AsyncMock(),
+    )
+
+    asyncio.run(handlers.receive_character_name(message, db))
+
+    message.delete.assert_not_awaited()
