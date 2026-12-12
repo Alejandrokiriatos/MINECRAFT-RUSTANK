@@ -1,4 +1,5 @@
 from combat_balance_simulation import (
+    _simulate_battle,
     build_loadouts,
     run_combat_balance_audit,
 )
@@ -30,6 +31,41 @@ def test_combat_audit_runs_the_real_engine_deterministically():
     assert result["battles"] == first["encounter_count"]
     assert result["wins"] + result["defeats"] + result["timeouts"] == result["battles"]
     assert len(first["weakest_scenarios"]) > 0
+
+
+def test_simulation_accumulates_healing_across_all_turns(monkeypatch):
+    from ability_data import get_class_abilities
+
+    ability = {
+        "id": "test_heal",
+        "name": "Prueba curativa",
+        "multiplier": 1.0,
+        "heal": 10,
+        "shield": 0,
+        "pierce": 0,
+        "cooldown": 1,
+    }
+    profile = {
+        "attack": 1,
+        "defense": 0,
+        "max_hp": 100,
+        "abilities": [ability],
+        "talent_effects": {},
+        "racial_effects": {},
+    }
+    monkeypatch.setattr(
+        "combat_balance_simulation.choose_simulation_action",
+        lambda battle, enemy, current_profile: "test_heal",
+    )
+    result = _simulate_battle(
+        profile,
+        {"hp": 10000, "attack": 1, "defense": 0},
+        seed=10,
+        max_rounds=3,
+    )
+    assert result["outcome"] == "timeout"
+    assert result["recovered_health"] == 30
+    assert result["incoming_damage"] > 0
 
 
 def test_combat_audit_includes_all_ten_classes_and_equipment_scenarios():
