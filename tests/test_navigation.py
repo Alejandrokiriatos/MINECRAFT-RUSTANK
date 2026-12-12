@@ -768,3 +768,50 @@ def test_stale_faction_callback_cannot_reopen_a_cancelled_creation():
         show_alert=True,
     )
     callback.message.edit_text.assert_not_awaited()
+
+@pytest.mark.parametrize(
+    ("handler_name", "step", "callback_data_value", "selection"),
+    [
+        ("choose_faction", "faction", "faction:pacto", {}),
+        ("choose_race", "race", "race:auralis", {"faction_id": "pacto"}),
+        (
+            "choose_class", "class", "class:bastion",
+            {"faction_id": "pacto", "race_id": "auralis"},
+        ),
+    ],
+)
+def test_old_creation_message_cannot_change_a_new_session(
+    handler_name, step, callback_data_value, selection
+):
+    session = {
+        "step": step,
+        "menu_chat_id": -100555,
+        "menu_message_id": 100,
+        "faction_id": None,
+        "race_id": None,
+        "class_id": None,
+        **selection,
+    }
+    db = SimpleNamespace(
+        get_session=lambda user_id: session,
+        set_session=lambda *args, **kwargs: pytest.fail(
+            "A callback from an older creation message must not change the active session"
+        ),
+    )
+    callback = SimpleNamespace(
+        data=callback_data_value,
+        from_user=SimpleNamespace(id=459),
+        message=SimpleNamespace(
+            chat=SimpleNamespace(id=-100555),
+            message_id=101,  # Same chat, but a previous menu message.
+            edit_text=AsyncMock(),
+        ),
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(getattr(handlers, handler_name)(callback, db))
+
+    callback.answer.assert_awaited_once()
+    assert callback.answer.await_args.kwargs["show_alert"] is True
+    callback.message.edit_text.assert_not_awaited()
+
