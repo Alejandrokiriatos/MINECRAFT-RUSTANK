@@ -221,6 +221,59 @@ class GameDatabase:
         with self.connection() as conn:
             conn.execute("DELETE FROM creation_sessions WHERE telegram_id=?", (telegram_id,))
 
+    def create_character_from_session(
+        self, telegram_id: int, name: str, faction_id: str, race_id: str, class_id: str,
+    ) -> int | None:
+        """Consume la sesión de creación una sola vez, junto con el nuevo personaje.
+
+        El bloqueo BEGIN IMMEDIATE y la comprobación de sesión dentro de la
+        misma transacción impiden que dos mensajes de nombre creen duplicados.
+        """
+        if not is_class_compatible(faction_id, race_id, class_id):
+            raise ValueError("La clase no es compatible con la raza y facción seleccionadas")
+        with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            session = conn.execute(
+                """SELECT step,faction_id,race_id,class_id
+                   FROM creation_sessions WHERE telegram_id=?""",
+                (telegram_id,),
+            ).fetchone()
+            if (
+                not session
+                or session["step"] != "name"
+                or session["faction_id"] != faction_id
+                or session["race_id"] != race_id
+                or session["class_id"] != class_id
+            ):
+                return None
+
+            cursor = conn.execute(
+                """INSERT INTO characters(telegram_id,name,faction_id,race_id,class_id)
+                   VALUES(?,?,?,?,?)""",
+                (telegram_id, name, faction_id, race_id, class_id),
+            )
+            character_id = int(cursor.lastrowid)
+            conn.execute(
+                "INSERT INTO character_stats(character_id) VALUES(?)",
+                (character_id,),
+            )
+            for item_id in get_starter_items_for_class(class_id):
+                conn.execute(
+                    "INSERT INTO inventory(character_id,item_id,quantity) VALUES(?,?,1)",
+                    (character_id, item_id),
+                )
+            conn.execute(
+                "DELETE FROM creation_sessions WHERE telegram_id=? AND step='name'",
+                (telegram_id,),
+            )
+            conn.execute(
+                "INSERT INTO audit_log(telegram_id,event,details) "
+                "VALUES(?, 'character_created', ?)",
+                (telegram_id, f"character_id={character_id}"),
+            )
+            return character_id
+
+
     def create_character(self, telegram_id: int, name: str, faction_id: str, race_id: str, class_id: str) -> int:
         if not is_class_compatible(faction_id, race_id, class_id):
             raise ValueError("La clase no es compatible con la raza y facción seleccionadas")
