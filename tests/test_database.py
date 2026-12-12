@@ -1,4 +1,5 @@
 import tempfile
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 import unittest
 from pathlib import Path
@@ -85,6 +86,29 @@ class DatabaseTests(unittest.TestCase):
             # Una solicitud incorrecta no consume la sesión válida del jugador.
             session = db.get_session(telegram_id)
             self.assertEqual(session["step"], "name")
+
+
+    def test_initialize_writes_schema_version_after_creating_all_progress_tables(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "versioned.sqlite3"
+            db = GameDatabase(path)
+            db.initialize()
+            with sqlite3.connect(path) as conn:
+                version = conn.execute(
+                    "SELECT value FROM schema_meta WHERE key='schema_version'"
+                ).fetchone()
+                tables = {
+                    row[0] for row in conn.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table'"
+                    )
+                }
+
+            self.assertEqual(version[0], "1")
+            self.assertTrue({
+                "users", "characters", "character_stats", "quest_progress",
+                "inventory", "bank_storage", "equipment", "active_battles",
+                "character_talents", "daily_quest_progress",
+            }.issubset(tables))
 
 if __name__=="__main__":
     unittest.main()
