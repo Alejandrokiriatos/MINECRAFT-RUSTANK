@@ -4,7 +4,7 @@
 **Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente para corregir y estabilizar el juego tal como existe hoy.  
 **Regla principal:** primero arreglamos lo existente. No empezamos a añadir grandes sistemas nuevos hasta cerrar esta fase.
-**Avance estimado de la fase: 72%** (aproximado; regeneración y sanación tienen CI aprobado, pero falta la prueba real en Telegram y Render).
+**Avance estimado de la fase: 76%** (aproximado; el catálogo ya no tiene objetos sin fuente y la simulación mide duración y curación, pero falta la prueba real en Telegram y Render).
 
 ---
 
@@ -305,7 +305,7 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 
 **Pendiente:** comprobar el ritmo real, revisar el balance de XP/oro y verificar manualmente la secuencia en Telegram. La variedad nueva de misiones (escolta, rescate, acertijos, etc.) queda para después.
 ### 4.2 Objetos, equipo y botín
-**Estado: VALIDACIONES BÁSICAS COMPLETADAS; REVISIÓN DE EFECTOS Y BALANCE PENDIENTE**
+**Estado: TODOS LOS OBJETOS TIENEN FUENTE; REVISIÓN DE EFECTOS Y BALANCE PENDIENTE**
 
 - Se comprobó que el perfil de combate suma las estadísticas del equipo equipado.
 - La base de datos rechaza identificadores de objetos inexistentes al añadirlos al inventario, equiparlos o procesarlos como recompensa.
@@ -321,15 +321,23 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 - Estos objetos se concentran en niveles 4 y 8 y son de rareza poco común o rara. No se asignan a enemigos al azar: falta decidir si serán objetos de vendedor, fabricación o recompensas de encuentros concretos.
 - Las 42 criaturas tienen tablas de botín válidas. La probabilidad acumulada de obtener cualquier objeto por combate se sitúa aproximadamente entre 32% y 50% para enemigos normales, 36%–47% para élites y 42%–48% para jefes. Los objetos especiales de jefe conservan probabilidades individuales bajas, aproximadamente 3,5%–6%.
 - No se cambiaron probabilidades ni se añadieron fuentes durante esta auditoría porque el sistema de compra/fabricación todavía no existe y faltan datos de partida real.
-- **Cobertura de equipo por región (objetos con fuente actual):** Aster 1–10: 46 objetos y los 10 espacios representados; Cuenca de Nhalor 11–20: 16 objetos, sin botas; Salinas de Orveth 21–30: 16 objetos, sin botas ni mano secundaria; Bosque de Vaelora 31–40: 17 objetos, pero solo una alternativa de botas, anillo y mano secundaria. Esto puede dejar piezas equipadas durante demasiados niveles.
-- No se alteran todavía las tablas para rellenar esos huecos: hace falta decidir si se cubrirán con botín, misiones o compra, y comprobar la progresión de estadísticas para evitar reemplazos desbalanceados.
+- **Cobertura de equipo por región (objetos con fuente actual):** Aster 1–10: 58 objetos y los 10 espacios representados; Cuenca de Nhalor 11–20: 16 objetos, sin botas; Salinas de Orveth 21–30: 16 objetos, sin botas ni mano secundaria; Bosque de Vaelora 31–40: 17 objetos, pero solo una alternativa de botas, anillo y mano secundaria. Esto puede dejar piezas equipadas durante demasiados niveles.
+- Los huecos de Nhalor y Orveth no se rellenaron: el catálogo no contiene botas entre los niveles 8 y 37 ni otro broquel entre 15 y 36. Cubrirlos obliga a crear objetos nuevos, y eso queda fuera de esta fase de reparación.
 
 **Guardas automáticas de la auditoría (2026-12-12):**
-- Se añadió `tests/test_balance_audit.py` para que la revisión no dependa solo de notas manuales: verifica que el catálogo conserva 107 objetos, 87 IDs distintos en botín, 45 IDs como recompensas de misión y 11 IDs de equipo inicial; en total, 95 objetos con fuente.
-- La prueba fija como pendientes exactamente los 12 objetos sin fuente ya enumerados arriba. También falla si aparece un identificador de objeto desconocido en botín, misiones o equipo inicial.
+- Se añadió `tests/test_balance_audit.py` para que la revisión no dependa solo de notas manuales: verifica que el catálogo conserva 107 objetos, los 99 IDs distintos usados en botín, 45 IDs como recompensas de misión y 11 IDs de equipo inicial; en total, los 107 objetos con al menos una fuente.
+- La prueba exige que el conjunto de objetos sin fuente esté **vacío**. También falla si aparece un identificador de objeto desconocido en botín, misiones o equipo inicial.
 - Las 42 tablas de botín dejan una ventana sin objeto: normales 32–50%, élites 36–47% y jefes 42,5–47,5%. Ninguna tabla supera el 100% ni tiene probabilidades individuales fuera de 0–100%.
 - La prueba conserva visibles las lagunas por región: Nhalor no tiene botas; Orveth no tiene botas ni mano secundaria. Aster y Vaelora cubren los diez espacios.
-- Esto completa la comprobación estática de consistencia, no el balance final: no se cambiaron probabilidades, estadísticas, fuentes ni recompensas. Las decisiones de cómo obtener los 12 objetos y cómo cubrir los huecos siguen pendientes.
+- Esto completa la comprobación estática de consistencia de fuentes, no el balance final: no se cambiaron estadísticas ni precios de los objetos; las decisiones sobre cómo cubrir los huecos de ranura siguen pendientes.
+
+**Fuentes asignadas a los doce objetos huérfanos (2026-12-13):**
+- Se decidió que los doce objetos de nivel 4 y 8 se obtengan como **botín de criaturas de Aster**, la región a la que pertenece su nivel y su temática. No se añadieron vendedores, fabricación ni objetos nuevos.
+- Nivel 4: `scout_hood` y `reinforced_coat` en el Sabueso de escoria; `iron_buckler` y `warden_leggings` en el Vigilante hueco; `iron_axe` en el Goblin de ceniza; `blue_wand` en el Escarabajo de las ruinas; `herald_amulet` en el Heraldo quebrado; `sentinel_helm` en el Centinela de la Cámara.
+- Nivel 8: `stoneguard_legs` en el Excavador de esquirlas; `deepwood_bow` en el Guiverno de ámbar; `storm_staff` en el Aullador de tormenta; `rune_buckler` en el Cartógrafo del Primer Umbral.
+- Para no subir la probabilidad total de las tablas afectadas, se repartieron las mismas ventanas ya auditadas: se ajustaron ligeramente las probabilidades individuales de esos nueve enemigos. Todas las tablas siguen dentro de los rangos por rango (normales 32–50%, élites 36–47%, jefes 42,5–47,5%) y ninguna llega al 100%.
+- Las probabilidades individuales de los doce objetos nuevos en botín quedan entre 4% y 8%; no hay duplicados dentro de una misma tabla.
+- No se tocaron las estadísticas, los niveles requeridos ni los precios de los objetos, ni el botín de las otras 33 criaturas.
 
 **Inspección y comparación del equipo (2026-12-12):**
 - La mochila ya no equipa una pieza al tocar directamente su nombre: abre primero una pantalla de inspección con rareza, ranura, nivel requerido, ataque y defensa. Los botones de la mochila también muestran las dos bonificaciones para reconocer rápidamente cada pieza.
@@ -454,6 +462,14 @@ Ya existe combate por turnos, enemigos, élites, jefes, habilidades y talentos. 
 - La ficha del personaje detecta cuando el kit inicial sigue en la mochila sin equipar. Las recompensas de misión y los drops ahora muestran nombre, rareza, ranura, nivel, ataque y defensa, además de indicar que hay que abrir Mochila, inspeccionar y pulsar «Equipar».
 - La simulación separa las recompensas de misión de las tablas de botín. Para calcular el perfil de misiones, respeta prerrequisitos y el primer nivel en que aparece el enemigo de cada misión; sigue suponiendo que el jugador completa todas las misiones desbloqueadas y equipa las piezas.
 - GitHub Actions pasó compilación, **250 pruebas** y la simulación de 76.800 combates en el run `48986873153` (commit `d915483e2b6568bb7d051027fe521e1428a3fcdf`).
+
+**Medición de duración por clase y rango de enemigo (2026-12-13):**
+- La simulación ahora guarda los turnos de **todas** las batallas resueltas, no solo de las victorias, y calcula `avg_turns` junto a `avg_turns_on_wins` para cada clase, equipo y rango de enemigo.
+- El informe imprime una tabla nueva, «Duración media por clase y tipo de enemigo», con los turnos medios contra normales, élites y jefes y, aparte, los turnos medios de las victorias en cada rango.
+- Medición con `--trials 32` (76.800 combates): con el kit inicial los combates duran 5,8 turnos contra normales, 7,33 contra élites y 9,75 contra jefes; con el mejor conjunto disponible bajan a 3,9, 4,58 y 5,99. Sin equipo suben a 6,33, 7,37 y 10,44.
+- El desglose por clase muestra diferencias reales de ritmo: con kit inicial, el Bastión gasta 7,33 turnos por combate normal frente a 7,14 del Arcanista, y las clases de apoyo alargan los jefes por encima de 9 turnos.
+- Se añadió una prueba que exige duración positiva para las diez clases en cada escenario de equipo y que los turnos medios totales no sean inferiores a los turnos medios de las victorias.
+- **Límite:** la duración medida depende de la política heurística de la simulación y del orden de las semillas; sirve para comparar clases y rangos entre sí, no para prometer una duración exacta en Telegram.
 
 **Trabajo necesario en esta fase:**
 - Probar ataques, habilidades, defensa, victoria, derrota y huida.
@@ -706,9 +722,11 @@ La secuencia para terminar los arreglos de la versión actual es:
 
 | 2026-12-12 | Exigir confirmación explícita de `private=true` y `permissions.push=true` antes de cualquier prueba de sincronización aislada | PR #27; 272 pruebas superadas en su CI; validación integrada posterior: 273 pruebas en run `49010532171` | INTEGRADO EN MAIN / FAIL-CLOSED PROBADO |
 | 2026-12-12 | Restringir los comandos administrativos al chat privado del bot para impedir fugas de datos en grupos | PR #28; prueba de regresión añadida; validación integrada de `main`: 273 pruebas en run `49010532171` | INTEGRADO EN MAIN / PROTECCIÓN PROBADA |
-**Última revisión registrada:** 2026-12-12.  
+| 2026-12-13 | Asignar fuente de botín a los 12 objetos huérfanos y dejar la auditoría de cobertura en cero pendientes | `combat_data.py`, `tests/test_balance_audit.py`, `ARREGLOS.md`; 272 pruebas locales y simulación de 76.800 combates | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA EN TELEGRAM PENDIENTE |
+| 2026-12-13 | Medir la duración de los combates de todas las batallas por clase, equipo y rango de enemigo e imprimirla en el informe | `combat_balance_simulation.py`, `tests/test_combat_balance_simulation.py`, `ARREGLOS.md` | COMPLETADO EN CÓDIGO Y PRUEBAS |
+**Última revisión registrada:** 2026-12-13.  
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** las PR #23 (registro/historial), #25 (equipo y administración), #26 (documentación), #27 (permiso de escritura de staging fail-closed) y #28 (comandos administrativos solo en chat privado) ya están fusionadas en `main`. La validación combinada de `main` en el commit `3704a493d4ec1e07447ff337c6d946b2c80cf162`, run `49010532171`, terminó con `compileall`, **273 pruebas** y la simulación de **76.800 combates** aprobadas. Siguen pendientes las comprobaciones reales en Telegram/Render: regeneración y pausa durante combate; historia y menú persistentes; equipo inicial, mochila, banco, inspección/equipamiento y recompensas; habilidades y talentos; y los comandos administrativos desde chat privado. La variable `ADMIN_TELEGRAM_IDS` sigue pendiente de configurar y verificar en Render. También falta ejecutar `python verify_sync_staging.py` con repositorio privado y credenciales independientes, además de revisar con partidas reales el balance, los 12 objetos sin fuente y las ranuras incompletas de Nhalor/Orveth. La simulación señala que el kit inicial cae a 0% de victorias en los perfiles de nivel 25–40, mientras que el perfil que equipa todas las recompensas de misión alcanza 100%; este último es teórico y presupone completar y equipar toda la campaña. No cambiar estadísticas ni recompensas hasta validar el recorrido real. No se ha modificado la base real ni activado ningún rol. La tienda y el simulador de mazmorras siguen para fases posteriores.
+**Siguiente tarea:** las PR #23 (registro/historial), #25 (equipo y administración), #26 (documentación), #27 (permiso de escritura de staging fail-closed) y #28 (comandos administrativos solo en chat privado) ya están fusionadas en `main`. Actualización del 2026-12-13: los doce objetos que no tenían fuente ya se obtienen como botín de nueve criaturas de Aster y la simulación mide la duración de los combates por clase y rango de enemigo. Siguen pendientes las comprobaciones reales en Telegram/Render: regeneración y pausa durante combate; historia y menú persistentes; equipo inicial, mochila, banco, inspección/equipamiento y recompensas; habilidades y talentos; y los comandos administrativos desde chat privado. La variable `ADMIN_TELEGRAM_IDS` sigue pendiente de configurar y verificar en Render. También falta ejecutar `python verify_sync_staging.py` con repositorio privado y credenciales independientes, además de revisar con partidas reales el balance y las ranuras incompletas de Nhalor/Orveth (botas y mano secundaria). La simulación señala que el kit inicial cae a 0% de victorias en los perfiles de nivel 25–40, mientras que el perfil que equipa todas las recompensas de misión alcanza 100%; este último es teórico y presupone completar y equipar toda la campaña. No cambiar estadísticas ni recompensas hasta validar el recorrido real. No se ha modificado la base real ni activado ningún rol. La tienda y el simulador de mazmorras siguen para fases posteriores.
 
 
 ---
