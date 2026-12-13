@@ -1,23 +1,12 @@
-"""Auditoría de cobertura de botín y equipo; no altera recompensas del juego."""
+"""Auditoría de cobertura de botín y equipo; ya no quedan objetos sin fuente."""
 from combat_data import ENEMIES
 from item_data import ITEMS, STARTER_ITEMS
 from quest_data import QUESTS
 
 
-EXPECTED_UNSOURCED_ITEMS = {
-    "iron_axe",
-    "blue_wand",
-    "scout_hood",
-    "reinforced_coat",
-    "warden_leggings",
-    "iron_buckler",
-    "herald_amulet",
-    "storm_staff",
-    "deepwood_bow",
-    "sentinel_helm",
-    "stoneguard_legs",
-    "rune_buckler",
-}
+# Los doce objetos que estaban sin fuente se repartieron entre criaturas de Aster
+# con botín temático y probabilidades dentro de los rangos ya auditados.
+EXPECTED_UNSOURCED_ITEMS = set()
 
 
 def _current_item_sources():
@@ -41,9 +30,9 @@ def test_catalog_has_no_unknown_item_references_and_tracks_exact_orphans():
 
     assert all_sources <= set(ITEMS)
     assert len(ITEMS) == 107
-    assert len(combat_sources) == 87
+    assert len(combat_sources) == 99
     assert len(quest_sources) == 45
-    assert len(all_sources) == 95
+    assert len(all_sources) == 107
     assert set(ITEMS) - all_sources == EXPECTED_UNSOURCED_ITEMS
 
 
@@ -82,7 +71,7 @@ def test_current_regions_keep_documented_equipment_slot_gaps_visible():
         ("orveth", 21, 30, {"feet", "offhand"}),
         ("vaelora", 31, 40, set()),
     )
-    expected_counts = {"aster": 46, "nhalor": 16, "orveth": 16, "vaelora": 17}
+    expected_counts = {"aster": 58, "nhalor": 16, "orveth": 16, "vaelora": 17}
 
     for zone, minimum, maximum, missing_slots in regions:
         region_items = {
