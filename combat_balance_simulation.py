@@ -309,6 +309,7 @@ def _new_bucket() -> dict[str, float]:
         "wins": 0,
         "defeats": 0,
         "timeouts": 0,
+        "turns_all": 0,
         "turns_on_wins": 0,
         "remaining_hp_pct_on_wins": 0.0,
         "healed_health": 0,
@@ -318,6 +319,7 @@ def _new_bucket() -> dict[str, float]:
 
 def _record(bucket: dict[str, float], result: dict[str, Any]) -> None:
     bucket["battles"] += 1
+    bucket["turns_all"] += int(result["turns"])
     bucket["healed_health"] += int(result["recovered_health"])
     bucket["incoming_damage"] += int(result["incoming_damage"])
     if result["outcome"] == "won":
@@ -343,6 +345,9 @@ def _finish_bucket(bucket: dict[str, float]) -> dict[str, Any]:
         "win_rate_pct": round(100.0 * wins / battles, 2) if battles else 0.0,
         "avg_turns_on_wins": (
             round(bucket["turns_on_wins"] / wins, 2) if wins else None
+        ),
+        "avg_turns": (
+            round(bucket["turns_all"] / battles, 2) if battles else None
         ),
         "avg_hp_pct_on_wins": (
             round(bucket["remaining_hp_pct_on_wins"] / wins, 2)
@@ -554,6 +559,42 @@ def print_report(report: dict[str, Any]) -> None:
             print(
                 f"{class_id} | {loadout_name} | {rates[0]} | "
                 f"{rates[1]} | {rates[2]} | {healing}"
+            )
+
+    print("\nDURACIÓN MEDIA POR CLASE Y TIPO DE ENEMIGO (TURNOS)")
+    print(
+        "CLASE | EQUIPO | NORMALES | ÉLITES | JEFES | "
+        "VICTORIA-NORMALES | VICTORIA-ÉLITES | VICTORIA-JEFES"
+    )
+    for class_id in sorted(report["by_class"]):
+        for loadout_name in (
+            "sin_equipo",
+            "kit_inicial",
+            "mejor_parcial_3",
+            "mejor_parcial_6",
+            "mejor_disponible",
+        ):
+            if loadout_name not in report["by_class"][class_id]:
+                continue
+            turns = []
+            turns_on_wins = []
+            for rank in ("normal", "elite", "boss"):
+                key = f"{class_id}:{loadout_name}:{rank}"
+                rank_result = report["by_class_rank"].get(key)
+                if not rank_result:
+                    turns.append("—")
+                    turns_on_wins.append("—")
+                    continue
+                avg_turns = rank_result.get("avg_turns")
+                wins_turns = rank_result.get("avg_turns_on_wins")
+                turns.append(f"{avg_turns}" if avg_turns is not None else "—")
+                turns_on_wins.append(
+                    f"{wins_turns}" if wins_turns is not None else "—"
+                )
+            print(
+                f"{class_id} | {loadout_name} | {turns[0]} | {turns[1]} | "
+                f"{turns[2]} | {turns_on_wins[0]} | {turns_on_wins[1]} | "
+                f"{turns_on_wins[2]}"
             )
 
     print("\nDAÑO RECIBIDO MEDIO POR COMBATE")

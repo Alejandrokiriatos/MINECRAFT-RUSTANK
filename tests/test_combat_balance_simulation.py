@@ -128,6 +128,29 @@ def test_combat_audit_includes_all_ten_classes_and_equipment_scenarios():
 
 
 
+def test_combat_audit_reports_duration_for_every_class_and_enemy_rank():
+    report = run_combat_balance_audit(
+        trials=2,
+        levels=(1, 10),
+        seed=24680,
+    )
+
+    for class_id, loadouts in report["by_class"].items():
+        for loadout_name, result in loadouts.items():
+            assert result["avg_turns"] is not None
+            assert result["avg_turns"] > 0
+            assert result["avg_turns"] >= (
+                result["avg_turns_on_wins"] or 0
+            )
+            for rank in ("normal", "elite", "boss"):
+                key = f"{class_id}:{loadout_name}:{rank}"
+                rank_result = report["by_class_rank"].get(key)
+                if rank_result is None:
+                    continue
+                assert rank_result["avg_turns"] > 0
+                assert rank_result["battles"] > 0
+
+
 def test_quest_item_rewards_respect_prerequisites_and_enemy_availability():
     assert _earliest_enemy_level("saltcrawler") == 21
     assert _quest_unlock_level("saltcrawlers_26") >= 22
