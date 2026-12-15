@@ -4,6 +4,7 @@ from community_systems import (
     accept_friend,
     accept_group_invite,
     apply_referral_milestone,
+    claim_dungeon_rewards,
     buy_market_listing,
     cancel_market_listing,
     create_group,
@@ -16,7 +17,11 @@ from community_systems import (
     list_friends,
     register_referral,
     request_friend,
+    save_dungeon_run,
+    unclaimed_dungeon_rewards,
 )
+from dungeon_data import available_dungeons
+from dungeon_engine import _profile_for_expedition, simulate_dungeon
 
 
 def make_hero(db, telegram_id, username, name):
@@ -166,3 +171,110 @@ def test_expired_market_listing_returns_item_to_seller(tmp_path):
         )
     assert get_market_listings(db) == []
     assert db.get_items(seller) == [{"item_id": "aster_blade", "quantity": 1}]
+
+
+def make_level_five_hero(db, telegram_id, username, name):
+    character_id = make_hero(db, telegram_id, username, name)
+    with db.connection() as conn:
+        conn.execute(
+            "UPDATE characters SET level=5,xp=0 WHERE id=?", (character_id,)
+        )
+        conn.execute(
+            """UPDATE character_stats
+               SET hp=190,max_hp=190,attack=20,defense=8,growth_level=5
+               WHERE character_id=?""",
+            (character_id,),
+        )
+    return character_id
+
+
+def test_first_dungeon_unlocks_at_level_five_and_not_before():
+    assert available_dungeons(4) == []
+    assert [row["id"] for row in available_dungeons(5)] == ["camera_cartografica"]
+
+
+def test_dungeon_simulation_is_reproducible_and_does_not_award_rewards_itself(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "dungeon-simulation.sqlite3")
+    db.initialize()
+    hero_a = make_level_five_hero(db, 6001, "dungeon_a", "DungeonHeroA")
+    hero_b = make_level_five_hero(db, 6002, "dungeon_b", "DungeonHeroB")
+    before_a = db.get_character(hero_a, 6001)
+    before_b = db.get_character(hero_b, 6002)
+
+    first = simulate_dungeon(db, [hero_a, hero_b], "camera_cartografica", "normal", seed=77)
+    second = simulate_dungeon(db, [hero_a, hero_b], "camera_cartografica", "normal", seed=77)
+
+    assert first == second
+    assert first["dungeon_id"] == "camera_cartografica"
+    assert len(first["encounters"]) >= 1
+    assert {row["character_id"] for row in first["rewards"]} == {hero_a, hero_b}
+    assert db.get_character(hero_a, 6001)["gold"] == before_a["gold"]
+    assert db.get_character(hero_b, 6002)["xp"] == before_b["xp"]
+
+
+def test_dungeon_requires_level_and_rejects_duplicate_or_oversized_party(tmp_path):
+    import pytest
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "dungeon-validation.sqlite3")
+    db.initialize()
+    hero = make_hero(db, 6101, "dungeon_low", "DungeonLow")
+    with pytest.raises(ValueError, match="requiere nivel"):
+        simulate_dungeon(db, [hero], "camera_cartografica", "normal", seed=1)
+    high = make_level_five_hero(db, 6102, "dungeon_high", "DungeonHigh")
+    with pytest.raises(ValueError, match="distintos"):
+        simulate_dungeon(db, [high, high], "camera_cartografica", "normal", seed=1)
+    with pytest.raises(ValueError, match="uno y cinco"):
+        simulate_dungeon(db, [high] * 6, "camera_cartografica", "normal", seed=1)
+
+
+def test_expedition_talents_change_the_simulation_profile(tmp_path):
+    from database import GameDatabase
+    from talent_data import get_class_talents
+
+    db = GameDatabase(tmp_path / "dungeon-talents.sqlite3")
+    db.initialize()
+    hero = make_level_five_hero(db, 6201, "dungeon_talent", "DungeonTalent")
+    # El primer talento de expedición del Bastión mejora la supervivencia.
+    talent = get_class_talents("bastion", "expedition")[0]
+    with db.connection() as conn:
+        conn.execute(
+            """INSERT INTO character_talents(character_id,branch_id,talent_id,rank)
+               VALUES(?,'expedition',?,5)""",
+            (hero, talent["id"]),
+        )
+    character = db.get_character(hero, 6201)
+    profile = _profile_for_expedition(db, character)
+    assert profile["defense"] > 8
+    assert profile["expedition_effects"]["expedition_survival_pct"] > 0
+
+
+def test_dungeon_run_rewards_are_persisted_and_claimed_once(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "dungeon-claim.sqlite3")
+    db.initialize()
+    leader = make_level_five_hero(db, 6301, "dungeon_leader", "DungeonLeader")
+    member = make_level_five_hero(db, 6302, "dungeon_member", "DungeonMember")
+    group_id = create_group(db, leader)
+    # Simula una invitación ya aceptada: el flujo social tiene sus propias pruebas.
+    with db.connection() as conn:
+        conn.execute(
+            "INSERT INTO game_group_members(group_id,character_id,role) VALUES(?,?,'healer')",
+            (group_id, member),
+        )
+    result = simulate_dungeon(
+        db, [leader, member], "camera_cartografica", "normal", seed=123
+    )
+    run_id = save_dungeon_run(
+        db, group_id, "camera_cartografica", "normal", 123, result
+    )
+    assert run_id is not None
+    assert len(unclaimed_dungeon_rewards(db, leader)) == 1
+    reward = claim_dungeon_rewards(db, run_id, leader)
+    assert reward is not None
+    assert claim_dungeon_rewards(db, run_id, leader) is None
+    assert unclaimed_dungeon_rewards(db, leader) == []
+    assert db.get_character(leader, 6301)["xp"] >= 0
