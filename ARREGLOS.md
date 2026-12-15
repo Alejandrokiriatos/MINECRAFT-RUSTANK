@@ -575,13 +575,31 @@ Las mazmorras automáticas son una de las características centrales del proyect
 **Pendiente:** CI, simulación de tiempo para subir de nivel y ajuste con datos reales de testers.
 
 ### 5.1.2 Mazmorras desde nivel 5
-**Estado: PENDIENTE.** Diseñar instancias por tramo, dificultades, encuentros, roles, grupos, talentos de expedición, persistencia, informes y recompensas idempotentes. No usar resultados aleatorios ni conceder botín antes de cerrar la expedición.
+**Estado: ESQUEMA PERSISTENTE PREPARADO; MOTOR Y FLUJO DE JUEGO PENDIENTES.**
+
+- El esquema v4 ya reserva tablas para expediciones, participantes, informes y liquidación única de recompensas.
+- El nivel de acceso mínimo acordado sigue siendo 5.
+- Falta crear el catálogo de instancias, dificultades, simulador de encuentros, uso real de talentos de expedición, comandos/menús y la liquidación de XP/oro/botín.
+- No se ha habilitado todavía ninguna mazmorra jugable ni se conceden recompensas por esas tablas.
 
 ### 5.1.3 Mercado y subasta
-**Estado: PENDIENTE.** Implementar listados con expiración, compra atómica, devolución segura, comisiones configurables, historial y controles contra auto-compra, doble compra, precio inválido y duplicación de objetos/monedas.
+**Estado: BACKEND Y COMANDOS INICIALES IMPLEMENTADOS EN RAMA; CI PENDIENTE.**
+
+- Se creó un mercado de ofertas completas por lote con precio total, caducidad a las 72 horas y comisión del 5%.
+- Publicar retira los objetos de la mochila; comprar transfiere objeto y monedas en una transacción SQLite; cancelar o caducar devuelve el lote al vendedor.
+- Se bloquea la auto-compra y una oferta solo puede liquidarse una vez. Se registra el historial de ventas.
+- Comandos iniciales: `/mercado`, `/vender`, `/retirarventa`.
+- Pendiente: CI, pruebas de concurrencia en CI, paginación avanzada, filtros, moderación y política final de comisiones.
 
 ### 5.1.4 Sistema social y multijugador
-**Estado: PENDIENTE.** Solicitudes y lista de amigos, invitaciones/grupos, referidos con validación antiabuso, gremios y permisos. El propietario de cada personaje y la identidad de Telegram deben validarse en el servidor en cada acción.
+**Estado: AMIGOS, REFERIDOS Y GRUPOS BÁSICOS IMPLEMENTADOS EN RAMA; CI PENDIENTE.**
+
+- Solicitudes de amistad por username de cuentas que ya hayan iniciado el bot; aceptación de solicitudes y lista de amigos.
+- Los dos usuarios deben estar registrados; las solicitudes mutuas se aceptan automáticamente y no se permite agregarse a uno mismo.
+- Código de referido único por cuenta; una cuenta solo puede registrarse con un referido y no puede usar su propio código. Al llegar el referido al nivel 5, ambos reciben 100 monedas una sola vez, si ambos tienen personaje.
+- Grupos de hasta cinco personajes, invitaciones solo a amigos, aceptación comprobando la propiedad del personaje y salida/disolución.
+- Comandos iniciales: `/amigos`, `/amigo`, `/aceptaramigo`, `/referido`, `/grupo`, `/invitar`, `/aceptargrupo`, `/salirgrupo`.
+- Pendiente: CI y pruebas reales de Telegram; chat de grupo, roles editables, mazmorras cooperativas, gremios, permisos y controles avanzados antiabuso.
 
 ### 5.1.5 Regla de despliegue
 Todos los cambios se prueban primero en esta rama y en una SQLite temporal. No modificar `GAME-ANK-DATA`, no migrar la base real y no desplegar a Render hasta superar CI, revisar migraciones y comprobar los flujos completos.
