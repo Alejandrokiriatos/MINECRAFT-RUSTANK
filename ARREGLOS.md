@@ -606,7 +606,7 @@ Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions
 - Se añadió una prueba de interrupción en la que GitHub acepta la publicación, pero se pierde la respuesta; al reintentarlo, el proceso detecta que el SHA remoto cambió y no vuelve a escribir sobre él.
 - GitHub Actions terminó correctamente en el commit `7a8e197c88ac97ac4f613fc95efe4cc481b4ea3c`: compilación correcta y **143 pruebas superadas** (run `48901592621`).
 
-**Validación automática más reciente:** GitHub Actions pasó compilación y **240 pruebas** en el commit `0443948f7406a9960003eaa31c394d5a0bfe3a54` (run `48980665699`). Incluye la inspección y comparación del equipo, la ficha con atributos reales de combate, el perfil de equipo y la mitigación defensiva con rendimientos decrecientes.
+**Validación automática más reciente:** GitHub Actions pasó compilación y **290 pruebas** en el commit `9eb64b006066466df300cbdd1cd00eca549cb741` (run `49533424800`), junto con la simulación reproducible de **76.800 combates**. Incluye las correcciones de comandos, sesiones de creación, recuperación de menús, salud, informes, inventario, paginación y balance del Juramentado.
 
 **Pendiente:**
 - Comprobar la sincronización real con el repositorio privado `GAME-ANK-DATA` mediante una copia aislada y credenciales de prueba, sin modificar la base real de los jugadores. La restauración, migración y publicación están cubiertas con un transporte simulado, pero todavía no se ha hecho una petición real al repositorio privado.
