@@ -1614,3 +1614,41 @@ def test_creation_transition_sends_and_saves_replacement_when_menu_cannot_be_edi
     message.edit_text.assert_awaited_once()
     message.answer.assert_awaited_once()
     assert saved == [(991, -100991, 992)]
+
+def test_defeat_message_explains_zero_health_and_periodic_regeneration(monkeypatch):
+    monkeypatch.setattr(
+        handlers, "resolve_turn",
+        lambda *args, **kwargs: {
+            "outcome": "defeated", "player_hp": 0, "enemy_hp": 50,
+            "log": "El enemigo te ha derrotado.",
+        },
+    )
+    monkeypatch.setattr(
+        handlers, "player_profile",
+        lambda *args, **kwargs: {"max_hp": 100},
+    )
+    character = {"id": 992, "level": 1}
+    battle = {
+        "status": "active", "enemy_id": "road_wolf", "round": 1,
+        "player_hp": 1, "enemy_hp": 50,
+    }
+    db = SimpleNamespace(
+        get_character=lambda character_id, user_id: character,
+        get_battle=lambda character_id: battle,
+        resolve_battle_round=lambda *args, **kwargs: True,
+    )
+    message = SimpleNamespace(edit_text=AsyncMock())
+    callback = SimpleNamespace(
+        from_user=SimpleNamespace(id=992),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(
+        handlers._handle_battle_action(callback, db, "attack", character_id=992)
+    )
+
+    rendered = message.edit_text.await_args.args[0]
+    assert "Tu salud quedó en 0" in rendered
+    assert "Recuperas +5 de salud por cada minuto completo" in rendered
+    assert "Has recuperado toda tu salud" not in rendered
