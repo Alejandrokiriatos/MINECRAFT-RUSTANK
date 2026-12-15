@@ -489,6 +489,23 @@ Ya existe combate por turnos, enemigos, élites, jefes, habilidades y talentos. 
 
 ---
 
+### 4.6 Auditoría integral de comandos, creación y simulación (2026-12-15)
+**Estado: CORRECCIONES EN CÓDIGO / CI Y VALIDACIÓN REAL PENDIENTES**
+
+La revisión completa de los manejadores encontró defectos que no estaban registrados:
+
+1. **Los comandos podían quedar interceptados por el receptor del nombre.** `receive_character_name` estaba registrado con `F.text` antes de `/mochila`, `/inventario`, `/combatir` y `/explorar`. Como el filtro aceptaba también los textos que comienzan por `/`, podía consumir esos mensajes y evitar que llegaran a sus manejadores. Se cambió el filtro para aceptar solo texto normal y excluir comandos. Se añadió una prueba que comprueba los cuatro comandos y un nombre normal.
+2. **La derrota restauraba toda la salud inmediatamente.** `resolve_battle_round` guardaba 0 HP en el combate, pero escribía `hp=max_hp` en las estadísticas del personaje. Eso contradecía la regla de regeneración gradual tras quedar a 0 HP. Ahora la derrota conserva 0 HP y fija el inicio de la regeneración; la prueba verifica que no recupera nada antes del minuto y que recupera el 5% al completar el primer intervalo. No se conceden XP, oro ni botín por la derrota.
+3. **La simulación contaba botín de regiones inaccesibles.** `_reachable_item_ids` recorría todos los enemigos del catálogo por nivel, aunque el juego solo permite encontrar libremente los encuentros de la región y rango actuales. Ahora toma las criaturas de `available_enemies(level)`. Se añadió una prueba para los límites de las cuatro regiones. Las cifras históricas de los informes de equipo y victoria deben recalcularse con esta corrección antes de usarse para tomar decisiones de balance.
+4. **La recuperación de /start era demasiado estricta ante errores de edición.** Si Telegram devolvía un `TelegramBadRequest` cuyo texto no coincidía con tres mensajes concretos, el error se propagaba y el comando podía quedarse sin respuesta. Ahora cualquier error de edición de ese tipo provoca el envío de un menú nuevo (salvo «message is not modified») y se guarda su nueva referencia. Se añadió una prueba con un mensaje de error no previsto. El usuario confirmó que borrar el chat y volver a enviar /start recuperó el acceso; la prueba en producción sigue pendiente.
+5. **La creación no guardaba siempre la referencia de un menú de reemplazo.** Si Telegram no permitía editar el menú al terminar la creación (o al mostrar un estado incompleto/incompatible), el ayudante enviaba otro mensaje, pero algunas rutas no guardaban su nuevo ID. Ahora todas esas rutas persisten la referencia devuelta. Se añadió una prueba de creación completada con reemplazo del menú.
+
+**Archivos modificados:** `handlers.py`, `database.py`, `combat_balance_simulation.py`, `tests/test_navigation.py`, `tests/test_combat.py`, `tests/test_combat_balance_simulation.py`.
+
+**Pendiente:** esperar la ejecución de GitHub Actions de estas correcciones; revisar los informes Monte Carlo recalculados; probar en Telegram los comandos y el flujo de derrota/regeneración; confirmar el comportamiento de /start cuando el mensaje guardado fue borrado. No se ha tocado la SQLite de producción.
+
+---
+
 ## 5. Para la siguiente fase: mazmorras automáticas
 
 **Estado: SISTEMA NUEVO PENDIENTE DE DISEÑO E IMPLEMENTACIÓN — NO FORMA PARTE DE LOS ARREGLOS DE LA VERSIÓN ACTUAL**
@@ -730,6 +747,8 @@ La secuencia para terminar los arreglos de la versión actual es:
 
 
 ---
+
+| 2026-12-15 | Excluir comandos del receptor de nombres, evitar curación completa tras derrota, limitar drops simulados a la región actual y robustecer la recuperación de menús antiguos | `handlers.py`, `database.py`, `combat_balance_simulation.py`, pruebas de navegación/combate/simulación; commits `b25f647`, `f20a396`, `d18cee1`, `1b66191`, `249a1f7`, `137f9ad`, `4ac988d`, `50750c2`, `c248b36` | CORRECCIONES INTEGRADAS EN MAIN / CI PENDIENTE / TELEGRAM-RENDER PENDIENTE |
 
 ## 2026-12-12 — Registro histórico e informes completos de cuentas
 **Estado: INTEGRADO EN `main` MEDIANTE PR #23 / 265 PRUEBAS EN CI / DESPLIEGUE Y MIGRACIÓN DE PRODUCCIÓN PENDIENTES**
