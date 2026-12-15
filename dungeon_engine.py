@@ -4,8 +4,8 @@ from __future__ import annotations
 import random
 from typing import Any
 
-from combat_data import ENEMIES, roll_drop
-from combat_engine import player_profile, resolve_turn
+from combat_data import ENEMIES
+from combat_engine import player_profile, resolve_turn, roll_drop
 from dungeon_data import DUNGEONS, DUNGEON_DIFFICULTIES
 from talent_data import calculate_expedition_talent_effects
 
