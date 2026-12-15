@@ -1407,3 +1407,17 @@ def test_character_sheet_displays_base_and_equipment_combat_stats(tmp_path):
     equipped_text = _character_text(character, equipped_stats, equipped_profile)
     assert "Ataque: <b>12</b> (base 10 + equipo 2)" in equipped_text
     assert "Defensa: <b>3</b> (base 3 + equipo 0" in equipped_text
+
+
+def test_character_name_handler_does_not_match_slash_commands():
+    handler = next(
+        item for item in handlers.router.message.handlers
+        if item.callback is handlers.receive_character_name
+    )
+    message_filter = handler.filters[0].callback
+
+    assert not message_filter.resolve(SimpleNamespace(text="/mochila"))
+    assert not message_filter.resolve(SimpleNamespace(text="/inventario"))
+    assert not message_filter.resolve(SimpleNamespace(text="/combatir"))
+    assert not message_filter.resolve(SimpleNamespace(text="/explorar"))
+    assert message_filter.resolve(SimpleNamespace(text="Kiriatos"))
