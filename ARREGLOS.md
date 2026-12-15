@@ -463,6 +463,12 @@ Ya existe combate por turnos, enemigos, élites, jefes, habilidades y talentos. 
 - La simulación separa las recompensas de misión de las tablas de botín. Para calcular el perfil de misiones, respeta prerrequisitos y el primer nivel en que aparece el enemigo de cada misión; sigue suponiendo que el jugador completa todas las misiones desbloqueadas y equipa las piezas.
 - GitHub Actions pasó compilación, **250 pruebas** y la simulación de 76.800 combates en el run `48986873153` (commit `d915483e2b6568bb7d051027fe521e1428a3fcdf`).
 
+**Revisión de fuentes de equipo de la simulación (2026-12-15):**
+- Se detectó que la versión anterior incluía drops de cualquier enemigo cuyo nivel fuera inferior al del jugador, aunque perteneciera a una región a la que ya no tiene acceso libre.
+- `_reachable_item_ids()` ahora solo incorpora drops de `available_enemies(level)`, además del equipo inicial y las recompensas de misiones desbloqueadas.
+- Se añadió una prueba para los niveles 11, 21 y 31 que compara exactamente las fuentes con los encuentros de la región vigente.
+- La nueva ejecución de 76.800 combates mantiene 48,45% de victoria con kit inicial; las recompensas de misión siguen dando 100% en el modelo, pero el mejor equipo y el parcial se calculan ahora sin drops de regiones antiguas. No usar cifras de simulaciones anteriores a esta corrección.
+
 **Medición de duración por clase y rango de enemigo (2026-12-13):**
 - La simulación ahora guarda los turnos de **todas** las batallas resueltas, no solo de las victorias, y calcula `avg_turns` junto a `avg_turns_on_wins` para cada clase, equipo y rango de enemigo.
 - El informe imprime una tabla nueva, «Duración media por clase y tipo de enemigo», con los turnos medios contra normales, élites y jefes y, aparte, los turnos medios de las victorias en cada rango.
@@ -490,7 +496,7 @@ Ya existe combate por turnos, enemigos, élites, jefes, habilidades y talentos. 
 ---
 
 ### 4.6 Auditoría integral de comandos, creación y simulación (2026-12-15)
-**Estado: CORRECCIONES EN CÓDIGO / CI Y VALIDACIÓN REAL PENDIENTES**
+**Estado: CORRECCIONES EN CÓDIGO Y CI SUPERADOS / VALIDACIÓN REAL PENDIENTE**
 
 La revisión completa de los manejadores encontró defectos que no estaban registrados:
 
@@ -502,7 +508,9 @@ La revisión completa de los manejadores encontró defectos que no estaban regis
 
 **Archivos modificados:** `handlers.py`, `database.py`, `combat_balance_simulation.py`, `tests/test_navigation.py`, `tests/test_combat.py`, `tests/test_combat_balance_simulation.py`.
 
-**Pendiente:** esperar la ejecución de GitHub Actions de estas correcciones; revisar los informes Monte Carlo recalculados; probar en Telegram los comandos y el flujo de derrota/regeneración; confirmar el comportamiento de /start cuando el mensaje guardado fue borrado. No se ha tocado la SQLite de producción.
+**Validación automática:** GitHub Actions run `49531007530`, commit `93a1740b659b270f571787695d4aee5892793bbe`: `compileall`, **278 pruebas superadas** y simulación de **76.800 combates** completada. La simulación corregida registra 48,45% de victorias con el kit inicial, 91,75% con las tres mejores piezas parciales, 100% con seis piezas, 100% con las recompensas garantizadas de misiones y 100% con el mejor equipo disponible. El kit inicial sigue cayendo a 0% en los puntos de control 25–40; los tres mejores objetos parciales solo alcanzan 60% contra jefes. Estos datos son comparativos y heurísticos, no una prueba de jugadores reales.
+
+**Pendiente:** probar en Telegram los comandos y el flujo de derrota/regeneración; confirmar el comportamiento de /start cuando el mensaje guardado fue borrado; revisar el recorrido real de adquisición/equipamiento y comparar con la simulación. No se ha tocado la SQLite de producción.
 
 ---
 
@@ -749,6 +757,8 @@ La secuencia para terminar los arreglos de la versión actual es:
 ---
 
 | 2026-12-15 | Excluir comandos del receptor de nombres, evitar curación completa tras derrota, limitar drops simulados a la región actual y robustecer la recuperación de menús antiguos | `handlers.py`, `database.py`, `combat_balance_simulation.py`, pruebas de navegación/combate/simulación; commits `b25f647`, `f20a396`, `d18cee1`, `1b66191`, `249a1f7`, `137f9ad`, `4ac988d`, `50750c2`, `c248b36` | CORRECCIONES INTEGRADAS EN MAIN / CI PENDIENTE / TELEGRAM-RENDER PENDIENTE |
+
+| 2026-12-15 | Corregir filtros de comandos, regeneración tras derrota, referencias de menús reemplazados y fuentes de botín de la simulación; añadir regresiones | Commit integrado `93a1740b659b270f571787695d4aee5892793bbe`; GitHub Actions run `49531007530`: compileall, **278 pruebas** y **76.800 combates simulados**, todo correcto | CORRECCIONES DE CÓDIGO Y CI COMPLETADAS / TELEGRAM-RENDER Y BALANCE CON JUGADORES PENDIENTES |
 
 ## 2026-12-12 — Registro histórico e informes completos de cuentas
 **Estado: INTEGRADO EN `main` MEDIANTE PR #23 / 265 PRUEBAS EN CI / DESPLIEGUE Y MIGRACIÓN DE PRODUCCIÓN PENDIENTES**
