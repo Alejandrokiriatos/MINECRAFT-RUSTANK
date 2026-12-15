@@ -179,3 +179,16 @@ def test_simulation_does_not_assume_old_region_drops_are_farmable():
                 | accessible_drops
             )
             assert _reachable_item_ids(level, class_id) == expected
+
+def test_juramentado_initial_kit_keeps_healing_and_boss_damage_viable():
+    report = run_combat_balance_audit(
+        trials=32,
+        class_ids=("juramentado",),
+        loadout_names=("kit_inicial",),
+        seed=20261212,
+    )
+    boss = report["by_class_rank"]["juramentado:kit_inicial:boss"]
+    overall = report["by_class"]["juramentado"]["kit_inicial"]
+
+    assert boss["win_rate_pct"] >= 35.0
+    assert overall["avg_healing_per_battle"] >= 30.0
