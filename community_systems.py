@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import secrets
 import sqlite3
+import time
 from typing import Any
 
 from item_data import get_item
@@ -242,6 +243,7 @@ def incoming_friend_requests(db: Any, telegram_id: int) -> list[dict[str, Any]]:
 
 def get_referral_code(db: Any, telegram_id: int) -> str | None:
     with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         if not conn.execute("SELECT 1 FROM users WHERE telegram_id=?", (telegram_id,)).fetchone():
             return None
         row = conn.execute(
@@ -314,10 +316,6 @@ def apply_referral_milestone(conn: sqlite3.Connection, character_id: int, new_le
     ).fetchone()
     if not referrer_character or not referred_character:
         return False
-    conn.execute(
-        "UPDATE characters SET gold=gold+? WHERE id IN (?,?)",
-        (REFERRAL_GOLD_REWARD, referrer_character["id"], referred_character["id"]),
-    )
     cursor = conn.execute(
         """UPDATE referrals SET status='rewarded',rewarded_at=CURRENT_TIMESTAMP
            WHERE referred_telegram_id=? AND status='pending'""",
@@ -325,6 +323,10 @@ def apply_referral_milestone(conn: sqlite3.Connection, character_id: int, new_le
     )
     if cursor.rowcount != 1:
         return False
+    conn.execute(
+        "UPDATE characters SET gold=gold+? WHERE id IN (?,?)",
+        (REFERRAL_GOLD_REWARD, referrer_character["id"], referred_character["id"]),
+    )
     conn.execute(
         "INSERT INTO audit_log(event,details) VALUES('referral_rewarded',?)",
         (f"referrer={referral['referrer_telegram_id']};referred={referred['telegram_id']};gold={REFERRAL_GOLD_REWARD}",),
@@ -653,6 +655,8 @@ def leave_group(db: Any, character_id: int) -> bool:
             return False
         if int(group["leader_character_id"]) == int(character_id):
             conn.execute("UPDATE game_groups SET status='closed' WHERE id=?", (group["id"],))
+            conn.execute("DELETE FROM game_group_invites WHERE group_id=?", (group["id"],))
+            conn.execute("DELETE FROM game_group_members WHERE group_id=?", (group["id"],))
         else:
             conn.execute(
                 "DELETE FROM game_group_members WHERE group_id=? AND character_id=?",
@@ -783,7 +787,18 @@ def claim_dungeon_rewards(db: Any, run_id: int, character_id: int) -> dict[str, 
             (level, xp, gold_reward, character_id),
         )
         db._apply_level_growth(conn, character_id, level)
-        apply_referral_milestone(conn, character_id, level)
+        if xp_reward > 0:
+            apply_referral_milestone(conn, character_id, level)
+        stats = conn.execute(
+            "SELECT max_hp FROM character_stats WHERE character_id=?",
+            (character_id,),
+        ).fetchone()
+        if stats:
+            final_hp = min(int(row["result_hp"]), int(stats["max_hp"]))
+            conn.execute(
+                "UPDATE character_stats SET hp=?,health_regen_at=? WHERE character_id=?",
+                (final_hp, time.time(), character_id),
+            )
         if item_reward:
             conn.execute(
                 """INSERT INTO inventory(character_id,item_id,quantity) VALUES(?,?,1)
