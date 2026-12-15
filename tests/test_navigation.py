@@ -1492,3 +1492,53 @@ def test_character_creation_saves_replacement_menu_reference(monkeypatch):
     bot.edit_message_text.assert_awaited_once()
     message.answer.assert_awaited_once()
     assert saved == [(8810, 8810, 891)]
+
+def test_old_creation_cancel_button_cannot_cancel_the_current_session():
+    session = {
+        "step": "class", "menu_chat_id": 9900, "menu_message_id": 200,
+    }
+    db = SimpleNamespace(
+        get_session=lambda user_id: session,
+        cancel_session=lambda user_id: pytest.fail("A stale cancel button must not cancel the new session"),
+    )
+    message = SimpleNamespace(
+        chat=SimpleNamespace(id=9900), message_id=199, edit_text=AsyncMock()
+    )
+    callback = SimpleNamespace(
+        data="creation:cancel",
+        from_user=SimpleNamespace(id=9900),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.cancel_creation(callback, db))
+
+    callback.answer.assert_awaited_once()
+    assert callback.answer.await_args.kwargs["show_alert"] is True
+    message.edit_text.assert_not_awaited()
+
+
+def test_old_intro_back_button_cannot_cancel_the_current_creation():
+    session = {
+        "step": "race", "menu_chat_id": 9901, "menu_message_id": 300,
+    }
+    db = SimpleNamespace(
+        get_session=lambda user_id: session,
+        cancel_session=lambda user_id: pytest.fail("An old intro button must not cancel the new session"),
+        list_characters=lambda user_id: [],
+    )
+    message = SimpleNamespace(
+        chat=SimpleNamespace(id=9901), message_id=299, edit_text=AsyncMock()
+    )
+    callback = SimpleNamespace(
+        data="intro:back",
+        from_user=SimpleNamespace(id=9901),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.intro_back(callback, db))
+
+    callback.answer.assert_awaited_once()
+    assert callback.answer.await_args.kwargs["show_alert"] is True
+    message.edit_text.assert_not_awaited()
