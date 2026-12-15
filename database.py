@@ -483,6 +483,48 @@ class GameDatabase:
                 step=excluded.step, updated_at=CURRENT_TIMESTAMP""",
                 (telegram_id, faction_id, race_id, class_id, step))
 
+    def advance_creation_session(
+        self,
+        telegram_id: int,
+        expected_step: str,
+        next_step: str,
+        *,
+        faction_id: str | None = None,
+        race_id: str | None = None,
+        class_id: str | None = None,
+        chat_id: int | None = None,
+        message_id: int | None = None,
+    ) -> bool:
+        """Avanza una sola vez el asistente desde el paso y menú esperados."""
+        valid_transitions = {
+            ("faction", "race"),
+            ("race", "class"),
+            ("class", "name"),
+        }
+        if (expected_step, next_step) not in valid_transitions:
+            return False
+        with self.connection() as conn:
+            cursor = conn.execute(
+                """UPDATE creation_sessions
+                   SET faction_id=COALESCE(?,faction_id),
+                       race_id=COALESCE(?,race_id),
+                       class_id=COALESCE(?,class_id),
+                       menu_chat_id=COALESCE(?,menu_chat_id),
+                       menu_message_id=COALESCE(?,menu_message_id),
+                       step=?,
+                       updated_at=CURRENT_TIMESTAMP
+                   WHERE telegram_id=? AND step=?
+                     AND (
+                         (menu_chat_id IS NULL AND menu_message_id IS NULL)
+                         OR (menu_chat_id=? AND menu_message_id=?)
+                     )""",
+                (
+                    faction_id, race_id, class_id, chat_id, message_id,
+                    next_step, telegram_id, expected_step, chat_id, message_id,
+                ),
+            )
+            return cursor.rowcount == 1
+
     def set_session_menu_message(self, telegram_id: int, chat_id: int, message_id: int) -> None:
         """Guarda el mensaje reutilizable del menú, incluso fuera de una creación."""
         with self.connection() as conn:
