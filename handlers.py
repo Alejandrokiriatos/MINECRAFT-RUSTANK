@@ -500,7 +500,18 @@ async def choose_faction(callback: CallbackQuery, db: GameDatabase) -> None:
     if faction_id not in FACTIONS:
         await callback.answer("Esa facción no existe.", show_alert=True)
         return
-    db.set_session(callback.from_user.id, "race", faction_id=faction_id)
+    advanced = db.advance_creation_session(
+        callback.from_user.id, "faction", "race",
+        faction_id=faction_id,
+        chat_id=callback.message.chat.id,
+        message_id=callback.message.message_id,
+    )
+    if not advanced:
+        await callback.answer(
+            "La facción ya fue seleccionada. Usa el menú actualizado para continuar.",
+            show_alert=True,
+        )
+        return
     await callback.answer()
     await _edit_screen(callback.message,_faction_race_text(faction_id), reply_markup=race_keyboard(faction_id))
     db.set_session_menu_message(
@@ -524,7 +535,18 @@ async def choose_race(callback: CallbackQuery, db: GameDatabase) -> None:
     ):
         await callback.answer("La selección caducó o pertenece a un menú anterior. Vuelve a elegir facción.", show_alert=True)
         return
-    db.set_session(callback.from_user.id, "class", race_id=race_id)
+    advanced = db.advance_creation_session(
+        callback.from_user.id, "race", "class",
+        race_id=race_id,
+        chat_id=callback.message.chat.id,
+        message_id=callback.message.message_id,
+    )
+    if not advanced:
+        await callback.answer(
+            "La raza ya fue seleccionada. Usa el menú actualizado para continuar.",
+            show_alert=True,
+        )
+        return
     race = get_race(session["faction_id"], race_id)
     await callback.answer()
     await _edit_screen(callback.message,
@@ -557,7 +579,18 @@ async def choose_class(callback: CallbackQuery, db: GameDatabase) -> None:
     if not get_class(class_id) or not is_class_compatible(session["faction_id"], session["race_id"], class_id):
         await callback.answer("Esa clase no está disponible para tu raza.", show_alert=True)
         return
-    db.set_session(callback.from_user.id, "name", class_id=class_id)
+    advanced = db.advance_creation_session(
+        callback.from_user.id, "class", "name",
+        class_id=class_id,
+        chat_id=callback.message.chat.id,
+        message_id=callback.message.message_id,
+    )
+    if not advanced:
+        await callback.answer(
+            "La clase ya fue seleccionada. Usa el menú actualizado para continuar.",
+            show_alert=True,
+        )
+        return
     await callback.answer()
     await _edit_screen(callback.message,
         "<b>✍️ Elige el nombre de tu héroe</b>\nEscribe un nombre de 3 a 20 caracteres. "
