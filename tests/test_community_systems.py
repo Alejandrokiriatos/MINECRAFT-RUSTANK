@@ -17,6 +17,7 @@ from community_systems import (
     list_friends,
     register_referral,
     request_friend,
+    leave_group,
     save_dungeon_run,
     unclaimed_dungeon_rewards,
 )
@@ -282,3 +283,33 @@ def test_dungeon_run_rewards_are_persisted_and_claimed_once(tmp_path):
     assert claim_dungeon_rewards(db, run_id, leader) is None
     assert unclaimed_dungeon_rewards(db, leader) == []
     assert db.get_character(leader, 6301)["xp"] >= 0
+
+
+def test_referral_rejects_accounts_that_already_reached_level_five(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "referral-late.sqlite3")
+    db.initialize()
+    make_hero(db, 7001, "ref_owner", "ReferralOwner")
+    make_level_five_hero(db, 7002, "ref_old", "ReferralOld")
+    code = get_referral_code(db, 7001)
+    assert register_referral(db, 7002, code) == "too_late"
+
+
+def test_disbanding_a_group_releases_every_member_for_new_groups(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "group-disband.sqlite3")
+    db.initialize()
+    leader = make_hero(db, 7101, "group_lead", "GroupLead")
+    member = make_hero(db, 7102, "group_member", "GroupMember")
+    group_id = create_group(db, leader)
+    with db.connection() as conn:
+        conn.execute(
+            "INSERT INTO game_group_members(group_id,character_id) VALUES(?,?)",
+            (group_id, member),
+        )
+    assert leave_group(db, leader) is True
+    new_group_id = create_group(db, member)
+    assert new_group_id is not None
+    assert get_group_for_character(db, member)["id"] == new_group_id
