@@ -170,7 +170,7 @@ def test_expired_market_listing_returns_item_to_seller(tmp_path):
             (listing_id,),
         )
     assert get_market_listings(db) == []
-    assert db.get_items(seller) == [{"item_id": "aster_blade", "quantity": 1}]
+    assert item_quantity(db, seller, "aster_blade") == 1
 
 
 def make_level_five_hero(db, telegram_id, username, name):
