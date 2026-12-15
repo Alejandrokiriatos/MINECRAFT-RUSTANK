@@ -114,12 +114,11 @@ def _quest_reward_item_ids(level: int) -> set[str]:
 def _reachable_item_ids(level: int, class_id: str) -> set[str]:
     item_ids = set(get_starter_items_for_class(class_id))
     item_ids.update(_quest_reward_item_ids(level))
-    for enemy in ENEMIES.values():
-        if (
-            int(enemy["level"]) <= level
-            and level >= int(enemy.get("min_player_level", 1))
-        ):
-            item_ids.update(item_id for item_id, _chance in enemy.get("drops", []))
+    # Solo cuentan los enemigos que el personaje puede encontrar en su
+    # región y rango actuales. Incluir todas las regiones por nivel permitiría
+    # equipar drops de zonas anteriores a las que el juego ya no da acceso libre.
+    for _enemy_id, enemy in available_enemies(level):
+        item_ids.update(item_id for item_id, _chance in enemy.get("drops", []))
     return item_ids
 
 
