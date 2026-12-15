@@ -38,11 +38,30 @@ def class_keyboard(faction_id: str, race_id: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def character_list_keyboard(characters: list[dict]) -> InlineKeyboardMarkup:
+CHARACTER_PAGE_SIZE = 10
+
+
+def character_list_keyboard(
+    characters: list[dict], page: int = 0
+) -> InlineKeyboardMarkup:
+    page_count = max(1, (len(characters) + CHARACTER_PAGE_SIZE - 1) // CHARACTER_PAGE_SIZE)
+    page = max(0, min(int(page), page_count - 1))
+    visible = characters[page * CHARACTER_PAGE_SIZE:(page + 1) * CHARACTER_PAGE_SIZE]
     rows = [
         [InlineKeyboardButton(text=f"🧙 {ch['name']} · Nv. {ch['level']}", callback_data=f"char:{ch['id']}")]
-        for ch in characters
+        for ch in visible
     ]
+    if page_count > 1:
+        navigation = []
+        if page > 0:
+            navigation.append(InlineKeyboardButton(
+                text="⬅️ Anterior", callback_data=f"characters:page:{page - 1}"
+            ))
+        if page < page_count - 1:
+            navigation.append(InlineKeyboardButton(
+                text="Siguiente ➡️", callback_data=f"characters:page:{page + 1}"
+            ))
+        rows.append(navigation)
     rows.append([InlineKeyboardButton(text="➕ Crear otro personaje", callback_data="character:new")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
