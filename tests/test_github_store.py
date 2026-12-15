@@ -766,7 +766,7 @@ def test_v2_backup_without_account_activity_remains_migratable(tmp_path):
                 "SELECT name FROM sqlite_master WHERE type='table'"
             )
         }
-    assert version == "3"
+    assert version == "4"
     assert "account_activity" in tables
     assert is_valid_sqlite_database(source) is True
 
