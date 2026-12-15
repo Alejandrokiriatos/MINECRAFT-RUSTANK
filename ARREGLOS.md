@@ -581,7 +581,7 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - Dificultades: Normal (nivel 5), Heroica (10) y Mítica (15), con escalado propio de salud, ataque, defensa y recompensas.
 - El simulador usa el perfil real de combate, equipo, habilidades y talentos de expedición; calcula supervivencia, rondas, daño, XP, oro y botín.
 - La expedición puede realizarse solo o en grupo de hasta cinco personajes. El grupo debe estar fuera de combate y el líder inicia la instancia.
-- El informe y las recompensas se guardan en SQLite v4. Cada integrante reclama una sola vez; los callbacks repetidos no pueden duplicar monedas ni objetos. Se limita la repetición inmediata del mismo grupo/mazmorra.
+- El informe y las recompensas se guardan en SQLite v4. Cada integrante reclama una sola vez; los callbacks repetidos no pueden duplicar monedas ni objetos. Se limita la repetición inmediata del mismo grupo/mazmorra y hay dos recompensas de progreso (XP/oro) por personaje al día; después se puede repetir por botín.
 - Comandos: `/mazmorras` y `/reclamarmazmorra`.
 - Pendiente: CI, simulación de balance de las tres dificultades, pruebas reales de Telegram y contenido de las siguientes mazmorras.
 
