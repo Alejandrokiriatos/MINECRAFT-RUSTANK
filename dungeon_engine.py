@@ -126,15 +126,19 @@ def simulate_dungeon(
                             profile["attack"] * (1 + float(profile["expedition_boss_pct"]))
                         )
                     abilities = profile.get("abilities", [])
-                    usable = [
+                    ready_abilities = [
                         ability for ability in abilities
+                        if (round_number - 1) % max(1, int(ability.get("cooldown", 3))) == 0
+                    ]
+                    usable = [
+                        ability for ability in ready_abilities
                         if ability.get("heal", 0) > 0
                         and member["hp"] < member["max_hp"] * 0.65
                     ]
                     if usable:
                         action = max(usable, key=lambda ability: ability.get("heal", 0))["id"]
-                    elif abilities:
-                        action = max(abilities, key=lambda ability: ability.get("multiplier", 1))["id"]
+                    elif ready_abilities:
+                        action = max(ready_abilities, key=lambda ability: ability.get("multiplier", 1))["id"]
                     else:
                         action = "attack"
                     ability_by_id = {ability["id"]: ability for ability in abilities}
