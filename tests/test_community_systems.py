@@ -226,8 +226,12 @@ def test_dungeon_requires_level_and_rejects_duplicate_or_oversized_party(tmp_pat
     high = make_level_five_hero(db, 6102, "dungeon_high", "DungeonHigh")
     with pytest.raises(ValueError, match="distintos"):
         simulate_dungeon(db, [high, high], "camera_cartografica", "normal", seed=1)
+    oversized = [
+        make_level_five_hero(db, 6110 + index, f"dungeon_party_{index}", f"DungeonParty{index}")
+        for index in range(6)
+    ]
     with pytest.raises(ValueError, match="uno y cinco"):
-        simulate_dungeon(db, [high] * 6, "camera_cartografica", "normal", seed=1)
+        simulate_dungeon(db, oversized, "camera_cartografica", "normal", seed=1)
 
 
 def test_expedition_talents_change_the_simulation_profile(tmp_path):
