@@ -811,7 +811,24 @@ async def daily_quest_board(callback: CallbackQuery, db: GameDatabase) -> None:
     if not daily:
         await callback.answer("No se pudo generar tu encargo de hoy.", show_alert=True)
         return
-    enemy = ENEMIES[daily["enemy_id"]]
+    enemy = ENEMIES.get(daily["enemy_id"])
+    if not enemy:
+        await callback.answer(
+            "El objetivo de tu contrato fue retirado del catálogo. "
+            "No se ha modificado tu personaje ni se han cobrado recompensas; "
+            "el tablón se renovará al comenzar el próximo día UTC.",
+            show_alert=True,
+        )
+        if callback.message:
+            await _edit_screen(
+                callback.message,
+                "⚠️ <b>Contrato diario no disponible</b>\n\n"
+                "El objetivo de este encargo ya no existe en el catálogo actual. "
+                "Tu progreso y tus objetos se conservan; vuelve mañana para recibir "
+                "un contrato actualizado.",
+                reply_markup=character_actions_keyboard(character_id),
+            )
+        return
     await callback.answer()
     if not callback.message:
         return
