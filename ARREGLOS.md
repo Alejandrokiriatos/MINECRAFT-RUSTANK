@@ -526,7 +526,7 @@ La revisión completa de los manejadores encontró defectos que no estaban regis
 
 **Validación automática más reciente:** GitHub Actions run `49532609834`, commit `85b12255d56cea356b45cb66bdd54070a174243b`: `compileall`, **286 pruebas superadas** y simulación de **76.800 combates** completada. La simulación corregida registra 48,45% de victorias con el kit inicial, 91,75% con las tres mejores piezas parciales, 100% con seis piezas, 100% con las recompensas garantizadas de misiones y 100% con el mejor equipo disponible. El Juramentado con kit inicial alcanza 40% contra jefes y 33,2 puntos de curación media por combate. El kit inicial general sigue cayendo a 0% en los puntos de control 25–40; los tres mejores objetos parciales solo alcanzan 60% contra jefes. Estos datos son comparativos y heurísticos, no una prueba de jugadores reales.
 
-**Pendiente:** esperar CI de las transiciones atómicas, la división de informes, el keepalive y la actividad de cuentas; probar en Telegram el flujo de elección de facción/raza/clase, los comandos y la derrota/regeneración; confirmar el comportamiento de /start cuando el mensaje guardado fue borrado; revisar el recorrido real de adquisición/equipamiento y comparar con la simulación. No se ha tocado la SQLite de producción.
+**Pendiente:** probar en Telegram el flujo de elección de facción/raza/clase, los comandos, la derrota/regeneración y la recuperación de menús antiguos; confirmar el comportamiento de /start cuando el mensaje guardado fue borrado; revisar el recorrido real de adquisición/equipamiento y comparar con la simulación. Confirmar que Render usa un servicio web con URL pública para que funcionen `/health` y el keepalive externo. No se ha tocado la SQLite de producción.
 
 ---
 
