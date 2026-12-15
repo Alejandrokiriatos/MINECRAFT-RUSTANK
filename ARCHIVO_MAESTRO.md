@@ -260,15 +260,16 @@ La rama de expediciones automáticas no sustituye ni aumenta automáticamente el
 - Registro de operaciones económicas para detectar exploits.
 
 
-## 8.8 Progresión de personaje y experiencia (propuesta en estudio)
+## 8.8 Progresión de personaje y experiencia
 
-El personaje tendrá un nivel independiente de las habilidades profesionales. El nivel máximo aprobado es 60.
+El personaje tendrá un nivel independiente de las habilidades profesionales. El máximo de diseño previsto sigue siendo 60, pero el límite jugable del prototipo permanece en 40 hasta que existan regiones, enemigos, misiones y recompensas para 41–60. No se debe subir el límite técnico antes de crear ese contenido.
 
-- Tomar como referencia de ritmo la progresión clásica de WoW hasta nivel 60, cuyo total de referencia es aproximadamente 4,084,700 XP, pero diseñar una curva propia y probarla antes de fijar cifras definitivas.
-- La experiencia del personaje podrá proceder de misiones, combate, mazmorras, exploración y eventos.
-- **Principio propuesto:** la recolección ordinaria de recursos no concede experiencia de personaje. Así se evita que repetir una ruta de farmeo sea la forma dominante de subir niveles.
-- La distribución porcentual entre fuentes, los valores por actividad, los requisitos de cada nivel y el tiempo objetivo para alcanzar el nivel 60 están pendientes de simulación y aprobación.
-- La curva debe ser relativamente amable en los primeros niveles y aumentar progresivamente la exigencia, sin crear tramos artificialmente lentos ni permitir alcanzar el nivel 60 en unas pocas horas.
+- La experiencia procede de misiones, combate, mazmorras, exploración y eventos; la recolección ordinaria no concede XP de personaje.
+- La curva anterior del prototipo era `100 + 45 × (nivel - 1) + 8 × (nivel - 1)²`.
+- **Ajuste provisional implementado en la rama de desarrollo:** los requisitos de XP de los niveles 5–15 se multiplican por 1,70 respecto a la curva anterior. El multiplicador desciende gradualmente entre los niveles 16–20 hasta volver a 1,00. Los niveles 1–4 conservan la curva rápida.
+- La fórmula se centraliza en `progression.py` y se utiliza para recompensas de combate, misiones y contratos diarios. Las futuras mazmorras deben llamar al mismo servicio, nunca duplicar la fórmula.
+- Este multiplicador es un primer ajuste para probar; debe calibrarse con simulaciones de tiempo real de progresión y datos de jugadores antes de considerarlo definitivo.
+- La referencia clásica aproximada de 4,084,700 XP hasta nivel 60 sirve solo para estudiar el ritmo; no se copia su tabla ni se usa para alterar el límite actual.
 
 ## 8.9 Profesiones de recolección y experiencia profesional (propuesta en estudio)
 
