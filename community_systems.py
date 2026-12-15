@@ -541,6 +541,17 @@ def invite_group_friend(db: Any, leader_character_id: int, friend_telegram_id: i
         ).fetchone()
         if not friendship:
             return "not_friend"
+        leader_owner = int(conn.execute(
+            "SELECT telegram_id FROM characters WHERE id=?", (leader_character_id,)
+        ).fetchone()["telegram_id"])
+        if conn.execute(
+            """SELECT 1 FROM game_group_members gm
+               JOIN game_groups g ON g.id=gm.group_id
+               JOIN characters c ON c.id=gm.character_id
+               WHERE c.telegram_id=? AND g.status='active'""",
+            (friend_telegram_id,),
+        ).fetchone():
+            return "already_grouped"
         count = int(conn.execute(
             "SELECT COUNT(*) AS n FROM game_group_members WHERE group_id=?", (group_id,)
         ).fetchone()["n"])
