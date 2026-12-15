@@ -17,7 +17,7 @@ from game_data import (
     get_race, is_class_compatible,
 )
 from keyboards import (
-    character_actions_keyboard, character_list_keyboard, class_keyboard,
+    character_actions_keyboard, character_list_keyboard, CHARACTER_PAGE_SIZE, class_keyboard,
     faction_keyboard, intro_keyboard, race_keyboard, lore_keyboard, quest_accept_keyboard,
     quest_choice_keyboard, quest_investigate_keyboard, quest_report_keyboard,
     inventory_keyboard, item_inspection_keyboard, equipment_keyboard, bank_keyboard, fight_keyboard, battle_keyboard,
@@ -192,15 +192,26 @@ def _character_text(
     )
 
 
-async def _show_characters(message: Message, db: GameDatabase, telegram_id: int, *, edit: bool = False) -> None:
+async def _show_characters(
+    message: Message, db: GameDatabase, telegram_id: int, *,
+    edit: bool = False, page: int = 0,
+) -> None:
     characters = db.list_characters(telegram_id)
     if not characters:
         await _render_screen(message, PROLOGUE, intro_keyboard(), edit=edit)
         return
+    page_count = max(1, (len(characters) + CHARACTER_PAGE_SIZE - 1) // CHARACTER_PAGE_SIZE)
+    page = max(0, min(int(page), page_count - 1))
+    screen_text = (
+        "<b>Tus personajes</b>\n"
+        "Selecciona a quién quieres continuar controlando o crea otro héroe."
+    )
+    if page_count > 1:
+        screen_text += f"\nPágina {page + 1}/{page_count} · {len(characters)} personajes"
     await _render_screen(
         message,
-        "<b>Tus personajes</b>\nSelecciona a quién quieres continuar controlando o crea otro héroe.",
-        character_list_keyboard(characters),
+        screen_text,
+        character_list_keyboard(characters, page=page),
         edit=edit,
     )
 
@@ -213,11 +224,14 @@ async def _show_characters_from_command(
     if not characters:
         screen_text, markup = PROLOGUE, intro_keyboard()
     else:
+        page_count = max(1, (len(characters) + CHARACTER_PAGE_SIZE - 1) // CHARACTER_PAGE_SIZE)
         screen_text = (
             "<b>Tus personajes</b>\n"
             "Selecciona a quién quieres continuar controlando o crea otro héroe."
         )
-        markup = character_list_keyboard(characters)
+        if page_count > 1:
+            screen_text += f"\nPágina 1/{page_count} · {len(characters)} personajes"
+        markup = character_list_keyboard(characters, page=0)
 
     session = db.get_session(telegram_id)
     if (
