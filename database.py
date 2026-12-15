@@ -9,6 +9,7 @@ from game_data import MAX_CHARACTER_LEVEL, is_class_compatible
 from item_data import get_item, get_starter_items_for_class
 from talent_data import get_talent_definition, talent_points_for_level, get_class_talents
 from progression import apply_experience
+from community_systems import initialize_community_schema, apply_referral_milestone
 from typing import Any, Iterator
 
 HEALTH_REGEN_INTERVAL_SECONDS = 60
@@ -361,6 +362,9 @@ class GameDatabase:
             for row in existing:
                 self._apply_level_growth(conn, int(row["character_id"]), int(row["level"]))
 
+            # Tablas nuevas de comunidad, grupos, mazmorras y mercado; migración aditiva.
+            initialize_community_schema(conn)
+
             # Marca el esquema después de aplicar todas las tablas y migraciones.
             # Las bases antiguas sin este marcador se migran una sola vez.
             conn.execute(
@@ -371,7 +375,7 @@ class GameDatabase:
             )
             conn.execute(
                 """INSERT INTO schema_meta(key,value)
-                   VALUES('schema_version','3')
+                   VALUES('schema_version','4')
                    ON CONFLICT(key) DO UPDATE SET value=excluded.value"""
             )
 
@@ -740,6 +744,7 @@ class GameDatabase:
             conn.execute("UPDATE characters SET level=?, xp=?, gold=gold+? WHERE id=?",
                          (level, xp, gold_reward, character_id))
             self._apply_level_growth(conn, character_id, level)
+            apply_referral_milestone(conn, character_id, level)
             for item_id in item_rewards or []:
                 conn.execute(
                     """INSERT INTO inventory(character_id,item_id,quantity) VALUES(?,?,1)
