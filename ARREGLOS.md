@@ -524,7 +524,7 @@ La revisión completa de los manejadores encontró defectos que no estaban regis
 
 **Archivos modificados:** `handlers.py`, `database.py`, `combat_balance_simulation.py`, `tests/test_navigation.py`, `tests/test_combat.py`, `tests/test_combat_balance_simulation.py`, `tests/test_admin_handlers.py`, `tests/test_database.py`, `tests/test_combat_balance_simulation.py`, `.github/workflows/keepalive.yml`, `Procfile`, `ability_data.py`, `combat_data.py`.
 
-**Validación automática:** GitHub Actions run `49531007530`, commit `93a1740b659b270f571787695d4aee5892793bbe`: `compileall`, **278 pruebas superadas** y simulación de **76.800 combates** completada. La simulación corregida registra 48,45% de victorias con el kit inicial, 91,75% con las tres mejores piezas parciales, 100% con seis piezas, 100% con las recompensas garantizadas de misiones y 100% con el mejor equipo disponible. El kit inicial sigue cayendo a 0% en los puntos de control 25–40; los tres mejores objetos parciales solo alcanzan 60% contra jefes. Estos datos son comparativos y heurísticos, no una prueba de jugadores reales.
+**Validación automática más reciente:** GitHub Actions run `49532609834`, commit `85b12255d56cea356b45cb66bdd54070a174243b`: `compileall`, **286 pruebas superadas** y simulación de **76.800 combates** completada. La simulación corregida registra 48,45% de victorias con el kit inicial, 91,75% con las tres mejores piezas parciales, 100% con seis piezas, 100% con las recompensas garantizadas de misiones y 100% con el mejor equipo disponible. El Juramentado con kit inicial alcanza 40% contra jefes y 33,2 puntos de curación media por combate. El kit inicial general sigue cayendo a 0% en los puntos de control 25–40; los tres mejores objetos parciales solo alcanzan 60% contra jefes. Estos datos son comparativos y heurísticos, no una prueba de jugadores reales.
 
 **Pendiente:** esperar CI de las transiciones atómicas, la división de informes, el keepalive y la actividad de cuentas; probar en Telegram el flujo de elección de facción/raza/clase, los comandos y la derrota/regeneración; confirmar el comportamiento de /start cuando el mensaje guardado fue borrado; revisar el recorrido real de adquisición/equipamiento y comparar con la simulación. No se ha tocado la SQLite de producción.
 
@@ -642,7 +642,7 @@ Estos sistemas se conservan como ideas de expansión. No deben desplazar los arr
 
 - El catálogo contiene **20 habilidades activas** que restauran salud sin dejar de causar daño al enemigo. Las habilidades con curación propia aparecen en Juramentado, Luminar, Vinculador, Guardaverde y Sepulcral; las descripciones y el menú muestran la curación base y la recarga.
 - La curación actual se aplica al personaje que usa la habilidad. No cura a compañeros porque aún no existe un sistema de grupos y objetivos.
-- La simulación del motor real registra curación acumulada: con el kit inicial, Juramentado promedia 26,1 por encuentro, Luminar 49,7, Guardaverde 53,56 y Vinculador 56,5. No es todavía una medida definitiva de balance, porque depende de la estrategia automática y del encuentro.
+- La simulación del motor real registra curación acumulada: con el kit inicial, Juramentado promedia 33,2 por encuentro tras el ajuste del 15 de diciembre, Luminar 49,7, Guardaverde 53,54 y Vinculador 56,5. No es todavía una medida definitiva de balance, porque depende de la estrategia automática y del encuentro.
 - Revisar la progresión por niveles, el daño que acompaña a cada curación, las recargas y el rendimiento contra élites/jefes. No subir las curaciones globalmente sin comprobar primero la diferencia entre clases y el peso del equipo.
 - La curación de aliados/grupo se diseñará cuando exista un sistema de grupos y objetivos que permita aplicarla de forma segura.
 
@@ -775,6 +775,8 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-15 | Excluir comandos del receptor de nombres, evitar curación completa tras derrota, limitar drops simulados a la región actual y robustecer la recuperación de menús antiguos | `handlers.py`, `database.py`, `combat_balance_simulation.py`, pruebas de navegación/combate/simulación; commits `b25f647`, `f20a396`, `d18cee1`, `1b66191`, `249a1f7`, `137f9ad`, `4ac988d`, `50750c2`, `c248b36` | CORRECCIONES INTEGRADAS EN MAIN / CI PENDIENTE / TELEGRAM-RENDER PENDIENTE |
 
 | 2026-12-15 | Corregir filtros de comandos, regeneración tras derrota, referencias de menús reemplazados y fuentes de botín de la simulación; añadir regresiones | Commit integrado `93a1740b659b270f571787695d4aee5892793bbe`; GitHub Actions run `49531007530`: compileall, **278 pruebas** y **76.800 combates simulados**, todo correcto | CORRECCIONES DE CÓDIGO Y CI COMPLETADAS / TELEGRAM-RENDER Y BALANCE CON JUGADORES PENDIENTES |
+
+| 2026-12-15 | Recuperación del menú de creación ante errores de edición, ajuste de balance del Juramentado y compatibilidad del Procfile web/worker | Commit de código `85b12255d56cea356b45cb66bdd54070a174243b`; Actions run `49532609834`: compileall, **286 pruebas** y **76.800 combates simulados**, todo correcto | CÓDIGO Y CI COMPLETADOS / TELEGRAM Y RENDER REALES PENDIENTES |
 
 ## 2026-12-12 — Registro histórico e informes completos de cuentas
 **Estado: INTEGRADO EN `main` MEDIANTE PR #23 / 265 PRUEBAS EN CI / DESPLIEGUE Y MIGRACIÓN DE PRODUCCIÓN PENDIENTES**
