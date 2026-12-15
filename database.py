@@ -380,10 +380,13 @@ class GameDatabase:
         with self.connection() as conn:
             users = conn.execute(
                 """SELECT u.telegram_id,u.username,u.first_name,u.created_at,
-                          COALESCE(
-                              (SELECT MAX(a.created_at) FROM account_activity a
-                               WHERE a.telegram_id=u.telegram_id),
-                              u.last_seen_at
+                          MAX(
+                              u.last_seen_at,
+                              COALESCE(
+                                  (SELECT MAX(a.created_at) FROM account_activity a
+                                   WHERE a.telegram_id=u.telegram_id),
+                                  u.last_seen_at
+                              )
                           ) AS last_seen_at,
                           COUNT(DISTINCT c.id) AS character_count
                    FROM users u LEFT JOIN characters c ON c.telegram_id=u.telegram_id
