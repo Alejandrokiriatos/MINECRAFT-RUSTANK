@@ -243,21 +243,19 @@ La rama de expediciones automáticas no sustituye ni aumenta automáticamente el
 
 ### 8.6 Mazmorras, grupos y jefes
 - **Desbloqueo de mazmorras desde el nivel 5.** El acceso a cada instancia podrá exigir además nivel, misión, grupo u otros requisitos concretos que se definirán por mazmorra.
-- Las mazmorras tendrán **distintos niveles de dificultad** y podrán repetirse al progresar. Las dificultades superiores deberán ofrecer desafíos y botín de mayor calidad, con requisitos y recompensas equilibrados. Quedan pendientes el número de dificultades, sus nombres, requisitos y tablas de botín.
-- Instancias con encuentros y jefes de varias fases.
-- Grupos con líder, invitaciones, roles y salida segura.
-- Las mazmorras serán otra vía principal para conseguir objetos y equipo mediante botín; se definirán tablas, probabilidades, límites y reglas de reparto.
-- Botín individual o reglas de reparto aprobadas.
-- Dificultad escalable con límites definidos.
-- Recuperación ante desconexión o reinicio sin duplicar recompensas.
+- Las mazmorras tendrán distintos niveles de dificultad, instancias, encuentros y jefes de varias fases.
+- Grupos con líder, invitaciones, roles y salida segura; el grupo inicial admite hasta cinco personajes.
+- El bot debe simular la expedición con atributos, equipo, clase y talentos de expedición, y guardar un informe reproducible.
+- Las recompensas deben liquidarse una sola vez y sobrevivir a desconexiones o reinicios.
+- **Estado técnico:** el esquema SQLite v4 ya reserva `dungeon_runs` y `dungeon_run_members`; todavía no existe motor de expediciones jugable. El acceso desde nivel 5 queda fijado como requisito de diseño.
 
 ### 8.7 Gremios, economía y PvP
 - **La arena se desbloqueará a partir del nivel 15.** Quedan pendientes las modalidades, reglas de emparejamiento, temporadas, recompensas y restricciones de nivel/equipo.
 - Gremios con nombre, miembros, rangos, permisos y registro de actividad.
-- Moneda del juego y precios configurables.
-- Comercio y subastas solo cuando existan controles contra duplicación y abuso.
+- La primera versión del mercado de jugadores usa ofertas por lote, precio total, expiración a las 72 horas y comisión de venta del 5%. La compra debe transferir oro y objetos en una sola transacción.
+- **Estado técnico:** backend y comandos iniciales de mercado, amigos, referidos y grupos añadidos en una rama de desarrollo; todavía no desplegados ni validados por CI/Telegram. La subasta avanzada, gremios, chat de grupo y PvP siguen pendientes.
+- Registrar las operaciones económicas y aplicar controles contra duplicación, auto-compra, doble compra y abuso.
 - PvP, arenas y campos de batalla como fases posteriores.
-- Registro de operaciones económicas para detectar exploits.
 
 
 ## 8.8 Progresión de personaje y experiencia
