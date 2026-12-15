@@ -556,6 +556,36 @@ Las mazmorras automáticas son una de las características centrales del proyect
 
 ---
 
+
+## 5.1 Nueva fase — progresión, mazmorras, economía y multijugador
+
+**Estado general: EN DESARROLLO EN RAMA AISLADA `feature/progression-dungeons-market-social`. No desplegado.**
+
+### 5.1.1 Curva de experiencia de niveles 5–15
+**Estado: IMPLEMENTADA EN CÓDIGO; CI PENDIENTE.**
+
+- Se creó `progression.py` como fuente única para calcular los requisitos y aplicar XP.
+- Niveles 1–4 conservan la curva anterior.
+- Niveles 5–15 requieren provisionalmente 1,70 veces la XP anterior.
+- El multiplicador desciende de forma gradual entre niveles 16–20 para evitar un salto brusco al terminar el tramo lento.
+- Combate, misiones y contratos diarios ya usan el mismo servicio; la XP sobrante se conserva y el límite jugable actual sigue en nivel 40.
+- Se añadieron pruebas para la curva, el arrastre de XP, el límite y valores negativos.
+- El máximo de diseño 60 del documento maestro no se activa todavía: faltan regiones y contenido para niveles 41–60.
+
+**Pendiente:** CI, simulación de tiempo para subir de nivel y ajuste con datos reales de testers.
+
+### 5.1.2 Mazmorras desde nivel 5
+**Estado: PENDIENTE.** Diseñar instancias por tramo, dificultades, encuentros, roles, grupos, talentos de expedición, persistencia, informes y recompensas idempotentes. No usar resultados aleatorios ni conceder botín antes de cerrar la expedición.
+
+### 5.1.3 Mercado y subasta
+**Estado: PENDIENTE.** Implementar listados con expiración, compra atómica, devolución segura, comisiones configurables, historial y controles contra auto-compra, doble compra, precio inválido y duplicación de objetos/monedas.
+
+### 5.1.4 Sistema social y multijugador
+**Estado: PENDIENTE.** Solicitudes y lista de amigos, invitaciones/grupos, referidos con validación antiabuso, gremios y permisos. El propietario de cada personaje y la identidad de Telegram deben validarse en el servidor en cada acción.
+
+### 5.1.5 Regla de despliegue
+Todos los cambios se prueban primero en esta rama y en una SQLite temporal. No modificar `GAME-ANK-DATA`, no migrar la base real y no desplegar a Render hasta superar CI, revisar migraciones y comprobar los flujos completos.
+
 ## 6. Seguridad de datos y estabilidad técnica
 
 **Estado: PROTECCIÓN DE RESPALDOS Y ARRANQUE VALIDADA AUTOMÁTICAMENTE; PRUEBA REAL PENDIENTE**
