@@ -34,6 +34,7 @@ from talent_data import (get_class_talents, talent_points_for_level,
                          describe_talent_effects)
 from community_systems import (
     accept_friend, accept_group_invite, buy_market_listing, cancel_market_listing,
+    claim_dungeon_rewards, save_dungeon_run, unclaimed_dungeon_rewards,
     create_group, create_market_listing, get_group_for_character,
     get_market_listings, get_referral_code, incoming_friend_requests,
     incoming_group_invites, invite_group_friend, leave_group, list_friends,
@@ -2574,3 +2575,145 @@ async def group_leave_command(message: Message, db: GameDatabase) -> None:
         await message.answer("Has salido del grupo. Si eras líder, el grupo se ha disuelto.")
     else:
         await message.answer("Tu personaje no pertenece a un grupo activo.")
+
+
+@router.message(Command("mazmorras"))
+async def dungeons_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    _register_message_user(message, db)
+    character = _first_character_for_user(db, message.from_user.id)
+    if not character:
+        await message.answer("Primero crea un personaje con /start.")
+        return
+    from dungeon_data import DUNGEONS, DUNGEON_DIFFICULTIES, available_dungeons
+
+    available = available_dungeons(int(character["level"]))
+    if not available:
+        await message.answer("🗺️ Las mazmorras se desbloquean al alcanzar el nivel 5.")
+        return
+    lines = ["🏰 <b>Mazmorras disponibles</b>"]
+    buttons = []
+    for dungeon in available:
+        lines.append(
+            f"\n<b>{html.escape(dungeon['name'])}</b> · Nivel mínimo {dungeon['min_level']}"
+            f"\n{html.escape(dungeon['description'])}"
+        )
+        for difficulty_id, mode in DUNGEON_DIFFICULTIES.items():
+            required = max(int(dungeon["min_level"]), int(mode["min_level"]))
+            if int(character["level"]) >= required:
+                buttons.append([InlineKeyboardButton(
+                    text=f"{dungeon['name']} · {mode['name']}",
+                    callback_data=f"dungeon:start:{dungeon['id']}:{difficulty_id}",
+                )])
+            else:
+                lines.append(f"   • {mode['name']}: se desbloquea en nivel {required}.")
+    lines.append("\nPuedes entrar solo o con un grupo de hasta cinco personajes.")
+    await message.answer(
+        "\n".join(lines),
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons),
+    )
+
+
+@router.callback_query(F.data.startswith("dungeon:start:"))
+async def dungeon_start_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    if not callback.from_user or not callback.message:
+        await callback.answer()
+        return
+    parts = callback.data.split(":")
+    if len(parts) != 4:
+        await callback.answer("Solicitud inválida.", show_alert=True)
+        return
+    dungeon_id, difficulty = parts[2], parts[3]
+    character = _first_character_for_user(db, callback.from_user.id)
+    if not character:
+        await callback.answer("Primero crea un personaje.", show_alert=True)
+        return
+    group = get_group_for_character(db, character["id"])
+    if not group:
+        group_id = create_group(db, character["id"])
+        group = get_group_for_character(db, character["id"]) if group_id else None
+    if not group:
+        await callback.answer("No se pudo preparar el grupo.", show_alert=True)
+        return
+    if int(group["leader_character_id"]) != int(character["id"]):
+        await callback.answer("Solo el líder del grupo puede iniciar la expedición.", show_alert=True)
+        return
+    member_ids = [int(member["id"]) for member in group["members"]]
+    for member_id in member_ids:
+        battle = db.get_battle(member_id)
+        if battle and battle.get("status") == "active":
+            await callback.answer("Todos los integrantes deben terminar sus combates antes de entrar.", show_alert=True)
+            return
+    from dungeon_engine import simulate_dungeon
+
+    seed = int(datetime.now(timezone.utc).timestamp())
+    try:
+        result = simulate_dungeon(db, member_ids, dungeon_id, difficulty, seed=seed)
+    except ValueError as exc:
+        await callback.answer(str(exc), show_alert=True)
+        return
+    run_id = save_dungeon_run(db, int(group["id"]), dungeon_id, difficulty, seed, result)
+    if run_id is None:
+        await callback.answer("No se pudo registrar la expedición. Espera unos minutos antes de repetirla.", show_alert=True)
+        return
+    claimed = []
+    for member_id in member_ids:
+        reward = claim_dungeon_rewards(db, run_id, member_id)
+        if reward:
+            claimed.append(reward)
+    await callback.answer("Expedición finalizada.")
+    lines = [
+        f"{'🏆' if result['success'] else '💀'} <b>{html.escape(result['dungeon_name'])} · {html.escape(result['difficulty_name'])}</b>",
+        f"Informe #{run_id} · {'Victoria' if result['success'] else 'Derrota'}",
+    ]
+    for encounter in result["encounters"]:
+        icon = "👑" if encounter.get("rank") == "boss" else "⚔️"
+        lines.append(
+            f"{icon} {html.escape(encounter['enemy_name'])}: "
+            f"{'superado' if encounter['outcome'] == 'won' else 'no superado'} "
+            f"({encounter['rounds']} rondas)"
+        )
+    lines.append("\n<b>Resultado del grupo</b>")
+    for reward in claimed:
+        member = next((entry for entry in group["members"] if int(entry["id"]) == reward["character_id"]), None)
+        name = member["name"] if member else f"Personaje {reward['character_id']}"
+        line = (
+            f"• {html.escape(name)} · {reward['hp_remaining']} salud restante"
+            f" · +{reward['xp']} XP · +{reward['gold']} monedas"
+        )
+        if reward.get("item_id"):
+            item = get_item(reward["item_id"]) or {"name": reward["item_id"]}
+            line += f" · 🎁 {html.escape(item['name'])}"
+        lines.append(line)
+    if not result["success"]:
+        lines.append("\nEl grupo no superó todos los encuentros. No se entregó botín ni experiencia.")
+    await _edit_screen(callback.message, "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=[]))
+
+
+@router.message(Command("reclamarmazmorra"))
+async def dungeon_claim_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    if not character:
+        await message.answer("No tienes personajes.")
+        return
+    pending = unclaimed_dungeon_rewards(db, character["id"])
+    if not pending:
+        await message.answer("No tienes recompensas de mazmorra pendientes.")
+        return
+    lines = ["🎁 <b>Recompensas de expedición</b>"]
+    for row in pending:
+        reward = claim_dungeon_rewards(db, int(row["run_id"]), character["id"])
+        if not reward:
+            continue
+        line = (
+            f"• Expedición #{reward['run_id']} · +{reward['xp']} XP · "
+            f"+{reward['gold']} monedas · {reward['hp_remaining']} salud al terminar"
+        )
+        if reward.get("item_id"):
+            item = get_item(reward["item_id"]) or {"name": reward["item_id"]}
+            line += f" · {html.escape(item['name'])}"
+        lines.append(line)
+    await message.answer("\n".join(lines))
