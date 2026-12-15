@@ -4,7 +4,7 @@
 **Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente para corregir y estabilizar el juego tal como existe hoy.  
 **Regla principal:** primero arreglamos lo existente. No empezamos a añadir grandes sistemas nuevos hasta cerrar esta fase.
-**Avance estimado de la fase: 76%** (aproximado; el catálogo ya no tiene objetos sin fuente y la simulación mide duración y curación, pero falta la prueba real en Telegram y Render).
+**Avance estimado de la fase: 82%** (aproximado al 2026-12-15; auditoría del código y 290 pruebas automáticas completadas, simulación de 76.800 combates superada; faltan las pruebas reales en Telegram, la confirmación de Render y el ensayo aislado de sincronización de datos).
 
 ---
 
