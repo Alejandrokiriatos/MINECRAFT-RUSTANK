@@ -12,7 +12,7 @@ from handlers import (
     talent_board_callback, talent_invest_callback, bank_page_callback,
 )
 from story import PROLOGUE
-from keyboards import bank_keyboard, character_actions_keyboard, talent_board_keyboard
+from keyboards import bank_keyboard, character_actions_keyboard, character_list_keyboard, talent_board_keyboard
 
 
 def callback_data(markup):
@@ -1678,3 +1678,53 @@ def test_daily_contract_with_retired_enemy_shows_recovery_instead_of_crashing():
     callback.answer.assert_awaited_once()
     assert callback.answer.await_args.kwargs["show_alert"] is True
     assert "retirado del catálogo" in callback.answer.await_args.args[0]
+
+def test_character_list_keyboard_paginates_large_accounts():
+    characters = [
+        {"id": index, "name": f"Hero{index}", "level": index}
+        for index in range(1, 26)
+    ]
+
+    first = character_list_keyboard(characters, page=0)
+    last = character_list_keyboard(characters, page=2)
+
+    first_actions = callback_data(first)
+    last_actions = callback_data(last)
+    first_character_ids = [
+        value for value in first_actions if value.startswith("char:")
+    ]
+    last_character_ids = [
+        value for value in last_actions if value.startswith("char:")
+    ]
+
+    assert first_character_ids == [f"char:{index}" for index in range(1, 11)]
+    assert "characters:page:1" in first_actions
+    assert "characters:page:2" not in first_actions
+    assert last_character_ids == [f"char:{index}" for index in range(21, 26)]
+    assert "characters:page:1" in last_actions
+    assert "characters:page:3" not in last_actions
+    assert len(first.inline_keyboard) <= 12
+
+
+def test_character_page_callback_edits_existing_list_message():
+    characters = [
+        {"id": index, "name": f"Hero{index}", "level": index}
+        for index in range(1, 26)
+    ]
+    db = SimpleNamespace(list_characters=lambda user_id: characters)
+    message = SimpleNamespace(edit_text=AsyncMock())
+    callback = SimpleNamespace(
+        data="characters:page:1",
+        from_user=SimpleNamespace(id=994),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.character_page_callback(callback, db))
+
+    callback.answer.assert_awaited_once()
+    rendered_text = message.edit_text.await_args.args[0]
+    rendered_markup = message.edit_text.await_args.kwargs["reply_markup"]
+    assert "Página 2/3" in rendered_text
+    assert "char:11" in callback_data(rendered_markup)
+    assert "char:20" in callback_data(rendered_markup)
