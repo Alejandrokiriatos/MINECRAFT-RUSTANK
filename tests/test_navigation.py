@@ -1023,10 +1023,15 @@ def test_current_faction_menu_advances_to_race_and_keeps_same_message_reference(
     db = SimpleNamespace(
         get_session=lambda user_id: session,
         advance_creation_session=lambda user_id, expected, next_step, **values: (
-            session.update({"step": next_step, **{
-                key: value for key, value in values.items()
-                if key not in {"chat_id", "message_id"}
-            }}),
+            session.update({
+                "step": next_step,
+                "menu_chat_id": values.get("chat_id"),
+                "menu_message_id": values.get("message_id"),
+                **{
+                    key: value for key, value in values.items()
+                    if key not in {"chat_id", "message_id"}
+                },
+            }),
             updates.append((next_step, {
                 key: value for key, value in values.items()
                 if key not in {"chat_id", "message_id"}
@@ -1050,7 +1055,9 @@ def test_current_faction_menu_advances_to_race_and_keeps_same_message_reference(
     assert session["step"] == "race"
     assert session["faction_id"] == "legion"
     assert updates == [("race", {"faction_id": "legion"})]
-    assert menu_refs == [(700, -100700, 700)]
+    assert menu_refs == []
+    assert session["menu_chat_id"] == -100700
+    assert session["menu_message_id"] == 700
     message.edit_text.assert_awaited_once()
 
 
@@ -1064,10 +1071,15 @@ def test_current_race_menu_advances_to_class_and_keeps_same_message_reference():
     db = SimpleNamespace(
         get_session=lambda user_id: session,
         advance_creation_session=lambda user_id, expected, next_step, **values: (
-            session.update({"step": next_step, **{
-                key: value for key, value in values.items()
-                if key not in {"chat_id", "message_id"}
-            }}),
+            session.update({
+                "step": next_step,
+                "menu_chat_id": values.get("chat_id"),
+                "menu_message_id": values.get("message_id"),
+                **{
+                    key: value for key, value in values.items()
+                    if key not in {"chat_id", "message_id"}
+                },
+            }),
             updates.append((next_step, {
                 key: value for key, value in values.items()
                 if key not in {"chat_id", "message_id"}
@@ -1091,7 +1103,9 @@ def test_current_race_menu_advances_to_class_and_keeps_same_message_reference():
     assert session["step"] == "class"
     assert session["race_id"] == "auralis"
     assert updates == [("class", {"race_id": "auralis"})]
-    assert menu_refs == [(701, -100701, 701)]
+    assert menu_refs == []
+    assert session["menu_chat_id"] == -100701
+    assert session["menu_message_id"] == 701
     message.edit_text.assert_awaited_once()
 
 
@@ -1105,10 +1119,15 @@ def test_current_class_menu_advances_to_name_and_keeps_same_message_reference():
     db = SimpleNamespace(
         get_session=lambda user_id: session,
         advance_creation_session=lambda user_id, expected, next_step, **values: (
-            session.update({"step": next_step, **{
-                key: value for key, value in values.items()
-                if key not in {"chat_id", "message_id"}
-            }}),
+            session.update({
+                "step": next_step,
+                "menu_chat_id": values.get("chat_id"),
+                "menu_message_id": values.get("message_id"),
+                **{
+                    key: value for key, value in values.items()
+                    if key not in {"chat_id", "message_id"}
+                },
+            }),
             updates.append((next_step, {
                 key: value for key, value in values.items()
                 if key not in {"chat_id", "message_id"}
@@ -1132,7 +1151,9 @@ def test_current_class_menu_advances_to_name_and_keeps_same_message_reference():
     assert session["step"] == "name"
     assert session["class_id"] == "bastion"
     assert updates == [("name", {"class_id": "bastion"})]
-    assert menu_refs == [(702, -100702, 702)]
+    assert menu_refs == []
+    assert session["menu_chat_id"] == -100702
+    assert session["menu_message_id"] == 702
     message.edit_text.assert_awaited_once()
 
 @pytest.mark.parametrize(
