@@ -63,7 +63,7 @@ La base **no** se guarda en el repositorio del código: el código puede ser pú
 - **Encargo diario**: ofrece una cacería rotativa por personaje y día UTC, con progreso automático al vencer al enemigo indicado y una recompensa reclamable de XP/oro y, cuando la tabla lo determina, un objeto. La cadena principal contiene 46 misiones (cinco investigaciones y 41 cacerías) entre los niveles 1 y 40, repartidas entre Aster, la Cuenca de Nhalor, las Salinas de Orveth y el Bosque de Vaelora.
 - `/mochila`: consulta el inventario del primer personaje de la cuenta; desde ahí puedes equipar objetos y abrir el equipo.
 - `/combatir` o `/explorar`: abre los encuentros disponibles por nivel. También está en el menú del personaje.
-- `/mazmorras`: muestra las instancias desbloqueadas por nivel y dificultad; la Cámara Cartográfica abre desde nivel 5.
+- `/mazmorras`: muestra las instancias desbloqueadas por nivel y dificultad; la Cámara Cartográfica abre desde nivel 5. Cada personaje recibe como máximo dos recompensas diarias de progreso (XP/oro) de mazmorras; después puede repetir por botín.
 - `/reclamarmazmorra`: recupera recompensas de expediciones que quedaron pendientes.
 - `/amigos`, `/amigo @usuario`, `/aceptaramigo ID`: lista y gestiona amistades entre cuentas registradas.
 - `/referido` o `/referido CODIGO`: muestra tu código o registra quién te invitó. La recompensa inicial se entrega cuando el referido llega al nivel 5.
