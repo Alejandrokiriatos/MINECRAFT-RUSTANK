@@ -108,3 +108,18 @@ def test_admin_chunks_split_oversized_account_blocks_without_losing_lines():
     rendered = "\n".join(chunks)
     assert "Personaje 01" in rendered
     assert "Personaje 29" in rendered
+
+def test_account_report_uses_latest_character_activity_not_only_start_command(tmp_path):
+    db = make_db(tmp_path / "admin-last-activity.sqlite3")
+    latest = "2099-01-01 00:00:00"
+    with db.connection() as conn:
+        conn.execute(
+            "UPDATE account_activity SET created_at=? WHERE telegram_id=? AND event_type='character_created'",
+            (latest, 200),
+        )
+
+    account = next(
+        item for item in db.get_accounts_report(activity_limit=0)
+        if item["telegram_id"] == 200
+    )
+    assert account["last_seen_at"] == latest
