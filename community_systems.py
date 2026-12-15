@@ -5,12 +5,13 @@ persistidos y cada transferencia económica se liquida dentro de BEGIN IMMEDIATE
 """
 from __future__ import annotations
 
+import json
 import secrets
 import sqlite3
-import time
 from typing import Any
 
 from item_data import get_item
+from progression import apply_experience
 
 MARKET_FEE_PERCENT = 5
 MARKET_LISTING_HOURS = 72
@@ -136,6 +137,7 @@ def initialize_community_schema(conn: sqlite3.Connection) -> None:
             xp_reward INTEGER NOT NULL DEFAULT 0 CHECK(xp_reward >= 0),
             gold_reward INTEGER NOT NULL DEFAULT 0 CHECK(gold_reward >= 0),
             item_reward TEXT,
+            claimed INTEGER NOT NULL DEFAULT 0 CHECK(claimed IN (0,1)),
             PRIMARY KEY(run_id,character_id),
             FOREIGN KEY(run_id) REFERENCES dungeon_runs(id) ON DELETE CASCADE,
             FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
@@ -145,6 +147,13 @@ def initialize_community_schema(conn: sqlite3.Connection) -> None:
         CREATE INDEX IF NOT EXISTS idx_group_invites_user
             ON game_group_invites(invited_telegram_id,status);
     """)
+    member_columns = {
+        row["name"] for row in conn.execute("PRAGMA table_info(dungeon_run_members)").fetchall()
+    }
+    if "claimed" not in member_columns:
+        conn.execute(
+            "ALTER TABLE dungeon_run_members ADD COLUMN claimed INTEGER NOT NULL DEFAULT 0 CHECK(claimed IN (0,1))"
+        )
 
 
 def request_friend(db: Any, sender_id: int, target_username: str) -> str:
@@ -650,3 +659,155 @@ def leave_group(db: Any, character_id: int) -> bool:
                 (group["id"], character_id),
             )
         return True
+
+
+def save_dungeon_run(
+    db: Any, group_id: int, dungeon_id: str, difficulty: str,
+    seed: int, result: dict[str, Any],
+) -> int | None:
+    """Guarda un informe completo y las recompensas pendientes en una sola transacción."""
+    from dungeon_data import DUNGEONS, DUNGEON_DIFFICULTIES
+
+    if dungeon_id not in DUNGEONS or difficulty not in DUNGEON_DIFFICULTIES:
+        return None
+    rewards = result.get("rewards")
+    if not isinstance(rewards, list) or not rewards:
+        return None
+    if any(
+        not isinstance(row, dict)
+        or int(row.get("character_id", 0)) <= 0
+        or min(int(row.get("xp", 0)), int(row.get("gold", 0)), int(row.get("hp_remaining", 0))) < 0
+        or (row.get("item_id") is not None and not get_item(str(row["item_id"])))
+        for row in rewards
+    ):
+        return None
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        group = conn.execute(
+            "SELECT status FROM game_groups WHERE id=?", (group_id,)
+        ).fetchone()
+        if not group or group["status"] != "active":
+            return None
+        member_ids = {
+            int(row["character_id"]) for row in conn.execute(
+                "SELECT character_id FROM game_group_members WHERE group_id=?",
+                (group_id,),
+            ).fetchall()
+        }
+        reward_ids = {int(row["character_id"]) for row in rewards}
+        if not reward_ids or reward_ids != member_ids:
+            return None
+        recent = conn.execute(
+            """SELECT 1 FROM dungeon_runs
+               WHERE group_id=? AND dungeon_id=?
+                 AND started_at>=datetime('now','-5 minutes') LIMIT 1""",
+            (group_id, dungeon_id),
+        ).fetchone()
+        if recent:
+            return None
+        cursor = conn.execute(
+            """INSERT INTO dungeon_runs(
+                group_id,dungeon_id,difficulty,status,seed,report_json,finished_at
+            ) VALUES(?,?,?,?,?,?,CURRENT_TIMESTAMP)""",
+            (
+                group_id, dungeon_id, difficulty,
+                "completed" if bool(result.get("success")) else "failed",
+                int(seed), json.dumps(result, ensure_ascii=False, sort_keys=True),
+            ),
+        )
+        run_id = int(cursor.lastrowid)
+        for row in rewards:
+            conn.execute(
+                """INSERT INTO dungeon_run_members(
+                    run_id,character_id,role,result_hp,xp_reward,gold_reward,item_reward
+                ) VALUES(?,?,?,?,?,?,?)""",
+                (
+                    run_id, int(row["character_id"]), str(row.get("role", "damage")),
+                    int(row.get("hp_remaining", 0)),
+                    int(row.get("xp", 0)) if result.get("success") else 0,
+                    int(row.get("gold", 0)) if result.get("success") else 0,
+                    row.get("item_id") if result.get("success") else None,
+                ),
+            )
+        conn.execute(
+            "INSERT INTO audit_log(event,details) VALUES('dungeon_completed',?)",
+            (f"run={run_id};group={group_id};dungeon={dungeon_id};difficulty={difficulty};success={int(bool(result.get('success')))}",),
+        )
+        return run_id
+
+
+def unclaimed_dungeon_rewards(db: Any, character_id: int) -> list[dict[str, Any]]:
+    with db.connection() as conn:
+        rows = conn.execute(
+            """SELECT m.run_id,m.role,m.result_hp,m.xp_reward,m.gold_reward,m.item_reward,
+                      r.dungeon_id,r.difficulty,r.status,r.finished_at
+               FROM dungeon_run_members m JOIN dungeon_runs r ON r.id=m.run_id
+               WHERE m.character_id=? AND m.claimed=0 AND r.status IN ('completed','failed')
+               ORDER BY r.id DESC""",
+            (character_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def claim_dungeon_rewards(db: Any, run_id: int, character_id: int) -> dict[str, Any] | None:
+    """Liquida la recompensa de un miembro una sola vez, dentro de BEGIN IMMEDIATE."""
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            """SELECT m.*,r.status AS run_status,r.dungeon_id
+               FROM dungeon_run_members m JOIN dungeon_runs r ON r.id=m.run_id
+               WHERE m.run_id=? AND m.character_id=? AND m.claimed=0
+                 AND r.status IN ('completed','failed')""",
+            (run_id, character_id),
+        ).fetchone()
+        if not row:
+            return None
+        character = conn.execute(
+            "SELECT level,xp FROM characters WHERE id=?", (character_id,)
+        ).fetchone()
+        if not character:
+            return None
+        xp_reward = int(row["xp_reward"])
+        gold_reward = int(row["gold_reward"])
+        item_reward = row["item_reward"]
+        if row["run_status"] != "completed":
+            xp_reward = gold_reward = 0
+            item_reward = None
+        if item_reward is not None and not get_item(str(item_reward)):
+            return None
+        level, xp = apply_experience(
+            int(character["level"]), int(character["xp"]), xp_reward
+        )
+        conn.execute(
+            "UPDATE characters SET level=?,xp=?,gold=gold+? WHERE id=?",
+            (level, xp, gold_reward, character_id),
+        )
+        db._apply_level_growth(conn, character_id, level)
+        apply_referral_milestone(conn, character_id, level)
+        if item_reward:
+            conn.execute(
+                """INSERT INTO inventory(character_id,item_id,quantity) VALUES(?,?,1)
+                   ON CONFLICT(character_id,item_id) DO UPDATE SET quantity=quantity+1""",
+                (character_id, item_reward),
+            )
+        cursor = conn.execute(
+            "UPDATE dungeon_run_members SET claimed=1 WHERE run_id=? AND character_id=? AND claimed=0",
+            (run_id, character_id),
+        )
+        if cursor.rowcount != 1:
+            return None
+        remaining = int(conn.execute(
+            "SELECT COUNT(*) AS n FROM dungeon_run_members WHERE run_id=? AND claimed=0",
+            (run_id,),
+        ).fetchone()["n"])
+        if remaining == 0:
+            conn.execute("UPDATE dungeon_runs SET reward_claimed=1 WHERE id=?", (run_id,))
+        conn.execute(
+            "INSERT INTO audit_log(event,details) VALUES('dungeon_reward_claimed',?)",
+            (f"run={run_id};character={character_id};xp={xp_reward};gold={gold_reward};item={item_reward or ''}",),
+        )
+        return {
+            "run_id": int(run_id), "character_id": int(character_id),
+            "xp": xp_reward, "gold": gold_reward, "item_id": item_reward,
+            "hp_remaining": int(row["result_hp"]),
+        }
