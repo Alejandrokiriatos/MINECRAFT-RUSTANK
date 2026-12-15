@@ -660,7 +660,14 @@ async def receive_character_name(message: Message, db: GameDatabase) -> None:
         return
     if not all(session.get(key) for key in ("faction_id", "race_id", "class_id")):
         db.cancel_session(message.from_user.id)
-        await _edit_creation_prompt(message, session, "La creación se había quedado incompleta. Comienza de nuevo con /start.")
+        replacement = await _edit_creation_prompt(
+            message, session,
+            "La creación se había quedado incompleta. Comienza de nuevo con /start.",
+        )
+        if replacement:
+            db.set_session_menu_message(
+                message.from_user.id, replacement.chat.id, replacement.message_id
+            )
         return
     try:
         character_id = db.create_character_from_session(
@@ -668,7 +675,14 @@ async def receive_character_name(message: Message, db: GameDatabase) -> None:
         )
     except ValueError:
         db.cancel_session(message.from_user.id)
-        await _edit_creation_prompt(message, session, "La clase ya no es compatible con la raza seleccionada. Comienza de nuevo con /start.")
+        replacement = await _edit_creation_prompt(
+            message, session,
+            "La clase ya no es compatible con la raza seleccionada. Comienza de nuevo con /start.",
+        )
+        if replacement:
+            db.set_session_menu_message(
+                message.from_user.id, replacement.chat.id, replacement.message_id
+            )
         return
     except sqlite3.IntegrityError:
         replacement = await _edit_creation_prompt(message, session, "Ese nombre ya está ocupado. Prueba con otro.")
@@ -682,11 +696,15 @@ async def receive_character_name(message: Message, db: GameDatabase) -> None:
     character = db.get_character(character_id, message.from_user.id)
     stats = db.get_character_stats(character_id)
     profile = player_profile(db, character, stats=stats)
-    await _edit_creation_prompt(
+    replacement = await _edit_creation_prompt(
         message, session,
         "<b>Tu historia ha comenzado.</b>\n\n" + _character_text(character, stats, profile),
         reply_markup=character_actions_keyboard(character_id),
     )
+    if replacement:
+        db.set_session_menu_message(
+            message.from_user.id, replacement.chat.id, replacement.message_id
+        )
 
 
 # --- Encargo diario rotativo ---
