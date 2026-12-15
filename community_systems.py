@@ -280,6 +280,12 @@ def register_referral(db: Any, referred_id: int, code: str) -> str:
             return "self"
         if not conn.execute("SELECT 1 FROM users WHERE telegram_id=?", (referred_id,)).fetchone():
             return "user_missing"
+        prior_progress = conn.execute(
+            "SELECT MAX(level) AS level FROM characters WHERE telegram_id=?",
+            (referred_id,),
+        ).fetchone()
+        if prior_progress and prior_progress["level"] is not None and int(prior_progress["level"]) >= REFERRAL_LEVEL_MILESTONE:
+            return "too_late"
         try:
             conn.execute(
                 "INSERT INTO referrals(referred_telegram_id,referrer_telegram_id) VALUES(?,?)",
@@ -532,18 +538,20 @@ def invite_group_friend(db: Any, leader_character_id: int, friend_telegram_id: i
         if not group:
             return "not_leader"
         group_id = int(group["id"])
+        leader_owner_row = conn.execute(
+            "SELECT telegram_id FROM characters WHERE id=?", (leader_character_id,)
+        ).fetchone()
+        if not leader_owner_row:
+            return "not_leader"
+        leader_owner = int(leader_owner_row["telegram_id"])
+        low, high = sorted((int(friend_telegram_id), leader_owner))
         friendship = conn.execute(
             """SELECT 1 FROM friendships
                WHERE user_low=? AND user_high=? AND status='accepted'""",
-            (*sorted((int(friend_telegram_id), int(conn.execute(
-                "SELECT telegram_id FROM characters WHERE id=?", (leader_character_id,)
-            ).fetchone()["telegram_id"]))),),
+            (low, high),
         ).fetchone()
         if not friendship:
             return "not_friend"
-        leader_owner = int(conn.execute(
-            "SELECT telegram_id FROM characters WHERE id=?", (leader_character_id,)
-        ).fetchone()["telegram_id"])
         if conn.execute(
             """SELECT 1 FROM game_group_members gm
                JOIN game_groups g ON g.id=gm.group_id
