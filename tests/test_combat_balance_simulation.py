@@ -3,10 +3,12 @@ from combat_balance_simulation import (
     _earliest_enemy_level,
     _quest_reward_item_ids,
     _quest_unlock_level,
+    _reachable_item_ids,
     build_loadouts,
     run_combat_balance_audit,
 )
 from item_data import get_starter_items_for_class, get_item
+from combat_data import available_enemies
 
 
 def test_simulation_loadouts_only_include_items_allowed_by_level():
@@ -162,3 +164,18 @@ def test_quest_item_rewards_respect_prerequisites_and_enemy_availability():
 
     level_two = _quest_reward_item_ids(2)
     assert "beetle_shell_vest" in level_two
+
+def test_simulation_does_not_assume_old_region_drops_are_farmable():
+    for level in (11, 21, 31):
+        accessible_drops = {
+            item_id
+            for _enemy_id, enemy in available_enemies(level)
+            for item_id, _chance in enemy.get("drops", [])
+        }
+        for class_id in ("bastion", "luminar", "arcanista"):
+            expected = (
+                set(get_starter_items_for_class(class_id))
+                | _quest_reward_item_ids(level)
+                | accessible_drops
+            )
+            assert _reachable_item_ids(level, class_id) == expected
