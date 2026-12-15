@@ -692,6 +692,29 @@ async def character_list(callback: CallbackQuery, db: GameDatabase) -> None:
         await _show_characters(callback.message, db, callback.from_user.id, edit=True)
 
 
+@router.callback_query(F.data.startswith("characters:page:"))
+async def character_page_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    parts = callback.data.split(":")
+    if len(parts) != 3:
+        await callback.answer("Página inválida.", show_alert=True)
+        return
+    try:
+        page = int(parts[2])
+    except (TypeError, ValueError):
+        await callback.answer("Página inválida.", show_alert=True)
+        return
+    characters = db.list_characters(callback.from_user.id)
+    page_count = max(1, (len(characters) + CHARACTER_PAGE_SIZE - 1) // CHARACTER_PAGE_SIZE)
+    if page < 0 or page >= page_count:
+        await callback.answer("Esa página ya no existe.", show_alert=True)
+        return
+    await callback.answer()
+    if callback.message:
+        await _show_characters(
+            callback.message, db, callback.from_user.id, edit=True, page=page
+        )
+
+
 @router.callback_query(F.data.startswith("char:"))
 async def open_character(callback: CallbackQuery, db: GameDatabase) -> None:
     if not callback.message:
