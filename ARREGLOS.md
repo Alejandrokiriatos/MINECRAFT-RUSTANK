@@ -448,7 +448,7 @@ Ya existe combate por turnos, enemigos, élites, jefes, habilidades y talentos. 
 - La mitigación se probó también con un golpe de 192 y defensa 380: ahora causa 66 de daño, no 1. Se mantuvo el escudo como reducción adicional tras la armadura.
 - Se actualizaron las expectativas del escudo del Bastión y las pruebas de combate/navegación que dependían del daño plano anterior. Se añadieron pruebas de mitigación, aplicación de los atributos de equipo y verificación de la fórmula en todos los tramos de nivel.
 - **Validación automática:** GitHub Actions pasó compilación y **240 pruebas** en el commit `0443948f7406a9960003eaa31c394d5a0bfe3a54` (run `48980665699`).
-- **Pendiente:** medir combates completos y duración por clase contra normales, élites y jefes con equipo parcial y completo. La nueva escala es una primera corrección de la fórmula; todavía no es un balance final de todas las clases.
+- **Estado actualizado (2026-12-15):** ya se midieron combates completos y duración por clase contra normales, élites y jefes con equipo parcial y completo mediante 76.800 simulaciones reproducibles. Se corrigieron las fuentes de botín por región y se ajustó el Juramentado, que era el valor atípico más débil contra jefes. **Pendiente:** contrastar estas tendencias con combates reales de los testers y continuar el ajuste solo si los resultados reales confirman diferencias importantes; la simulación es una heurística y no sustituye el juego real.
 
 **Ajuste de balance del Juramentado (2026-12-15):**
 - La simulación inicial con kit mostraba 22,50% de victorias contra jefes y 26,11 puntos de curación media por combate, por debajo de las otras clases de apoyo.
