@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandStart
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from database import GameDatabase, health_regeneration_amount
 from admin_access import is_admin
@@ -32,6 +32,13 @@ from combat_engine import player_profile, resolve_turn, roll_drop, scaled_reward
 from daily_quest_data import build_daily_contract
 from talent_data import (get_class_talents, talent_points_for_level,
                          describe_talent_effects)
+from community_systems import (
+    accept_friend, accept_group_invite, buy_market_listing, cancel_market_listing,
+    create_group, create_market_listing, get_group_for_character,
+    get_market_listings, get_referral_code, incoming_friend_requests,
+    incoming_group_invites, invite_group_friend, leave_group, list_friends,
+    register_referral, request_friend,
+)
 
 router = Router()
 
@@ -2243,3 +2250,327 @@ async def talent_invest_callback(callback: CallbackQuery, db: GameDatabase) -> N
             callback.message, db, character_id, callback.from_user.id,
             branch_id=branch_id, edit=True,
         )
+
+
+# --- Comunidad, grupos, referidos y mercado ---
+
+def _first_character_for_user(db: GameDatabase, telegram_id: int) -> dict | None:
+    characters = db.list_characters(telegram_id)
+    return characters[0] if characters else None
+
+
+def _register_message_user(message: Message, db: GameDatabase) -> None:
+    if message.from_user:
+        db.upsert_user(
+            message.from_user.id,
+            message.from_user.username,
+            message.from_user.first_name,
+        )
+
+
+@router.message(Command("amigos"))
+async def friends_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    _register_message_user(message, db)
+    friends = list_friends(db, message.from_user.id)
+    requests = incoming_friend_requests(db, message.from_user.id)
+    group_invites = incoming_group_invites(db, message.from_user.id)
+    lines = ["👥 <b>Comunidad</b>"]
+    lines.append("\n<b>Amigos</b>")
+    lines.extend(
+        f"• {html.escape(row.get('first_name') or row.get('username') or str(row['telegram_id']))}"
+        f" · @{html.escape(row['username'])}" if row.get("username")
+        else f"• {html.escape(row.get('first_name') or str(row['telegram_id']))}"
+        for row in friends
+    )
+    if not friends:
+        lines.append("Todavía no tienes amigos añadidos.")
+    lines.append("\n<b>Solicitudes recibidas</b>")
+    if requests:
+        lines.extend(
+            f"• {html.escape(row.get('first_name') or row.get('username') or str(row['telegram_id']))}"
+            f" — acepta con <code>/aceptaramigo {row['telegram_id']}</code>"
+            for row in requests
+        )
+    else:
+        lines.append("No tienes solicitudes pendientes.")
+    lines.append("\n<b>Invitaciones a grupo</b>")
+    if group_invites:
+        lines.extend(
+            f"• Grupo #{row['group_id']} de {html.escape(row['leader_name'])}"
+            f" — acepta con <code>/aceptargrupo {row['group_id']}</code>"
+            for row in group_invites
+        )
+    else:
+        lines.append("No tienes invitaciones pendientes.")
+    lines.append("\nAñadir: <code>/amigo @usuario</code>")
+    await message.answer("\n".join(lines))
+
+
+@router.message(Command("amigo"))
+async def add_friend_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    _register_message_user(message, db)
+    parts = (message.text or "").split(maxsplit=1)
+    if len(parts) != 2:
+        await message.answer("Uso: <code>/amigo @usuario</code>")
+        return
+    result = request_friend(db, message.from_user.id, parts[1])
+    messages = {
+        "sent": "Solicitud de amistad enviada.",
+        "accepted": "La solicitud mutua se ha aceptado; ahora son amigos.",
+        "already_friends": "Ya son amigos.",
+        "already_pending": "Ya enviaste una solicitud a esa cuenta.",
+        "not_found": "No encuentro esa cuenta. La persona debe haber iniciado el bot al menos una vez.",
+        "self": "No puedes enviarte una solicitud a ti mismo.",
+        "blocked": "No se puede enviar esa solicitud.",
+    }
+    await message.answer(messages.get(result, "No se pudo procesar la solicitud."))
+
+
+@router.message(Command("aceptaramigo"))
+async def accept_friend_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    _register_message_user(message, db)
+    parts = (message.text or "").split()
+    try:
+        requester_id = int(parts[1])
+    except (IndexError, ValueError):
+        await message.answer("Uso: <code>/aceptaramigo ID_TELEGRAM</code>. Consulta <code>/amigos</code>.")
+        return
+    if accept_friend(db, message.from_user.id, requester_id):
+        await message.answer("🤝 Solicitud aceptada.")
+    else:
+        await message.answer("No existe una solicitud pendiente de esa cuenta.")
+
+
+@router.message(Command("referido"))
+async def referral_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    _register_message_user(message, db)
+    parts = (message.text or "").split(maxsplit=1)
+    if len(parts) == 2:
+        result = register_referral(db, message.from_user.id, parts[1])
+        messages = {
+            "registered": "Código registrado. Cuando tu primer personaje alcance nivel 5, tú y quien te invitó recibirán 100 monedas una sola vez.",
+            "self": "No puedes usar tu propio código.",
+            "already_registered": "Tu cuenta ya tiene un referido asignado; no se puede cambiar.",
+            "not_found": "Ese código no existe.",
+            "user_missing": "Primero inicia el bot con /start.",
+            "invalid": "Código inválido.",
+        }
+        await message.answer(messages.get(result, "No se pudo registrar el código."))
+        return
+    code = get_referral_code(db, message.from_user.id)
+    if code:
+        await message.answer(
+            f"🎟️ <b>Tu código de referido:</b> <code>{code}</code>\n"
+            "Compártelo con alguien que todavía no haya vinculado un referido. "
+            "La recompensa se activa cuando esa cuenta alcanza el nivel 5."
+        )
+
+
+@router.message(Command("mercado"))
+async def market_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    _register_message_user(message, db)
+    listings = get_market_listings(db, 12)
+    if not listings:
+        await message.answer("🏪 <b>Mercado</b>\nNo hay ofertas activas.")
+        return
+    lines = ["🏪 <b>Mercado de jugadores</b>", "Precio total por el lote · comisión del vendedor: 5%."]
+    rows = []
+    for listing in listings:
+        item = get_item(listing["item_id"]) or {"name": listing["item_id"]}
+        lines.append(
+            f"\n<b>#{listing['id']} · {html.escape(item['name'])}</b> ×{listing['quantity']}"
+            f"\nVendedor: {html.escape(listing['seller_name'])} · {listing['price']} monedas"
+        )
+        rows.append([InlineKeyboardButton(
+            text=f"Comprar #{listing['id']} · {listing['price']} 🪙",
+            callback_data=f"market:buy:{listing['id']}",
+        )])
+    await message.answer("\n".join(lines), reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+
+
+@router.message(Command("vender"))
+async def market_sell_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    _register_message_user(message, db)
+    character = _first_character_for_user(db, message.from_user.id)
+    if not character:
+        await message.answer("Primero crea un personaje con /start.")
+        return
+    parts = (message.text or "").split()
+    if len(parts) != 4:
+        items = db.get_items(character["id"])
+        lines = ["Uso: <code>/vender ID_OBJETO CANTIDAD PRECIO_TOTAL</code>", "Objetos disponibles:"]
+        for row in items:
+            item = get_item(row["item_id"]) or {"name": row["item_id"]}
+            lines.append(
+                f"• <code>{row['item_id']}</code> — {html.escape(item['name'])} ×{row['quantity']}"
+            )
+        if not items:
+            lines.append("Tu mochila está vacía.")
+        await message.answer("\n".join(lines))
+        return
+    try:
+        quantity, price = int(parts[2]), int(parts[3])
+    except ValueError:
+        await message.answer("Cantidad y precio deben ser números enteros.")
+        return
+    listing_id = create_market_listing(db, character["id"], parts[1], quantity, price)
+    if listing_id is None:
+        await message.answer("No se pudo publicar: comprueba el objeto, la cantidad y el precio.")
+    else:
+        await message.answer(
+            f"📦 Oferta #{listing_id} publicada por {price} monedas. "
+            "El objeto queda reservado durante 72 horas y vuelve a tu mochila si no se vende."
+        )
+
+
+@router.message(Command("retirarventa"))
+async def market_cancel_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    parts = (message.text or "").split()
+    try:
+        listing_id = int(parts[1])
+    except (IndexError, ValueError):
+        await message.answer("Uso: <code>/retirarventa ID_OFERTA</code>")
+        return
+    if not character:
+        await message.answer("No tienes personajes.")
+        return
+    if cancel_market_listing(db, character["id"], listing_id):
+        await message.answer("Oferta retirada. El objeto volvió a tu mochila.")
+    else:
+        await message.answer("No se pudo retirar: la oferta no existe o no te pertenece.")
+
+
+@router.callback_query(F.data.startswith("market:buy:"))
+async def market_buy_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    if not callback.from_user:
+        await callback.answer()
+        return
+    try:
+        listing_id = int(callback.data.rsplit(":", 1)[1])
+    except (TypeError, ValueError):
+        await callback.answer("Oferta inválida.", show_alert=True)
+        return
+    character = _first_character_for_user(db, callback.from_user.id)
+    if not character:
+        await callback.answer("Primero crea un personaje.", show_alert=True)
+        return
+    result = buy_market_listing(db, character["id"], listing_id)
+    if not result:
+        await callback.answer(
+            "Compra no disponible: oferta vendida/caducada, saldo insuficiente o no puedes comprarte tu propia oferta.",
+            show_alert=True,
+        )
+        return
+    item = get_item(result["item_id"]) or {"name": result["item_id"]}
+    await callback.answer("Compra completada.")
+    if callback.message:
+        await _edit_screen(
+            callback.message,
+            f"✅ Compraste {html.escape(item['name'])} ×{result['quantity']} por "
+            f"{result['price']} monedas. Comisión del mercado: {result['fee']}.",
+            InlineKeyboardMarkup(inline_keyboard=[]),
+        )
+
+
+@router.message(Command("grupo"))
+async def group_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    _register_message_user(message, db)
+    character = _first_character_for_user(db, message.from_user.id)
+    if not character:
+        await message.answer("Primero crea un personaje con /start.")
+        return
+    group = get_group_for_character(db, character["id"])
+    if not group:
+        group_id = create_group(db, character["id"])
+        if not group_id:
+            await message.answer("No se pudo crear el grupo; quizá otro de tus personajes ya pertenece a uno.")
+            return
+        group = get_group_for_character(db, character["id"])
+    lines = [f"👥 <b>Grupo #{group['id']}</b> · Líder: {html.escape(character['name'])}"]
+    for member in group["members"]:
+        lines.append(
+            f"• {html.escape(member['name'])} · Nv. {member['level']} · "
+            f"{html.escape(member['class_id'])} · {member['role']}"
+        )
+    lines.append("Invita a un amigo con <code>/invitar @usuario</code>.")
+    lines.append("Salir o disolver: <code>/salirgrupo</code>.")
+    await message.answer("\n".join(lines))
+
+
+@router.message(Command("invitar"))
+async def group_invite_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    parts = (message.text or "").split(maxsplit=1)
+    if not character or len(parts) != 2:
+        await message.answer("Uso: <code>/invitar @amigo</code>. Debes ser líder de un grupo.")
+        return
+    username = parts[1].strip().lstrip("@").casefold()
+    friend = next(
+        (row for row in list_friends(db, message.from_user.id)
+         if str(row.get("username") or "").casefold() == username),
+        None,
+    )
+    if not friend:
+        await message.answer("Solo puedes invitar a alguien que ya esté en tu lista de amigos. Usa /amigos.")
+        return
+    result = invite_group_friend(db, character["id"], int(friend["telegram_id"]))
+    messages = {
+        "sent": "Invitación enviada.",
+        "not_leader": "Solo el líder del grupo puede invitar.",
+        "not_friend": "Esa cuenta no está en tu lista de amigos.",
+        "full": "El grupo ya tiene cinco integrantes.",
+        "already_invited": "Ya existe una invitación pendiente.",
+        "user_missing": "La cuenta no está registrada.",
+    }
+    await message.answer(messages.get(result, "No se pudo enviar la invitación."))
+
+
+@router.message(Command("aceptargrupo"))
+async def group_accept_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    _register_message_user(message, db)
+    character = _first_character_for_user(db, message.from_user.id)
+    parts = (message.text or "").split()
+    try:
+        group_id = int(parts[1])
+    except (IndexError, ValueError):
+        await message.answer("Uso: <code>/aceptargrupo ID_GRUPO</code>. Consulta /amigos.")
+        return
+    if not character:
+        await message.answer("Primero crea un personaje.")
+        return
+    if accept_group_invite(db, message.from_user.id, character["id"], group_id):
+        await message.answer(f"🤝 Te uniste al grupo #{group_id}.")
+    else:
+        await message.answer("Invitación inválida, caducada o el grupo está lleno.")
+
+
+@router.message(Command("salirgrupo"))
+async def group_leave_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    if character and leave_group(db, character["id"]):
+        await message.answer("Has salido del grupo. Si eras líder, el grupo se ha disuelto.")
+    else:
+        await message.answer("Tu personaje no pertenece a un grupo activo.")
