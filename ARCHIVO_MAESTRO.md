@@ -247,7 +247,9 @@ La rama de expediciones automáticas no sustituye ni aumenta automáticamente el
 - Grupos con líder, invitaciones, roles y salida segura; el grupo inicial admite hasta cinco personajes.
 - El bot debe simular la expedición con atributos, equipo, clase y talentos de expedición, y guardar un informe reproducible.
 - Las recompensas deben liquidarse una sola vez y sobrevivir a desconexiones o reinicios.
-- **Estado técnico:** el esquema SQLite v4 ya reserva `dungeon_runs` y `dungeon_run_members`; todavía no existe motor de expediciones jugable. El acceso desde nivel 5 queda fijado como requisito de diseño.
+- **Estado técnico en rama de desarrollo:** primera instancia `camera_cartografica` (Cámara Cartográfica) con encuentros de Aster, tres dificultades (Normal nivel 5, Heroica nivel 10 y Mítica nivel 15), simulador automático, uso de equipo/habilidades/talentos de expedición e informe por combate. La expedición se puede realizar en solitario o con un grupo de hasta cinco personajes.
+- La liquidación se guarda en SQLite v4 y cada miembro reclama sus recompensas una sola vez; la migración v4 es aditiva y el validador de respaldos reconoce los esquemas v1–v4.
+- **Pendiente:** calibrar dificultad y botín con simulaciones amplias, ampliar el catálogo de instancias y probar el flujo real de Telegram. No está desplegado en Render.
 
 ### 8.7 Gremios, economía y PvP
 - **La arena se desbloqueará a partir del nivel 15.** Quedan pendientes las modalidades, reglas de emparejamiento, temporadas, recompensas y restricciones de nivel/equipo.
