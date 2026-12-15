@@ -387,7 +387,7 @@ Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions
 **Para una fase posterior:** vendedor con compra/venta, reparación de equipo y otros sumideros de oro. Fabricación, comercio entre jugadores y subastas seguirán después de definir las reglas de economía.
 
 ### 4.5 Combate y diferencias entre clases
-**Estado: REVISIÓN PARCIAL; VALIDACIÓN DE REGIÓN Y OBJETIVOS ACTUALIZADA; BALANCE Y PRUEBA REAL PENDIENTES**
+**Estado: AUDITORÍA AUTOMÁTICA Y PRIMER AJUSTE DE BALANCE COMPLETADOS; VALIDACIÓN REAL CON TESTERS PENDIENTE**
 
 Ya existe combate por turnos, enemigos, élites, jefes, habilidades y talentos. Primero se deben reparar y equilibrar esas funciones.
 
