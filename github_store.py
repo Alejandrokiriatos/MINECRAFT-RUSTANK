@@ -126,7 +126,7 @@ CURRENT_SCHEMA_REQUIRED_COLUMNS.update({
     "market_listings": {"id", "seller_character_id", "item_id", "quantity", "price", "status", "created_at", "expires_at", "buyer_character_id", "completed_at"},
     "market_transactions": {"id", "listing_id", "buyer_character_id", "seller_character_id", "item_id", "quantity", "price", "fee", "created_at"},
     "dungeon_runs": {"id", "group_id", "dungeon_id", "difficulty", "status", "seed", "report_json", "reward_claimed", "started_at", "finished_at"},
-    "dungeon_run_members": {"run_id", "character_id", "role", "result_hp", "xp_reward", "gold_reward", "item_reward"},
+    "dungeon_run_members": {"run_id", "character_id", "role", "result_hp", "xp_reward", "gold_reward", "item_reward", "claimed"},
 })
 
 SCHEMA_REQUIRED_COLUMNS_BY_VERSION = {
