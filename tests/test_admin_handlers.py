@@ -123,3 +123,18 @@ def test_account_report_uses_latest_character_activity_not_only_start_command(tm
         if item["telegram_id"] == 200
     )
     assert account["last_seen_at"] == latest
+
+def test_account_report_keeps_a_newer_menu_visit_timestamp(tmp_path):
+    db = make_db(tmp_path / "admin-last-visit.sqlite3")
+    latest = "2099-02-01 12:00:00"
+    with db.connection() as conn:
+        conn.execute(
+            "UPDATE users SET last_seen_at=? WHERE telegram_id=?",
+            (latest, 200),
+        )
+
+    account = next(
+        item for item in db.get_accounts_report(activity_limit=0)
+        if item["telegram_id"] == 200
+    )
+    assert account["last_seen_at"] == latest
