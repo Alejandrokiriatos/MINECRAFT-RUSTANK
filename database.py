@@ -8,6 +8,7 @@ from pathlib import Path
 from game_data import MAX_CHARACTER_LEVEL, is_class_compatible
 from item_data import get_item, get_starter_items_for_class
 from talent_data import get_talent_definition, talent_points_for_level, get_class_talents
+from progression import apply_experience
 from typing import Any, Iterator
 
 HEALTH_REGEN_INTERVAL_SECONDS = 60
@@ -735,14 +736,7 @@ class GameDatabase:
             row = conn.execute("SELECT level, xp FROM characters WHERE id=?", (character_id,)).fetchone()
             if not row:
                 raise ValueError("Personaje inexistente")
-            level, xp = int(row["level"]), int(row["xp"]) + xp_reward
-            # Curva provisional de prueba, no definitiva: se calibrará antes de abrir el juego.
-            while level < MAX_CHARACTER_LEVEL:
-                needed = 100 + (level - 1) * 45 + (level - 1) ** 2 * 8
-                if xp < needed:
-                    break
-                xp -= needed
-                level += 1
+            level, xp = apply_experience(int(row["level"]), int(row["xp"]), xp_reward)
             conn.execute("UPDATE characters SET level=?, xp=?, gold=gold+? WHERE id=?",
                          (level, xp, gold_reward, character_id))
             self._apply_level_growth(conn, character_id, level)
@@ -1045,13 +1039,7 @@ class GameDatabase:
             row = conn.execute("SELECT level,xp FROM characters WHERE id=?", (character_id,)).fetchone()
             if not row:
                 raise ValueError("Personaje inexistente")
-            level, xp = int(row["level"]), int(row["xp"]) + xp_reward
-            while level < MAX_CHARACTER_LEVEL:
-                needed = 100 + (level - 1) * 45 + (level - 1) ** 2 * 8
-                if xp < needed:
-                    break
-                xp -= needed
-                level += 1
+            level, xp = apply_experience(int(row["level"]), int(row["xp"]), xp_reward)
             conn.execute("UPDATE characters SET level=?,xp=?,gold=gold+? WHERE id=?",
                          (level, xp, gold_reward, character_id))
             self._apply_level_growth(conn, character_id, level)
@@ -1158,14 +1146,7 @@ class GameDatabase:
             ).fetchone()
             if not character:
                 raise ValueError("Personaje inexistente")
-            level = int(character["level"])
-            xp = int(character["xp"]) + int(row["xp_reward"])
-            while level < MAX_CHARACTER_LEVEL:
-                needed = 100 + (level - 1) * 45 + (level - 1) ** 2 * 8
-                if xp < needed:
-                    break
-                xp -= needed
-                level += 1
+            level, xp = apply_experience(int(character["level"]), int(character["xp"]), int(row["xp_reward"]))
             conn.execute(
                 "UPDATE characters SET level=?,xp=?,gold=gold+? WHERE id=?",
                 (level, xp, int(row["gold_reward"]), character_id),
