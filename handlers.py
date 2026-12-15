@@ -1915,10 +1915,12 @@ async def _handle_battle_action(
             reply_markup=character_actions_keyboard(character_id),
         )
     else:
+        regen_amount = health_regeneration_amount(int(profile["max_hp"]))
         await _edit_screen(callback.message,
             turn["log"] + "\n\n"
-            "Te han llevado de vuelta al Refugio de los Caminos. "
-            "Has recuperado toda tu salud, pero no recibes recompensas por esta derrota.",
+            "Te han llevado de vuelta al Refugio de los Caminos. Tu salud quedó en 0. "
+            f"Recuperas +{regen_amount} de salud por cada minuto completo fuera de combate. "
+            "No recibes recompensas por esta derrota.",
             reply_markup=character_actions_keyboard(character_id),
         )
 
