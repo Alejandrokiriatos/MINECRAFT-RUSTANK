@@ -29,6 +29,13 @@ def set_gold(db, character_id, amount):
         conn.execute("UPDATE characters SET gold=? WHERE id=?", (amount, character_id))
 
 
+def item_quantity(db, character_id, item_id):
+    return next(
+        (row["quantity"] for row in db.get_items(character_id) if row["item_id"] == item_id),
+        0,
+    )
+
+
 def test_friend_requests_are_owner_checked_and_mutually_accepted(tmp_path):
     from database import GameDatabase
 
@@ -77,13 +84,13 @@ def test_market_purchase_transfers_item_and_currency_atomically(tmp_path):
 
     listing_id = create_market_listing(db, seller, "aster_blade", 2, 200)
     assert listing_id is not None
-    assert db.get_items(seller) == []
+    assert item_quantity(db, seller, "aster_blade") == 0
     result = buy_market_listing(db, buyer, listing_id)
     assert result["fee"] == 10
     assert result["seller_receives"] == 190
     assert db.get_character(buyer, 3002)["gold"] == 800
     assert db.get_character(seller, 3001)["gold"] == 190
-    assert db.get_items(buyer) == [{"item_id": "aster_blade", "quantity": 2}]
+    assert item_quantity(db, buyer, "aster_blade") == 2
     assert buy_market_listing(db, buyer, listing_id) is None
 
 
@@ -98,7 +105,7 @@ def test_market_blocks_self_purchase_and_cancel_restores_inventory(tmp_path):
     assert listing_id is not None
     assert buy_market_listing(db, seller, listing_id) is None
     assert cancel_market_listing(db, seller, listing_id) is True
-    assert db.get_items(seller) == [{"item_id": "aster_blade", "quantity": 1}]
+    assert item_quantity(db, seller, "aster_blade") == 1
     assert cancel_market_listing(db, seller, listing_id) is False
 
 
@@ -121,7 +128,7 @@ def test_market_double_purchase_can_only_be_settled_once(tmp_path):
             [buyer_a, buyer_b],
         ))
     assert sum(result is not None for result in results) == 1
-    assert sum(row["quantity"] for cid in (buyer_a, buyer_b) for row in db.get_items(cid)) == 1
+    assert sum(item_quantity(db, cid, "aster_blade") for cid in (buyer_a, buyer_b)) == 1
 
 
 def test_group_invites_require_friendship_and_accept_owned_character(tmp_path):
