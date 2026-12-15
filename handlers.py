@@ -472,12 +472,15 @@ async def intro_back(callback: CallbackQuery, db: GameDatabase) -> None:
 @router.callback_query(F.data == "intro:continue")
 async def continue_intro(callback: CallbackQuery, db: GameDatabase) -> None:
     db.begin_character_creation(callback.from_user.id)
-    await callback.answer()
     if callback.message:
-        await _edit_screen(callback.message,FACTION_PROMPT, reply_markup=faction_keyboard())
+        # Vincula el mensaje antes del primer await para que un botón antiguo
+        # no pueda aprovechar una sesión nueva todavía sin referencia.
         db.set_session_menu_message(
             callback.from_user.id, callback.message.chat.id, callback.message.message_id
         )
+    await callback.answer()
+    if callback.message:
+        await _edit_screen(callback.message,FACTION_PROMPT, reply_markup=faction_keyboard())
 
 
 @router.callback_query(F.data.startswith("faction:"))
@@ -648,12 +651,13 @@ def _creation_menu_is_current(callback: CallbackQuery, session: dict) -> bool:
 @router.callback_query(F.data == "character:new")
 async def new_character(callback: CallbackQuery, db: GameDatabase) -> None:
     db.begin_character_creation(callback.from_user.id)
-    await callback.answer()
     if callback.message:
-        await _edit_screen(callback.message,FACTION_PROMPT, reply_markup=faction_keyboard())
         db.set_session_menu_message(
             callback.from_user.id, callback.message.chat.id, callback.message.message_id
         )
+    await callback.answer()
+    if callback.message:
+        await _edit_screen(callback.message,FACTION_PROMPT, reply_markup=faction_keyboard())
 
 
 @router.callback_query(F.data == "character:list")
