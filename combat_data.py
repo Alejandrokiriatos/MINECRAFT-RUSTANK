@@ -194,7 +194,7 @@ ENEMIES = {
 
 CLASS_SKILLS = {
     "bastion":{"name":"Golpe de muralla","multiplier":1.55,"heal":0},
-    "juramentado":{"name":"Voto luminoso","multiplier":1.30,"heal":10},
+    "juramentado":{"name":"Voto luminoso","multiplier":1.40,"heal":12},
     "rastreador":{"name":"Disparo preciso","multiplier":1.70,"heal":0},
     "duelista":{"name":"Estocada doble","multiplier":1.60,"heal":0},
     "luminar":{"name":"Luz restauradora","multiplier":1.20,"heal":18},
