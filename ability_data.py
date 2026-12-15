@@ -10,11 +10,11 @@ CLASS_ABILITIES = {
         {"id":"bastion_last_wall","name":"Último baluarte","description":"Descarga toda tu fuerza mientras te cubres tras una guardia firme.","unlock_level":30,"multiplier":2.00,"heal":0,"shield":13,"pierce":2,"cooldown":5},
     ],
     "juramentado": [
-        {"id":"juramentado_luminous_vow","name":"Voto luminoso","description":"Un golpe consagrado que restaura salud.","unlock_level":1,"multiplier":1.30,"heal":10,"shield":0,"pierce":0,"cooldown":3},
-        {"id":"juramentado_oath_shield","name":"Escudo del juramento","description":"Una barrera breve protege al juramentado y restaura una pequeña cantidad de salud.","unlock_level":5,"multiplier":1.15,"heal":4,"shield":8,"pierce":0,"cooldown":3},
-        {"id":"juramentado_sacred_edge","name":"Filo consagrado","description":"Una estocada de luz hiere y restaura parte de tu salud.","unlock_level":10,"multiplier":1.65,"heal":7,"shield":0,"pierce":1,"cooldown":3},
-        {"id":"juramentado_penitent_flame","name":"Llama penitente","description":"Una llamarada sagrada que atraviesa la defensa y devuelve salud.","unlock_level":20,"multiplier":1.85,"heal":5,"shield":0,"pierce":3,"cooldown":4},
-        {"id":"juramentado_last_promise","name":"Última promesa","description":"Un voto desesperado que hiere y devuelve salud.","unlock_level":30,"multiplier":1.80,"heal":19,"shield":4,"pierce":0,"cooldown":5},
+        {"id":"juramentado_luminous_vow","name":"Voto luminoso","description":"Un golpe consagrado que restaura salud.","unlock_level":1,"multiplier":1.40,"heal":12,"shield":0,"pierce":0,"cooldown":3},
+        {"id":"juramentado_oath_shield","name":"Escudo del juramento","description":"Una barrera breve protege al juramentado y restaura una pequeña cantidad de salud.","unlock_level":5,"multiplier":1.30,"heal":6,"shield":10,"pierce":0,"cooldown":3},
+        {"id":"juramentado_sacred_edge","name":"Filo consagrado","description":"Una estocada de luz hiere y restaura parte de tu salud.","unlock_level":10,"multiplier":1.75,"heal":9,"shield":0,"pierce":1,"cooldown":3},
+        {"id":"juramentado_penitent_flame","name":"Llama penitente","description":"Una llamarada sagrada que atraviesa la defensa y devuelve salud.","unlock_level":20,"multiplier":1.95,"heal":7,"shield":0,"pierce":3,"cooldown":4},
+        {"id":"juramentado_last_promise","name":"Última promesa","description":"Un voto desesperado que hiere y devuelve salud.","unlock_level":30,"multiplier":1.95,"heal":21,"shield":5,"pierce":0,"cooldown":5},
     ],
     "rastreador": [
         {"id":"rastreador_precise_shot","name":"Disparo preciso","description":"Un proyectil que busca un punto débil.","unlock_level":1,"multiplier":1.70,"heal":0,"shield":0,"pierce":0,"cooldown":3},
