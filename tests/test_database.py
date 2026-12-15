@@ -288,5 +288,31 @@ class DatabaseTests(unittest.TestCase):
             self.assertIsNone(session["menu_chat_id"])
             self.assertIsNone(session["menu_message_id"])
 
+    def test_creation_step_can_only_be_advanced_once_under_concurrent_faction_clicks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = GameDatabase(Path(tmp) / "atomic-creation.sqlite3")
+            db.initialize()
+            telegram_id = 65432
+            db.upsert_user(telegram_id, "creator", "Creator")
+            db.begin_character_creation(telegram_id)
+            db.set_session_menu_message(telegram_id, -10065432, 432)
+
+            def choose(faction_id):
+                return db.advance_creation_session(
+                    telegram_id, "faction", "race",
+                    faction_id=faction_id, chat_id=-10065432, message_id=432,
+                )
+
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                results = list(executor.map(choose, ("pacto", "legion")))
+
+            self.assertEqual(sum(bool(result) for result in results), 1)
+            session = db.get_session(telegram_id)
+            self.assertEqual(session["step"], "race")
+            self.assertIn(session["faction_id"], {"pacto", "legion"})
+            self.assertEqual(session["menu_chat_id"], -10065432)
+            self.assertEqual(session["menu_message_id"], 432)
+
+
 if __name__=="__main__":
     unittest.main()
