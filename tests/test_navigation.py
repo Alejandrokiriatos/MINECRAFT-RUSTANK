@@ -1022,9 +1022,17 @@ def test_current_faction_menu_advances_to_race_and_keeps_same_message_reference(
     menu_refs = []
     db = SimpleNamespace(
         get_session=lambda user_id: session,
-        set_session=lambda user_id, step, **values: (
-            session.update({"step": step, **values}), updates.append((step, values))
-        ),
+        advance_creation_session=lambda user_id, expected, next_step, **values: (
+            session.update({"step": next_step, **{
+                key: value for key, value in values.items()
+                if key not in {"chat_id", "message_id"}
+            }}),
+            updates.append((next_step, {
+                key: value for key, value in values.items()
+                if key not in {"chat_id", "message_id"}
+            })),
+            True,
+        )[-1],
         set_session_menu_message=lambda *args: menu_refs.append(args),
     )
     message = SimpleNamespace(
@@ -1055,9 +1063,17 @@ def test_current_race_menu_advances_to_class_and_keeps_same_message_reference():
     menu_refs = []
     db = SimpleNamespace(
         get_session=lambda user_id: session,
-        set_session=lambda user_id, step, **values: (
-            session.update({"step": step, **values}), updates.append((step, values))
-        ),
+        advance_creation_session=lambda user_id, expected, next_step, **values: (
+            session.update({"step": next_step, **{
+                key: value for key, value in values.items()
+                if key not in {"chat_id", "message_id"}
+            }}),
+            updates.append((next_step, {
+                key: value for key, value in values.items()
+                if key not in {"chat_id", "message_id"}
+            })),
+            True,
+        )[-1],
         set_session_menu_message=lambda *args: menu_refs.append(args),
     )
     message = SimpleNamespace(
@@ -1088,9 +1104,17 @@ def test_current_class_menu_advances_to_name_and_keeps_same_message_reference():
     menu_refs = []
     db = SimpleNamespace(
         get_session=lambda user_id: session,
-        set_session=lambda user_id, step, **values: (
-            session.update({"step": step, **values}), updates.append((step, values))
-        ),
+        advance_creation_session=lambda user_id, expected, next_step, **values: (
+            session.update({"step": next_step, **{
+                key: value for key, value in values.items()
+                if key not in {"chat_id", "message_id"}
+            }}),
+            updates.append((next_step, {
+                key: value for key, value in values.items()
+                if key not in {"chat_id", "message_id"}
+            })),
+            True,
+        )[-1],
         set_session_menu_message=lambda *args: menu_refs.append(args),
     )
     message = SimpleNamespace(
