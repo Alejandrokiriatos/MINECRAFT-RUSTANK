@@ -1416,11 +1416,11 @@ def test_character_name_handler_does_not_match_slash_commands():
     )
     message_filter = handler.filters[0].callback
 
-    assert not message_filter.resolve(SimpleNamespace(text="/mochila"))
-    assert not message_filter.resolve(SimpleNamespace(text="/inventario"))
-    assert not message_filter.resolve(SimpleNamespace(text="/combatir"))
-    assert not message_filter.resolve(SimpleNamespace(text="/explorar"))
-    assert message_filter.resolve(SimpleNamespace(text="Kiriatos"))
+    assert not message_filter(SimpleNamespace(text="/mochila"))
+    assert not message_filter(SimpleNamespace(text="/inventario"))
+    assert not message_filter(SimpleNamespace(text="/combatir"))
+    assert not message_filter(SimpleNamespace(text="/explorar"))
+    assert message_filter(SimpleNamespace(text="Kiriatos"))
 
 def test_start_replaces_saved_menu_on_unrecognized_telegram_bad_request(monkeypatch):
     class FakeTelegramBadRequest(Exception):
