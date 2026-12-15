@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 from database import GameDatabase
-from handlers import account_command, accounts_command, admin_command
+from handlers import _admin_chunks, account_command, accounts_command, admin_command
 
 
 def make_db(path):
@@ -94,3 +94,17 @@ def test_admin_commands_are_rejected_outside_private_chat(tmp_path, monkeypatch)
     account_response = "\n".join(call.args[0] for call in account_message.answer.await_args_list)
     assert "chat privado" in account_response.lower()
     assert "HeroAdminTest" not in account_response
+
+def test_admin_chunks_split_oversized_account_blocks_without_losing_lines():
+    block = "Cuenta\n" + "\n".join(
+        f"Personaje {index:02d} · nivel 40 · XP 999999"
+        for index in range(1, 30)
+    )
+
+    chunks = _admin_chunks([block], limit=120)
+
+    assert len(chunks) > 1
+    assert all(len(chunk) <= 120 for chunk in chunks)
+    rendered = "\n".join(chunks)
+    assert "Personaje 01" in rendered
+    assert "Personaje 29" in rendered
