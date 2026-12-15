@@ -248,7 +248,7 @@ La rama de expediciones automáticas no sustituye ni aumenta automáticamente el
 - El bot debe simular la expedición con atributos, equipo, clase y talentos de expedición, y guardar un informe reproducible.
 - Las recompensas deben liquidarse una sola vez y sobrevivir a desconexiones o reinicios.
 - **Estado técnico en rama de desarrollo:** primera instancia `camera_cartografica` (Cámara Cartográfica) con encuentros de Aster, tres dificultades (Normal nivel 5, Heroica nivel 10 y Mítica nivel 15), simulador automático, uso de equipo/habilidades/talentos de expedición e informe por combate. La expedición se puede realizar en solitario o con un grupo de hasta cinco personajes.
-- La liquidación se guarda en SQLite v4 y cada miembro reclama sus recompensas una sola vez; la migración v4 es aditiva y el validador de respaldos reconoce los esquemas v1–v4.
+- La liquidación se guarda en SQLite v4 y cada miembro reclama sus recompensas una sola vez; la migración v4 es aditiva y el validador de respaldos reconoce los esquemas v1–v4. Para evitar que repetir una instancia acelere la progresión, cada personaje recibe como máximo dos recompensas diarias de XP/oro de mazmorras; después puede repetir por botín.
 - **Pendiente:** calibrar dificultad y botín con simulaciones amplias, ampliar el catálogo de instancias y probar el flujo real de Telegram. No está desplegado en Render.
 
 ### 8.7 Gremios, economía y PvP
