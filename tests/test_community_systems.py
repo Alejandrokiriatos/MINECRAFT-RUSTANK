@@ -283,6 +283,7 @@ def test_dungeon_run_rewards_are_persisted_and_claimed_once(tmp_path):
     assert claim_dungeon_rewards(db, run_id, leader) is None
     assert unclaimed_dungeon_rewards(db, leader) == []
     assert db.get_character(leader, 6301)["xp"] >= 0
+    assert db.get_character_stats(leader)["hp"] == reward["hp_remaining"]
 
 
 def test_referral_rejects_accounts_that_already_reached_level_five(tmp_path):
