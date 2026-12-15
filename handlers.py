@@ -450,6 +450,17 @@ async def lore_callback(callback: CallbackQuery, db: GameDatabase) -> None:
 
 @router.callback_query(F.data == "intro:back")
 async def intro_back(callback: CallbackQuery, db: GameDatabase) -> None:
+    session = db.get_session(callback.from_user.id)
+    if (
+        session
+        and session.get("step") in {"faction", "race", "class", "name"}
+        and not _creation_menu_is_current(callback, session)
+    ):
+        await callback.answer(
+            "Este menú pertenece a una creación anterior. Tu selección actual sigue intacta.",
+            show_alert=True,
+        )
+        return
     db.cancel_session(callback.from_user.id)
     await callback.answer()
     if callback.message:
@@ -559,6 +570,17 @@ async def choose_class(callback: CallbackQuery, db: GameDatabase) -> None:
 
 @router.callback_query(F.data == "creation:cancel")
 async def cancel_creation(callback: CallbackQuery, db: GameDatabase) -> None:
+    session = db.get_session(callback.from_user.id)
+    if (
+        not session
+        or session.get("step") not in {"faction", "race", "class", "name"}
+        or not _creation_menu_is_current(callback, session)
+    ):
+        await callback.answer(
+            "Este botón ya no pertenece a tu creación actual.",
+            show_alert=True,
+        )
+        return
     db.cancel_session(callback.from_user.id)
     await callback.answer("Creación cancelada.")
     if callback.message:
