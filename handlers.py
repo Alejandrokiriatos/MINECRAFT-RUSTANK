@@ -197,6 +197,12 @@ async def _show_characters(
     edit: bool = False, page: int = 0,
 ) -> None:
     characters = db.list_characters(telegram_id)
+    if edit:
+        # La pantalla de personajes pasa a ser el menú vigente, incluso si el
+        # usuario volvió desde una lista antigua o desde otra pantalla.
+        db.set_session_menu_message(
+            telegram_id, message.chat.id, message.message_id
+        )
     if not characters:
         await _render_screen(message, PROLOGUE, intro_keyboard(), edit=edit)
         return
@@ -703,6 +709,7 @@ async def character_page_callback(callback: CallbackQuery, db: GameDatabase) -> 
     except (TypeError, ValueError):
         await callback.answer("Página inválida.", show_alert=True)
         return
+    db.cancel_session(callback.from_user.id)
     characters = db.list_characters(callback.from_user.id)
     page_count = max(1, (len(characters) + CHARACTER_PAGE_SIZE - 1) // CHARACTER_PAGE_SIZE)
     if page < 0 or page >= page_count:
