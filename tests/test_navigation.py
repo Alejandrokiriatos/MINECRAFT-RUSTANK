@@ -1711,8 +1711,17 @@ def test_character_page_callback_edits_existing_list_message():
         {"id": index, "name": f"Hero{index}", "level": index}
         for index in range(1, 26)
     ]
-    db = SimpleNamespace(list_characters=lambda user_id: characters)
-    message = SimpleNamespace(edit_text=AsyncMock())
+    saved = []
+    canceled = []
+    db = SimpleNamespace(
+        list_characters=lambda user_id: characters,
+        cancel_session=lambda user_id: canceled.append(user_id),
+        set_session_menu_message=lambda *args: saved.append(args),
+    )
+    message = SimpleNamespace(
+        chat=SimpleNamespace(id=-100994), message_id=994,
+        edit_text=AsyncMock(),
+    )
     callback = SimpleNamespace(
         data="characters:page:1",
         from_user=SimpleNamespace(id=994),
@@ -1728,3 +1737,5 @@ def test_character_page_callback_edits_existing_list_message():
     assert "Página 2/3" in rendered_text
     assert "char:11" in callback_data(rendered_markup)
     assert "char:20" in callback_data(rendered_markup)
+    assert canceled == [994]
+    assert saved == [(994, -100994, 994)]
