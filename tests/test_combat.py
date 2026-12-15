@@ -27,13 +27,18 @@ def test_victory_pays_once_and_adds_loot_atomically(tmp_path):
     assert {"item_id":"wolf_pelt_boots","quantity":1} in db.get_items(cid)
     assert db.get_battle(cid)["status"] == "won"
 
-def test_defeat_restores_health_without_rewards(tmp_path):
+def test_defeat_leaves_zero_health_and_regenerates_gradually_without_rewards(tmp_path):
     db = GameDatabase(tmp_path / "game.sqlite3"); db.initialize(); cid = make_character(db, 702)
     assert db.start_battle(cid, "hollow_warden", 92)
     assert db.resolve_battle_round(cid, 1, 0, 60, "defeated", 82, 23, None)
     hero, stats = db.get_character(cid, 702), db.get_character_stats(cid)
     assert hero["xp"] == 0 and hero["gold"] == 0
-    assert stats["hp"] == stats["max_hp"] and db.get_battle(cid)["status"] == "defeated"
+    assert stats["hp"] == 0 and db.get_battle(cid)["status"] == "defeated"
+    regen_at = float(stats["health_regen_at"])
+    assert db.regenerate_health(cid, now=regen_at + 59) == 0
+    assert db.regenerate_health(cid, now=regen_at + 60) == 5
+    recovered = db.get_character_stats(cid)
+    assert recovered["hp"] == 5
 
 def test_flee_keeps_remaining_health_and_closes_encounter(tmp_path):
     db = GameDatabase(tmp_path / "game.sqlite3"); db.initialize(); cid = make_character(db, 703)
