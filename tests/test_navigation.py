@@ -1452,3 +1452,43 @@ def test_start_replaces_saved_menu_on_unrecognized_telegram_bad_request(monkeypa
     bot.edit_message_text.assert_awaited_once()
     message.answer.assert_awaited_once()
     assert saved == [(8809, 8809, 892)]
+
+def test_character_creation_saves_replacement_menu_reference(monkeypatch):
+    class FakeTelegramBadRequest(Exception):
+        pass
+
+    monkeypatch.setattr(handlers, "TelegramBadRequest", FakeTelegramBadRequest)
+    monkeypatch.setattr(handlers, "player_profile", lambda *args, **kwargs: {})
+    monkeypatch.setattr(handlers, "_character_text", lambda *args, **kwargs: "Ficha del héroe")
+    session = {
+        "step": "name", "faction_id": "pacto", "race_id": "auralis",
+        "class_id": "bastion", "menu_chat_id": 8810, "menu_message_id": 890,
+    }
+    bot = SimpleNamespace(
+        edit_message_text=AsyncMock(
+            side_effect=FakeTelegramBadRequest("Bad Request: message is not editable")
+        )
+    )
+    replacement = SimpleNamespace(chat=SimpleNamespace(id=8810), message_id=891)
+    message = SimpleNamespace(
+        from_user=SimpleNamespace(id=8810),
+        chat=SimpleNamespace(id=8810),
+        text="Kiriatos",
+        bot=bot,
+        delete=AsyncMock(),
+        answer=AsyncMock(return_value=replacement),
+    )
+    saved = []
+    db = SimpleNamespace(
+        get_session=lambda user_id: session,
+        create_character_from_session=lambda *args: 99,
+        get_character=lambda character_id, user_id: {"id": character_id},
+        get_character_stats=lambda character_id: {"hp": 100, "max_hp": 100},
+        set_session_menu_message=lambda *args: saved.append(args),
+    )
+
+    asyncio.run(handlers.receive_character_name(message, db))
+
+    bot.edit_message_text.assert_awaited_once()
+    message.answer.assert_awaited_once()
+    assert saved == [(8810, 8810, 891)]
