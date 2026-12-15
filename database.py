@@ -985,7 +985,9 @@ class GameDatabase:
                 (player_hp, enemy_hp, outcome, character_id),
             )
             if outcome == "defeated":
-                conn.execute("UPDATE character_stats SET hp=max_hp,health_regen_at=? WHERE character_id=?", (time.time(), character_id))
+                # La derrota deja al personaje a 0 HP. La regeneración periódica
+                # comienza desde este instante; no se concede una curación completa.
+                conn.execute("UPDATE character_stats SET hp=0,health_regen_at=? WHERE character_id=?", (time.time(), character_id))
                 conn.execute("INSERT INTO audit_log(event,details) VALUES('combat_defeat',?)",
                              (f"character_id={character_id}",))
                 return True
