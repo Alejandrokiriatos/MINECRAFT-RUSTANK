@@ -562,7 +562,7 @@ Las mazmorras automáticas son una de las características centrales del proyect
 **Estado general: EN DESARROLLO EN RAMA AISLADA `feature/progression-dungeons-market-social`. No desplegado.**
 
 ### 5.1.1 Curva de experiencia de niveles 5–15
-**Estado: IMPLEMENTADA EN CÓDIGO; CI PENDIENTE.**
+**Estado: IMPLEMENTADA EN RAMA; CI VERDE.**
 
 - Se creó `progression.py` como fuente única para calcular los requisitos y aplicar XP.
 - Niveles 1–4 conservan la curva anterior.
@@ -572,10 +572,10 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - Se añadieron pruebas para la curva, el arrastre de XP, el límite y valores negativos.
 - El máximo de diseño 60 del documento maestro no se activa todavía: faltan regiones y contenido para niveles 41–60.
 
-**Pendiente:** CI, simulación de tiempo para subir de nivel y ajuste con datos reales de testers.
+**Validación:** 312 pruebas automatizadas pasaron; compilación y simulación de balance terminaron correctamente en el commit `aa4a6ad`. **Pendiente:** calibrar tiempo de progresión con datos reales de testers.
 
 ### 5.1.2 Mazmorras desde nivel 5
-**Estado: PRIMERA MAZMORRA Y SIMULADOR IMPLEMENTADOS EN RAMA; CI PENDIENTE.**
+**Estado: PRIMERA MAZMORRA Y SIMULADOR IMPLEMENTADOS EN RAMA; CI VERDE.**
 
 - Se creó la Cámara Cartográfica, desbloqueada desde nivel 5, con tres encuentros y un jefe final.
 - Dificultades: Normal (nivel 5), Heroica (10) y Mítica (15), con escalado propio de salud, ataque, defensa y recompensas.
@@ -586,7 +586,7 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - Pendiente: CI, simulación de balance de las tres dificultades, pruebas reales de Telegram y contenido de las siguientes mazmorras.
 
 ### 5.1.3 Mercado y subasta
-**Estado: BACKEND Y COMANDOS INICIALES IMPLEMENTADOS EN RAMA; CI PENDIENTE.**
+**Estado: BACKEND Y COMANDOS INICIALES IMPLEMENTADOS EN RAMA; CI VERDE.**
 
 - Se creó un mercado de ofertas completas por lote con precio total, caducidad a las 72 horas y comisión del 5%.
 - Publicar retira los objetos de la mochila; comprar transfiere objeto y monedas en una transacción SQLite; cancelar o caducar devuelve el lote al vendedor.
@@ -595,7 +595,7 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - Pendiente: CI, pruebas de concurrencia en CI, paginación avanzada, filtros, moderación y política final de comisiones.
 
 ### 5.1.4 Sistema social y multijugador
-**Estado: AMIGOS, REFERIDOS Y GRUPOS BÁSICOS IMPLEMENTADOS EN RAMA; CI PENDIENTE.**
+**Estado: AMIGOS, REFERIDOS Y GRUPOS BÁSICOS IMPLEMENTADOS EN RAMA; CI VERDE.**
 
 - Solicitudes de amistad por username de cuentas que ya hayan iniciado el bot; aceptación de solicitudes y lista de amigos.
 - Los dos usuarios deben estar registrados; las solicitudes mutuas se aceptan automáticamente y no se permite agregarse a uno mismo.
@@ -604,8 +604,11 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - Comandos iniciales: `/amigos`, `/amigo`, `/aceptaramigo`, `/referido`, `/grupo`, `/invitar`, `/aceptargrupo`, `/salirgrupo`.
 - Pendiente: CI y pruebas reales de Telegram; chat de grupo, roles editables, mazmorras cooperativas, gremios, permisos y controles avanzados antiabuso.
 
-### 5.1.5 Regla de despliegue
-Todos los cambios se prueban primero en esta rama y en una SQLite temporal. No modificar `GAME-ANK-DATA`, no migrar la base real y no desplegar a Render hasta superar CI, revisar migraciones y comprobar los flujos completos.
+### 5.1.5 Validación y regla de despliegue
+- **CI del commit de código `aa4a6ad`:** 312 pruebas aprobadas; `compileall` y simulación de balance completados correctamente.
+- Se validó una victoria de la Cámara Cartográfica con un grupo de tres personajes de nivel 5, además de la idempotencia de recompensas y migración v3→v4.
+- **Pendiente:** pruebas reales en Telegram, balance fino de Normal/Heroica/Mítica y revisión manual de la migración.
+- Todos los cambios siguen en rama aislada. No modificar `GAME-ANK-DATA`, no migrar la base real y no desplegar a Render hasta completar las validaciones y aprobar la integración.
 
 ## 6. Seguridad de datos y estabilidad técnica
 
