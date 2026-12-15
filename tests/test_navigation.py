@@ -1652,3 +1652,29 @@ def test_defeat_message_explains_zero_health_and_periodic_regeneration(monkeypat
     assert "Tu salud quedó en 0" in rendered
     assert "Recuperas +5 de salud por cada minuto completo" in rendered
     assert "Has recuperado toda tu salud" not in rendered
+
+def test_daily_contract_with_retired_enemy_shows_recovery_instead_of_crashing():
+    db = SimpleNamespace(
+        get_character=lambda character_id, user_id: {"id": character_id, "level": 10},
+        get_daily_quest=lambda character_id, day_key: {
+            "enemy_id": "retired_enemy_legacy",
+            "status": "active",
+            "progress": 0,
+            "target_count": 2,
+            "xp_reward": 10,
+            "gold_reward": 5,
+            "item_reward": None,
+        },
+    )
+    callback = SimpleNamespace(
+        data="daily:board:993",
+        from_user=SimpleNamespace(id=993),
+        message=None,
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(handlers.daily_quest_board(callback, db))
+
+    callback.answer.assert_awaited_once()
+    assert callback.answer.await_args.kwargs["show_alert"] is True
+    assert "retirado del catálogo" in callback.answer.await_args.args[0]
