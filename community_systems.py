@@ -595,6 +595,22 @@ def accept_group_invite(db: Any, telegram_id: int, character_id: int, group_id: 
         return True
 
 
+
+def incoming_group_invites(db: Any, telegram_id: int) -> list[dict[str, Any]]:
+    with db.connection() as conn:
+        rows = conn.execute(
+            """SELECT i.group_id,i.created_at,c.name AS leader_name
+               FROM game_group_invites i
+               JOIN game_groups g ON g.id=i.group_id
+               JOIN characters c ON c.id=g.leader_character_id
+               WHERE i.invited_telegram_id=? AND i.status='pending'
+                 AND g.status='active'
+               ORDER BY i.created_at""",
+            (telegram_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
 def get_group_for_character(db: Any, character_id: int) -> dict[str, Any] | None:
     with db.connection() as conn:
         group = conn.execute(
