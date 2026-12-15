@@ -641,7 +641,7 @@ async def talents_command(message: Message, db: GameDatabase) -> None:
     await _show_talent_board(message, db, characters[0]["id"], message.from_user.id)
 
 
-@router.message(F.text)
+@router.message(F.text & ~F.text.startswith("/"))
 async def receive_character_name(message: Message, db: GameDatabase) -> None:
     if not message.from_user or not message.text:
         return
