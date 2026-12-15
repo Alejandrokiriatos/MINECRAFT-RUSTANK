@@ -193,7 +193,7 @@ Las pasivas están conectadas al perfil del personaje y se aplican en el motor d
 
 **Prueba pendiente:** crear un personaje nuevo en Telegram, abrir su mochila, comprobar que aparecen los nueve objetos y equipar varias piezas. Los personajes existentes mantienen su inventario.
 ### 3.4 Implementar la segunda rama de talentos: expediciones
-**Estado: PARCIALMENTE COMPLETADO — ÁRBOLES, INVERSIÓN Y MENÚ FUNCIONAN; FALTA EL SIMULADOR**
+**Estado: COMPLETADO PARA LA ESTABILIZACIÓN ACTUAL / SIMULADOR DIFERIDO A LA SIGUIENTE FASE**
 
 **Implementado:**
 - Se crearon árboles de expedición independientes para las diez clases.
@@ -211,12 +211,7 @@ Las pasivas están conectadas al perfil del personaje y se aplican en el motor d
 **Pruebas:** GitHub Actions pasó compilación y toda la suite en el commit `c8bf1d7d2e99c6045290273230a76c15e9644913`.
 Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/48891803803
 
-**Pendiente para cerrar esta sección:**
-- Construir el simulador de mazmorras automáticas.
-- Hacer que cada estadística de expedición modifique una parte medible de la simulación.
-- Mostrar en el informe por qué los talentos contribuyeron al resultado.
-- Probar los resultados con grupos y composiciones distintas y asegurar que las recompensas no puedan duplicarse.
-- Hacer una prueba real dentro de Telegram.
+**Alcance de esta fase:** los árboles, puntos, persistencia y menús están implementados y probados. No se presenta el efecto de expedición como funcional dentro de una mazmorra porque ese simulador aún no existe. El simulador, sus informes, pruebas de grupo y recompensas se conservan como trabajo de la siguiente fase (sección 5), tal como establece el orden de trabajo; no bloquean la estabilización del juego actual.
  
 ### 3.5 Revisar la progresión de niveles y el contenido disponible
 **Estado: COMPLETADO EN CÓDIGO Y PRUEBAS AUTOMÁTICAS / FALTA REVISIÓN EN JUEGO**
