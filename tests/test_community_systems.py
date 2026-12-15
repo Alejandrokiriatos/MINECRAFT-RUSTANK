@@ -313,3 +313,47 @@ def test_disbanding_a_group_releases_every_member_for_new_groups(tmp_path):
     new_group_id = create_group(db, member)
     assert new_group_id is not None
     assert get_group_for_character(db, member)["id"] == new_group_id
+
+
+def test_dungeon_progress_rewards_are_limited_to_two_successful_runs_per_day(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "dungeon-daily-limit.sqlite3")
+    db.initialize()
+    characters = [
+        make_level_five_hero(db, 7201 + index, f"daily_dungeon_{index}", f"DailyDungeon{index}")
+        for index in range(3)
+    ]
+    group_id = create_group(db, characters[0])
+    with db.connection() as conn:
+        for character_id in characters[1:]:
+            conn.execute(
+                "INSERT INTO game_group_members(group_id,character_id) VALUES(?,?)",
+                (group_id, character_id),
+            )
+    result = {
+        "success": True,
+        "rewards": [
+            {
+                "character_id": character_id, "role": "damage", "hp_remaining": 100,
+                "xp": 100, "gold": 50, "item_id": None,
+            }
+            for character_id in characters
+        ],
+    }
+    run_ids = []
+    for _ in range(3):
+        run_id = save_dungeon_run(
+            db, group_id, "camera_cartografica", "normal", 991, result
+        )
+        assert run_id is not None
+        run_ids.append(run_id)
+        with db.connection() as conn:
+            conn.execute(
+                "UPDATE dungeon_runs SET started_at=datetime('now','-6 minutes') WHERE id=?",
+                (run_id,),
+            )
+    for character_id in characters:
+        pending = unclaimed_dungeon_rewards(db, character_id)
+        assert [row["xp_reward"] for row in pending] == [0, 100, 100]
+        assert [row["gold_reward"] for row in pending] == [0, 50, 50]
