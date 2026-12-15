@@ -273,16 +273,24 @@ async def cancel_command(message: Message, db: GameDatabase) -> None:
 
 
 def _admin_chunks(blocks: list[str], limit: int = 3800) -> list[str]:
-    """Divide los informes para respetar el límite de mensajes de Telegram."""
+    """Divide los informes por líneas para respetar el límite de Telegram."""
     chunks: list[str] = []
     current = ""
     for block in blocks:
-        candidate = f"{current}\n\n{block}" if current else block
-        if len(candidate) > limit and current:
-            chunks.append(current)
-            current = block
-        else:
-            current = candidate
+        lines = block.splitlines() or [""]
+        if current:
+            lines.insert(0, "")
+        for line in lines:
+            candidate = f"{current}\n{line}" if current else line
+            if len(candidate) > limit and current:
+                chunks.append(current)
+                current = line
+            else:
+                current = candidate
+            if len(current) > limit:
+                # Los informes actuales generan líneas cortas; no se corta una
+                # etiqueta HTML a mitad porque Telegram rechazaría el mensaje.
+                raise ValueError("Una línea del informe supera el límite de Telegram.")
     if current:
         chunks.append(current)
     return chunks
