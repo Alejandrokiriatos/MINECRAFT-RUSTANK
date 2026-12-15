@@ -450,6 +450,12 @@ Ya existe combate por turnos, enemigos, élites, jefes, habilidades y talentos. 
 - **Validación automática:** GitHub Actions pasó compilación y **240 pruebas** en el commit `0443948f7406a9960003eaa31c394d5a0bfe3a54` (run `48980665699`).
 - **Pendiente:** medir combates completos y duración por clase contra normales, élites y jefes con equipo parcial y completo. La nueva escala es una primera corrección de la fórmula; todavía no es un balance final de todas las clases.
 
+**Ajuste de balance del Juramentado (2026-12-15):**
+- La simulación inicial con kit mostraba 22,50% de victorias contra jefes y 26,11 puntos de curación media por combate, por debajo de las otras clases de apoyo.
+- Se elevaron moderadamente los multiplicadores de sus cinco habilidades y sus curaciones/escudos; también se ajustó su técnica básica a 1,40 de multiplicador y 12 puntos de curación.
+- En la nueva simulación con kit inicial: normales 56,52%, élites 41,67%, jefes 40,00%; curación media 33,20 por combate. Se aproxima al resto de clases sin quitarle su identidad de apoyo.
+- Se añadió una prueba de regresión que exige al menos 35% de victorias contra jefes y 30 puntos de curación media en ese escenario. La simulación sigue siendo heurística y requiere validación con jugadores reales.
+
 **Simulación reproducible del combate (2026-12-12):**
 - Se añadió `combat_balance_simulation.py`, que usa el motor real `player_profile`/`resolve_turn`; no escribe en ninguna base de datos. GitHub Actions la ejecuta con 32 repeticiones por encuentro.
 - Se comparan diez clases en los nueve niveles de control (1, 5, 10, 15, 20, 25, 30, 35 y 40), con **seis perfiles**: sin equipo, kit inicial propio de cada clase, solo recompensas de misiones principales, mejores 3 piezas disponibles, mejores 6 piezas y mejor conjunto teórico disponible.
@@ -512,7 +518,11 @@ La revisión completa de los manejadores encontró defectos que no estaban regis
 8. **El keepalive externo ocultaba fallos de Render.** El workflow usaba `|| true`, por lo que GitHub Actions podía marcar como correcto un ping fallido. Se quitó esa supresión y se añadieron reintentos de conexión; si Render no responde, el workflow deja un fallo visible.
 9. **El informe podía mostrar una última actividad antigua.** `last_seen_at` solo se actualizaba al usar /start o /personajes y no siempre reflejaba los cambios de juego. El informe ahora calcula la fecha más reciente entre la visita al menú y el historial `account_activity`. Se añadieron pruebas para ambas fuentes.
 
-**Archivos modificados:** `handlers.py`, `database.py`, `combat_balance_simulation.py`, `tests/test_navigation.py`, `tests/test_combat.py`, `tests/test_combat_balance_simulation.py`, `tests/test_admin_handlers.py`, `tests/test_database.py`, `.github/workflows/keepalive.yml`.
+
+10. **El asistente podía quedarse sin menú si Telegram rechazaba editar una pantalla de creación.** Las transiciones ahora usan un editor de creación con fallback: si el mensaje ya no se puede editar, envía otro, guarda la nueva referencia y los botones del mensaje anterior quedan obsoletos. Se aplica al inicio, facción, raza y clase; se añadió una prueba de reemplazo.
+11. **El Procfile solo declaraba un proceso worker.** El bot también levanta un endpoint HTTP `/health` y el keepalive externo necesita un servicio web accesible. El Procfile ahora declara tanto `web` como `worker`; la instancia de Render debe usar el tipo adecuado para disponer de URL pública. La configuración real del servicio no se puede confirmar desde el repositorio.
+
+**Archivos modificados:** `handlers.py`, `database.py`, `combat_balance_simulation.py`, `tests/test_navigation.py`, `tests/test_combat.py`, `tests/test_combat_balance_simulation.py`, `tests/test_admin_handlers.py`, `tests/test_database.py`, `tests/test_combat_balance_simulation.py`, `.github/workflows/keepalive.yml`, `Procfile`, `ability_data.py`, `combat_data.py`.
 
 **Validación automática:** GitHub Actions run `49531007530`, commit `93a1740b659b270f571787695d4aee5892793bbe`: `compileall`, **278 pruebas superadas** y simulación de **76.800 combates** completada. La simulación corregida registra 48,45% de victorias con el kit inicial, 91,75% con las tres mejores piezas parciales, 100% con seis piezas, 100% con las recompensas garantizadas de misiones y 100% con el mejor equipo disponible. El kit inicial sigue cayendo a 0% en los puntos de control 25–40; los tres mejores objetos parciales solo alcanzan 60% contra jefes. Estos datos son comparativos y heurísticos, no una prueba de jugadores reales.
 
