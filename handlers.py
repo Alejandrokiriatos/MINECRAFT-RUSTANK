@@ -224,15 +224,13 @@ async def _show_characters_from_command(
             )
             return
         except TelegramBadRequest as exc:
-            error_text = str(exc).lower()
-            if "message is not modified" in error_text:
+            if "message is not modified" in str(exc).lower():
                 return
-            if (
-                "message to edit not found" not in error_text
-                and "message can't be edited" not in error_text
-                and "message identifier is not specified" not in error_text
-            ):
-                raise
+            # Telegram puede devolver distintos textos para mensajes borrados,
+            # antiguos o que ya no admiten edición. Si la referencia guardada
+            # falla por cualquier BadRequest, enviamos un menú nuevo y guardamos
+            # su ID en vez de dejar /start sin respuesta.
+            pass
 
     sent = await message.answer(screen_text, reply_markup=markup)
     db.set_session_menu_message(
