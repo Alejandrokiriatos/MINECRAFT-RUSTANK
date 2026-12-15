@@ -58,6 +58,17 @@ async def _render_screen(
         await message.answer(text, reply_markup=reply_markup)
 
 
+async def _edit_creation_screen(
+    message: Message, db: GameDatabase, telegram_id: int, text: str, reply_markup=None
+) -> None:
+    """Edita el menú de creación y lo reemplaza si Telegram ya no permite editarlo."""
+    try:
+        await _edit_screen(message, text, reply_markup)
+    except TelegramBadRequest:
+        sent = await message.answer(text, reply_markup=reply_markup)
+        db.set_session_menu_message(telegram_id, sent.chat.id, sent.message_id)
+
+
 async def _edit_creation_prompt(message: Message, session: dict, text: str, reply_markup=None) -> Message | None:
     """Edita el único mensaje de creación; devuelve uno nuevo solo si el anterior ya no existe."""
     chat_id = session.get("menu_chat_id")
@@ -480,7 +491,10 @@ async def continue_intro(callback: CallbackQuery, db: GameDatabase) -> None:
         )
     await callback.answer()
     if callback.message:
-        await _edit_screen(callback.message,FACTION_PROMPT, reply_markup=faction_keyboard())
+        await _edit_creation_screen(
+            callback.message, db, callback.from_user.id,
+            FACTION_PROMPT, reply_markup=faction_keyboard(),
+        )
 
 
 @router.callback_query(F.data.startswith("faction:"))
@@ -516,9 +530,9 @@ async def choose_faction(callback: CallbackQuery, db: GameDatabase) -> None:
         )
         return
     await callback.answer()
-    await _edit_screen(callback.message,_faction_race_text(faction_id), reply_markup=race_keyboard(faction_id))
-    db.set_session_menu_message(
-        callback.from_user.id, callback.message.chat.id, callback.message.message_id
+    await _edit_creation_screen(
+        callback.message, db, callback.from_user.id,
+        _faction_race_text(faction_id), reply_markup=race_keyboard(faction_id),
     )
 
 
@@ -552,14 +566,12 @@ async def choose_race(callback: CallbackQuery, db: GameDatabase) -> None:
         return
     race = get_race(session["faction_id"], race_id)
     await callback.answer()
-    await _edit_screen(callback.message,
+    await _edit_creation_screen(
+        callback.message, db, callback.from_user.id,
         f"{race['icon']} Has elegido <b>{html.escape(race['name'])}</b>.\n"
         f"{html.escape(race['description'])}\n<i>{html.escape(race['talent'])}</i>\n\n"
         + _class_text(session["faction_id"], race_id),
         reply_markup=class_keyboard(session["faction_id"], race_id),
-    )
-    db.set_session_menu_message(
-        callback.from_user.id, callback.message.chat.id, callback.message.message_id
     )
 
 
@@ -595,12 +607,10 @@ async def choose_class(callback: CallbackQuery, db: GameDatabase) -> None:
         )
         return
     await callback.answer()
-    await _edit_screen(callback.message,
+    await _edit_creation_screen(
+        callback.message, db, callback.from_user.id,
         "<b>✍️ Elige el nombre de tu héroe</b>\nEscribe un nombre de 3 a 20 caracteres. "
         "Puedes usar letras, números, espacios y guiones.\n\nUsa /cancelar para detener la creación."
-    )
-    db.set_session_menu_message(
-        callback.from_user.id, callback.message.chat.id, callback.message.message_id
     )
 
 
