@@ -41,6 +41,7 @@ Variables necesarias en Render:
 
 | Variable | Valor |
 | --- | --- |
+| `ADMIN_TELEGRAM_IDS` | IDs numéricos de administradores, separados por comas; nunca usernames |
 | `GH_TOKEN` | Token con permiso **Contents: Read and write** |
 | `GH_DATA_REPO` | `Alejandrokiriatos/GAME-ANK-DATA` (privado) |
 | `GH_DATA_PATH` | `kame_ank.sqlite3` |
