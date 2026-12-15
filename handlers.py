@@ -2360,6 +2360,7 @@ async def referral_command(message: Message, db: GameDatabase) -> None:
             "registered": "Código registrado. Cuando tu primer personaje alcance nivel 5, tú y quien te invitó recibirán 100 monedas una sola vez.",
             "self": "No puedes usar tu propio código.",
             "already_registered": "Tu cuenta ya tiene un referido asignado; no se puede cambiar.",
+            "too_late": "El referido debe registrarse antes de que su personaje alcance el nivel 5.",
             "not_found": "Ese código no existe.",
             "user_missing": "Primero inicia el bot con /start.",
             "invalid": "Código inválido.",
