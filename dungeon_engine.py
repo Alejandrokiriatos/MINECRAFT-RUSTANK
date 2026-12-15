@@ -230,15 +230,13 @@ def simulate_dungeon(
             if success:
                 boss = ENEMIES[dungeon["boss_id"]]
                 loot_bonus = min(0.15, float(member["profile"].get("expedition_loot_pct", 0.0)))
-                if loot_bonus and random.random() < loot_bonus:
-                    weighted_boss = dict(boss)
-                    weighted_boss["drops"] = [
+                loot_table = dict(boss)
+                if loot_bonus:
+                    loot_table["drops"] = [
                         (item_id, min(0.95, chance * (1 + loot_bonus)))
                         for item_id, chance in boss.get("drops", [])
                     ]
-                    item_reward = roll_drop(weighted_boss)
-                else:
-                    item_reward = roll_drop(boss)
+                item_reward = roll_drop(loot_table)
             rewards.append({
                 "character_id": member["character_id"],
                 "xp": max(0, int(total_xp * share)) if success else 0,
