@@ -201,18 +201,22 @@ def test_dungeon_simulation_is_reproducible_and_does_not_award_rewards_itself(tm
     db.initialize()
     hero_a = make_level_five_hero(db, 6001, "dungeon_a", "DungeonHeroA")
     hero_b = make_level_five_hero(db, 6002, "dungeon_b", "DungeonHeroB")
+    hero_c = make_level_five_hero(db, 6003, "dungeon_c", "DungeonHeroC")
     before_a = db.get_character(hero_a, 6001)
     before_b = db.get_character(hero_b, 6002)
+    before_c = db.get_character(hero_c, 6003)
 
-    first = simulate_dungeon(db, [hero_a, hero_b], "camera_cartografica", "normal", seed=77)
-    second = simulate_dungeon(db, [hero_a, hero_b], "camera_cartografica", "normal", seed=77)
+    first = simulate_dungeon(db, [hero_a, hero_b, hero_c], "camera_cartografica", "normal", seed=77)
+    second = simulate_dungeon(db, [hero_a, hero_b, hero_c], "camera_cartografica", "normal", seed=77)
 
     assert first == second
+    assert first["success"] is True
     assert first["dungeon_id"] == "camera_cartografica"
-    assert len(first["encounters"]) >= 1
-    assert {row["character_id"] for row in first["rewards"]} == {hero_a, hero_b}
+    assert len(first["encounters"]) == 3
+    assert {row["character_id"] for row in first["rewards"]} == {hero_a, hero_b, hero_c}
     assert db.get_character(hero_a, 6001)["gold"] == before_a["gold"]
     assert db.get_character(hero_b, 6002)["xp"] == before_b["xp"]
+    assert db.get_character(hero_c, 6003)["xp"] == before_c["xp"]
 
 
 def test_dungeon_requires_level_and_rejects_duplicate_or_oversized_party(tmp_path):
