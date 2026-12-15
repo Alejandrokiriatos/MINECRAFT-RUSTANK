@@ -1566,3 +1566,30 @@ def test_old_intro_back_button_cannot_cancel_the_current_creation():
     callback.answer.assert_awaited_once()
     assert callback.answer.await_args.kwargs["show_alert"] is True
     message.edit_text.assert_not_awaited()
+
+def test_creation_transition_sends_and_saves_replacement_when_menu_cannot_be_edited(monkeypatch):
+    class FakeTelegramBadRequest(Exception):
+        pass
+
+    monkeypatch.setattr(handlers, "TelegramBadRequest", FakeTelegramBadRequest)
+    replacement = SimpleNamespace(chat=SimpleNamespace(id=-100991), message_id=992)
+    message = SimpleNamespace(
+        edit_text=AsyncMock(
+            side_effect=FakeTelegramBadRequest("Bad Request: message to edit not found")
+        ),
+        answer=AsyncMock(return_value=replacement),
+    )
+    saved = []
+    db = SimpleNamespace(
+        set_session_menu_message=lambda *args: saved.append(args)
+    )
+
+    asyncio.run(
+        handlers._edit_creation_screen(
+            message, db, 991, "Elige una raza", reply_markup=None
+        )
+    )
+
+    message.edit_text.assert_awaited_once()
+    message.answer.assert_awaited_once()
+    assert saved == [(991, -100991, 992)]
