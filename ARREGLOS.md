@@ -575,12 +575,15 @@ Las mazmorras automáticas son una de las características centrales del proyect
 **Pendiente:** CI, simulación de tiempo para subir de nivel y ajuste con datos reales de testers.
 
 ### 5.1.2 Mazmorras desde nivel 5
-**Estado: ESQUEMA PERSISTENTE PREPARADO; MOTOR Y FLUJO DE JUEGO PENDIENTES.**
+**Estado: PRIMERA MAZMORRA Y SIMULADOR IMPLEMENTADOS EN RAMA; CI PENDIENTE.**
 
-- El esquema v4 ya reserva tablas para expediciones, participantes, informes y liquidación única de recompensas.
-- El nivel de acceso mínimo acordado sigue siendo 5.
-- Falta crear el catálogo de instancias, dificultades, simulador de encuentros, uso real de talentos de expedición, comandos/menús y la liquidación de XP/oro/botín.
-- No se ha habilitado todavía ninguna mazmorra jugable ni se conceden recompensas por esas tablas.
+- Se creó la Cámara Cartográfica, desbloqueada desde nivel 5, con tres encuentros y un jefe final.
+- Dificultades: Normal (nivel 5), Heroica (10) y Mítica (15), con escalado propio de salud, ataque, defensa y recompensas.
+- El simulador usa el perfil real de combate, equipo, habilidades y talentos de expedición; calcula supervivencia, rondas, daño, XP, oro y botín.
+- La expedición puede realizarse solo o en grupo de hasta cinco personajes. El grupo debe estar fuera de combate y el líder inicia la instancia.
+- El informe y las recompensas se guardan en SQLite v4. Cada integrante reclama una sola vez; los callbacks repetidos no pueden duplicar monedas ni objetos. Se limita la repetición inmediata del mismo grupo/mazmorra.
+- Comandos: `/mazmorras` y `/reclamarmazmorra`.
+- Pendiente: CI, simulación de balance de las tres dificultades, pruebas reales de Telegram y contenido de las siguientes mazmorras.
 
 ### 5.1.3 Mercado y subasta
 **Estado: BACKEND Y COMANDOS INICIALES IMPLEMENTADOS EN RAMA; CI PENDIENTE.**
