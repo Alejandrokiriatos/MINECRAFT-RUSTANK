@@ -66,8 +66,16 @@ def simulate_dungeon(
     dungeon = DUNGEONS[dungeon_id]
     mode = DUNGEON_DIFFICULTIES[difficulty]
     members = []
+    with db.connection() as conn:
+        characters_by_id = {
+            int(row["id"]): dict(row)
+            for row in conn.execute(
+                f"SELECT * FROM characters WHERE id IN ({','.join('?' for _ in ids)})",
+                ids,
+            ).fetchall()
+        }
     for character_id in ids:
-        character = db.get_character(character_id)
+        character = characters_by_id.get(character_id)
         if not character:
             raise ValueError("Uno de los personajes no existe.")
         if int(character["level"]) < max(int(dungeon["min_level"]), int(mode["min_level"])):
