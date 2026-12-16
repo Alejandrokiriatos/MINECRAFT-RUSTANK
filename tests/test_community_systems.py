@@ -3,21 +3,29 @@ from concurrent.futures import ThreadPoolExecutor
 from community_systems import (
     accept_friend,
     accept_group_invite,
+    accept_guild_invite,
     apply_referral_milestone,
     claim_dungeon_rewards,
     buy_market_listing,
     cancel_market_listing,
     create_group,
+    create_guild,
     create_market_listing,
     get_group_for_character,
+    get_guild_for_character,
     get_market_listings,
     get_referral_code,
     incoming_friend_requests,
+    incoming_guild_invites,
     invite_group_friend,
+    invite_guild_friend,
     list_friends,
     register_referral,
     request_friend,
+    post_guild_message,
+    recent_guild_messages,
     leave_group,
+    leave_guild,
     save_dungeon_run,
     unclaimed_dungeon_rewards,
 )
@@ -362,3 +370,82 @@ def test_dungeon_progress_rewards_are_limited_to_two_successful_runs_per_day(tmp
         pending = unclaimed_dungeon_rewards(db, character_id)
         assert [row["xp_reward"] for row in pending] == [0, 100, 100]
         assert [row["gold_reward"] for row in pending] == [0, 50, 50]
+
+
+def test_guild_invitation_requires_friendship_and_character_owner(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "guild-invites.sqlite3")
+    db.initialize()
+    leader = make_hero(db, 8101, "guild_leader", "GuildLeader")
+    guest = make_hero(db, 8102, "guild_guest", "GuildGuest")
+    guild_id = create_guild(db, leader, "Los Guardianes")
+    assert guild_id is not None
+    assert invite_guild_friend(db, leader, 8102) == "not_friend"
+    assert request_friend(db, 8101, "guild_guest") == "sent"
+    assert request_friend(db, 8102, "guild_leader") == "accepted"
+    assert invite_guild_friend(db, guest, 8101) == "not_officer"
+    assert invite_guild_friend(db, leader, 8102) == "sent"
+    assert [row["guild_id"] for row in incoming_guild_invites(db, 8102)] == [guild_id]
+    assert accept_guild_invite(db, 9999, guest, guild_id) is False
+    assert accept_guild_invite(db, 8102, guest, guild_id) is True
+    guild = get_guild_for_character(db, leader)
+    assert guild["name"] == "Los Guardianes"
+    assert {row["id"] for row in guild["members"]} == {leader, guest}
+
+
+def test_guild_leader_exit_transfers_leadership_and_last_member_closes(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "guild-leadership.sqlite3")
+    db.initialize()
+    leader = make_hero(db, 8201, "guild_old", "GuildOld")
+    member = make_hero(db, 8202, "guild_new", "GuildNew")
+    guild_id = create_guild(db, leader, "La Orden")
+    with db.connection() as conn:
+        conn.execute(
+            "INSERT INTO game_guild_members(guild_id,character_id,role) VALUES(?,?,'member')",
+            (guild_id, member),
+        )
+    assert leave_guild(db, leader) == "leadership_transferred"
+    guild = get_guild_for_character(db, member)
+    assert guild["leader_character_id"] == member
+    assert guild["member_role"] == "leader"
+    assert leave_guild(db, member) == "disbanded"
+    assert get_guild_for_character(db, member) is None
+
+
+def test_guild_chat_is_private_to_members_and_rate_limited(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "guild-chat.sqlite3")
+    db.initialize()
+    leader = make_hero(db, 8301, "guild_chat_a", "ChatA")
+    member = make_hero(db, 8302, "guild_chat_b", "ChatB")
+    outsider = make_hero(db, 8303, "guild_chat_c", "ChatC")
+    guild_id = create_guild(db, leader, "Chat Guild")
+    with db.connection() as conn:
+        conn.execute(
+            "INSERT INTO game_guild_members(guild_id,character_id,role) VALUES(?,?,'member')",
+            (guild_id, member),
+        )
+    first = post_guild_message(db, leader, 8301, "Hola, equipo")
+    assert first and first["recipients"] == [8302]
+    assert post_guild_message(db, outsider, 8303, "No estoy dentro") is None
+    for index in range(4):
+        assert post_guild_message(db, leader, 8301, f"Mensaje {index}") is not None
+    assert post_guild_message(db, leader, 8301, "Sexto mensaje") == {"error": "rate_limited"}
+    assert len(recent_guild_messages(db, member, 10)) == 5
+    assert recent_guild_messages(db, outsider, 10) == []
+
+
+def test_guild_name_limits_and_duplicate_names_are_enforced(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "guild-name.sqlite3")
+    db.initialize()
+    one = make_hero(db, 8401, "guild_name_a", "GuildNameA")
+    two = make_hero(db, 8402, "guild_name_b", "GuildNameB")
+    assert create_guild(db, one, "ab") is None
+    assert create_guild(db, one, "Gremio Válido") is not None
+    assert create_guild(db, two, "gremio válido") is None
