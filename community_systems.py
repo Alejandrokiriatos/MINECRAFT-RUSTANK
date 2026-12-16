@@ -223,6 +223,8 @@ def initialize_community_schema(conn: sqlite3.Connection) -> None:
             telegram_id INTEGER PRIMARY KEY,
             action TEXT NOT NULL CHECK(action IN ('friend_add','referral')),
             character_id INTEGER NOT NULL,
+            parent_message_id INTEGER NOT NULL,
+            prompt_message_id INTEGER,
             created_at REAL NOT NULL,
             FOREIGN KEY(telegram_id) REFERENCES users(telegram_id) ON DELETE CASCADE,
             FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
@@ -449,22 +451,29 @@ def apply_referral_milestone(conn: sqlite3.Connection, character_id: int, new_le
 
 
 
-def set_community_text_input(db: Any, telegram_id: int, action: str, character_id: int) -> None:
+def set_community_text_input(
+    db: Any, telegram_id: int, action: str, character_id: int,
+    parent_message_id: int, prompt_message_id: int | None = None,
+) -> None:
     if action not in ("friend_add", "referral"):
         raise ValueError("Invalid community input action")
     with db.connection() as conn:
         conn.execute(
-            """INSERT INTO community_text_inputs(telegram_id,action,character_id,created_at)
-               VALUES(?,?,?,?) ON CONFLICT(telegram_id) DO UPDATE SET
-               action=excluded.action,character_id=excluded.character_id,created_at=excluded.created_at""",
-            (int(telegram_id), action, int(character_id), time.time()),
+            """INSERT INTO community_text_inputs(
+                   telegram_id,action,character_id,parent_message_id,prompt_message_id,created_at
+               ) VALUES(?,?,?,?,?,?) ON CONFLICT(telegram_id) DO UPDATE SET
+               action=excluded.action,character_id=excluded.character_id,
+               parent_message_id=excluded.parent_message_id,
+               prompt_message_id=excluded.prompt_message_id,created_at=excluded.created_at""",
+            (int(telegram_id), action, int(character_id), int(parent_message_id),
+             int(prompt_message_id) if prompt_message_id is not None else None, time.time()),
         )
 
 
 def get_community_text_input(db: Any, telegram_id: int) -> dict[str, Any] | None:
     with db.connection() as conn:
         row = conn.execute(
-            "SELECT action,character_id,created_at FROM community_text_inputs WHERE telegram_id=?",
+            "SELECT action,character_id,parent_message_id,prompt_message_id,created_at FROM community_text_inputs WHERE telegram_id=?",
             (int(telegram_id),),
         ).fetchone()
         if not row:
