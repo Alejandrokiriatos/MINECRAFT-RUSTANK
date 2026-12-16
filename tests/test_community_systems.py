@@ -24,6 +24,8 @@ from community_systems import (
     request_friend,
     post_guild_message,
     recent_guild_messages,
+    set_guild_member_role,
+    kick_guild_member,
     leave_group,
     leave_guild,
     save_dungeon_run,
@@ -449,3 +451,58 @@ def test_guild_name_limits_and_duplicate_names_are_enforced(tmp_path):
     assert create_guild(db, one, "ab") is None
     assert create_guild(db, one, "Gremio Válido") is not None
     assert create_guild(db, two, "gremio válido") is None
+
+
+def test_guild_roles_and_kick_permissions_are_enforced(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "guild-permissions.sqlite3")
+    db.initialize()
+    leader = make_hero(db, 8501, "guild_perm_leader", "GuildPermLeader")
+    officer = make_hero(db, 8502, "guild_perm_officer", "GuildPermOfficer")
+    member = make_hero(db, 8503, "guild_perm_member", "GuildPermMember")
+    outsider = make_hero(db, 8504, "guild_perm_outsider", "GuildPermOutsider")
+    guild_id = create_guild(db, leader, "Permisos")
+    with db.connection() as conn:
+        conn.execute(
+            "INSERT INTO game_guild_members(guild_id,character_id,role) VALUES(?,?,'member')",
+            (guild_id, officer),
+        )
+        conn.execute(
+            "INSERT INTO game_guild_members(guild_id,character_id,role) VALUES(?,?,'member')",
+            (guild_id, member),
+        )
+    assert set_guild_member_role(db, member, officer, "officer") == "not_leader"
+    assert set_guild_member_role(db, leader, officer, "officer") == "updated"
+    assert kick_guild_member(db, officer, member) == "removed"
+    assert kick_guild_member(db, officer, leader) == "not_same_guild"
+    assert set_guild_member_role(db, leader, leader, "member") == "self"
+    assert set_guild_member_role(db, leader, officer, "leader") == "invalid_role"
+    assert get_guild_for_character(db, member) is None
+    assert get_guild_for_character(db, outsider) is None
+
+
+def test_guild_limit_is_thirty_members(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "guild-cap.sqlite3")
+    db.initialize()
+    leader = make_hero(db, 8600, "guild_cap_leader", "GuildCapLeader")
+    guild_id = create_guild(db, leader, "Treinta")
+    with db.connection() as conn:
+        for index in range(29):
+            member = make_hero(
+                db, 8601 + index, f"guild_cap_{index}", f"GuildCap{index}"
+            )
+            conn.execute(
+                "INSERT INTO game_guild_members(guild_id,character_id) VALUES(?,?)",
+                (guild_id, member),
+            )
+    extra = make_hero(db, 8700, "guild_cap_extra", "GuildCapExtra")
+    assert invite_guild_friend(db, leader, 8700) == "not_friend"
+    with db.connection() as conn:
+        conn.execute(
+            "INSERT INTO friendships(user_low,user_high,requested_by,status) VALUES(?,?,?,'accepted')",
+            (8600, 8700, 8600),
+        )
+    assert invite_guild_friend(db, leader, 8700) == "full"
