@@ -912,3 +912,9 @@ El bot valida los permisos de administración por el ID numérico de Telegram me
 - **Arte de clases:** generadas las **10 imágenes de clase** (Bastión, Juramentado, Rastreador, Duelista, Luminar, Tempestario, Arcanista, Vinculador, Guardaverde, Sepulcral), retrato de cuerpo entero con fondo blanco y estilo consistente, originales y sin texto; WebP ligero de 34–63 KB en `assets/classes/<id>.webp.b64`, registradas en `art_data.CLASS_ART` y visibles en Mi equipo y en la ficha de clase al crear personaje.
 - **Sin romper nada:** cuentas y personajes intactos, sin cambio de esquema, no se ejecutó el reinicio, ANK reservado igual. `item_view` añade `kind_name` y `description`; el resumen de personaje y el catálogo de creación exponen `class_art`.
 - **Pruebas:** 4 nuevas en `tests/test_item_card_equipment.py`; suite completa en verde (ver ARREGLOS). Estado: implementado y probado automáticamente; integración, despliegue y validación en teléfono se confirman al fusionar y comprobar `/health` y `/app`.
+
+## 2026-12-16 — Retratos de clase como nivel 1 (corrección del propietario)
+
+- Al ver el retrato del Duelista, el propietario corrigió: «parece un player level 60, la idea es que parezca un lvl 1».
+- Nueva dirección de arte: aventureros de nivel 1 recién creados — ropa sencilla y gastada de principiante, arma básica y humilde de su clase, sin armaduras épicas, sin capas dramáticas, sin joyas ni brillos mágicos, sin pose de héroe legendario. Fondo blanco y estilo consistente entre las 10 clases; la clase se reconoce por el arma y la ropa básica.
+- Regenerados los 10 retratos en `assets/classes/<id>.webp.b64` con esa dirección, ligeros para Cuba. Sin cambio de código ni de esquema.
