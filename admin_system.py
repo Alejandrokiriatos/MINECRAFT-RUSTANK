@@ -1,14 +1,20 @@
-"""Administración de cuentas y rangos con auditoría (esquema v6 aditivo).
+"""Administración de cuentas y rangos con auditoría (esquema v7 aditivo).
 
 Rangos y permisos mínimos:
 - ``moderador``: consultar cuentas, suspender y reactivar.
 - ``admin``: lo anterior + recompensas y retiros de oro/objetos/XP.
-- ``superadmin``: lo anterior + gestionar rangos.
+- ``superadmin``: lo anterior + gestionar rangos y ver la auditoría.
+- ``owner``: rango máximo del propietario; solo un owner puede concederlo
+  y nadie por debajo puede tocar a un owner.
 
 Los IDs numéricos de ``ADMIN_TELEGRAM_IDS`` (entorno privado) actúan como
-superadmin de arranque: no se guardan en la base, no pueden ser suspendidos
-ni degradados desde el bot. Ningún rango se asigna automáticamente a cuentas
-reales; solo lo hace un superadmin con una acción auditada.
+owner de arranque: no se guardan en la base, no pueden ser suspendidos ni
+degradados desde el bot (solo pueden persistir su propio rango ``owner``
+con una acción auditada). Ningún rango se asigna automáticamente a cuentas
+reales; solo lo hace un superadmin/owner con una acción auditada.
+
+La palabra ANK está reservada para la cuenta owner: ningún otro jugador
+puede usarla como nombre de personaje ni de gremio.
 
 Toda acción sensible exige motivo y clave de idempotencia, se ejecuta en una
 transacción y deja en ``admin_audit_log`` actor, objetivo, motivo,
@@ -17,39 +23,78 @@ antes/después y fecha. Repetir la misma clave no reaplica el efecto.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
+import unicodedata
 from typing import Any
 
 from admin_access import is_admin
 from item_data import get_item
 from progression import apply_experience
 
-RANKS = ("moderador", "admin", "superadmin")
+RANKS = ("moderador", "admin", "superadmin", "owner")
 RANK_LEVEL = {rank: index + 1 for index, rank in enumerate(RANKS)}
 PERMISSIONS: dict[str, frozenset[str]] = {
     "moderador": frozenset({"view", "suspend"}),
     "admin": frozenset({"view", "suspend", "economy"}),
     "superadmin": frozenset({"view", "suspend", "economy", "ranks", "audit"}),
+    "owner": frozenset({"view", "suspend", "economy", "ranks", "audit"}),
 }
+
+RESERVED_NAME_MESSAGE = (
+    "Ese nombre lleva la palabra ANK, que es un nombre reservado del juego "
+    "y solo puede usarlo la cuenta propietaria. Prueba con otro nombre."
+)
 MAX_GOLD_DELTA = 1_000_000
 MAX_XP_GRANT = 1_000_000
 MAX_ITEM_QUANTITY = 10_000
 
 
+_ACCOUNT_ADMIN_STATE_DDL = """
+    CREATE TABLE {name} (
+        telegram_id INTEGER PRIMARY KEY,
+        rank TEXT CHECK(rank IN ('moderador','admin','superadmin','owner')),
+        suspended_at TEXT,
+        suspension_reason TEXT,
+        suspended_by INTEGER,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_by INTEGER,
+        FOREIGN KEY(telegram_id) REFERENCES users(telegram_id) ON DELETE CASCADE
+    )
+"""
+
+
 def initialize_admin_schema(conn: sqlite3.Connection) -> None:
-    """Tablas v6 aditivas; no modifica tablas ni datos existentes."""
+    """Tablas administrativas aditivas (v6) y rango owner (v7).
+
+    La v7 solo amplía el CHECK de rangos para admitir ``owner``: si la tabla
+    v6 ya existe, se reconstruye copiando todas sus filas, sin tocar
+    personajes, progreso ni la auditoría.
+    """
+    existing = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' "
+        "AND name='account_admin_state'"
+    ).fetchone()
+    if existing is None:
+        conn.execute(_ACCOUNT_ADMIN_STATE_DDL.format(name="account_admin_state"))
+    elif "'owner'" not in (existing[0] or ""):
+        conn.execute(
+            _ACCOUNT_ADMIN_STATE_DDL.format(name="account_admin_state_v7")
+        )
+        conn.execute(
+            """INSERT INTO account_admin_state_v7(
+                   telegram_id,rank,suspended_at,suspension_reason,
+                   suspended_by,updated_at,updated_by)
+               SELECT telegram_id,rank,suspended_at,suspension_reason,
+                      suspended_by,updated_at,updated_by
+               FROM account_admin_state"""
+        )
+        conn.execute("DROP TABLE account_admin_state")
+        conn.execute(
+            "ALTER TABLE account_admin_state_v7 RENAME TO account_admin_state"
+        )
     conn.executescript(
         """
-        CREATE TABLE IF NOT EXISTS account_admin_state (
-            telegram_id INTEGER PRIMARY KEY,
-            rank TEXT CHECK(rank IN ('moderador','admin','superadmin')),
-            suspended_at TEXT,
-            suspension_reason TEXT,
-            suspended_by INTEGER,
-            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            updated_by INTEGER,
-            FOREIGN KEY(telegram_id) REFERENCES users(telegram_id) ON DELETE CASCADE
-        );
         CREATE TABLE IF NOT EXISTS admin_audit_log (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             idempotency_key TEXT NOT NULL UNIQUE,
@@ -78,7 +123,7 @@ def _state_row(conn: sqlite3.Connection, telegram_id: int) -> dict[str, Any] | N
 
 
 def effective_rank(db: Any, telegram_id: int | None) -> str | None:
-    """Rango efectivo: entorno privado = superadmin de arranque.
+    """Rango efectivo: entorno privado = owner de arranque.
 
     Una cuenta suspendida no conserva permisos a nivel API, no solo por el
     middleware de Telegram.
@@ -86,9 +131,13 @@ def effective_rank(db: Any, telegram_id: int | None) -> str | None:
     if telegram_id is None:
         return None
     if is_admin(int(telegram_id)):
-        return "superadmin"
-    with db.connection() as conn:
-        row = _state_row(conn, int(telegram_id))
+        return "owner"
+    try:
+        with db.connection() as conn:
+            row = _state_row(conn, int(telegram_id))
+    except (sqlite3.OperationalError, AttributeError):
+        # Base aún sin inicializar: sin rango almacenado que consultar.
+        return None
     if row and row.get("suspended_at"):
         return None
     return row["rank"] if row and row.get("rank") in RANK_LEVEL else None
@@ -99,6 +148,42 @@ def has_permission(db: Any, telegram_id: int | None, permission: str) -> bool:
     return bool(rank and permission in PERMISSIONS[rank])
 
 
+def is_owner(db: Any, telegram_id: int | None) -> bool:
+    """True solo para la cuenta propietaria (arranque o rango persistido)."""
+    return effective_rank(db, telegram_id) == "owner"
+
+
+def contains_reserved_ank(name: str | None) -> bool:
+    """Detecta la palabra reservada ANK en un nombre propuesto.
+
+    Insensible a mayúsculas y acentos. ANK cuenta como palabra/token
+    separado por espacios, guiones, guiones bajos, puntos o números
+    («ANK», «Lord ANK», «ANK_07», «x-ANK», «ANK07») y con separadores
+    entre letras («A.N.K», «A_N_K», «A N K»). No bloquea nombres que solo
+    contienen las letras dentro de otra palabra (Frank, Tank, Banco,
+    Ankara).
+    """
+    if not name:
+        return False
+    decomposed = unicodedata.normalize("NFKD", str(name))
+    plain = "".join(
+        ch for ch in decomposed if not unicodedata.combining(ch)
+    ).casefold()
+    tokens = [token for token in re.split(r"[^a-z0-9]+", plain) if token]
+    for token in tokens:
+        if token == "ank" or re.fullmatch(r"ank[0-9]+|[0-9]+ank", token):
+            return True
+    for first, second, third in zip(tokens, tokens[1:], tokens[2:]):
+        if first == "a" and second == "n" and re.fullmatch(r"k[0-9]*", third):
+            return True
+    return False
+
+
+def can_use_reserved_name(db: Any, telegram_id: int | None, name: str | None) -> bool:
+    """El nombre es usable si no lleva ANK o si la cuenta es la owner."""
+    return not contains_reserved_ank(name) or is_owner(db, telegram_id)
+
+
 def account_admin_state(db: Any, telegram_id: int) -> dict[str, Any]:
     with db.connection() as conn:
         row = _state_row(conn, int(telegram_id)) or {}
@@ -106,7 +191,7 @@ def account_admin_state(db: Any, telegram_id: int) -> dict[str, Any]:
         "telegram_id": int(telegram_id),
         "rank": effective_rank(db, telegram_id),
         "stored_rank": row.get("rank"),
-        "bootstrap_superadmin": is_admin(int(telegram_id)),
+        "bootstrap_owner": is_admin(int(telegram_id)),
         "suspended": bool(row.get("suspended_at")),
         "suspended_at": row.get("suspended_at"),
         "suspension_reason": row.get("suspension_reason"),
@@ -192,7 +277,7 @@ def _audit(
 
 def _actor_rank_in_conn(conn: sqlite3.Connection, actor_id: int) -> str | None:
     if is_admin(int(actor_id)):
-        return "superadmin"
+        return "owner"
     row = _state_row(conn, int(actor_id))
     if row and row.get("suspended_at"):
         return None
@@ -201,7 +286,7 @@ def _actor_rank_in_conn(conn: sqlite3.Connection, actor_id: int) -> str | None:
 
 def _target_rank_in_conn(conn: sqlite3.Connection, target_id: int) -> str | None:
     if is_admin(int(target_id)):
-        return "superadmin"
+        return "owner"
     row = _state_row(conn, int(target_id))
     return row["rank"] if row and row.get("rank") in RANK_LEVEL else None
 
@@ -231,19 +316,28 @@ def set_rank(
     db: Any, actor_id: int, target_id: int, rank: str | None,
     reason: str, idempotency_key: str,
 ) -> dict[str, Any]:
-    """Asigna o retira un rango. Solo superadmin; nunca sobre el arranque."""
+    """Asigna o retira un rango (superadmin/owner, auditado).
+
+    Solo un owner puede conceder ``owner`` o tocar el rango de otro owner.
+    El owner de arranque no puede degradarse ni ser degradado: la única
+    acción permitida sobre su cuenta es persistir su rango ``owner``.
+    """
     invalid = _validate_common(reason, idempotency_key)
     if invalid:
         return invalid
     if rank is not None and rank not in RANK_LEVEL:
         return _error("invalid_rank")
-    if int(actor_id) == int(target_id):
+    persisting_bootstrap_owner = is_admin(int(target_id)) and rank == "owner"
+    if int(actor_id) == int(target_id) and not persisting_bootstrap_owner:
         return _error("cannot_change_own_rank")
-    if is_admin(int(target_id)):
-        return _error("bootstrap_superadmin_immutable")
+    if is_admin(int(target_id)) and not persisting_bootstrap_owner:
+        return _error("bootstrap_owner_immutable")
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        if _actor_rank_in_conn(conn, actor_id) != "superadmin":
+        actor_rank = _actor_rank_in_conn(conn, actor_id)
+        if not actor_rank or "ranks" not in PERMISSIONS[actor_rank]:
+            return _error("permission_denied")
+        if rank == "owner" and actor_rank != "owner":
             return _error("permission_denied")
         duplicate = _duplicate(conn, idempotency_key, actor_id, "set_rank", int(target_id), None, {"rank": rank}, reason)
         if duplicate:
@@ -255,8 +349,8 @@ def set_rank(
         before_row = _state_row(conn, int(target_id)) or {}
         before = {"rank": before_row.get("rank")}
         if not is_admin(int(actor_id)) and not _can_act_on_rank(
-            "superadmin", before["rank"]
-        ):
+            actor_rank, before["rank"]
+        ) and not (actor_rank == "owner" and before["rank"] == "owner"):
             return _error("target_rank_too_high")
         conn.execute(
             """INSERT INTO account_admin_state(telegram_id,rank,updated_by)
@@ -313,7 +407,7 @@ def set_suspension(
     if int(actor_id) == int(target_id):
         return _error("cannot_suspend_self")
     if is_admin(int(target_id)):
-        return _error("bootstrap_superadmin_immutable")
+        return _error("bootstrap_owner_immutable")
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
         actor_rank = _actor_rank_in_conn(conn, actor_id)

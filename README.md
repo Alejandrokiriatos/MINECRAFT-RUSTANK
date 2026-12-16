@@ -21,16 +21,16 @@ Las funciones administrativas se autorizan exclusivamente por el ID numérico de
 
 Ejemplo de configuración del propietario en el entorno privado del hosting: `ADMIN_TELEGRAM_IDS=ID_NUMERICO_DEL_PROPIETARIO`. Este valor es una instrucción para la configuración del servicio, no está guardado en GitHub.
 
-Comandos según rango (moderador: consulta y suspensión; admin: + recompensas/retiros; superadmin: + rangos y auditoría). Los IDs de `ADMIN_TELEGRAM_IDS` actúan como superadmin de arranque y no se guardan en la base:
+Comandos según rango (moderador: consulta y suspensión; admin: + recompensas/retiros; superadmin: + rangos y auditoría; owner: rango máximo del propietario, único que puede conceder `owner`). Los IDs de `ADMIN_TELEGRAM_IDS` actúan como owner de arranque y no se guardan en la base. Las cuentas con rango ven además el botón «🛡️ Administración» en el menú principal:
 - `/admin`: panel según tu rango.
 - `/cuentas`: lista los IDs de Telegram, nombres de usuario y personajes.
 - `/cuenta ID_TELEGRAM`: resumen, rango, estado y actividad reciente.
 - `/suspender ID_TELEGRAM | motivo` y `/reactivar ID_TELEGRAM | motivo`: la cuenta suspendida no puede jugar; sus ofertas de mercado activas se retiran y los objetos vuelven a su mochila.
 - `/recompensa ID_PERSONAJE oro|xp CANTIDAD | motivo`, `/recompensa ID_PERSONAJE objeto ID_OBJETO CANTIDAD | motivo` y equivalentes con `/retiro` para oro/objetos.
-- `/rango ID_TELEGRAM moderador|admin|superadmin|ninguno | motivo` (solo superadmin).
+- `/rango ID_TELEGRAM moderador|admin|superadmin|owner|ninguno | motivo` (superadmin/owner; `owner` solo lo concede un owner).
 - `/auditoria`: últimas acciones con actor, objetivo, motivo y antes/después.
 
-Toda acción exige motivo, es transaccional e idempotente y queda auditada. El 2026-12-16 el propietario ordenó expresamente implementar ya este sistema en producción y que su cuenta **Nando** quede como superadmin/propietario: la PR #46 (esquema v6 aditivo, probado con bases sintéticas v1–v6) se fusiona a `main` y se despliega en Render por esa orden, aunque el staging privado real y la validación completa en Telegram siguen pendientes. Nando entra como superadmin de arranque si su ID numérico está en `ADMIN_TELEGRAM_IDS`; para persistir el rango en la base, desde `/cuentas` localiza su cuenta y ejecuta `/rango <su ID> superadmin | propietario`. No se asignan rangos a ninguna otra cuenta sin orden del propietario.
+Toda acción exige motivo, es transaccional e idempotente y queda auditada. El 2026-12-16 el propietario ordenó expresamente implementar ya este sistema en producción y que su cuenta **Nando** quede como superadmin/propietario: la PR #46 (esquema v6 aditivo, probado con bases sintéticas v1–v6) se fusiona a `main` y se despliega en Render por esa orden, aunque el staging privado real y la validación completa en Telegram siguen pendientes. Nando entra como owner de arranque si su ID numérico está en `ADMIN_TELEGRAM_IDS`; para persistir el rango en la base, desde `/cuentas` localiza su cuenta y ejecuta `/rango <su ID> owner | propietario`. No se asignan rangos a ninguna otra cuenta sin orden del propietario. La palabra **ANK** está reservada: solo la cuenta owner puede usarla en nombres de personaje y de gremio, y sus personajes muestran la etiqueta «👑 Owner».
 
 Los comandos administrativos solo funcionan en el chat privado con el bot. En grupos y supergrupos se rechazan incluso para administradores, para evitar publicar IDs o datos de jugadores ante otros miembros. Los demás usuarios reciben una respuesta de acceso denegado. Cambiar el username no concede permisos. Para añadir o revocar administradores, modifica la variable en el hosting y reinicia/redespliega el servicio.
 

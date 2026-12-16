@@ -1,8 +1,8 @@
 """Ensayo local de staging con datos sintéticos, sin red ni credenciales.
 
 Simula el ciclo que debe probarse después en un repositorio privado de
-staging real: bases v1-v6, validación, snapshot, restauración, migración
-aditiva a v6, publicación con control optimista de versión, conflicto entre
+staging real: bases v1-v7, validación, snapshot, restauración, migración
+aditiva a v7, publicación con control optimista de versión, conflicto entre
 dos instancias y recuperación desde una copia válida.
 
 Nunca lee variables de entorno ni toca producción: todos los datos son
@@ -63,11 +63,12 @@ _TABLES_ABSENT_BY_VERSION: dict[int, tuple[str, ...]] = {
     ),
     5: ("account_admin_state", "admin_audit_log"),
     6: (),
+    7: (),
 }
 
 
 def create_synthetic_database(path: Path, version: int) -> int:
-    """Crea una base ficticia con el contrato de esquema ``version`` (1-6)."""
+    """Crea una base ficticia con el contrato de esquema ``version`` (1-7)."""
     if version not in _TABLES_ABSENT_BY_VERSION:
         raise ValueError(f"Versión sintética no soportada: {version}")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -269,7 +270,7 @@ def _rehearse_corrupt_recovery(root: Path) -> dict[str, bool]:
         raise RuntimeError("La copia válida no superó la validación previa")
     temporary.replace(local)
     GameDatabase(local).initialize()
-    _assert_progress(local, schema_version="6")
+    _assert_progress(local, schema_version="7")
     return {
         "corrupt_local_rejected": rejected,
         "corrupt_local_preserved": preserved.exists(),
@@ -281,7 +282,7 @@ def run_rehearsal(root: Path) -> dict[str, object]:
     """Ejecuta el ensayo completo dentro de ``root`` y devuelve el informe."""
     root.mkdir(parents=True, exist_ok=True)
     versions: dict[str, dict[str, bool]] = {}
-    for version in (1, 2, 3, 4, 5, 6):
+    for version in (1, 2, 3, 4, 5, 6, 7):
         source = root / f"synthetic-v{version}.sqlite3"
         create_synthetic_database(source, version)
         valid_before = is_valid_sqlite_database(source)
@@ -292,10 +293,10 @@ def run_rehearsal(root: Path) -> dict[str, object]:
         valid_restored = is_valid_sqlite_database(restored)
 
         GameDatabase(restored).initialize()
-        _assert_progress(restored, schema_version="6")
+        _assert_progress(restored, schema_version="7")
         # Segunda inicialización: la migración debe ser idempotente.
         GameDatabase(restored).initialize()
-        _assert_progress(restored, schema_version="6")
+        _assert_progress(restored, schema_version="7")
         versions[f"v{version}"] = {
             "valid_before_migration": valid_before,
             "snapshot_restore_valid": valid_restored,

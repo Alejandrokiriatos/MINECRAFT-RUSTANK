@@ -14,8 +14,9 @@ from aiogram.types import CallbackQuery, ForceReply, InlineKeyboardButton, Inlin
 from database import GameDatabase, health_regeneration_amount
 from admin_access import is_admin
 from admin_system import (
-    account_admin_state, adjust_gold, adjust_item, effective_rank,
-    grant_xp, has_permission, is_suspended, list_admin_audit, set_rank,
+    RESERVED_NAME_MESSAGE, account_admin_state, adjust_gold, adjust_item,
+    can_use_reserved_name, effective_rank, grant_xp,
+    has_permission, is_owner, is_suspended, list_admin_audit, set_rank,
     set_suspension,
 )
 from game_data import (
@@ -188,7 +189,8 @@ def _class_text(faction_id: str, race_id: str) -> str:
 
 
 def _character_text(
-    character: dict, stats: dict | None = None, profile: dict | None = None
+    character: dict, stats: dict | None = None, profile: dict | None = None,
+    *, owner: bool = False,
 ) -> str:
     faction = FACTIONS.get(character["faction_id"], {"name": character["faction_id"], "icon": "⚑"})
     race = get_race(character["faction_id"], character["race_id"])
@@ -231,8 +233,9 @@ def _character_text(
             f"(base {profile['base_defense']} + equipo {profile['equipment_defense_bonus']}"
             f" + talentos {profile['talent_defense_bonus']})."
         )
+    owner_tag = " 👑 Owner" if owner else ""
     return (
-        f"🧙 <b>{html.escape(character['name'])}</b>\n"
+        f"🧙 <b>{html.escape(character['name'])}</b>{owner_tag}\n"
         f"{faction.get('icon', '⚑')} {html.escape(faction['name'])} · "
         f"{html.escape(race_name)} · {html.escape(class_name)}\n"
         f"{progress_line}\n"
@@ -242,6 +245,12 @@ def _character_text(
         f"{equipment_hint}\n"
         "🗺️ Tu viaje comienza en el Refugio de los Caminos. Aquí recibirás tus primeras noticias y encargos."
     )
+
+
+def _main_menu_flags(db: GameDatabase, telegram_id: int) -> tuple[bool, bool]:
+    """(es owner, ve botón Administración) según el rango de la cuenta."""
+    rank = effective_rank(db, telegram_id)
+    return rank == "owner", rank is not None
 
 
 async def _show_characters(
@@ -255,8 +264,11 @@ async def _show_characters(
         db.set_session_menu_message(
             telegram_id, message.chat.id, message.message_id
         )
+    owner, show_admin = _main_menu_flags(db, telegram_id)
     if not characters:
-        await _render_screen(message, PROLOGUE, intro_keyboard(), edit=edit)
+        await _render_screen(
+            message, PROLOGUE, intro_keyboard(show_admin=show_admin), edit=edit
+        )
         return
     page_count = max(1, (len(characters) + CHARACTER_PAGE_SIZE - 1) // CHARACTER_PAGE_SIZE)
     page = max(0, min(int(page), page_count - 1))
@@ -269,7 +281,9 @@ async def _show_characters(
     await _render_screen(
         message,
         screen_text,
-        character_list_keyboard(characters, page=page),
+        character_list_keyboard(
+            characters, page=page, owner=owner, show_admin=show_admin
+        ),
         edit=edit,
     )
 
@@ -279,8 +293,9 @@ async def _show_characters_from_command(
 ) -> None:
     """Reutiliza el último menú del usuario al ejecutar /start o /personajes."""
     characters = db.list_characters(telegram_id)
+    owner, show_admin = _main_menu_flags(db, telegram_id)
     if not characters:
-        screen_text, markup = PROLOGUE, intro_keyboard()
+        screen_text, markup = PROLOGUE, intro_keyboard(show_admin=show_admin)
     else:
         page_count = max(1, (len(characters) + CHARACTER_PAGE_SIZE - 1) // CHARACTER_PAGE_SIZE)
         screen_text = (
@@ -289,7 +304,9 @@ async def _show_characters_from_command(
         )
         if page_count > 1:
             screen_text += f"\nPágina 1/{page_count} · {len(characters)} personajes"
-        markup = character_list_keyboard(characters, page=0)
+        markup = character_list_keyboard(
+            characters, page=0, owner=owner, show_admin=show_admin
+        )
 
     session = db.get_session(telegram_id)
     if (
@@ -345,10 +362,14 @@ def _retarget_pending_inputs(
 async def _repost_main_menu(message: Message, db: GameDatabase) -> bool:
     """Repone el menú como mensaje más reciente del chat privado.
 
-    Copia la pantalla de menú vigente justo debajo del último mensaje y
-    borra la anterior, para que el jugador siempre lo tenga en la mano sin
-    duplicar menús ni dejar botones muertos. Si la copia ya no es posible
-    (menú borrado o demasiado antiguo), envía la lista de personajes.
+    Envía un menú nuevo (lista de personajes, con sus botones) justo debajo
+    del último mensaje y borra el menú anterior, para que el jugador
+    siempre lo tenga en la mano sin duplicar menús.
+
+    No se usa ``copy_message``: Telegram copia el texto pero no el teclado
+    inline, así que el menú repuesto quedaba sin botones (error detectado
+    por el propietario con ``/start``). El ID del menú viejo se captura
+    antes de registrar el nuevo, para no borrar nunca el recién enviado.
     """
     user = getattr(message, "from_user", None)
     chat = getattr(message, "chat", None)
@@ -368,6 +389,7 @@ async def _repost_main_menu(message: Message, db: GameDatabase) -> bool:
     if not characters:
         return False
 
+    # ID anterior capturado ANTES de enviar/registrar el menú nuevo.
     old_message_id = None
     if (
         session
@@ -376,27 +398,7 @@ async def _repost_main_menu(message: Message, db: GameDatabase) -> bool:
         and int(session["menu_chat_id"]) == int(chat.id)
     ):
         old_message_id = int(session["menu_message_id"])
-        try:
-            copied = await message.bot.copy_message(
-                chat_id=int(chat.id),
-                from_chat_id=int(chat.id),
-                message_id=old_message_id,
-            )
-        except (TelegramBadRequest, TelegramForbiddenError):
-            copied = None
-        if copied is not None:
-            new_message_id = int(copied.message_id)
-            db.set_session_menu_message(user.id, int(chat.id), new_message_id)
-            _retarget_pending_inputs(db, user.id, old_message_id, new_message_id)
-            try:
-                await message.bot.delete_message(
-                    chat_id=int(chat.id), message_id=old_message_id
-                )
-            except (TelegramBadRequest, TelegramForbiddenError):
-                pass
-            return True
 
-    # Sin menú vigente que copiar: se envía la lista de personajes abajo.
     page_count = max(1, (len(characters) + CHARACTER_PAGE_SIZE - 1) // CHARACTER_PAGE_SIZE)
     screen_text = (
         "<b>Tus personajes</b>\n"
@@ -404,12 +406,17 @@ async def _repost_main_menu(message: Message, db: GameDatabase) -> bool:
     )
     if page_count > 1:
         screen_text += f"\nPágina 1/{page_count} · {len(characters)} personajes"
+    owner, show_admin = _main_menu_flags(db, user.id)
     sent = await message.answer(
-        screen_text, reply_markup=character_list_keyboard(characters, page=0)
+        screen_text,
+        reply_markup=character_list_keyboard(
+            characters, page=0, owner=owner, show_admin=show_admin
+        ),
     )
-    db.set_session_menu_message(user.id, sent.chat.id, sent.message_id)
-    if old_message_id is not None:
-        _retarget_pending_inputs(db, user.id, old_message_id, int(sent.message_id))
+    new_message_id = int(sent.message_id)
+    db.set_session_menu_message(user.id, sent.chat.id, new_message_id)
+    if old_message_id is not None and old_message_id != new_message_id:
+        _retarget_pending_inputs(db, user.id, old_message_id, new_message_id)
         try:
             await message.bot.delete_message(
                 chat_id=int(chat.id), message_id=old_message_id
@@ -425,8 +432,9 @@ class MenuRefreshMiddleware(BaseMiddleware):
     El mensaje se procesa primero como siempre (comando, respuesta a una
     entrada pedida, etc.) y solo después se repone el menú como mensaje más
     reciente. Los mensajes del propio bot no pasan por aquí, así que no hay
-    bucles; un comando que ya muestra el menú no lo duplica porque la
-    reposición copia esa misma pantalla y borra la anterior.
+    bucles; un comando que ya muestra el menú (p. ej. /start) no lo
+    duplica: la reposición envía un único menú nuevo con botones abajo y
+    borra el anterior usando su ID capturado antes de registrar el nuevo.
     """
 
     async def __call__(self, handler, event, data):
@@ -603,7 +611,7 @@ _ADMIN_ERRORS = {
     "character_not_found": "No encontré ese personaje.",
     "reason_required": "Debes indicar un motivo tras |.",
     "reason_too_long": "El motivo es demasiado largo.",
-    "invalid_rank": "Rango inválido: moderador, admin, superadmin o ninguno.",
+    "invalid_rank": "Rango inválido: moderador, admin, superadmin, owner o ninguno.",
     "invalid_amount": "Cantidad inválida o fuera de los límites permitidos.",
     "insufficient_gold": "El personaje no tiene oro suficiente para ese retiro.",
     "insufficient_items": "El personaje no tiene objetos suficientes para ese retiro.",
@@ -611,7 +619,8 @@ _ADMIN_ERRORS = {
     "cannot_suspend_self": "No puedes suspenderte a ti mismo.",
     "cannot_adjust_self": "No puedes darte ni quitarte recompensas a ti mismo.",
     "cannot_change_own_rank": "No puedes cambiar tu propio rango.",
-    "bootstrap_superadmin_immutable": "Esa cuenta es superadmin de arranque (entorno privado) y no puede modificarse desde el bot.",
+    "bootstrap_owner_immutable": "Esa cuenta es el owner de arranque (entorno privado) y no puede degradarse ni suspenderse desde el bot.",
+    "bootstrap_superadmin_immutable": "Esa cuenta es el owner de arranque (entorno privado) y no puede degradarse ni suspenderse desde el bot.",
     "target_rank_too_high": "No puedes actuar sobre una cuenta de rango igual o superior.",
     "idempotency_conflict": "Esa acción ya se registró con otros datos.",
 }
@@ -630,11 +639,7 @@ async def _answer_admin_result(message: Message, result: dict, success: str) -> 
         )
 
 
-@router.message(Command("admin"))
-async def admin_command(message: Message, db: GameDatabase | None = None) -> None:
-    if await _deny_admin(message, db, "view"):
-        return
-    rank = effective_rank(db, message.from_user.id) if db and message.from_user else "superadmin"
+def _admin_panel_text(rank: str | None) -> str:
     lines = [
         "<b>🛡️ Administración de GAME ANK</b>",
         f"Tu rango: <b>{html.escape(str(rank))}</b>",
@@ -643,20 +648,63 @@ async def admin_command(message: Message, db: GameDatabase | None = None) -> Non
         "/suspender ID_TELEGRAM | motivo",
         "/reactivar ID_TELEGRAM | motivo",
     ]
-    if rank in ("admin", "superadmin"):
+    if rank in ("admin", "superadmin", "owner"):
         lines.extend([
             "/recompensa ID_PERSONAJE oro|xp CANTIDAD | motivo",
             "/recompensa ID_PERSONAJE objeto ID_OBJETO CANTIDAD | motivo",
             "/retiro ID_PERSONAJE oro CANTIDAD | motivo",
             "/retiro ID_PERSONAJE objeto ID_OBJETO CANTIDAD | motivo",
         ])
-    if rank == "superadmin":
+    if rank in ("superadmin", "owner"):
         lines.extend([
-            "/rango ID_TELEGRAM moderador|admin|superadmin|ninguno | motivo",
+            "/rango ID_TELEGRAM moderador|admin|superadmin|owner|ninguno | motivo",
             "/auditoria — últimas acciones administrativas.",
         ])
+    if rank == "owner":
+        lines.append(
+            "Como owner puedes usar la palabra ANK en nombres de personaje "
+            "y de gremio; para el resto de jugadores está reservada."
+        )
     lines.append("Toda acción exige motivo y queda auditada. Solo chat privado.")
-    await message.answer("\n".join(lines))
+    return "\n".join(lines)
+
+
+@router.message(Command("admin"))
+async def admin_command(message: Message, db: GameDatabase | None = None) -> None:
+    if await _deny_admin(message, db, "view"):
+        return
+    rank = effective_rank(db, message.from_user.id) if db and message.from_user else "owner"
+    await message.answer(_admin_panel_text(rank))
+
+
+@router.callback_query(F.data == "admin:open")
+async def admin_open_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    """Botón Administración del menú principal; revalida rango y chat."""
+    if not callback.from_user or not callback.message:
+        await callback.answer()
+        return
+    if callback.message.chat.type != "private":
+        await callback.answer(
+            "La administración solo está disponible en el chat privado con el bot.",
+            show_alert=True,
+        )
+        return
+    rank = effective_rank(db, callback.from_user.id)
+    if rank is None:
+        await callback.answer(
+            "⛔ No tienes permiso para utilizar esta función.", show_alert=True
+        )
+        return
+    await callback.answer()
+    await _edit_screen(
+        callback.message,
+        _admin_panel_text(rank),
+        InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(
+                text="👥 Mis personajes", callback_data="character:list"
+            )
+        ]]),
+    )
 
 
 @router.message(Command("cuentas"))
@@ -773,7 +821,7 @@ async def admin_rank_command(message: Message, db: GameDatabase) -> None:
     command, reason = _split_admin_reason(message.text)
     parts = command.split()
     if len(parts) != 3 or not _is_telegram_id_text(parts[1]):
-        await message.answer("Uso: <code>/rango ID_TELEGRAM moderador|admin|superadmin|ninguno | motivo</code>")
+        await message.answer("Uso: <code>/rango ID_TELEGRAM moderador|admin|superadmin|owner|ninguno | motivo</code>")
         return
     rank = None if parts[2].casefold() == "ninguno" else parts[2].casefold()
     result = set_rank(
@@ -1174,7 +1222,10 @@ async def open_character(callback: CallbackQuery, db: GameDatabase) -> None:
     profile = player_profile(db, character, stats=stats)
     await _edit_screen(
         callback.message,
-        _character_text(character, stats, profile),
+        _character_text(
+            character, stats, profile,
+            owner=is_owner(db, callback.from_user.id),
+        ),
         reply_markup=character_actions_keyboard(character_id),
     )
 
@@ -1220,6 +1271,13 @@ async def receive_character_name(message: Message, db: GameDatabase) -> None:
         if replacement:
             db.set_session_menu_message(message.from_user.id, replacement.chat.id, replacement.message_id)
         return
+    if not can_use_reserved_name(db, message.from_user.id, name):
+        replacement = await _edit_creation_prompt(
+            message, session, "⛔ " + RESERVED_NAME_MESSAGE
+        )
+        if replacement:
+            db.set_session_menu_message(message.from_user.id, replacement.chat.id, replacement.message_id)
+        return
     if not all(session.get(key) for key in ("faction_id", "race_id", "class_id")):
         db.cancel_session(message.from_user.id)
         replacement = await _edit_creation_prompt(
@@ -1260,7 +1318,9 @@ async def receive_character_name(message: Message, db: GameDatabase) -> None:
     profile = player_profile(db, character, stats=stats)
     replacement = await _edit_creation_prompt(
         message, session,
-        "<b>Tu historia ha comenzado.</b>\n\n" + _character_text(character, stats, profile),
+        "<b>Tu historia ha comenzado.</b>\n\n" + _character_text(
+            character, stats, profile, owner=is_owner(db, message.from_user.id)
+        ),
         reply_markup=character_actions_keyboard(character_id),
     )
     if replacement:
@@ -2834,7 +2894,7 @@ async def community_event_admin_command(message: Message, db: GameDatabase) -> N
     if not raw:
         await message.answer(_events_agenda_text(db))
         return
-    if not is_admin(message.from_user.id):
+    if not has_permission(db, message.from_user.id, "ranks"):
         await message.answer(
             "Crear o cerrar eventos está reservado a la administración. "
             "Usa /evento sin argumentos para ver la agenda."
@@ -3396,6 +3456,9 @@ async def create_guild_command(message: Message, db: GameDatabase) -> None:
     if not name:
         await message.answer("Uso: <code>/creargremio Nombre del gremio</code>. El nombre debe tener entre 3 y 24 caracteres.")
         return
+    if not can_use_reserved_name(db, message.from_user.id, name):
+        await message.answer("⛔ " + RESERVED_NAME_MESSAGE)
+        return
     guild_id = create_guild(db, character["id"], name)
     if guild_id is None:
         await message.answer("No se pudo crear: comprueba el nombre, que no exista ya y que tu personaje no pertenezca a otro gremio.")
@@ -3846,6 +3909,8 @@ async def _handle_guild_text_input(message: Message, db: GameDatabase) -> bool:
         name = " ".join(message.text.split())
         if not 3 <= len(name) <= 24:
             notice = "⚠️ El nombre debe tener entre 3 y 24 caracteres."
+        elif not can_use_reserved_name(db, message.from_user.id, name):
+            notice = "⛔ " + RESERVED_NAME_MESSAGE
         else:
             guild_id = create_guild(db, character_id, name)
             notice = (

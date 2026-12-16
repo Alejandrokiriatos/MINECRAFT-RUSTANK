@@ -45,7 +45,7 @@ REQUIRED_DB_TABLES = {
     "daily_quest_progress",
 }
 SCHEMA_META_TABLE = "schema_meta"
-CURRENT_DB_SCHEMA_VERSION = 6
+CURRENT_DB_SCHEMA_VERSION = 7
 
 # Columnas mínimas del esquema histórico que GameDatabase puede migrar.
 LEGACY_REQUIRED_COLUMNS = {
@@ -160,13 +160,18 @@ SCHEMA_V6_REQUIRED_COLUMNS.update({
     },
 })
 
+# v7 solo amplía el CHECK de rangos para admitir owner: mismas columnas
+# que v6, así que un respaldo v6 se acepta y se migra al arrancar.
+SCHEMA_V7_REQUIRED_COLUMNS = SCHEMA_V6_REQUIRED_COLUMNS
+
 SCHEMA_REQUIRED_COLUMNS_BY_VERSION = {
     1: SCHEMA_V1_REQUIRED_COLUMNS,
     2: SCHEMA_V2_REQUIRED_COLUMNS,
     3: SCHEMA_V3_REQUIRED_COLUMNS,
     4: SCHEMA_V4_REQUIRED_COLUMNS,
     5: SCHEMA_V5_REQUIRED_COLUMNS,
-    CURRENT_DB_SCHEMA_VERSION: SCHEMA_V6_REQUIRED_COLUMNS,
+    6: SCHEMA_V6_REQUIRED_COLUMNS,
+    CURRENT_DB_SCHEMA_VERSION: SCHEMA_V7_REQUIRED_COLUMNS,
 }
 
 def _is_valid_sqlite(path: Path) -> bool:

@@ -75,13 +75,15 @@ def test_plain_text_reposts_menu_below_and_deletes_the_old_one(tmp_path):
 
     assert run_middleware(message, db) == "handled"
 
-    bot.copy_message.assert_awaited_once_with(
-        chat_id=CHAT_ID, from_chat_id=CHAT_ID, message_id=OLD_MENU_ID
-    )
+    # Nunca copy_message: Telegram copia el texto sin el teclado inline y
+    # el menú quedaba sin botones. Se envía un menú nuevo con botones.
+    bot.copy_message.assert_not_awaited()
+    message.answer.assert_awaited_once()
+    markup = message.answer.await_args.kwargs["reply_markup"]
+    assert markup.inline_keyboard and markup.inline_keyboard[0][0].text
     bot.delete_message.assert_awaited_once_with(
         chat_id=CHAT_ID, message_id=OLD_MENU_ID
     )
-    message.answer.assert_not_awaited()
     session = db.get_session(880)
     assert session["menu_chat_id"] == CHAT_ID
     assert session["menu_message_id"] == NEW_MENU_ID
@@ -102,7 +104,8 @@ def test_pending_input_answer_is_processed_first_then_menu_reposted(tmp_path):
     run_middleware(message, db, handler)
 
     # La entrada se procesó (editó la pantalla padre) antes de reponer el menú.
-    assert order.index("edit") < order.index("copy")
+    assert order.index("edit") < order.index("delete_old")
+    message.answer.assert_awaited_once()
     assert get_community_text_input(db, 880) is None
     assert db.get_session(880)["menu_message_id"] == NEW_MENU_ID
 
@@ -121,16 +124,13 @@ def test_pending_input_left_waiting_is_not_cancelled_and_follows_the_menu(tmp_pa
     assert pending["prompt_message_id"] == 999
 
 
-def test_deleted_old_menu_falls_back_to_character_list(tmp_path, monkeypatch):
+def test_deleted_old_menu_still_sends_new_menu_with_buttons(tmp_path, monkeypatch):
     class FakeTelegramBadRequest(Exception):
         pass
 
     monkeypatch.setattr(handlers, "TelegramBadRequest", FakeTelegramBadRequest)
     db, _ = make_db(tmp_path)
     bot = make_bot()
-    bot.copy_message = AsyncMock(
-        side_effect=FakeTelegramBadRequest("Bad Request: message to copy not found")
-    )
     bot.delete_message = AsyncMock(
         side_effect=FakeTelegramBadRequest("Bad Request: message to delete not found")
     )
@@ -209,14 +209,17 @@ def test_menu_command_does_not_duplicate_the_menu(tmp_path):
 
     run_middleware(message, db, handler)
 
-    # /menu editó la pantalla vigente y la reposición la bajó una sola vez:
-    # ni un segundo menú enviado ni botones duplicados.
+    # /menu editó la pantalla vigente (arriba) y la reposición envió un
+    # único menú nuevo con botones abajo, borrando el anterior por su ID
+    # capturado antes de registrar el nuevo.
     bot.edit_message_text.assert_awaited_once()
-    bot.copy_message.assert_awaited_once()
+    bot.copy_message.assert_not_awaited()
+    message.answer.assert_awaited_once()
+    markup = message.answer.await_args.kwargs["reply_markup"]
+    assert markup.inline_keyboard
     bot.delete_message.assert_awaited_once_with(
         chat_id=CHAT_ID, message_id=OLD_MENU_ID
     )
-    message.answer.assert_not_awaited()
     assert db.get_session(880)["menu_message_id"] == NEW_MENU_ID
 
 
@@ -233,3 +236,67 @@ def test_non_text_and_bot_messages_do_not_repost(tmp_path):
 
     bot.copy_message.assert_not_awaited()
     assert db.get_session(880)["menu_message_id"] == OLD_MENU_ID
+
+
+def test_start_with_old_menu_above_leaves_one_new_menu_with_buttons(tmp_path):
+    """Regresión: /start dejaba el menú sin botones (copia sin teclado)."""
+    db, _ = make_db(tmp_path)
+    bot = make_bot()
+    message = make_message(text="/start", bot=bot)
+
+    async def handler(event, data):
+        await handlers.start(event, data["db"])
+
+    run_middleware(message, db, handler)
+
+    # Exactamente un menú nuevo abajo, con botones, y sin copia sin teclado.
+    bot.copy_message.assert_not_awaited()
+    message.answer.assert_awaited_once()
+    assert "Tus personajes" in message.answer.await_args.args[0]
+    markup = message.answer.await_args.kwargs["reply_markup"]
+    button_texts = [b.text for row in markup.inline_keyboard for b in row]
+    assert any("MenuHero880" in text for text in button_texts)
+    # Se borra el menú viejo de arriba, nunca el recién enviado.
+    bot.delete_message.assert_awaited_once_with(
+        chat_id=CHAT_ID, message_id=OLD_MENU_ID
+    )
+    assert db.get_session(880)["menu_message_id"] == NEW_MENU_ID
+
+
+def test_start_when_old_menu_deleted_still_shows_buttons(tmp_path, monkeypatch):
+    """Si el menú viejo ya no existe, /start envía uno y no se borra el nuevo."""
+    class FakeTelegramBadRequest(Exception):
+        pass
+
+    monkeypatch.setattr(handlers, "TelegramBadRequest", FakeTelegramBadRequest)
+    db, _ = make_db(tmp_path)
+    bot = make_bot()
+    bot.edit_message_text = AsyncMock(
+        side_effect=FakeTelegramBadRequest("Bad Request: message to edit not found")
+    )
+    bot.delete_message = AsyncMock(
+        side_effect=FakeTelegramBadRequest("Bad Request: message to delete not found")
+    )
+    sent_ids = iter([3000, NEW_MENU_ID])
+    message = make_message(text="/start", bot=bot)
+    message.answer = AsyncMock(
+        side_effect=lambda *a, **kw: SimpleNamespace(
+            chat=SimpleNamespace(id=CHAT_ID), message_id=next(sent_ids)
+        )
+    )
+
+    async def handler(event, data):
+        await handlers.start(event, data["db"])
+
+    run_middleware(message, db, handler)
+
+    # /start envió su menú (3000) y la reposición lo sustituyó por el de
+    # abajo (NEW_MENU_ID) con botones; el borrado apuntó al ID anterior
+    # capturado (3000), no al nuevo.
+    assert message.answer.await_count == 2
+    markup = message.answer.await_args.kwargs["reply_markup"]
+    assert markup.inline_keyboard
+    bot.delete_message.assert_awaited_once_with(
+        chat_id=CHAT_ID, message_id=3000
+    )
+    assert db.get_session(880)["menu_message_id"] == NEW_MENU_ID
