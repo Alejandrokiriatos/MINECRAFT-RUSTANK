@@ -1,0 +1,94 @@
+# Staging y validación — GAME ANK
+
+Estado al 2026-12-16: ensayo **local con datos sintéticos** ejecutado y en
+verde. Todavía **no** existe staging privado real ni validación completa con
+cuentas reales de Telegram. Nada de este documento autoriza tocar producción
+ni `GAME-ANK-DATA`.
+
+## 1. Ensayo local (sin red ni credenciales)
+
+```bash
+python local_staging_rehearsal.py
+pytest -q tests/test_local_staging_rehearsal.py
+```
+
+Cubre, solo con datos ficticios:
+
+- Bases sintéticas con el contrato de esquema v1, v2, v3, v4 y v5.
+- Validación previa de cada respaldo (`is_valid_sqlite_database`).
+- Snapshot consistente, restauración y migración aditiva a v5 conservando
+  personaje, nivel, XP, oro, inventario, banco y misión; migración idempotente
+  al inicializar dos veces; `integrity_check` y claves foráneas en verde.
+- Sincronización simulada con publicación condicionada a la versión esperada:
+  la instancia más nueva publica, la obsoleta queda bloqueada, su copia se
+  aparta (incluidos WAL/SHM, para que no contaminen la restauración) y la
+  recuperación parte de la copia remota vigente.
+- Archivo local corrupto: se rechaza, se aparta como `.invalid` y se restaura
+  la copia válida de forma atómica.
+
+Esto prueba la lógica local. **No** prueba la API real de GitHub, Render ni
+Telegram.
+
+## 2. Único paso seguro pendiente para staging privado real
+
+Requiere acción del propietario por un flujo seguro; no pegar credenciales en
+el chat ni en el repositorio:
+
+1. Crear un repositorio **privado y vacío** de staging, distinto de
+   `GAME-ANK-DATA` (por ejemplo `GAME-ANK-STAGING-DATA`).
+2. Crear una credencial de acceso mínimo con permiso **Contents: Read and
+   write solo sobre ese repositorio de staging**. Nunca reutilizar la de
+   producción.
+3. Guardarla solo como variable privada del entorno donde se ejecute la
+   prueba: `GH_STAGING_TOKEN`, junto a `GH_STAGING_REPO`,
+   `GH_STAGING_BRANCH` y `GH_STAGING_PATH_PREFIX`.
+4. Ejecutar `python verify_sync_staging.py`. La herramienta ya rechaza el
+   repositorio de producción, credenciales iguales a las de producción,
+   repositorios públicos y rutas inseguras; crea un archivo ficticio único,
+   prueba conflicto entre dos instancias y lo elimina al terminar.
+5. Registrar aquí fecha, resultado y limpieza. Si la limpieza falla, borrar
+   manualmente solo el archivo `sync-probes/probe-*.sqlite3` indicado.
+
+Hasta completar esto, ninguna migración de esquema debe darse por validada
+para producción.
+
+## 3. Matriz de pruebas reales en Telegram
+
+Usar cuentas controladas, en chat privado salvo donde se indique grupo.
+Anotar fecha, cuenta de prueba, resultado y captura o mensaje de error.
+No usar personajes reales de la comunidad para pruebas destructivas.
+
+| Área | Caso | Resultado esperado |
+| --- | --- | --- |
+| Entrada | `/start` nuevo y repetido | Prólogo o menú reutilizado, sin duplicar mensajes ni borrar personajes |
+| Creación | Facción → raza → clase → nombre, cancelar y reintentar | Solo combinaciones válidas; botones antiguos rechazados |
+| Personaje | Abrir ficha, mochila, equipo, banco | Datos correctos y botones de regreso funcionales |
+| Misiones | Aceptar, cazar, entregar; contrato diario | Progreso y recompensa una sola vez |
+| Combate | Ganar, huir, perder, regeneración | Salud/XP/oro coherentes tras reabrir el menú |
+| Talentos | Invertir en combate y expedición | Puntos descontados una vez; efecto visible donde aplica |
+| Mazmorra | Entrar nivel 5+, repetir, reclamar | Máximo dos recompensas diarias de progreso; botín repetible |
+| Mercado | Publicar, comprar con otra cuenta, retirar, caducar | Oro/objeto se mueven una vez; comisión aplicada |
+| Amigos/referidos | Solicitar, aceptar, código de referido | Sin duplicados; recompensa al llegar a nivel 5 |
+| Grupo | Invitar, aceptar, rol, chat, salir | Solo amigos; chat privado del grupo |
+| Gremio | Crear por botones, buscar, unirse, invitar, rango, expulsar, chat, salir | Permisos por rango; sin texto interno visible |
+| Eventos | Ver agenda, inscribirse, publicar/cerrar como admin | Límites de nivel/plazas; solo admin publica |
+| Administración | `/admin`, `/cuentas`, `/cuenta ID` en privado y en grupo | En grupo se rechaza; sin datos expuestos |
+| Persistencia | Reiniciar el servicio y volver a entrar | Personaje y progreso intactos |
+| Concurrencia | Doble toque rápido en botones críticos | Sin recompensas ni compras duplicadas |
+
+## 4. Verificación de Render sin tocar datos
+
+- `GET /health` responde `{"status":"ok","app":"GAME ANK"}` (confirmado el
+  2026-12-16). Esto solo prueba que el servicio web vive.
+- Pendiente de confirmar en el panel privado: commit desplegado, una sola
+  instancia de long polling, variables `ADMIN_TELEGRAM_IDS`, `GH_DATA_REPO`,
+  `GH_DATA_PATH`, `GH_DATA_BRANCH` y que el respaldo apunta al repositorio
+  privado correcto. No copiar valores secretos a este documento.
+- Pendiente: esquema real de la base de producción. Solo debe leerse tras el
+  ensayo de staging y con un procedimiento de solo lectura acordado.
+
+## 5. Regla de estados
+
+Distinguir siempre: **implementado**, **probado automáticamente**,
+**integrado en `main`**, **desplegado en Render** y **validado con cuentas
+reales en Telegram**. Un estado no implica el siguiente.
