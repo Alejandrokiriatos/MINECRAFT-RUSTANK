@@ -976,3 +976,7 @@ Secuencia reconciliada el 2026-12-16:
 - Nueva página `#/equipo`: ranuras a izquierda y derecha, retrato de clase con fondo blanco en el centro, atributos desglosados debajo, huecos vacíos que llevan a la mochila.
 - Generadas y registradas las 10 imágenes de clase (`assets/classes/*.webp.b64`, 34–63 KB), visibles en Mi equipo y al elegir clase.
 - Pruebas: 4 nuevas en `tests/test_item_card_equipment.py`; suite completa en verde. Sin cambio de esquema ni datos tocados; despliegue a confirmar en `/health` y `/app` tras fusionar.
+
+## 2026-12-16 — Retratos de clase como nivel 1 (corrección del propietario)
+
+- El Duelista parecía nivel 60; el propietario pidió que parezcan nivel 1. Regenerados los 10 retratos de clase: ropa sencilla y gastada, arma básica, sin épica ni brillos, fondo blanco, ligeros. Solo cambian los archivos de arte.
