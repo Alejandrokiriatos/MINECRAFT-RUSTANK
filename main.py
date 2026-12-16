@@ -13,6 +13,9 @@ from aiogram.enums import ParseMode
 from config import load_settings
 from database import GameDatabase
 from github_store import GitHubStore, is_valid_sqlite_database, sync_loop
+from community_systems import claim_due_event_reminders, finish_event_reminder
+from datetime import datetime, timezone
+from html import escape
 from handlers import router
 
 logger = logging.getLogger(__name__)
@@ -94,6 +97,50 @@ async def prepare_database(store: GitHubStore, database_path: Path) -> None:
             stale.unlink(missing_ok=True)
 
 
+async def event_reminder_loop(db: GameDatabase, bot: Bot) -> None:
+    """Envía recordatorios de eventos de forma persistente e idempotente."""
+    while True:
+        try:
+            reminders = claim_due_event_reminders(db, limit=20)
+            for reminder in reminders:
+                starts = datetime.strptime(
+                    str(reminder["starts_at"]), "%Y-%m-%d %H:%M:%S"
+                ).replace(tzinfo=timezone.utc)
+                minutes = int(reminder["reminder_minutes"])
+                interval = "en 24 horas" if minutes == 1440 else (
+                    "en una hora" if minutes == 60 else "en 15 minutos"
+                )
+                message = (
+                    f"⏰ Recordatorio de evento: <b>{escape(str(reminder['title']))}</b> "
+                    f"comienza {interval}.\\n"
+                    f"Hora del evento (UTC): {starts.strftime('%Y-%m-%d %H:%M')}. "
+                    "Abre Comunidad → Eventos para consultar los detalles."
+                )
+                try:
+                    await bot.send_message(int(reminder["telegram_id"]), message)
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    finish_event_reminder(
+                        db, int(reminder["event_id"]), int(reminder["telegram_id"]),
+                        minutes, sent=False, error=str(exc),
+                    )
+                    logger.warning(
+                        "No se pudo enviar recordatorio del evento %s a %s: %s",
+                        reminder["event_id"], reminder["telegram_id"], exc,
+                    )
+                else:
+                    finish_event_reminder(
+                        db, int(reminder["event_id"]), int(reminder["telegram_id"]),
+                        minutes, sent=True,
+                    )
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Falló la revisión de recordatorios de eventos")
+        await asyncio.sleep(60)
+
+
 async def keep_render_awake(public_url: str, interval: int) -> None:
     """Pide /health por la URL pública para generar tráfico entrante periódico."""
     url = public_url.rstrip("/") + "/health"
@@ -146,7 +193,12 @@ async def main() -> None:
     await site.start()
     logger.info("GAME ANK: servidor de salud escuchando en 0.0.0.0:%s", port)
 
-    background: list[asyncio.Task] = []
+    background: list[asyncio.Task] = [
+        asyncio.create_task(
+            event_reminder_loop(db, bot),
+            name="event-reminders",
+        )
+    ]
     public_url = os.getenv("RENDER_EXTERNAL_URL", "").strip()
     if public_url:
         background.append(
