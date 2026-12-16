@@ -853,7 +853,7 @@ def test_v3_backup_migrates_additively_to_v4_without_losing_characters(tmp_path)
         account = conn.execute(
             "SELECT username FROM users WHERE telegram_id=1234567"
         ).fetchone()
-    assert version == "4"
+    assert version == "5"
     assert "market_listings" in tables
     assert "dungeon_run_members" in tables
     assert "game_guilds" in tables
