@@ -321,6 +321,138 @@ async def _show_characters_from_command(
     )
 
 
+def _retarget_pending_inputs(
+    db: GameDatabase, telegram_id: int, old_message_id: int, new_message_id: int
+) -> None:
+    """Apunta las entradas de texto pendientes al menú repuesto.
+
+    Si un flujo deja al jugador esperando otra respuesta, su pantalla padre
+    pasa a ser el menú nuevo; la entrada no se cancela ni se consume.
+    """
+    for table in ("community_text_inputs", "guild_text_inputs"):
+        try:
+            with db.connection() as conn:
+                conn.execute(
+                    f"UPDATE {table} SET parent_message_id=? "
+                    "WHERE telegram_id=? AND parent_message_id=?",
+                    (int(new_message_id), int(telegram_id), int(old_message_id)),
+                )
+        except sqlite3.OperationalError:
+            # Tabla aún no creada en bases antiguas: no hay entrada que mover.
+            pass
+
+
+async def _repost_main_menu(message: Message, db: GameDatabase) -> bool:
+    """Repone el menú como mensaje más reciente del chat privado.
+
+    Copia la pantalla de menú vigente justo debajo del último mensaje y
+    borra la anterior, para que el jugador siempre lo tenga en la mano sin
+    duplicar menús ni dejar botones muertos. Si la copia ya no es posible
+    (menú borrado o demasiado antiguo), envía la lista de personajes.
+    """
+    user = getattr(message, "from_user", None)
+    chat = getattr(message, "chat", None)
+    if (
+        user is None
+        or getattr(user, "is_bot", False)
+        or chat is None
+        or getattr(chat, "type", None) != "private"
+        or not getattr(message, "text", None)
+    ):
+        return False
+    session = db.get_session(user.id)
+    if session and session.get("step") not in (None, "idle"):
+        # Creación de personaje en curso: su pantalla manda, no se interfiere.
+        return False
+    characters = db.list_characters(user.id)
+    if not characters:
+        return False
+
+    old_message_id = None
+    if (
+        session
+        and session.get("menu_chat_id") is not None
+        and session.get("menu_message_id") is not None
+        and int(session["menu_chat_id"]) == int(chat.id)
+    ):
+        old_message_id = int(session["menu_message_id"])
+        try:
+            copied = await message.bot.copy_message(
+                chat_id=int(chat.id),
+                from_chat_id=int(chat.id),
+                message_id=old_message_id,
+            )
+        except (TelegramBadRequest, TelegramForbiddenError):
+            copied = None
+        if copied is not None:
+            new_message_id = int(copied.message_id)
+            db.set_session_menu_message(user.id, int(chat.id), new_message_id)
+            _retarget_pending_inputs(db, user.id, old_message_id, new_message_id)
+            try:
+                await message.bot.delete_message(
+                    chat_id=int(chat.id), message_id=old_message_id
+                )
+            except (TelegramBadRequest, TelegramForbiddenError):
+                pass
+            return True
+
+    # Sin menú vigente que copiar: se envía la lista de personajes abajo.
+    page_count = max(1, (len(characters) + CHARACTER_PAGE_SIZE - 1) // CHARACTER_PAGE_SIZE)
+    screen_text = (
+        "<b>Tus personajes</b>\n"
+        "Selecciona a quién quieres continuar controlando o crea otro héroe."
+    )
+    if page_count > 1:
+        screen_text += f"\nPágina 1/{page_count} · {len(characters)} personajes"
+    sent = await message.answer(
+        screen_text, reply_markup=character_list_keyboard(characters, page=0)
+    )
+    db.set_session_menu_message(user.id, sent.chat.id, sent.message_id)
+    if old_message_id is not None:
+        _retarget_pending_inputs(db, user.id, old_message_id, int(sent.message_id))
+        try:
+            await message.bot.delete_message(
+                chat_id=int(chat.id), message_id=old_message_id
+            )
+        except (TelegramBadRequest, TelegramForbiddenError):
+            pass
+    return True
+
+
+class MenuRefreshMiddleware(BaseMiddleware):
+    """Tras cada mensaje de texto del jugador, el menú queda abajo del todo.
+
+    El mensaje se procesa primero como siempre (comando, respuesta a una
+    entrada pedida, etc.) y solo después se repone el menú como mensaje más
+    reciente. Los mensajes del propio bot no pasan por aquí, así que no hay
+    bucles; un comando que ya muestra el menú no lo duplica porque la
+    reposición copia esa misma pantalla y borra la anterior.
+    """
+
+    async def __call__(self, handler, event, data):
+        try:
+            result = await handler(event, data)
+        except Exception:
+            db = data.get("db")
+            if db is not None:
+                try:
+                    await _repost_main_menu(event, db)
+                except Exception:
+                    pass
+            raise
+        db = data.get("db")
+        if db is not None:
+            try:
+                await _repost_main_menu(event, db)
+            except Exception:
+                # Reponer el menú nunca debe romper la respuesta ya dada.
+                pass
+        return result
+
+
+router.message.middleware(MenuRefreshMiddleware())
+
+
 @router.message(CommandStart())
 async def start(message: Message, db: GameDatabase) -> None:
     user = message.from_user
