@@ -130,6 +130,16 @@ def initialize_community_schema(conn: sqlite3.Connection) -> None:
         );
         CREATE INDEX IF NOT EXISTS idx_group_messages_recent
             ON game_group_messages(group_id,id DESC);
+        CREATE TABLE IF NOT EXISTS guild_text_inputs (
+            telegram_id INTEGER PRIMARY KEY,
+            action TEXT NOT NULL CHECK(action IN ('create','chat','search')),
+            character_id INTEGER NOT NULL,
+            parent_message_id INTEGER NOT NULL,
+            prompt_message_id INTEGER,
+            created_at REAL NOT NULL,
+            FOREIGN KEY(telegram_id) REFERENCES users(telegram_id) ON DELETE CASCADE,
+            FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+        );
         CREATE TABLE IF NOT EXISTS game_guilds (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL COLLATE NOCASE UNIQUE,
@@ -1445,3 +1455,44 @@ def recent_guild_messages(db: Any, character_id: int, limit: int = 10) -> list[d
             (member["guild_id"], safe_limit),
         ).fetchall()
         return [dict(row) for row in reversed(rows)]
+
+
+def set_guild_text_input(
+    db: Any, telegram_id: int, action: str, character_id: int,
+    parent_message_id: int, prompt_message_id: int | None = None,
+) -> None:
+    if action not in ("create", "chat", "search"):
+        raise ValueError("Invalid guild text input action")
+    with db.connection() as conn:
+        conn.execute(
+            """INSERT INTO guild_text_inputs(
+                   telegram_id,action,character_id,parent_message_id,prompt_message_id,created_at
+               ) VALUES(?,?,?,?,?,?)
+               ON CONFLICT(telegram_id) DO UPDATE SET
+                   action=excluded.action,character_id=excluded.character_id,
+                   parent_message_id=excluded.parent_message_id,
+                   prompt_message_id=excluded.prompt_message_id,created_at=excluded.created_at""",
+            (int(telegram_id), action, int(character_id), int(parent_message_id),
+             int(prompt_message_id) if prompt_message_id is not None else None, time.time()),
+        )
+
+
+def get_guild_text_input(db: Any, telegram_id: int) -> dict[str, Any] | None:
+    with db.connection() as conn:
+        row = conn.execute(
+            """SELECT action,character_id,parent_message_id,prompt_message_id,created_at
+               FROM guild_text_inputs WHERE telegram_id=?""",
+            (int(telegram_id),),
+        ).fetchone()
+        if not row:
+            return None
+        result = dict(row)
+        if time.time() - float(result["created_at"]) > 600:
+            conn.execute("DELETE FROM guild_text_inputs WHERE telegram_id=?", (int(telegram_id),))
+            return None
+        return result
+
+
+def clear_guild_text_input(db: Any, telegram_id: int) -> None:
+    with db.connection() as conn:
+        conn.execute("DELETE FROM guild_text_inputs WHERE telegram_id=?", (int(telegram_id),))
