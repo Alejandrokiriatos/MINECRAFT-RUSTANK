@@ -475,7 +475,7 @@ def test_guild_roles_and_kick_permissions_are_enforced(tmp_path):
     assert set_guild_member_role(db, member, officer, "officer") == "not_leader"
     assert set_guild_member_role(db, leader, officer, "officer") == "updated"
     assert kick_guild_member(db, officer, member) == "removed"
-    assert kick_guild_member(db, officer, leader) == "not_same_guild"
+    assert kick_guild_member(db, officer, outsider) == "not_same_guild"
     assert set_guild_member_role(db, leader, leader, "member") == "self"
     assert set_guild_member_role(db, leader, officer, "leader") == "invalid_role"
     assert get_guild_for_character(db, member) is None
