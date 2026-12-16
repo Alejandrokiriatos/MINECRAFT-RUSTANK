@@ -3,6 +3,7 @@ from __future__ import annotations
 import html
 import re
 import sqlite3
+from types import SimpleNamespace
 from datetime import datetime, timezone
 
 from aiogram import Bot, F, Router
@@ -45,6 +46,7 @@ from community_systems import (
     accept_guild_invite, create_guild, get_guild_for_character,
     incoming_guild_invites, invite_guild_friend, leave_guild,
     list_public_guilds, join_public_guild,
+    set_guild_text_input, get_guild_text_input, clear_guild_text_input,
     post_guild_message, recent_guild_messages,
     set_guild_member_role, kick_guild_member,
     set_group_role, post_group_message, recent_group_messages,
@@ -3004,7 +3006,7 @@ def _decode_guild_input_marker(text: str) -> tuple[str, int, int] | None:
 
 
 async def _begin_guild_text_input(
-    callback: CallbackQuery, action: str, character_id: int
+    callback: CallbackQuery, db: GameDatabase, action: str, character_id: int
 ) -> None:
     if not callback.message:
         return
@@ -3039,12 +3041,16 @@ async def _begin_guild_text_input(
         )
         placeholder = "Nombre del gremio"
     await _edit_screen(callback.message, screen_text)
-    await callback.message.answer(
+    sent_prompt = await callback.message.answer(
         prompt,
         reply_markup=ForceReply(
             selective=True,
             input_field_placeholder=placeholder,
         ),
+    )
+    set_guild_text_input(
+        db, callback.from_user.id, action, character_id,
+        callback.message.message_id, sent_prompt.message_id,
     )
 
 
@@ -3052,18 +3058,30 @@ async def _handle_guild_text_input(message: Message, db: GameDatabase) -> bool:
     if (
         not message.from_user
         or getattr(message.chat, "type", "private") != "private"
-        or not getattr(message, "reply_to_message", None)
         or not message.text
+        or not callable(getattr(db, "connection", None))
     ):
         return False
-    prompt_message = message.reply_to_message
-    if not prompt_message.from_user or not prompt_message.from_user.is_bot:
+    pending = get_guild_text_input(db, message.from_user.id)
+    prompt_message = getattr(message, "reply_to_message", None)
+    decoded = None
+    if prompt_message and prompt_message.from_user and prompt_message.from_user.is_bot:
+        decoded = _decode_guild_input_marker(prompt_message.text or "")
+    if decoded:
+        action, character_id, parent_message_id = decoded
+    elif pending:
+        # Telegram/cliente puede no conservar el reply; el estado pendiente
+        # permite completar la acción sin depender de reply_to_message.
+        action = str(pending["action"])
+        character_id = int(pending["character_id"])
+        parent_message_id = int(pending["parent_message_id"])
+        prompt_message = SimpleNamespace(
+            message_id=pending.get("prompt_message_id"),
+            from_user=SimpleNamespace(is_bot=True),
+        )
+    else:
         return False
-    prompt_text = prompt_message.text or ""
-    decoded = _decode_guild_input_marker(prompt_text)
-    if not decoded:
-        return False
-    action, character_id, parent_message_id = decoded
+    clear_guild_text_input(db, message.from_user.id)
     await _remove_name_input(message)
 
     character = db.get_character(character_id, message.from_user.id)
@@ -3228,7 +3246,7 @@ async def community_guild_menu_callback(
             await callback.answer("Ya perteneces a un gremio.", show_alert=True)
             return
         await callback.answer()
-        await _begin_guild_text_input(callback, "search", character_id)
+        await _begin_guild_text_input(callback, db, "search", character_id)
         return
     elif action == "join" and len(parts) == 5:
         try:
@@ -3275,7 +3293,7 @@ async def community_guild_menu_callback(
             await callback.answer("Ya perteneces a un gremio.", show_alert=True)
             return
         await callback.answer()
-        await _begin_guild_text_input(callback, "create", character_id)
+        await _begin_guild_text_input(callback, db, "create", character_id)
         return
     elif action == "accept" and len(parts) == 4:
         try:
@@ -3443,7 +3461,7 @@ async def community_guild_menu_callback(
             await callback.answer("No perteneces a un gremio.", show_alert=True)
             return
         await callback.answer()
-        await _begin_guild_text_input(callback, "chat", character_id)
+        await _begin_guild_text_input(callback, db, "chat", character_id)
         return
     elif action == "history" and len(parts) == 3:
         rows = recent_guild_messages(db, character_id, 15)
