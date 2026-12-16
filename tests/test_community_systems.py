@@ -578,3 +578,45 @@ def test_group_chat_and_role_are_limited_to_current_members(tmp_path):
     assert post_group_message(db, outsider, 8803, "Intruso") is None
     assert recent_group_messages(db, member, 10)[0]["message"] == "Listos para la mazmorra"
     assert recent_group_messages(db, outsider, 10) == []
+
+
+def test_community_events_are_level_gated_capacity_limited_and_owner_checked(tmp_path):
+    from community_systems import (
+        create_community_event, join_community_event, list_community_events,
+        close_community_event,
+    )
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "community-events.sqlite3")
+    db.initialize()
+    low = make_hero(db, 9901, "event_low", "EventLow")
+    high = make_hero(db, 9902, "event_high", "EventHigh")
+    with db.connection() as conn:
+        conn.execute("UPDATE characters SET level=8 WHERE id=?", (high,))
+    event_id = create_community_event(
+        db, 9901, "Asalto de prueba", "Encuentro cooperativo",
+        "2027-01-20T20:00:00-05:00", 5, 20, 1,
+    )
+    assert event_id is not None
+    assert join_community_event(db, 9901, low, event_id) == "level"
+    assert join_community_event(db, 9902, high, event_id) == "joined"
+    assert join_community_event(db, 9902, high, event_id) == "already_joined"
+    assert join_community_event(db, 9901, low, event_id) == "level"
+    listed = list_community_events(db)
+    assert listed[0]["id"] == event_id
+    assert listed[0]["participant_count"] == 1
+    assert close_community_event(db, event_id, 9901) is True
+    assert close_community_event(db, event_id, 9901) is False
+    assert join_community_event(db, 9902, high, event_id) == "not_available"
+
+
+def test_community_event_rejects_invalid_timezone_level_and_capacity(tmp_path):
+    from community_systems import create_community_event
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "community-events-invalid.sqlite3")
+    db.initialize()
+    make_hero(db, 9911, "event_admin", "EventAdmin")
+    assert create_community_event(db, 9911, "Ok", "", "2027-01-20T20:00:00", 1, 20, 10) is None
+    assert create_community_event(db, 9911, "Evento válido", "", "2027-01-20T20:00:00Z", 20, 1, 10) is None
+    assert create_community_event(db, 9911, "Evento válido", "", "2027-01-20T20:00:00Z", 1, 20, 501) is None
