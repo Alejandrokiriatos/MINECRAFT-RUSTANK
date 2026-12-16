@@ -867,7 +867,7 @@ def test_v4_backup_migrates_additively_to_v5_guild_schema(tmp_path):
     make_valid_game_database(source, "LegacyV4")
     with sqlite3.connect(source) as conn:
         for table in (
-            "game_guild_messages", "game_guild_invites",
+            "game_group_messages", "game_guild_messages", "game_guild_invites",
             "game_guild_members", "game_guilds",
         ):
             conn.execute(f"DROP TABLE {table}")
@@ -891,6 +891,6 @@ def test_v4_backup_migrates_additively_to_v5_guild_schema(tmp_path):
             "SELECT username FROM users WHERE telegram_id=1234567"
         ).fetchone()
     assert version == "5"
-    assert {"game_guilds", "game_guild_members", "game_guild_invites", "game_guild_messages"} <= tables
+    assert {"game_group_messages", "game_guilds", "game_guild_members", "game_guild_invites", "game_guild_messages"} <= tables
     assert account == ("LegacyV4",)
     assert is_valid_sqlite_database(source) is True
