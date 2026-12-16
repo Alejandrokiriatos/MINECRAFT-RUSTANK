@@ -157,13 +157,26 @@ def test_quest_item_rewards_respect_prerequisites_and_enemy_availability():
     assert _earliest_enemy_level("saltcrawler") == 21
     assert _quest_unlock_level("saltcrawlers_26") >= 22
 
+    # Al empezar un nivel solo cuentan recompensas de niveles anteriores:
+    # incluir las del mismo nivel equiparía antes del combate el objeto que
+    # entrega ese propio tramo.
     level_one = _quest_reward_item_ids(1)
-    assert "wolf_pelt_boots" in level_one
-    assert "bandit_sabre" in level_one
+    assert "wolf_pelt_boots" not in level_one
+    assert "bandit_sabre" not in level_one
     assert "beetle_shell_vest" not in level_one
 
     level_two = _quest_reward_item_ids(2)
-    assert "beetle_shell_vest" in level_two
+    assert "wolf_pelt_boots" in level_two
+    assert "bandit_sabre" in level_two
+    assert "beetle_shell_vest" not in level_two
+
+    assert "beetle_shell_vest" in _quest_reward_item_ids(3)
+    # La coraza del Centinela no puede estar equipada contra el propio
+    # Centinela en nivel 5; entra en el perfil desde el nivel siguiente.
+    assert "treaty_sentinel_plate" not in _quest_reward_item_ids(5)
+    assert "treaty_sentinel_plate" in _quest_reward_item_ids(6)
+    assert "gem_of_first_route" not in _quest_reward_item_ids(10)
+    assert "gem_of_first_route" in _quest_reward_item_ids(11)
 
 def test_simulation_does_not_assume_old_region_drops_are_farmable():
     for level in (11, 21, 31):

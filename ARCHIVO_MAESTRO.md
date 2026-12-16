@@ -808,7 +808,7 @@ Archivos modificados o añadidos:
 | Control de existencias, reaparición y rendimiento de recursos para evitar farmeo abusivo | Propuesta de diseño en estudio |
 | Nombres y talentos de las razas | Borradores creados para probar el flujo; pendientes de aprobación y balance |
 | Clases de lanzamiento y cinco poderes de cada una | Diez clases candidatas; cinco técnicas activas provisionales implementadas por clase, pendientes de aprobación y balance |
-| Balance de combate, atributos y progresión | Auditoría reproducible integrada; las recompensas garantizadas de misiones ganan el 100% de la muestra al equiparse; falta comprobar uso real, drops y ritmo de adquisición antes de ajustar valores |
+| Balance de combate, atributos y progresión | Auditoría reproducible integrada; las recompensas garantizadas de misiones al empezar cada nivel ganan el 100% de la muestra corregida al equiparse; falta comprobar uso real, drops y ritmo de adquisición antes de ajustar valores |
 | Entidad del Devorador y secreto de los fragmentos | Propuesta narrativa pendiente de aprobación |
 | Python 3.11+ + aiogram 3.34.0 + SQLite | Implementado; CI de main superada; despliegue en Render reportado como operativo, pero este último código aún requiere verificación funcional en Telegram |
 | Alojamiento Render | Configuración y estado saludable reportados el 11 de diciembre de 2026; no implica garantía de uptime |
@@ -869,3 +869,5 @@ El bot valida los permisos de administración por el ID numérico de Telegram me
 - La publicación y cierre de eventos se restringe al ID numérico autorizado en `ADMIN_TELEGRAM_IDS`; si la variable no está configurada, el acceso falla de forma segura.
 - Esta primera fase no incluye todavía recordatorios automáticos, control de asistencia ni distribución de recompensas de evento. Esas funciones quedan como siguiente iteración tras probar el registro de eventos.
 - **Estado de implementación:** PR #38 integrada en `main` mediante commit `7b2823a`; GitHub Actions run `49793718560` aprobó compilación, 337 pruebas y simulación de balance. No está confirmado que Render haya recogido este commit desde `main`. La validación funcional real en Telegram sigue pendiente.
+
+- **Corrección de momento de recompensas (rescate de PR #22, 2026-12-16):** el perfil `recompensas_mision` ya no incluye equipo de misiones desbloqueadas en el mismo nivel; representa el equipo garantizado al empezar el nivel. Nueva corrida de 76.800 combates: sin equipo 43,50%; kit inicial 48,95%; recompensas de misión 100%; tres mejores piezas 92,24%; seis mejores piezas 100%; conjunto completo 100%. El 100% persiste incluso con la cota conservadora, pero sigue siendo un perfil teórico que supone completar y equipar la cadena; no sustituye medición con jugadores. Las cifras anteriores a esta corrección quedan como historial.
