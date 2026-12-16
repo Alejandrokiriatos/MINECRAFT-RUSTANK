@@ -10,6 +10,7 @@ import email_auth
 import google_auth
 from admin_system import is_owner, set_suspension
 from database import GameDatabase
+from reset_preparation import prepare_reset
 from web_app import register_web_routes
 from web_auth import session_account
 
@@ -179,3 +180,19 @@ async def _http_google_not_configured(db, monkeypatch):
         page = await (await client.get("/app/app.js")).text()
         assert "Entrar con Google" in page
         assert "paso único del propietario" in page
+
+
+def test_reset_preserves_google_owner_without_password(db, tmp_path):
+    email_auth.google_login(db, "propietario@gmail.com", "sub-owner")
+    result = prepare_reset(db.path, tmp_path / "archive.sqlite3",
+                           tmp_path / "clean.sqlite3",
+                           "propietario@gmail.com")
+    clean = GameDatabase(tmp_path / "clean.sqlite3")
+    clean.initialize()
+    # En la base limpia entra con Google y consta como Owner.
+    session = email_auth.google_login(clean, "propietario@gmail.com",
+                                      "sub-owner")
+    account_id = session_account(clean, session["token"])
+    from admin_system import is_owner
+    assert is_owner(clean, account_id)
+    assert result["owner_email"] == "propietario@gmail.com"

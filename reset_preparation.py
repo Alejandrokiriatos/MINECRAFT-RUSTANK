@@ -37,13 +37,17 @@ def owner_credential(db_path: Path, owner_email: str) -> dict:
     conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     try:
+        columns = {r[1] for r in conn.execute(
+            "PRAGMA table_info(account_credentials)")}
+        google = "google_sub" if "google_sub" in columns else "NULL AS google_sub"
         row = conn.execute(
             "SELECT account_id, email, email_normalized, password_hash, "
-            "email_verified_at FROM account_credentials "
+            f"email_verified_at, {google} FROM account_credentials "
             "WHERE email_normalized=?", (canonical,)).fetchone()
     finally:
         conn.close()
-    if row is None or not row["email_verified_at"] or not row["password_hash"]:
+    if row is None or not row["email_verified_at"] or not (
+            row["password_hash"] or row["google_sub"]):
         raise RuntimeError(
             "El propietario aún no se registró y verificó su Gmail en la "
             "base actual: no se reinicia nada.")
@@ -66,10 +70,10 @@ def build_clean_database(target: Path, credential: dict,
         conn.execute(
             "INSERT INTO account_credentials(account_id, email, "
             "email_normalized, password_hash, email_verified_at, "
-            "created_at, updated_at) VALUES(?,?,?,?,?,?,?)",
+            "google_sub, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?)",
             (owner_id, credential["email"], credential["email_normalized"],
              credential["password_hash"], credential["email_verified_at"],
-             now, now))
+             credential.get("google_sub"), now, now))
         conn.execute(
             "INSERT INTO account_admin_state(telegram_id, rank, updated_by) "
             "VALUES(?, 'owner', ?)", (owner_id, owner_id))
