@@ -859,3 +859,12 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-16 | Añadir chat privado y roles de grupo; acotar historial y validar tablas SQLite v5 | `community_systems.py`, `handlers.py`, `github_store.py`, `tests/test_community_systems.py`, `tests/test_github_store.py`; commit `62dd8c2` y documentación posterior | IMPLEMENTADO EN RAMA / CI V5 PENDIENTE |
 
 | 2026-12-16 | Validación integral de gremios, chats de grupo y gremio, roles y migración SQLite v5 | GitHub Actions run `49780013773`, commit `b2e7b941c0633ee2650271b9c158a31b9ce78d58`: compileall correcto, **320 pruebas aprobadas**, simulación de balance correcta | CI COMPLETADO / PRUEBAS FUNCIONALES EN TELEGRAM Y RENDER PENDIENTES |
+
+
+## 2026-12-16 — Interfaz de gremios mediante botones
+
+- Se añadió **🤝 Comunidad** a la ficha del personaje y **🏰 Gremios** dentro de esa pantalla.
+- El menú de gremio permite crear mediante una respuesta guiada, aceptar invitaciones, invitar amigos, consultar miembros, gestionar rangos y expulsiones según permisos, abrir el chat privado, consultar historial y abandonar con confirmación.
+- Los menús y las pantallas de resultado se editan en el mismo mensaje siempre que la operación no requiera escribir un nombre o un mensaje; esos dos campos usan una respuesta guiada y restauran la pantalla principal.
+- Las operaciones vuelven a validar propiedad del personaje y permisos mediante los servicios existentes; no se cambia el esquema SQLite ni se accede a la base de datos de producción.
+- **Estado:** implementación en rama feature/guild-buttons-ui; pendiente de CI y de prueba funcional real en Telegram.
