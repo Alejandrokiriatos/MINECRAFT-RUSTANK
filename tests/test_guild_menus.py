@@ -4,11 +4,12 @@ from unittest.mock import AsyncMock
 
 from community_systems import get_guild_for_character
 from database import GameDatabase
-from handlers import receive_character_name
+from handlers import receive_character_name, _guild_input_marker, _decode_guild_input_marker
 from keyboards import (
     character_actions_keyboard,
     community_keyboard,
     guild_friends_keyboard,
+    guild_directory_keyboard,
     guild_member_actions_keyboard,
     guild_menu_keyboard,
 )
@@ -38,6 +39,7 @@ def test_player_without_guild_sees_create_and_accept_invitation_buttons():
         43, None, [{"guild_id": 9, "guild_name": "Los Caminantes"}]
     ))
     assert "guild:create:43" in values
+    assert "guild:directory:43:0" in values
     assert "guild:accept:43:9" in values
     assert all(not value.startswith("/") for value in values)
 
@@ -79,7 +81,7 @@ def test_reply_to_guild_create_prompt_creates_guild_and_restores_menu(tmp_path):
     db.initialize()
     db.upsert_user(9901, "tester", "Tester")
     character_id = db.create_character(9901, "TesterHero", "pacto", "auralis", "bastion")
-    marker = f"\u2063GAMEANK_GUILD_INPUT:create:{character_id}:777"
+    marker = _guild_input_marker("create", character_id, 777)
     prompt = SimpleNamespace(
         from_user=SimpleNamespace(is_bot=True),
         text="Escribe el nombre del gremio.\n" + marker,
@@ -107,3 +109,23 @@ def test_reply_to_guild_create_prompt_creates_guild_and_restores_menu(tmp_path):
     bot.edit_message_text.assert_awaited_once()
     bot.delete_message.assert_awaited_once()
     message.delete.assert_awaited_once()
+
+
+def test_guild_input_marker_is_invisible_and_decodes_correctly():
+    marker = _guild_input_marker("create", 1, 129)
+    visible = marker.replace("\u2063", "").replace("\u200b", "").replace("\u200c", "")
+    assert visible == ""
+    assert "GAMEANK_GUILD_INPUT" not in marker
+    assert _decode_guild_input_marker(marker) == ("create", 1, 129)
+
+
+def test_public_guild_directory_has_join_search_and_page_buttons():
+    guilds = [{"id": 9, "name": "Los Caminantes", "member_count": 7}]
+    values = callback_values(
+        guild_directory_keyboard(46, guilds, 2, has_next=True, has_previous=True)
+    )
+    assert "guild:join:46:9:2" in values
+    assert "guild:directory:46:1" in values
+    assert "guild:directory:46:3" in values
+    assert "guild:search:46" in values
+    assert "guild:open:46" in values
