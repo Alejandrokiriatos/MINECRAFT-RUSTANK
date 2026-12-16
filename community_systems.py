@@ -117,6 +117,54 @@ def initialize_community_schema(conn: sqlite3.Connection) -> None:
             FOREIGN KEY(buyer_character_id) REFERENCES characters(id),
             FOREIGN KEY(seller_character_id) REFERENCES characters(id)
         );
+        CREATE TABLE IF NOT EXISTS game_guilds (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+            leader_character_id INTEGER NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','closed')),
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(leader_character_id) REFERENCES characters(id) ON DELETE CASCADE
+        );
+        CREATE TABLE IF NOT EXISTS game_guild_members (
+            guild_id INTEGER NOT NULL,
+            character_id INTEGER NOT NULL UNIQUE,
+            role TEXT NOT NULL DEFAULT 'member' CHECK(role IN ('leader','officer','member')),
+            joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(guild_id,character_id),
+            FOREIGN KEY(guild_id) REFERENCES game_guilds(id) ON DELETE CASCADE,
+            FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+        );
+        CREATE TABLE IF NOT EXISTS game_guild_invites (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            guild_id INTEGER NOT NULL,
+            invited_telegram_id INTEGER NOT NULL,
+            invited_by_character_id INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK(status IN ('pending','accepted','declined','expired')),
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(guild_id,invited_telegram_id),
+            FOREIGN KEY(guild_id) REFERENCES game_guilds(id) ON DELETE CASCADE,
+            FOREIGN KEY(invited_telegram_id) REFERENCES users(telegram_id) ON DELETE CASCADE,
+            FOREIGN KEY(invited_by_character_id) REFERENCES characters(id) ON DELETE CASCADE
+        );
+        CREATE TABLE IF NOT EXISTS game_guild_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            guild_id INTEGER NOT NULL,
+            sender_telegram_id INTEGER NOT NULL,
+            sender_character_id INTEGER NOT NULL,
+            message TEXT NOT NULL CHECK(length(message) BETWEEN 1 AND 400),
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(guild_id) REFERENCES game_guilds(id) ON DELETE CASCADE,
+            FOREIGN KEY(sender_telegram_id) REFERENCES users(telegram_id) ON DELETE CASCADE,
+            FOREIGN KEY(sender_character_id) REFERENCES characters(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_guild_members_guild
+            ON game_guild_members(guild_id,joined_at);
+        CREATE INDEX IF NOT EXISTS idx_guild_invites_user
+            ON game_guild_invites(invited_telegram_id,status);
+        CREATE INDEX IF NOT EXISTS idx_guild_messages_recent
+            ON game_guild_messages(guild_id,id DESC);
         CREATE TABLE IF NOT EXISTS dungeon_runs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             group_id INTEGER,
@@ -855,3 +903,301 @@ def claim_dungeon_rewards(db: Any, run_id: int, character_id: int) -> dict[str, 
             "xp": xp_reward, "gold": gold_reward, "item_id": item_reward,
             "hp_remaining": int(row["result_hp"]),
         }
+
+
+MAX_GUILD_MEMBERS = 30
+GUILD_CHAT_RATE_LIMIT = 5
+GUILD_CHAT_WINDOW_SECONDS = 60
+
+
+def create_guild(db: Any, leader_character_id: int, name: str) -> int | None:
+    normalized = " ".join(str(name or "").split())
+    if not 3 <= len(normalized) <= 24 or any(ord(ch) < 32 for ch in normalized):
+        return None
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        owner = conn.execute(
+            "SELECT telegram_id FROM characters WHERE id=?", (leader_character_id,)
+        ).fetchone()
+        if not owner:
+            return None
+        occupied = conn.execute(
+            """SELECT 1 FROM game_guild_members gm
+               JOIN game_guilds g ON g.id=gm.guild_id
+               WHERE gm.character_id=? AND g.status='active'""",
+            (leader_character_id,),
+        ).fetchone()
+        if occupied:
+            return None
+        try:
+            cursor = conn.execute(
+                "INSERT INTO game_guilds(name,leader_character_id) VALUES(?,?)",
+                (normalized, leader_character_id),
+            )
+        except sqlite3.IntegrityError:
+            return None
+        guild_id = int(cursor.lastrowid)
+        conn.execute(
+            "INSERT INTO game_guild_members(guild_id,character_id,role) VALUES(?,?,'leader')",
+            (guild_id, leader_character_id),
+        )
+        conn.execute(
+            "INSERT INTO audit_log(event,details) VALUES('guild_created',?)",
+            (f"guild={guild_id};leader={leader_character_id}",),
+        )
+        return guild_id
+
+
+def get_guild_for_character(db: Any, character_id: int) -> dict[str, Any] | None:
+    with db.connection() as conn:
+        guild = conn.execute(
+            """SELECT g.*,gm.role AS member_role
+               FROM game_guilds g JOIN game_guild_members gm ON gm.guild_id=g.id
+               WHERE gm.character_id=? AND g.status='active'""",
+            (character_id,),
+        ).fetchone()
+        if not guild:
+            return None
+        members = conn.execute(
+            """SELECT c.id,c.telegram_id,c.name,c.level,c.class_id,gm.role,gm.joined_at
+               FROM game_guild_members gm JOIN characters c ON c.id=gm.character_id
+               WHERE gm.guild_id=? ORDER BY
+                 CASE gm.role WHEN 'leader' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END,
+                 gm.joined_at,c.id""",
+            (guild["id"],),
+        ).fetchall()
+        result = dict(guild)
+        result["members"] = [dict(row) for row in members]
+        return result
+
+
+def invite_guild_friend(db: Any, inviter_character_id: int, friend_telegram_id: int) -> str:
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        membership = conn.execute(
+            """SELECT gm.guild_id,gm.role,c.telegram_id
+               FROM game_guild_members gm
+               JOIN game_guilds g ON g.id=gm.guild_id
+               JOIN characters c ON c.id=gm.character_id
+               WHERE gm.character_id=? AND g.status='active'""",
+            (inviter_character_id,),
+        ).fetchone()
+        if not membership or membership["role"] not in ("leader", "officer"):
+            return "not_officer"
+        owner_id = int(membership["telegram_id"])
+        low, high = sorted((owner_id, int(friend_telegram_id)))
+        if not conn.execute(
+            """SELECT 1 FROM friendships WHERE user_low=? AND user_high=?
+               AND status='accepted'""",
+            (low, high),
+        ).fetchone():
+            return "not_friend"
+        if not conn.execute(
+            "SELECT 1 FROM users WHERE telegram_id=?", (friend_telegram_id,)
+        ).fetchone():
+            return "user_missing"
+        already_member = conn.execute(
+            """SELECT 1 FROM game_guild_members gm
+               JOIN game_guilds g ON g.id=gm.guild_id
+               JOIN characters c ON c.id=gm.character_id
+               WHERE c.telegram_id=? AND g.status='active'""",
+            (friend_telegram_id,),
+        ).fetchone()
+        if already_member:
+            return "already_in_guild"
+        guild_id = int(membership["guild_id"])
+        count = int(conn.execute(
+            "SELECT COUNT(*) AS n FROM game_guild_members WHERE guild_id=?",
+            (guild_id,),
+        ).fetchone()["n"])
+        if count >= MAX_GUILD_MEMBERS:
+            return "full"
+        existing = conn.execute(
+            """SELECT status FROM game_guild_invites
+               WHERE guild_id=? AND invited_telegram_id=?""",
+            (guild_id, friend_telegram_id),
+        ).fetchone()
+        if existing and existing["status"] == "pending":
+            return "already_invited"
+        conn.execute(
+            """INSERT INTO game_guild_invites(
+                guild_id,invited_telegram_id,invited_by_character_id,status
+            ) VALUES(?,?,?,'pending')
+            ON CONFLICT(guild_id,invited_telegram_id) DO UPDATE SET
+                invited_by_character_id=excluded.invited_by_character_id,
+                status='pending',created_at=CURRENT_TIMESTAMP""",
+            (guild_id, friend_telegram_id, inviter_character_id),
+        )
+        return "sent"
+
+
+def incoming_guild_invites(db: Any, telegram_id: int) -> list[dict[str, Any]]:
+    with db.connection() as conn:
+        rows = conn.execute(
+            """SELECT i.guild_id,g.name AS guild_name,c.name AS inviter_name,i.created_at
+               FROM game_guild_invites i
+               JOIN game_guilds g ON g.id=i.guild_id
+               JOIN characters c ON c.id=i.invited_by_character_id
+               WHERE i.invited_telegram_id=? AND i.status='pending'
+                 AND g.status='active'
+               ORDER BY i.created_at""",
+            (telegram_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def accept_guild_invite(db: Any, telegram_id: int, character_id: int, guild_id: int) -> bool:
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        owner = conn.execute(
+            "SELECT telegram_id FROM characters WHERE id=?", (character_id,)
+        ).fetchone()
+        invite = conn.execute(
+            """SELECT id FROM game_guild_invites WHERE guild_id=?
+               AND invited_telegram_id=? AND status='pending'""",
+            (guild_id, telegram_id),
+        ).fetchone()
+        guild = conn.execute(
+            "SELECT status FROM game_guilds WHERE id=?", (guild_id,)
+        ).fetchone()
+        if not owner or int(owner["telegram_id"]) != int(telegram_id) or not invite:
+            return False
+        if not guild or guild["status"] != "active":
+            return False
+        if conn.execute(
+            """SELECT 1 FROM game_guild_members gm
+               JOIN game_guilds g ON g.id=gm.guild_id
+               WHERE gm.character_id=? AND g.status='active'""",
+            (character_id,),
+        ).fetchone():
+            return False
+        count = int(conn.execute(
+            "SELECT COUNT(*) AS n FROM game_guild_members WHERE guild_id=?",
+            (guild_id,),
+        ).fetchone()["n"])
+        if count >= MAX_GUILD_MEMBERS:
+            return False
+        conn.execute(
+            "INSERT INTO game_guild_members(guild_id,character_id,role) VALUES(?,?,'member')",
+            (guild_id, character_id),
+        )
+        conn.execute(
+            "UPDATE game_guild_invites SET status='accepted' WHERE id=? AND status='pending'",
+            (invite["id"],),
+        )
+        return True
+
+
+def leave_guild(db: Any, character_id: int) -> str:
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        membership = conn.execute(
+            """SELECT gm.guild_id,gm.role FROM game_guild_members gm
+               JOIN game_guilds g ON g.id=gm.guild_id
+               WHERE gm.character_id=? AND g.status='active'""",
+            (character_id,),
+        ).fetchone()
+        if not membership:
+            return "not_member"
+        guild_id = int(membership["guild_id"])
+        conn.execute(
+            "DELETE FROM game_guild_members WHERE guild_id=? AND character_id=?",
+            (guild_id, character_id),
+        )
+        remaining = conn.execute(
+            """SELECT character_id FROM game_guild_members
+               WHERE guild_id=? ORDER BY joined_at,character_id LIMIT 1""",
+            (guild_id,),
+        ).fetchone()
+        if not remaining:
+            conn.execute(
+                "UPDATE game_guilds SET status='closed' WHERE id=?", (guild_id,)
+            )
+            conn.execute(
+                "UPDATE game_guild_invites SET status='expired' WHERE guild_id=? AND status='pending'",
+                (guild_id,),
+            )
+            return "disbanded"
+        if membership["role"] == "leader":
+            successor = int(remaining["character_id"])
+            conn.execute(
+                "UPDATE game_guild_members SET role='member' WHERE guild_id=? AND role='leader'",
+                (guild_id,),
+            )
+            conn.execute(
+                "UPDATE game_guild_members SET role='leader' WHERE guild_id=? AND character_id=?",
+                (guild_id, successor),
+            )
+            conn.execute(
+                "UPDATE game_guilds SET leader_character_id=? WHERE id=?",
+                (successor, guild_id),
+            )
+            return "leadership_transferred"
+        return "left"
+
+
+def post_guild_message(db: Any, character_id: int, telegram_id: int, message: str) -> dict[str, Any] | None:
+    clean = " ".join(str(message or "").split())
+    if not clean or len(clean) > 400:
+        return None
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        membership = conn.execute(
+            """SELECT gm.guild_id,c.name FROM game_guild_members gm
+               JOIN game_guilds g ON g.id=gm.guild_id
+               JOIN characters c ON c.id=gm.character_id
+               WHERE gm.character_id=? AND c.telegram_id=? AND g.status='active'""",
+            (character_id, telegram_id),
+        ).fetchone()
+        if not membership:
+            return None
+        recent = int(conn.execute(
+            """SELECT COUNT(*) AS n FROM game_guild_messages
+               WHERE sender_telegram_id=? AND created_at>=datetime('now',?)""",
+            (telegram_id, f"-{GUILD_CHAT_WINDOW_SECONDS} seconds"),
+        ).fetchone()["n"])
+        if recent >= GUILD_CHAT_RATE_LIMIT:
+            return {"error": "rate_limited"}
+        cursor = conn.execute(
+            """INSERT INTO game_guild_messages(
+                guild_id,sender_telegram_id,sender_character_id,message
+            ) VALUES(?,?,?,?)""",
+            (membership["guild_id"], telegram_id, character_id, clean),
+        )
+        recipients = conn.execute(
+            """SELECT DISTINCT c.telegram_id FROM game_guild_members gm
+               JOIN characters c ON c.id=gm.character_id
+               WHERE gm.guild_id=? AND c.telegram_id<>?""",
+            (membership["guild_id"], telegram_id),
+        ).fetchall()
+        return {
+            "message_id": int(cursor.lastrowid),
+            "guild_id": int(membership["guild_id"]),
+            "guild_name": str(conn.execute(
+                "SELECT name FROM game_guilds WHERE id=?", (membership["guild_id"],)
+            ).fetchone()["name"]),
+            "sender_name": str(membership["name"]),
+            "message": clean,
+            "recipients": [int(row["telegram_id"]) for row in recipients],
+        }
+
+
+def recent_guild_messages(db: Any, character_id: int, limit: int = 10) -> list[dict[str, Any]]:
+    safe_limit = max(1, min(int(limit), 30))
+    with db.connection() as conn:
+        member = conn.execute(
+            """SELECT gm.guild_id FROM game_guild_members gm
+               JOIN game_guilds g ON g.id=gm.guild_id
+               WHERE gm.character_id=? AND g.status='active'""",
+            (character_id,),
+        ).fetchone()
+        if not member:
+            return []
+        rows = conn.execute(
+            """SELECT m.sender_telegram_id,c.name AS sender_name,m.message,m.created_at
+               FROM game_guild_messages m
+               JOIN characters c ON c.id=m.sender_character_id
+               WHERE m.guild_id=? ORDER BY m.id DESC LIMIT ?""",
+            (member["guild_id"], safe_limit),
+        ).fetchall()
+        return [dict(row) for row in reversed(rows)]
