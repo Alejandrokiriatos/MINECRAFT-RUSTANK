@@ -203,8 +203,7 @@ def _send_code(sender: Sender | None, email: str, code: str,
                purpose: str) -> None:
     if sender is None:
         raise AuthError(
-            "El registro por correo está en preparación. Mientras tanto "
-            "puedes entrar con el código /app del bot.", 503)
+            "El registro por correo se está activando. Vuelve en un rato.", 503)
     action = {
         "register": "confirmar tu cuenta",
         "link": "enlazar tu Gmail",
@@ -260,8 +259,7 @@ def _credential_by_email(conn: sqlite3.Connection, normalized: str):
 def _require_sender(sender: Sender | None) -> Sender:
     if sender is None:
         raise AuthError(
-            "El registro por correo está en preparación. Mientras tanto "
-            "puedes entrar con el código /app del bot.", 503)
+            "El registro por correo se está activando. Vuelve en un rato.", 503)
     return sender
 
 
@@ -280,17 +278,17 @@ def register(db: Any, raw_email: str, password: str,
         conn.execute("BEGIN IMMEDIATE")
         existing = _credential_by_email(conn, normalized)
         if existing is not None:
+            # La cuenta ya existe (verificada, enlazada o con registro
+            # pendiente): jamás se sobrescribe ni se borra al intentar
+            # crearla de nuevo. Contraseña, personajes y sesiones quedan
+            # intactos; el jugador entra o verifica/recupera su acceso.
             if existing["email_normalized"] == normalized:
                 raise AuthError(
-                    "Ese Gmail ya tiene una cuenta. Entra con tu contraseña "
-                    "o recupera el acceso.", 409)
-            # Registro pendiente: se reutiliza la cuenta sin verificar,
-            # actualizando contraseña y código (con límites de envío).
-            account_id = int(existing["account_id"])
-            conn.execute(
-                "UPDATE account_credentials SET pending_email=?, "
-                "password_hash=?, updated_at=? WHERE account_id=?",
-                (email, password_hash, now, account_id))
+                    "Esa cuenta ya existe. Entra con tu contraseña.", 409)
+            raise AuthError(
+                "Esa cuenta ya existe y está pendiente de verificar. "
+                "Escribe el código que te enviamos o pide uno nuevo; "
+                "no hace falta crearla otra vez.", 409)
         else:
             account_id = int(conn.execute(
                 "SELECT COALESCE(MIN(telegram_id),0)-1 AS next_id "

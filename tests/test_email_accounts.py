@@ -106,7 +106,7 @@ def test_smtp_not_configured_degrades_clearly(db):
     with pytest.raises(email_auth.AuthError) as exc:
         email_auth.register(db, "sin.smtp@gmail.com", PASSWORD, None)
     assert exc.value.status == 503
-    assert "en preparación" in exc.value.message
+    assert "se está activando" in exc.value.message
     # No queda cuenta pendiente ocupando el correo.
     with db.connection() as conn:
         count = conn.execute(
@@ -296,7 +296,7 @@ def test_http_email_registration_not_configured(db, monkeypatch):
         registered = await client.post("/api/auth/register", json={
             "email": "http2@gmail.com", "password": PASSWORD})
         assert registered.status == 503
-        assert "en preparación" in (await registered.json())["error"]
+        assert "se está activando" in (await registered.json())["error"]
 
     async def main():
         app = web.Application()
@@ -309,3 +309,55 @@ def test_http_email_registration_not_configured(db, monkeypatch):
         finally:
             await client.close()
     asyncio.run(main())
+
+
+def test_reregister_existing_account_never_overwrites_it(db, mailer):
+    """Regresión: crear de nuevo una cuenta existente no la toca."""
+    session = register_verified(db, mailer, "dueno.cuenta@gmail.com")
+    account_id = session_account(db, session["token"])
+    import game_service as svc
+    hero = svc.create_character(db, account_id, "HeroeIntacto", "pacto",
+                                "auralis", "bastion")["id"]
+    for variant in ("duenocuenta@gmail.com", "dueno.cuenta+otro@gmail.com",
+                    "duenocuenta@googlemail.com"):
+        with pytest.raises(email_auth.AuthError) as exc:
+            email_auth.register(db, variant, "clave-del-atacante-9", mailer)
+        assert exc.value.status == 409
+        assert "ya existe" in exc.value.message
+    # Contraseña original, sesión y personaje intactos.
+    again = email_auth.login(db, "duenocuenta@gmail.com", PASSWORD)
+    assert session_account(db, again["token"]) == account_id
+    assert session_account(db, session["token"]) == account_id
+    with pytest.raises(email_auth.AuthError):
+        email_auth.login(db, "duenocuenta@gmail.com", "clave-del-atacante-9")
+    assert svc.account_state(db, account_id)["characters"][0]["id"] == hero
+
+
+def test_reregister_pending_or_linked_account_never_overwrites(db, mailer):
+    # Registro pendiente: no se sobrescribe la contraseña al reintentar.
+    email_auth.register(db, "pendiente@gmail.com", PASSWORD, mailer)
+    code = mailer.last_code()
+    with pytest.raises(email_auth.AuthError) as exc:
+        email_auth.register(db, "pendiente@gmail.com",
+                            "clave-del-atacante-9", mailer)
+    assert exc.value.status == 409
+    session = email_auth.verify_registration(db, "pendiente@gmail.com", code)
+    account_id = session_account(db, session["token"])
+    ok = email_auth.login(db, "pendiente@gmail.com", PASSWORD)
+    assert session_account(db, ok["token"]) == account_id
+    # Cuenta de Telegram con Gmail enlazado: crear cuenta con ese Gmail
+    # no duplica ni borra personajes ni cambia la contraseña.
+    db.upsert_user(PLAYER_TG, "jugador", "Jugador")
+    hero = db.create_character(PLAYER_TG, "HeroeTelegram2", "pacto",
+                               "auralis", "bastion")
+    email_auth.link_email_start(db, PLAYER_TG, "enlazado2@gmail.com",
+                                PASSWORD, mailer)
+    email_auth.verify_link_email(db, PLAYER_TG, mailer.last_code())
+    with pytest.raises(email_auth.AuthError) as exc:
+        email_auth.register(db, "enlazado2@gmail.com",
+                            "clave-del-atacante-9", mailer)
+    assert exc.value.status == 409
+    session = email_auth.login(db, "enlazado2@gmail.com", PASSWORD)
+    assert session_account(db, session["token"]) == PLAYER_TG
+    import game_service as svc
+    assert svc.account_state(db, PLAYER_TG)["characters"][0]["id"] == hero

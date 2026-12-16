@@ -80,3 +80,6 @@ img.art{width:100%;border-radius:var(--radius);border:1px solid var(--line);
   border-top-color:var(--gold);border-radius:50%;animation:sp 1s linear infinite;
   vertical-align:-4px}
 @keyframes sp{to{transform:rotate(360deg)}}
+.alert{background:#3d2c14;border:1px solid var(--gold);color:#ffe9bd;
+  border-radius:12px;padding:12px 14px;margin:10px 0;text-align:left;
+  font-size:1rem;line-height:1.5}
