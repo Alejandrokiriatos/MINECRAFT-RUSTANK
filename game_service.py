@@ -24,6 +24,7 @@ from admin_system import (
     set_rank, set_suspension,
 )
 from art_data import dungeon_art, enemy_art, item_art
+from creation_content import CLASS_EXPLANATIONS, FACTION_STORIES, RACE_HISTORIES
 from combat_data import ENEMIES, available_enemies
 from combat_engine import player_profile, resolve_turn, roll_drop, scaled_rewards
 from community_systems import (
@@ -237,11 +238,28 @@ def move_to_bank(db: Any, telegram_id: int, character_id: int,
 # --- Creación de personaje ------------------------------------------------
 
 def creation_catalog() -> dict[str, Any]:
-    return {
-        "factions": [{"id": fid, **data} for fid, data in FACTIONS.items()],
-        "races": RACES,
-        "classes": CLASSES,
+    """Catálogo de creación con la información larga de cada página.
+
+    La app crea el personaje por páginas (facción → raza → clase →
+    nombre) y necesita la historia de cada raza y la explicación de
+    cada clase; el bot puede ignorar esos campos. No se mutan los
+    catálogos originales de ``game_data``.
+    """
+    factions = [
+        {"id": fid, **data, **FACTION_STORIES.get(fid, {})}
+        for fid, data in FACTIONS.items()
+    ]
+    races = {
+        fid: [
+            {**race, "history": RACE_HISTORIES.get(race["id"], race["description"])}
+            for race in race_list
+        ]
+        for fid, race_list in RACES.items()
     }
+    classes = [
+        {**cls, **CLASS_EXPLANATIONS.get(cls["id"], {})} for cls in CLASSES
+    ]
+    return {"factions": factions, "races": races, "classes": classes}
 
 
 def create_character(db: Any, telegram_id: int, name: str, faction_id: str,

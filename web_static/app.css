@@ -83,3 +83,20 @@ img.art{width:100%;border-radius:var(--radius);border:1px solid var(--line);
 .alert{background:#3d2c14;border:1px solid var(--gold);color:#ffe9bd;
   border-radius:12px;padding:12px 14px;margin:10px 0;text-align:left;
   font-size:1rem;line-height:1.5}
+.hero{padding:26px 16px}
+.hero-icon{font-size:3rem;line-height:1}
+.hero h1{font-size:2rem;letter-spacing:.08em;margin:.15em 0 0}
+.hero-sub{color:var(--gold);font-style:italic;margin:.1em 0 .8em}
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.steps span{flex:1;text-align:center;font-size:.8rem;color:var(--muted);
+  border:1px solid var(--line);border-radius:99px;padding:5px 2px;
+  background:#171310;white-space:nowrap}
+.steps span.on{color:#fff8ea;border-color:var(--gold);
+  background:linear-gradient(180deg,#b9822e,#96681f);font-weight:700}
+.steps span.done{color:var(--gold2);border-color:#57432c}
+.card.pick{cursor:pointer}
+.card.pick.selected{border-color:var(--gold);
+  box-shadow:0 0 0 2px var(--gold),0 4px 14px rgba(0,0,0,.35)}
+.card.pick .picked{color:var(--gold2);font-weight:700;margin:.4em 0 0}
+a{color:var(--gold2)}
+label{display:block;margin-top:10px;color:var(--muted);font-size:.9rem}
