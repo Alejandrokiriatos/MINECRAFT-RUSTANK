@@ -347,8 +347,11 @@ def community_keyboard(character_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="👥 Amigos", callback_data=f"community:friends:{character_id}")],
         [InlineKeyboardButton(text="🏰 Gremios", callback_data=f"guild:open:{character_id}")],
+        [InlineKeyboardButton(text="⚔️ Grupos y mazmorras", callback_data=f"community:group:{character_id}")],
+        [InlineKeyboardButton(text="🏪 Mercado", callback_data=f"community:market:{character_id}")],
         [InlineKeyboardButton(text="🎟️ Referidos", callback_data=f"community:referral:{character_id}")],
         [InlineKeyboardButton(text="🎉 Eventos", callback_data=f"community:events:{character_id}")],
+        [InlineKeyboardButton(text="🏆 Clasificaciones", callback_data=f"community:rankings:{character_id}")],
         [InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")],
     ])
 
@@ -381,13 +384,157 @@ def community_referral_keyboard(character_id: int) -> InlineKeyboardMarkup:
 def community_events_keyboard(character_id: int, events: list[dict], telegram_id: int) -> InlineKeyboardMarkup:
     rows = []
     for event in events[:10]:
+        joined = bool(event.get("is_registered"))
         rows.append([InlineKeyboardButton(
-            text=f"🎉 {str(event['title'])[:30]} · {int(event['participant_count'])}/{int(event['capacity'])}",
-            callback_data=f"community:eventjoin:{character_id}:{int(event['id'])}",
+            text=f"{'❌ Salir' if joined else '✅ Apuntarme'} · {str(event['title'])[:22]} · {int(event['participant_count'])}/{int(event['capacity'])}",
+            callback_data=(
+                f"community:eventleave:{character_id}:{int(event['id'])}"
+                if joined else f"community:eventjoin:{character_id}:{int(event['id'])}"
+            ),
         )])
     rows.append([InlineKeyboardButton(
         text="↩️ Volver a Comunidad",
         callback_data=f"community:open:{character_id}",
+    )])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def community_group_keyboard(
+    character_id: int, group: dict | None, invites: list[dict], friend_count: int
+) -> InlineKeyboardMarkup:
+    rows = []
+    if group:
+        rows.append([InlineKeyboardButton(
+            text="👥 Invitar amigo",
+            callback_data=f"community:groupinvite:{character_id}",
+        )])
+        rows.append([InlineKeyboardButton(
+            text="🎭 Elegir función",
+            callback_data=f"community:grouproles:{character_id}",
+        )])
+        rows.append([InlineKeyboardButton(
+            text="💬 Chat del grupo",
+            callback_data=f"community:groupchat:{character_id}",
+        )])
+        rows.append([InlineKeyboardButton(
+            text="📜 Historial",
+            callback_data=f"community:grouphistory:{character_id}",
+        )])
+        if int(group.get("leader_character_id", 0)) == int(character_id):
+            rows.append([InlineKeyboardButton(
+                text="🏰 Abrir mazmorras",
+                callback_data=f"community:groupdungeons:{character_id}",
+            )])
+        rows.append([InlineKeyboardButton(
+            text="🚪 Salir del grupo",
+            callback_data=f"community:groupleave:{character_id}",
+        )])
+    else:
+        rows.append([InlineKeyboardButton(
+            text="➕ Crear grupo",
+            callback_data=f"community:groupcreate:{character_id}",
+        )])
+        if friend_count:
+            rows.append([InlineKeyboardButton(
+                text="🤝 Invitar amigos",
+                callback_data=f"community:groupinvite:{character_id}",
+            )])
+        for invite in invites[:10]:
+            rows.append([InlineKeyboardButton(
+                text=f"📨 Aceptar grupo #{int(invite['group_id'])}",
+                callback_data=f"community:groupaccept:{character_id}:{int(invite['group_id'])}",
+            )])
+        rows.append([InlineKeyboardButton(
+            text="🏰 Ver mazmorras",
+            callback_data=f"community:groupdungeons:{character_id}",
+        )])
+    rows.append([InlineKeyboardButton(
+        text="↩️ Volver a Comunidad",
+        callback_data=f"community:open:{character_id}",
+    )])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def community_group_invite_keyboard(character_id: int, friends: list[dict]) -> InlineKeyboardMarkup:
+    rows = []
+    for friend in friends[:20]:
+        label = friend.get("username") or friend.get("first_name") or "Amigo"
+        rows.append([InlineKeyboardButton(
+            text=f"➕ {str(label)[:35]}",
+            callback_data=f"community:groupinvitefriend:{character_id}:{int(friend['telegram_id'])}",
+        )])
+    rows.append([InlineKeyboardButton(
+        text="↩️ Volver al grupo",
+        callback_data=f"community:group:{character_id}",
+    )])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def community_group_roles_keyboard(character_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🛡️ Tanque", callback_data=f"community:grouprole:{character_id}:tank")],
+        [InlineKeyboardButton(text="💚 Sanador", callback_data=f"community:grouprole:{character_id}:healer")],
+        [InlineKeyboardButton(text="⚔️ Daño", callback_data=f"community:grouprole:{character_id}:damage")],
+        [InlineKeyboardButton(text="✨ Apoyo", callback_data=f"community:grouprole:{character_id}:support")],
+        [InlineKeyboardButton(text="↩️ Volver al grupo", callback_data=f"community:group:{character_id}")],
+    ])
+
+
+def community_market_keyboard(character_id: int, listings: list[dict]) -> InlineKeyboardMarkup:
+    rows = []
+    for listing in listings[:12]:
+        rows.append([InlineKeyboardButton(
+            text=f"🪙 Comprar #{int(listing['id'])} · {int(listing['price'])}",
+            callback_data=f"community:marketbuy:{character_id}:{int(listing['id'])}",
+        )])
+    rows.extend([
+        [InlineKeyboardButton(text="📦 Vender objeto", callback_data=f"community:marketsell:{character_id}")],
+        [InlineKeyboardButton(text="↩️ Volver a Comunidad", callback_data=f"community:open:{character_id}")],
+    ])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def community_market_items_keyboard(character_id: int, items: list[dict]) -> InlineKeyboardMarkup:
+    rows = []
+    for row in items[:30]:
+        rows.append([InlineKeyboardButton(
+            text=f"📦 {str(row['item_id'])[:25]} ×{int(row['quantity'])}",
+            callback_data=f"community:marketsellitem:{character_id}:{str(row['item_id'])}",
+        )])
+    rows.append([InlineKeyboardButton(
+        text="↩️ Volver al mercado",
+        callback_data=f"community:market:{character_id}",
+    )])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def community_rankings_keyboard(character_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="⭐ Jugadores", callback_data=f"community:rankingplayers:{character_id}")],
+        [InlineKeyboardButton(text="🏰 Gremios", callback_data=f"community:rankingguilds:{character_id}")],
+        [InlineKeyboardButton(text="↩️ Volver a Comunidad", callback_data=f"community:open:{character_id}")],
+    ])
+
+
+def guild_events_keyboard(character_id: int, guild: dict, events: list[dict]) -> InlineKeyboardMarkup:
+    rows = []
+    if guild.get("member_role") in ("leader", "officer"):
+        rows.append([InlineKeyboardButton(
+            text="➕ Crear evento del gremio",
+            callback_data=f"guild:eventcreate:{character_id}",
+        )])
+    for event in events[:10]:
+        joined = bool(event.get("is_registered"))
+        rows.append([InlineKeyboardButton(
+            text=f"{'❌ Salir' if joined else '✅ Unirme'} · {str(event['title'])[:22]}",
+            callback_data=(
+                f"guild:eventleave:{character_id}:{int(event['id'])}"
+                if joined else f"guild:eventjoin:{character_id}:{int(event['id'])}"
+            ),
+        )])
+    rows.append([InlineKeyboardButton(
+        text="↩️ Volver al gremio",
+        callback_data=f"guild:open:{character_id}",
     )])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -408,6 +555,7 @@ def guild_menu_keyboard(
         rows.extend([
             [InlineKeyboardButton(text="👥 Miembros", callback_data=f"guild:members:{character_id}")],
             [InlineKeyboardButton(text="💬 Chat del gremio", callback_data=f"guild:chat:{character_id}")],
+            [InlineKeyboardButton(text="📅 Eventos del gremio", callback_data=f"guild:events:{character_id}")],
             [InlineKeyboardButton(text="📜 Historial del chat", callback_data=f"guild:history:{character_id}")],
             [InlineKeyboardButton(text="🚪 Abandonar gremio", callback_data=f"guild:leave:confirm:{character_id}")],
         ])
