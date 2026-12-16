@@ -135,6 +135,7 @@ CURRENT_SCHEMA_REQUIRED_COLUMNS = {
     for table, columns in SCHEMA_V4_REQUIRED_COLUMNS.items()
 }
 CURRENT_SCHEMA_REQUIRED_COLUMNS.update({
+    "game_group_messages": {"id", "group_id", "sender_telegram_id", "sender_character_id", "message", "created_at"},
     "game_guilds": {"id", "name", "leader_character_id", "description", "status", "created_at"},
     "game_guild_members": {"guild_id", "character_id", "role", "joined_at"},
     "game_guild_invites": {"id", "guild_id", "invited_telegram_id", "invited_by_character_id", "status", "created_at"},
