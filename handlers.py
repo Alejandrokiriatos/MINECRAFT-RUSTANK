@@ -3116,6 +3116,123 @@ async def _handle_guild_text_input(message: Message, db: GameDatabase) -> bool:
         or not callable(getattr(db, "connection", None))
     ):
         return False
+    action_pending = get_community_action_input(db, message.from_user.id)
+    if action_pending:
+        character_id = int(action_pending["character_id"])
+        action = str(action_pending["action"])
+        payload = action_pending.get("payload")
+        clear_community_action_input(db, message.from_user.id)
+        await _remove_name_input(message)
+        character = db.get_character(character_id, message.from_user.id)
+        notice = "Ese personaje no te pertenece o ya no existe."
+        markup = community_keyboard(character_id)
+        if character and action == "guild_event":
+            fields = [field.strip() for field in message.text.split("|")]
+            if len(fields) != 8:
+                notice = "Formato incorrecto. Usa: título | descripción | fecha ISO con zona | nivel mínimo | nivel máximo | plazas | XP | oro."
+            else:
+                try:
+                    min_level, max_level, capacity, reward_xp, reward_gold = map(int, fields[3:])
+                except ValueError:
+                    notice = "Niveles, plazas, XP y oro deben ser números enteros."
+                else:
+                    event_id = create_guild_community_event(
+                        db, character_id, fields[0], fields[1], fields[2],
+                        min_level, max_level, capacity, reward_xp, reward_gold,
+                    )
+                    notice = (
+                        f"✅ Evento de gremio #{event_id} creado."
+                        if event_id else
+                        "No se pudo crear. Revisa fecha futura con zona horaria, niveles, plazas y recompensas."
+                    )
+            guild_now = get_guild_for_character(db, character_id)
+            if guild_now:
+                event_rows = list_community_events(
+                    db, 10, telegram_id=message.from_user.id, guild_id=int(guild_now["id"])
+                )
+                lines = [f"📅 <b>Eventos de {html.escape(guild_now['name'])}</b>", notice]
+                for event in event_rows:
+                    lines.append(
+                        f"\\n<b>#{event['id']} · {html.escape(str(event['title']))}</b>"
+                        f" · {event['participant_count']}/{event['capacity']} plazas"
+                    )
+                screen_text = "\\n".join(lines)
+                markup = guild_events_keyboard(character_id, guild_now, event_rows)
+            else:
+                screen_text = notice
+        elif character and action == "market_sell":
+            fields = [field.strip() for field in message.text.split("|")]
+            try:
+                if len(fields) != 2:
+                    raise ValueError
+                quantity, price = int(fields[0]), int(fields[1])
+            except ValueError:
+                notice = "Formato incorrecto. Escribe cantidad | precio total, por ejemplo: 2 | 150."
+            else:
+                listing_id = create_market_listing(db, character_id, str(payload or ""), quantity, price)
+                notice = (
+                    f"✅ Oferta #{listing_id} publicada. El lote expira en 72 horas."
+                    if listing_id else
+                    "No se pudo publicar. Comprueba cantidad, precio y objetos disponibles."
+                )
+            listings = get_market_listings(db, 12)
+            lines = ["🏪 <b>Mercado de jugadores</b>", notice]
+            for listing in listings:
+                item = get_item(listing["item_id"]) or {"name": listing["item_id"]}
+                lines.append(
+                    f"\\n<b>#{listing['id']} · {html.escape(item['name'])}</b> ×{listing['quantity']}"
+                    f" · {listing['price']} monedas"
+                )
+            screen_text = "\\n".join(lines)
+            markup = community_market_keyboard(character_id, listings)
+        elif character and action == "group_chat":
+            result = post_group_message(db, character_id, message.from_user.id, message.text)
+            if not result:
+                notice = "No se pudo enviar el mensaje. Comprueba que sigas en el grupo y que no supere 400 caracteres."
+            elif result.get("error") == "rate_limited":
+                notice = "Has enviado demasiados mensajes. El límite es cinco por minuto."
+            else:
+                sent_count = 0
+                failed_count = 0
+                body = (
+                    f"👥 <b>Grupo #{result['group_id']}</b>\\n"
+                    f"<b>{html.escape(result['sender_name'])}:</b> {html.escape(result['message'])}"
+                )
+                for recipient_id in result["recipients"]:
+                    try:
+                        await message.bot.send_message(int(recipient_id), body)
+                        sent_count += 1
+                    except Exception:
+                        failed_count += 1
+                notice = f"Mensaje enviado a {sent_count} compañero(s)."
+                if failed_count:
+                    notice += f" No se pudo entregar a {failed_count}."
+            group_now = get_group_for_character(db, character_id)
+            screen_text = f"⚔️ <b>Grupo cooperativo</b>\\n{html.escape(notice)}"
+            markup = community_group_keyboard(
+                character_id, group_now, incoming_group_invites(db, message.from_user.id),
+                len(list_friends(db, message.from_user.id)),
+            )
+        else:
+            screen_text = notice
+        prompt_id = action_pending.get("prompt_message_id")
+        try:
+            await message.bot.edit_message_text(
+                chat_id=message.chat.id,
+                message_id=int(action_pending["parent_message_id"]),
+                text=screen_text,
+                reply_markup=markup,
+            )
+        except TelegramBadRequest:
+            await message.answer(screen_text, reply_markup=markup)
+        if prompt_id:
+            try:
+                await message.bot.delete_message(
+                    chat_id=message.chat.id, message_id=int(prompt_id)
+                )
+            except TelegramBadRequest:
+                pass
+        return True
     community_pending = get_community_text_input(db, message.from_user.id)
     if community_pending:
         character_id = int(community_pending["character_id"])
