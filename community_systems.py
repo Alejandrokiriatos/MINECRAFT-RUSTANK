@@ -559,18 +559,20 @@ def join_community_event(db: Any, telegram_id: int, character_id: int, event_id:
             return "not_available"
         if not int(event["min_level"]) <= int(character["level"]) <= int(event["max_level"]):
             return "level"
+        if conn.execute(
+            "SELECT 1 FROM community_event_signups WHERE event_id=? AND telegram_id=?",
+            (int(event_id), int(telegram_id)),
+        ).fetchone():
+            return "already_joined"
         count = int(conn.execute(
             "SELECT COUNT(*) FROM community_event_signups WHERE event_id=?", (int(event_id),)
         ).fetchone()[0])
         if count >= int(event["capacity"]):
             return "full"
-        try:
-            conn.execute(
-                "INSERT INTO community_event_signups(event_id,telegram_id,character_id) VALUES(?,?,?)",
-                (int(event_id), int(telegram_id), int(character_id)),
-            )
-        except sqlite3.IntegrityError:
-            return "already_joined"
+        conn.execute(
+            "INSERT INTO community_event_signups(event_id,telegram_id,character_id) VALUES(?,?,?)",
+            (int(event_id), int(telegram_id), int(character_id)),
+        )
         return "joined"
 
 
