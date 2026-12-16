@@ -97,3 +97,5 @@ El tablón contiene 46 misiones: cinco investigaciones narrativas y 41 encargos 
 ## Pruebas
 
 Ejecuta `python -m compileall -q .` y `pytest -q`. GitHub Actions ejecuta compilación y pytest en las actualizaciones de `main` y en pull requests. Cada actualización debe superar esa ejecución antes de integrarse.
+
+El ensayo local de staging con datos sintéticos se ejecuta con `python local_staging_rehearsal.py`; el runbook, el paso pendiente para staging privado real y la matriz de pruebas en Telegram están en `STAGING_Y_VALIDACION.md`.
