@@ -54,6 +54,7 @@ La base **no** se guarda en el repositorio del código: el código puede ser pú
 ## Comandos
 
 - `/start`: prólogo y acceso a personajes / creación.
+- `/ayuda`: comandos agrupados. El menú del personaje también enlaza Mazmorras, Mercado, Grupo, Comunidad y Ayuda con botones.
 - `/personajes`: lista de personajes de la cuenta.
 - `/personaje` o `/menu`: acceso equivalente.
 - `/lore`: vuelve a leer la historia pública.

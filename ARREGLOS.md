@@ -4,7 +4,7 @@
 **Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente de correcciones, validación y estado real del juego.
 **Regla principal:** proteger personajes y progreso; validar datos, despliegue y Telegram real antes de añadir grandes sistemas nuevos.
-**Estado reconciliado al 2026-12-16:** `main` en `2204de6` tras fusionar las PR #39, #40 y #41, con 346 pruebas automáticas superadas y ensayo local de staging sintético en verde. Faltan staging privado real, confirmación de versión/esquema en Render y pruebas completas con cuentas reales en Telegram.
+**Estado reconciliado al 2026-12-16:** `main` en `2204de6` tras fusionar las PR #39, #40 y #41, con 354 pruebas automáticas superadas y ensayo local de staging sintético en verde. Faltan staging privado real, confirmación de versión/esquema en Render y pruebas completas con cuentas reales en Telegram.
 
 ---
 
@@ -36,11 +36,12 @@ Cada vez que se continúe el trabajo, se debe:
 Esta sección es la foto vigente. Las secciones históricas se conservan para no perder el registro de decisiones, pruebas y correcciones, pero cualquier texto antiguo que diga “en rama”, “pendiente de implementación”, “sin simulador” o “sin tienda/mercado” queda reemplazado por este resumen cuando contradiga el estado actual de `main`.
 
 - **Referencia revisada:** `main` en el commit `2204de6`.
-- **Pruebas:** 346 pruebas automáticas superadas localmente (340 hasta la PR #41; CI verde en #39–#41).
+- **Pruebas:** 354 pruebas automáticas superadas localmente (340 hasta la PR #41; CI verde en #39–#41).
 - **Integrado en `main`:** estabilización del núcleo 1–40, curva XP centralizada, Cámara Cartográfica con simulador, mercado por lotes, amigos, referidos, grupos, gremios, chats privados y agenda de eventos. El código actual usa SQLite v5.
 - **No confirmado:** despliegue exacto en Render, esquema actual de la base de producción, configuración real de `ADMIN_TELEGRAM_IDS` y validación completa con cuentas reales en Telegram.
 - **Prioridad inmediata:** 1) verificar producción sin modificar datos; 2) staging privado para sincronización, restauración y migración; 3) ronda formal de pruebas reales en Telegram; 4) medir progresión/balance antes de cambiar valores; 5) resolver las PR antiguas #17 y #22 comparándolas con lo ya integrado.
-- **PR #39, #40 y #41 fusionadas** el 2026-12-16 con CI verde (346 pruebas locales tras el ensayo). Las antiguas #17 y #22 quedaron cerradas como sustituidas.
+- **PR #39, #40 y #41 fusionadas** el 2026-12-16 con CI verde (354 pruebas locales tras el ensayo). Las antiguas #17 y #22 quedaron cerradas como sustituidas.
+- **Mejoras de cara al jugador** integradas en código y probadas automáticamente (ayuda, botones visibles, confirmaciones de mercado/mazmorra, grupo correcto, navegación); falta validación Telegram real.
 - **Ensayo local de staging en verde** con datos sintéticos v1–v5 (`local_staging_rehearsal.py`); runbook y matriz real en `STAGING_Y_VALIDACION.md`. Staging privado real sigue pendiente de credencial separada del propietario.
 - **Render:** health público OK el 2026-12-16, sin confirmar versión/esquema/Telegram.
 - **No ampliar todavía** profesiones, PvP/arena, subasta avanzada ni contenido 41–60 hasta cerrar validación de datos, despliegue y Telegram real.

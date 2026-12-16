@@ -7,11 +7,12 @@
 Esta sección resume el estado vigente y prevalece sobre cualquier referencia histórica posterior que diga que un sistema sigue “en rama”, “pendiente de implementación” o “sin simulador”. Las secciones antiguas se conservan como historial de decisiones y entregas, no como foto actual.
 
 - **Referencia revisada:** `main` en el commit `2204de6` (PR #41).
-- **Pruebas automáticas:** 346 pruebas superadas localmente (340 hasta la PR #41, CI verde en #39–#41) (2026-12-16).
+- **Pruebas automáticas:** 354 pruebas superadas localmente (340 hasta la PR #41, CI verde en #39–#41) (2026-12-16).
 - **Integrado en `main`:** núcleo jugable 1–40, 46 misiones, contratos diarios, combate, equipo, talentos de combate y expedición, curva XP centralizada en `progression.py`, primera mazmorra con simulador, mercado por lotes, amigos, referidos, grupos, gremios, chats privados de grupo/gremio y agenda de eventos. El código actual usa SQLite v5.
 - **No confirmado todavía:** que Render esté ejecutando exactamente este `main`, qué esquema tiene hoy la base de producción, que `ADMIN_TELEGRAM_IDS` esté configurado en producción y el comportamiento completo con cuentas reales en Telegram.
 - **Pendiente crítico antes de ampliar sistemas:** verificar producción sin tocar datos, ejecutar sincronización/migración en un staging privado con credenciales separadas y hacer una ronda formal de pruebas reales en Telegram.
 - **PR #39, #40 y #41 fusionadas** el 2026-12-16; las antiguas #17 y #22 quedaron cerradas como sustituidas tras rescatar lo que faltaba. Sin PR abiertas al cerrar esa fase.
+- **Mejoras de cara al jugador (2026-12-16):** botones de Mazmorras/Mercado/Grupo/Ayuda en el personaje y Comunidad, `/ayuda`, comando desconocido con respuesta, textos de Comunidad sin `\n` literales, compra de mercado con confirmación y retiro de oferta propia, grupo sin autocreación con líder correcto y salida confirmada, mazmorra con resumen previo y navegación al terminar, `/cancelar` limpia entradas sociales y menús no editables se reemplazan. Probado automáticamente; falta validación Telegram real.
 - **Ensayo local de staging:** bases sintéticas v1–v5, migración, respaldo/restauración, conflicto y recuperación en verde (`local_staging_rehearsal.py`). Ver `STAGING_Y_VALIDACION.md`. No equivale a staging privado real.
 - **Render:** el health público respondió OK el 2026-12-16; no confirma versión, esquema de producción ni validación Telegram.
 - **Provisional, aunque esté implementado:** nombres y catálogo de razas/clases, matriz raza-clase, técnicas, talentos, curva XP, valores de combate, recompensas y balance. El límite jugable sigue en nivel 40 hasta que exista contenido 41–60.
