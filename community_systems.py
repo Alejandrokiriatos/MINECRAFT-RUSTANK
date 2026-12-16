@@ -884,6 +884,41 @@ def complete_community_event(db: Any, event_id: int, actor_id: int) -> dict[str,
         }
 
 
+def get_player_rankings(db: Any, limit: int = 10) -> list[dict[str, Any]]:
+    safe_limit = max(1, min(int(limit), 50))
+    with db.connection() as conn:
+        rows = conn.execute(
+            """SELECT c.name,c.level,c.xp,c.faction_id,c.class_id,
+                      g.name AS guild_name
+               FROM characters c
+               LEFT JOIN game_guild_members gm ON gm.character_id=c.id
+               LEFT JOIN game_guilds g ON g.id=gm.guild_id AND g.status='active'
+               ORDER BY c.level DESC,c.xp DESC,c.name COLLATE NOCASE
+               LIMIT ?""",
+            (safe_limit,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def get_guild_rankings(db: Any, limit: int = 10) -> list[dict[str, Any]]:
+    safe_limit = max(1, min(int(limit), 50))
+    with db.connection() as conn:
+        rows = conn.execute(
+            """SELECT g.id,g.name,COUNT(gm.character_id) AS member_count,
+                      COALESCE(SUM(c.level),0) AS total_levels,
+                      COALESCE(MAX(c.level),0) AS highest_level
+               FROM game_guilds g
+               JOIN game_guild_members gm ON gm.guild_id=g.id
+               JOIN characters c ON c.id=gm.character_id
+               WHERE g.status='active'
+               GROUP BY g.id
+               ORDER BY total_levels DESC,member_count DESC,highest_level DESC,g.name COLLATE NOCASE
+               LIMIT ?""",
+            (safe_limit,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
 def create_market_listing(
     db: Any, seller_character_id: int, item_id: str, quantity: int, total_price: int
 ) -> int | None:
