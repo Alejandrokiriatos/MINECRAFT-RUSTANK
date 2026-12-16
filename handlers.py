@@ -42,6 +42,7 @@ from community_systems import (
     accept_guild_invite, create_guild, get_guild_for_character,
     incoming_guild_invites, invite_guild_friend, leave_guild,
     post_guild_message, recent_guild_messages,
+    set_guild_member_role, kick_guild_member,
 )
 
 router = Router()
@@ -2624,6 +2625,7 @@ async def guild_command(message: Message, db: GameDatabase) -> None:
             )
         lines.append("\nInvitar amigos: <code>/invitar_gremio @usuario</code>")
         lines.append("Chat: <code>/gchat mensaje</code> · Historial: <code>/historialgremio</code>")
+        lines.append("Rangos: <code>/rango_gremio Nombre oficial|miembro</code> · Expulsar: <code>/expulsar_gremio Nombre</code>")
         lines.append("Salir: <code>/salirgremio</code>")
     else:
         lines.append("No perteneces a ningún gremio.")
@@ -2688,6 +2690,69 @@ async def guild_accept_command(message: Message, db: GameDatabase) -> None:
         await message.answer(f"🤝 Te uniste al gremio #{guild_id}.")
     else:
         await message.answer("Invitación inválida, caducada o el gremio está lleno; comprueba que tu personaje no esté en otro gremio.")
+
+
+
+@router.message(Command("rango_gremio"))
+async def guild_role_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    raw = (message.text or "").partition(" ")[2].strip()
+    try:
+        target_name, role = raw.rsplit(maxsplit=1)
+    except ValueError:
+        await message.answer("Uso: <code>/rango_gremio NombrePersonaje oficial|miembro</code>")
+        return
+    if not character:
+        await message.answer("No tienes personajes.")
+        return
+    guild = get_guild_for_character(db, character["id"])
+    target = next(
+        (row for row in guild["members"] if row["name"].casefold() == target_name.casefold()),
+        None,
+    ) if guild else None
+    if not target:
+        await message.answer("No encuentro ese personaje en tu gremio.")
+        return
+    normalized_role = {"oficial": "officer", "miembro": "member"}.get(role.casefold())
+    result = set_guild_member_role(db, character["id"], target["id"], normalized_role or "")
+    messages = {
+        "updated": f"Rango actualizado para {html.escape(target['name'])}.",
+        "not_leader": "Solo el líder puede cambiar rangos.",
+        "self": "No puedes cambiar tu propio rango.",
+        "leader": "No se puede cambiar el rango del líder.",
+        "invalid_role": "Rango inválido. Usa oficial o miembro.",
+    }
+    await message.answer(messages.get(result, "No se pudo cambiar el rango."))
+
+
+@router.message(Command("expulsar_gremio"))
+async def guild_kick_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    target_name = (message.text or "").partition(" ")[2].strip()
+    if not character or not target_name:
+        await message.answer("Uso: <code>/expulsar_gremio NombrePersonaje</code>")
+        return
+    guild = get_guild_for_character(db, character["id"])
+    target = next(
+        (row for row in guild["members"] if row["name"].casefold() == target_name.casefold()),
+        None,
+    ) if guild else None
+    if not target:
+        await message.answer("No encuentro ese personaje en tu gremio.")
+        return
+    result = kick_guild_member(db, character["id"], target["id"])
+    messages = {
+        "removed": f"{html.escape(target['name'])} ha salido del gremio.",
+        "no_permission": "No tienes permiso para expulsar a ese miembro.",
+        "self": "Usa /salirgremio para salir tú.",
+        "leader": "No se puede expulsar al líder.",
+        "not_same_guild": "Ese personaje no pertenece a tu gremio.",
+    }
+    await message.answer(messages.get(result, "No se pudo expulsar al miembro."))
 
 
 @router.message(Command("salirgremio"))
