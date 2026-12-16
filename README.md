@@ -63,6 +63,22 @@ La base **no** se guarda en el repositorio del código: el código puede ser pú
 - **Encargo diario**: ofrece una cacería rotativa por personaje y día UTC, con progreso automático al vencer al enemigo indicado y una recompensa reclamable de XP/oro y, cuando la tabla lo determina, un objeto. La cadena principal contiene 46 misiones (cinco investigaciones y 41 cacerías) entre los niveles 1 y 40, repartidas entre Aster, la Cuenca de Nhalor, las Salinas de Orveth y el Bosque de Vaelora.
 - `/mochila`: consulta el inventario del primer personaje de la cuenta; desde ahí puedes equipar objetos y abrir el equipo.
 - `/combatir` o `/explorar`: abre los encuentros disponibles por nivel. También está en el menú del personaje.
+- `/mazmorras`: muestra las instancias desbloqueadas por nivel y dificultad; la Cámara Cartográfica abre desde nivel 5. Cada personaje recibe como máximo dos recompensas diarias de progreso (XP/oro) de mazmorras; después puede repetir por botín.
+- `/reclamarmazmorra`: recupera recompensas de expediciones que quedaron pendientes.
+- `/amigos`, `/amigo @usuario`, `/aceptaramigo ID`: lista y gestiona amistades entre cuentas registradas.
+- `/referido` o `/referido CODIGO`: muestra tu código o registra quién te invitó. La recompensa inicial se entrega cuando el referido llega al nivel 5.
+- `/grupo`, `/invitar @usuario`, `/aceptargrupo ID`, `/salirgrupo`: gestiona un grupo de hasta cinco personajes; solo se invita a amigos.
+- `/rolgrupo tanque|sanador|daño|apoyo`: configura tu función de combate en el grupo.
+- `/chatgrupo mensaje`, `/historialgrupo`: chat privado del grupo e historial reciente; máximo cinco mensajes por minuto.
+- `/mercado`: consulta ofertas activas.
+- `/vender ID_OBJETO CANTIDAD PRECIO_TOTAL`: publica un lote de tu mochila durante 72 horas.
+- `/retirarventa ID_OFERTA`: retira una oferta propia y devuelve el objeto.
+- `/creargremio Nombre`: crea un gremio de hasta 30 miembros.
+- `/gremio`: muestra miembros, rangos e invitaciones.
+- `/invitar_gremio @usuario`, `/aceptargremio ID`: invita amigos y acepta invitaciones.
+- `/rango_gremio Nombre oficial|miembro`, `/expulsar_gremio Nombre`: gestiona rangos y miembros con permisos.
+- `/gchat mensaje`, `/historialgremio`: chat privado del gremio e historial reciente; máximo cinco mensajes por minuto.
+
 
 ## Seguridad
 

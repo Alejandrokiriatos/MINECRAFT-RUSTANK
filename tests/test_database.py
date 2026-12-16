@@ -103,11 +103,14 @@ class DatabaseTests(unittest.TestCase):
                     )
                 }
 
-            self.assertEqual(version[0], "3")
+            self.assertEqual(version[0], "5")
             self.assertTrue({
                 "users", "characters", "character_stats", "quest_progress",
                 "inventory", "bank_storage", "equipment", "active_battles",
-                "character_talents", "daily_quest_progress",
+                "character_talents", "daily_quest_progress", "friendships", "referral_codes",
+                "referrals", "game_groups", "game_group_members", "game_group_invites",
+                "market_listings", "market_transactions", "dungeon_runs", "dungeon_run_members",
+                "game_group_messages", "game_guilds", "game_guild_members", "game_guild_invites", "game_guild_messages",
             }.issubset(tables))
 
     def test_legacy_schema_migration_preserves_character_inventory_bank_and_quests(self):
@@ -159,7 +162,7 @@ class DatabaseTests(unittest.TestCase):
                 {"item_id": "rusty_sword", "quantity": 1},
                 migrated.get_items(character_id),
             )
-            self.assertEqual(version[0], "3")
+            self.assertEqual(version[0], "5")
             self.assertIn("daily_quest_progress", tables)
             self.assertIn("character_talents", tables)
 

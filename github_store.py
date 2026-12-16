@@ -45,7 +45,7 @@ REQUIRED_DB_TABLES = {
     "daily_quest_progress",
 }
 SCHEMA_META_TABLE = "schema_meta"
-CURRENT_DB_SCHEMA_VERSION = 3
+CURRENT_DB_SCHEMA_VERSION = 5
 
 # Columnas mínimas del esquema histórico que GameDatabase puede migrar.
 LEGACY_REQUIRED_COLUMNS = {
@@ -100,20 +100,53 @@ SCHEMA_V1_REQUIRED_COLUMNS = {
 }
 SCHEMA_V1_REQUIRED_COLUMNS["character_stats"].discard("health_regen_at")
 
-# v3 añade el historial de actividad. Un respaldo marcado como v3 sin esta
-# tabla se rechaza; v1/v2 siguen siendo válidos para migración aditiva.
-CURRENT_SCHEMA_REQUIRED_COLUMNS = {
+# v3 añadió el historial de actividad. Se conserva su contrato para aceptar
+# respaldos existentes y migrarlos aditivamente a v4.
+SCHEMA_V3_REQUIRED_COLUMNS = {
     table: set(columns)
     for table, columns in SCHEMA_V2_REQUIRED_COLUMNS.items()
 }
-CURRENT_SCHEMA_REQUIRED_COLUMNS["account_activity"] = {
+SCHEMA_V3_REQUIRED_COLUMNS["account_activity"] = {
     "id", "telegram_id", "character_id", "event_type", "entity",
     "details", "created_at",
 }
 
+# v4 añade comunidad, referidos, grupos, mazmorras y mercado.
+SCHEMA_V4_REQUIRED_COLUMNS = {
+    table: set(columns)
+    for table, columns in SCHEMA_V3_REQUIRED_COLUMNS.items()
+}
+SCHEMA_V4_REQUIRED_COLUMNS.update({
+    "friendships": {"user_low", "user_high", "requested_by", "status", "created_at", "updated_at"},
+    "referral_codes": {"telegram_id", "code", "created_at"},
+    "referrals": {"referred_telegram_id", "referrer_telegram_id", "status", "created_at", "rewarded_at"},
+    "game_groups": {"id", "leader_character_id", "status", "created_at"},
+    "game_group_members": {"group_id", "character_id", "role", "joined_at"},
+    "game_group_invites": {"id", "group_id", "invited_telegram_id", "invited_by_character_id", "status", "created_at"},
+    "market_listings": {"id", "seller_character_id", "item_id", "quantity", "price", "status", "created_at", "expires_at", "buyer_character_id", "completed_at"},
+    "market_transactions": {"id", "listing_id", "buyer_character_id", "seller_character_id", "item_id", "quantity", "price", "fee", "created_at"},
+    "dungeon_runs": {"id", "group_id", "dungeon_id", "difficulty", "status", "seed", "report_json", "reward_claimed", "started_at", "finished_at"},
+    "dungeon_run_members": {"run_id", "character_id", "role", "result_hp", "xp_reward", "gold_reward", "item_reward", "claimed"},
+})
+
+# v5 incorpora gremios, invitaciones y chat persistente.
+CURRENT_SCHEMA_REQUIRED_COLUMNS = {
+    table: set(columns)
+    for table, columns in SCHEMA_V4_REQUIRED_COLUMNS.items()
+}
+CURRENT_SCHEMA_REQUIRED_COLUMNS.update({
+    "game_group_messages": {"id", "group_id", "sender_telegram_id", "sender_character_id", "message", "created_at"},
+    "game_guilds": {"id", "name", "leader_character_id", "description", "status", "created_at"},
+    "game_guild_members": {"guild_id", "character_id", "role", "joined_at"},
+    "game_guild_invites": {"id", "guild_id", "invited_telegram_id", "invited_by_character_id", "status", "created_at"},
+    "game_guild_messages": {"id", "guild_id", "sender_telegram_id", "sender_character_id", "message", "created_at"},
+})
+
 SCHEMA_REQUIRED_COLUMNS_BY_VERSION = {
     1: SCHEMA_V1_REQUIRED_COLUMNS,
     2: SCHEMA_V2_REQUIRED_COLUMNS,
+    3: SCHEMA_V3_REQUIRED_COLUMNS,
+    4: SCHEMA_V4_REQUIRED_COLUMNS,
     CURRENT_DB_SCHEMA_VERSION: CURRENT_SCHEMA_REQUIRED_COLUMNS,
 }
 

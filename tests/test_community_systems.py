@@ -1,0 +1,534 @@
+from concurrent.futures import ThreadPoolExecutor
+
+from community_systems import (
+    accept_friend,
+    accept_group_invite,
+    accept_guild_invite,
+    apply_referral_milestone,
+    claim_dungeon_rewards,
+    buy_market_listing,
+    cancel_market_listing,
+    create_group,
+    create_guild,
+    create_market_listing,
+    get_group_for_character,
+    get_guild_for_character,
+    get_market_listings,
+    get_referral_code,
+    incoming_friend_requests,
+    incoming_guild_invites,
+    invite_group_friend,
+    invite_guild_friend,
+    list_friends,
+    register_referral,
+    request_friend,
+    post_guild_message,
+    recent_guild_messages,
+    set_guild_member_role,
+    kick_guild_member,
+    leave_group,
+    post_group_message,
+    recent_group_messages,
+    set_group_role,
+    leave_guild,
+    save_dungeon_run,
+    unclaimed_dungeon_rewards,
+)
+from dungeon_data import available_dungeons
+from dungeon_engine import _profile_for_expedition, simulate_dungeon
+
+
+def make_hero(db, telegram_id, username, name):
+    db.upsert_user(telegram_id, username, name)
+    return db.create_character(telegram_id, name, "pacto", "auralis", "bastion")
+
+
+def set_gold(db, character_id, amount):
+    with db.connection() as conn:
+        conn.execute("UPDATE characters SET gold=? WHERE id=?", (amount, character_id))
+
+
+def item_quantity(db, character_id, item_id):
+    return next(
+        (row["quantity"] for row in db.get_items(character_id) if row["item_id"] == item_id),
+        0,
+    )
+
+
+def test_friend_requests_are_owner_checked_and_mutually_accepted(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "friends.sqlite3")
+    db.initialize()
+    make_hero(db, 1001, "alpha", "AlphaHero")
+    make_hero(db, 1002, "beta", "BetaHero")
+
+    assert request_friend(db, 1001, "@beta") == "sent"
+    assert len(incoming_friend_requests(db, 1002)) == 1
+    assert request_friend(db, 1002, "alpha") == "accepted"
+    assert [friend["telegram_id"] for friend in list_friends(db, 1001)] == [1002]
+    assert accept_friend(db, 1002, 1001) is False
+
+
+def test_referral_is_single_use_and_rewards_both_accounts_at_level_five(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "referrals.sqlite3")
+    db.initialize()
+    referrer = make_hero(db, 2001, "referrer", "ReferrerHero")
+    referred = make_hero(db, 2002, "referred", "ReferredHero")
+    code = get_referral_code(db, 2001)
+
+    assert code
+    assert register_referral(db, 2001, code) == "self"
+    assert register_referral(db, 2002, code) == "registered"
+    assert register_referral(db, 2002, code) == "already_registered"
+    with db.connection() as conn:
+        assert apply_referral_milestone(conn, referred, 4) is False
+        assert apply_referral_milestone(conn, referred, 5) is True
+        assert apply_referral_milestone(conn, referred, 8) is False
+    assert db.get_character(referrer, 2001)["gold"] == 100
+    assert db.get_character(referred, 2002)["gold"] == 100
+
+
+def test_market_purchase_transfers_item_and_currency_atomically(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "market.sqlite3")
+    db.initialize()
+    seller = make_hero(db, 3001, "seller", "SellerHero")
+    buyer = make_hero(db, 3002, "buyer", "BuyerHero")
+    assert db.add_item(seller, "aster_blade", 2)
+    set_gold(db, buyer, 1000)
+
+    listing_id = create_market_listing(db, seller, "aster_blade", 2, 200)
+    assert listing_id is not None
+    assert item_quantity(db, seller, "aster_blade") == 0
+    result = buy_market_listing(db, buyer, listing_id)
+    assert result["fee"] == 10
+    assert result["seller_receives"] == 190
+    assert db.get_character(buyer, 3002)["gold"] == 800
+    assert db.get_character(seller, 3001)["gold"] == 190
+    assert item_quantity(db, buyer, "aster_blade") == 2
+    assert buy_market_listing(db, buyer, listing_id) is None
+
+
+def test_market_blocks_self_purchase_and_cancel_restores_inventory(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "market-cancel.sqlite3")
+    db.initialize()
+    seller = make_hero(db, 3101, "seller2", "SellerTwo")
+    assert db.add_item(seller, "aster_blade", 1)
+    listing_id = create_market_listing(db, seller, "aster_blade", 1, 50)
+    assert listing_id is not None
+    assert buy_market_listing(db, seller, listing_id) is None
+    assert cancel_market_listing(db, seller, listing_id) is True
+    assert item_quantity(db, seller, "aster_blade") == 1
+    assert cancel_market_listing(db, seller, listing_id) is False
+
+
+def test_market_double_purchase_can_only_be_settled_once(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "market-race.sqlite3")
+    db.initialize()
+    seller = make_hero(db, 3201, "seller3", "SellerThree")
+    buyer_a = make_hero(db, 3202, "buyer3a", "BuyerThreeA")
+    buyer_b = make_hero(db, 3203, "buyer3b", "BuyerThreeB")
+    assert db.add_item(seller, "aster_blade", 1)
+    set_gold(db, buyer_a, 1000)
+    set_gold(db, buyer_b, 1000)
+    listing_id = create_market_listing(db, seller, "aster_blade", 1, 100)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(
+            lambda cid: buy_market_listing(db, cid, listing_id),
+            [buyer_a, buyer_b],
+        ))
+    assert sum(result is not None for result in results) == 1
+    assert sum(item_quantity(db, cid, "aster_blade") for cid in (buyer_a, buyer_b)) == 1
+
+
+def test_group_invites_require_friendship_and_accept_owned_character(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "groups.sqlite3")
+    db.initialize()
+    leader = make_hero(db, 4001, "leader", "LeaderHero")
+    member = make_hero(db, 4002, "member", "MemberHero")
+    assert request_friend(db, 4001, "member") == "sent"
+    assert accept_friend(db, 4002, 4001) is True
+
+    group_id = create_group(db, leader)
+    assert group_id is not None
+    assert invite_group_friend(db, leader, 4002) == "sent"
+    assert accept_group_invite(db, 4002, member, group_id) is True
+    group = get_group_for_character(db, leader)
+    assert group["id"] == group_id
+    assert {row["id"] for row in group["members"]} == {leader, member}
+    assert accept_group_invite(db, 4002, member, group_id) is False
+
+
+def test_expired_market_listing_returns_item_to_seller(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "market-expiry.sqlite3")
+    db.initialize()
+    seller = make_hero(db, 5001, "seller4", "SellerFour")
+    assert db.add_item(seller, "aster_blade", 1)
+    listing_id = create_market_listing(db, seller, "aster_blade", 1, 75)
+    with db.connection() as conn:
+        conn.execute(
+            "UPDATE market_listings SET expires_at='2000-01-01 00:00:00' WHERE id=?",
+            (listing_id,),
+        )
+    assert get_market_listings(db) == []
+    assert item_quantity(db, seller, "aster_blade") == 1
+
+
+def make_level_five_hero(db, telegram_id, username, name):
+    character_id = make_hero(db, telegram_id, username, name)
+    with db.connection() as conn:
+        conn.execute(
+            "UPDATE characters SET level=5,xp=0 WHERE id=?", (character_id,)
+        )
+        conn.execute(
+            """UPDATE character_stats
+               SET hp=190,max_hp=190,attack=20,defense=8,growth_level=5
+               WHERE character_id=?""",
+            (character_id,),
+        )
+    return character_id
+
+
+def test_first_dungeon_unlocks_at_level_five_and_not_before():
+    assert available_dungeons(4) == []
+    assert [row["id"] for row in available_dungeons(5)] == ["camera_cartografica"]
+
+
+def test_dungeon_simulation_is_reproducible_and_does_not_award_rewards_itself(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "dungeon-simulation.sqlite3")
+    db.initialize()
+    hero_a = make_level_five_hero(db, 6001, "dungeon_a", "DungeonHeroA")
+    hero_b = make_level_five_hero(db, 6002, "dungeon_b", "DungeonHeroB")
+    hero_c = make_level_five_hero(db, 6003, "dungeon_c", "DungeonHeroC")
+    before_a = db.get_character(hero_a, 6001)
+    before_b = db.get_character(hero_b, 6002)
+    before_c = db.get_character(hero_c, 6003)
+
+    first = simulate_dungeon(db, [hero_a, hero_b, hero_c], "camera_cartografica", "normal", seed=77)
+    second = simulate_dungeon(db, [hero_a, hero_b, hero_c], "camera_cartografica", "normal", seed=77)
+
+    assert first == second
+    assert first["success"] is True
+    assert first["dungeon_id"] == "camera_cartografica"
+    assert len(first["encounters"]) == 3
+    assert {row["character_id"] for row in first["rewards"]} == {hero_a, hero_b, hero_c}
+    assert db.get_character(hero_a, 6001)["gold"] == before_a["gold"]
+    assert db.get_character(hero_b, 6002)["xp"] == before_b["xp"]
+    assert db.get_character(hero_c, 6003)["xp"] == before_c["xp"]
+
+
+def test_dungeon_requires_level_and_rejects_duplicate_or_oversized_party(tmp_path):
+    import pytest
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "dungeon-validation.sqlite3")
+    db.initialize()
+    hero = make_hero(db, 6101, "dungeon_low", "DungeonLow")
+    with pytest.raises(ValueError, match="requiere nivel"):
+        simulate_dungeon(db, [hero], "camera_cartografica", "normal", seed=1)
+    high = make_level_five_hero(db, 6102, "dungeon_high", "DungeonHigh")
+    with pytest.raises(ValueError, match="distintos"):
+        simulate_dungeon(db, [high, high], "camera_cartografica", "normal", seed=1)
+    oversized = [
+        make_level_five_hero(db, 6110 + index, f"dungeon_party_{index}", f"DungeonParty{index}")
+        for index in range(6)
+    ]
+    with pytest.raises(ValueError, match="uno y cinco"):
+        simulate_dungeon(db, oversized, "camera_cartografica", "normal", seed=1)
+
+
+def test_expedition_talents_change_the_simulation_profile(tmp_path):
+    from database import GameDatabase
+    from talent_data import get_class_talents
+
+    db = GameDatabase(tmp_path / "dungeon-talents.sqlite3")
+    db.initialize()
+    hero = make_level_five_hero(db, 6201, "dungeon_talent", "DungeonTalent")
+    # El primer talento de expedición del Bastión mejora la supervivencia.
+    talent = get_class_talents("bastion", "expedition")[0]
+    with db.connection() as conn:
+        conn.execute(
+            """INSERT INTO character_talents(character_id,branch_id,talent_id,rank)
+               VALUES(?,'expedition',?,5)""",
+            (hero, talent["id"]),
+        )
+    character = db.get_character(hero, 6201)
+    profile = _profile_for_expedition(db, character)
+    assert profile["defense"] > 8
+    assert profile["expedition_effects"]["expedition_survival_pct"] > 0
+
+
+def test_dungeon_run_rewards_are_persisted_and_claimed_once(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "dungeon-claim.sqlite3")
+    db.initialize()
+    leader = make_level_five_hero(db, 6301, "dungeon_leader", "DungeonLeader")
+    member = make_level_five_hero(db, 6302, "dungeon_member", "DungeonMember")
+    group_id = create_group(db, leader)
+    # Simula una invitación ya aceptada: el flujo social tiene sus propias pruebas.
+    with db.connection() as conn:
+        conn.execute(
+            "INSERT INTO game_group_members(group_id,character_id,role) VALUES(?,?,'healer')",
+            (group_id, member),
+        )
+    result = simulate_dungeon(
+        db, [leader, member], "camera_cartografica", "normal", seed=123
+    )
+    run_id = save_dungeon_run(
+        db, group_id, "camera_cartografica", "normal", 123, result
+    )
+    assert run_id is not None
+    assert len(unclaimed_dungeon_rewards(db, leader)) == 1
+    reward = claim_dungeon_rewards(db, run_id, leader)
+    assert reward is not None
+    assert claim_dungeon_rewards(db, run_id, leader) is None
+    assert unclaimed_dungeon_rewards(db, leader) == []
+    assert db.get_character(leader, 6301)["xp"] >= 0
+    assert db.get_character_stats(leader)["hp"] == reward["hp_remaining"]
+
+
+def test_referral_rejects_accounts_that_already_reached_level_five(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "referral-late.sqlite3")
+    db.initialize()
+    make_hero(db, 7001, "ref_owner", "ReferralOwner")
+    make_level_five_hero(db, 7002, "ref_old", "ReferralOld")
+    code = get_referral_code(db, 7001)
+    assert register_referral(db, 7002, code) == "too_late"
+
+
+def test_disbanding_a_group_releases_every_member_for_new_groups(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "group-disband.sqlite3")
+    db.initialize()
+    leader = make_hero(db, 7101, "group_lead", "GroupLead")
+    member = make_hero(db, 7102, "group_member", "GroupMember")
+    group_id = create_group(db, leader)
+    with db.connection() as conn:
+        conn.execute(
+            "INSERT INTO game_group_members(group_id,character_id) VALUES(?,?)",
+            (group_id, member),
+        )
+    assert leave_group(db, leader) is True
+    new_group_id = create_group(db, member)
+    assert new_group_id is not None
+    assert get_group_for_character(db, member)["id"] == new_group_id
+
+
+def test_dungeon_progress_rewards_are_limited_to_two_successful_runs_per_day(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "dungeon-daily-limit.sqlite3")
+    db.initialize()
+    characters = [
+        make_level_five_hero(db, 7201 + index, f"daily_dungeon_{index}", f"DailyDungeon{index}")
+        for index in range(3)
+    ]
+    group_id = create_group(db, characters[0])
+    with db.connection() as conn:
+        for character_id in characters[1:]:
+            conn.execute(
+                "INSERT INTO game_group_members(group_id,character_id) VALUES(?,?)",
+                (group_id, character_id),
+            )
+    result = {
+        "success": True,
+        "rewards": [
+            {
+                "character_id": character_id, "role": "damage", "hp_remaining": 100,
+                "xp": 100, "gold": 50, "item_id": None,
+            }
+            for character_id in characters
+        ],
+    }
+    run_ids = []
+    for _ in range(3):
+        run_id = save_dungeon_run(
+            db, group_id, "camera_cartografica", "normal", 991, result
+        )
+        assert run_id is not None
+        run_ids.append(run_id)
+        with db.connection() as conn:
+            conn.execute(
+                "UPDATE dungeon_runs SET started_at=datetime('now','-6 minutes') WHERE id=?",
+                (run_id,),
+            )
+    for character_id in characters:
+        pending = unclaimed_dungeon_rewards(db, character_id)
+        assert [row["xp_reward"] for row in pending] == [0, 100, 100]
+        assert [row["gold_reward"] for row in pending] == [0, 50, 50]
+
+
+def test_guild_invitation_requires_friendship_and_character_owner(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "guild-invites.sqlite3")
+    db.initialize()
+    leader = make_hero(db, 8101, "guild_leader", "GuildLeader")
+    guest = make_hero(db, 8102, "guild_guest", "GuildGuest")
+    guild_id = create_guild(db, leader, "Los Guardianes")
+    assert guild_id is not None
+    assert invite_guild_friend(db, leader, 8102) == "not_friend"
+    assert request_friend(db, 8101, "guild_guest") == "sent"
+    assert request_friend(db, 8102, "guild_leader") == "accepted"
+    assert invite_guild_friend(db, guest, 8101) == "not_officer"
+    assert invite_guild_friend(db, leader, 8102) == "sent"
+    assert [row["guild_id"] for row in incoming_guild_invites(db, 8102)] == [guild_id]
+    assert accept_guild_invite(db, 9999, guest, guild_id) is False
+    assert accept_guild_invite(db, 8102, guest, guild_id) is True
+    guild = get_guild_for_character(db, leader)
+    assert guild["name"] == "Los Guardianes"
+    assert {row["id"] for row in guild["members"]} == {leader, guest}
+
+
+def test_guild_leader_exit_transfers_leadership_and_last_member_closes(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "guild-leadership.sqlite3")
+    db.initialize()
+    leader = make_hero(db, 8201, "guild_old", "GuildOld")
+    member = make_hero(db, 8202, "guild_new", "GuildNew")
+    guild_id = create_guild(db, leader, "La Orden")
+    with db.connection() as conn:
+        conn.execute(
+            "INSERT INTO game_guild_members(guild_id,character_id,role) VALUES(?,?,'member')",
+            (guild_id, member),
+        )
+    assert leave_guild(db, leader) == "leadership_transferred"
+    guild = get_guild_for_character(db, member)
+    assert guild["leader_character_id"] == member
+    assert guild["member_role"] == "leader"
+    assert leave_guild(db, member) == "disbanded"
+    assert get_guild_for_character(db, member) is None
+
+
+def test_guild_chat_is_private_to_members_and_rate_limited(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "guild-chat.sqlite3")
+    db.initialize()
+    leader = make_hero(db, 8301, "guild_chat_a", "ChatA")
+    member = make_hero(db, 8302, "guild_chat_b", "ChatB")
+    outsider = make_hero(db, 8303, "guild_chat_c", "ChatC")
+    guild_id = create_guild(db, leader, "Chat Guild")
+    with db.connection() as conn:
+        conn.execute(
+            "INSERT INTO game_guild_members(guild_id,character_id,role) VALUES(?,?,'member')",
+            (guild_id, member),
+        )
+    first = post_guild_message(db, leader, 8301, "Hola, equipo")
+    assert first and first["recipients"] == [8302]
+    assert post_guild_message(db, outsider, 8303, "No estoy dentro") is None
+    for index in range(4):
+        assert post_guild_message(db, leader, 8301, f"Mensaje {index}") is not None
+    assert post_guild_message(db, leader, 8301, "Sexto mensaje") == {"error": "rate_limited"}
+    assert len(recent_guild_messages(db, member, 10)) == 5
+    assert recent_guild_messages(db, outsider, 10) == []
+
+
+def test_guild_name_limits_and_duplicate_names_are_enforced(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "guild-name.sqlite3")
+    db.initialize()
+    one = make_hero(db, 8401, "guild_name_a", "GuildNameA")
+    two = make_hero(db, 8402, "guild_name_b", "GuildNameB")
+    assert create_guild(db, one, "ab") is None
+    assert create_guild(db, one, "Gremio Válido") is not None
+    assert create_guild(db, two, "gremio válido") is None
+
+
+def test_guild_roles_and_kick_permissions_are_enforced(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "guild-permissions.sqlite3")
+    db.initialize()
+    leader = make_hero(db, 8501, "guild_perm_leader", "GuildPermLeader")
+    officer = make_hero(db, 8502, "guild_perm_officer", "GuildPermOfficer")
+    member = make_hero(db, 8503, "guild_perm_member", "GuildPermMember")
+    outsider = make_hero(db, 8504, "guild_perm_outsider", "GuildPermOutsider")
+    guild_id = create_guild(db, leader, "Permisos")
+    with db.connection() as conn:
+        conn.execute(
+            "INSERT INTO game_guild_members(guild_id,character_id,role) VALUES(?,?,'member')",
+            (guild_id, officer),
+        )
+        conn.execute(
+            "INSERT INTO game_guild_members(guild_id,character_id,role) VALUES(?,?,'member')",
+            (guild_id, member),
+        )
+    assert set_guild_member_role(db, member, officer, "officer") == "not_leader"
+    assert set_guild_member_role(db, leader, officer, "officer") == "updated"
+    assert kick_guild_member(db, officer, member) == "removed"
+    assert kick_guild_member(db, officer, outsider) == "not_same_guild"
+    assert set_guild_member_role(db, leader, leader, "member") == "self"
+    assert set_guild_member_role(db, leader, officer, "leader") == "invalid_role"
+    assert get_guild_for_character(db, member) is None
+    assert get_guild_for_character(db, outsider) is None
+
+
+def test_guild_limit_is_thirty_members(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "guild-cap.sqlite3")
+    db.initialize()
+    leader = make_hero(db, 8600, "guild_cap_leader", "GuildCapLeader")
+    guild_id = create_guild(db, leader, "Treinta")
+    members = [
+        make_hero(db, 8601 + index, f"guild_cap_{index}", f"GuildCap{index}")
+        for index in range(29)
+    ]
+    with db.connection() as conn:
+        conn.executemany(
+            "INSERT INTO game_guild_members(guild_id,character_id) VALUES(?,?)",
+            [(guild_id, member) for member in members],
+        )
+    extra = make_hero(db, 8700, "guild_cap_extra", "GuildCapExtra")
+    assert invite_guild_friend(db, leader, 8700) == "not_friend"
+    with db.connection() as conn:
+        conn.execute(
+            "INSERT INTO friendships(user_low,user_high,requested_by,status) VALUES(?,?,?,'accepted')",
+            (8600, 8700, 8600),
+        )
+    assert invite_guild_friend(db, leader, 8700) == "full"
+
+
+def test_group_chat_and_role_are_limited_to_current_members(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "group-chat.sqlite3")
+    db.initialize()
+    leader = make_hero(db, 8801, "group_chat_lead", "GroupChatLead")
+    member = make_hero(db, 8802, "group_chat_member", "GroupChatMember")
+    outsider = make_hero(db, 8803, "group_chat_outsider", "GroupChatOutsider")
+    group_id = create_group(db, leader)
+    with db.connection() as conn:
+        conn.execute(
+            "INSERT INTO game_group_members(group_id,character_id) VALUES(?,?)",
+            (group_id, member),
+        )
+    assert set_group_role(db, member, "healer") is True
+    assert set_group_role(db, outsider, "tank") is False
+    first = post_group_message(db, leader, 8801, "Listos para la mazmorra")
+    assert first and first["recipients"] == [8802]
+    assert post_group_message(db, outsider, 8803, "Intruso") is None
+    assert recent_group_messages(db, member, 10)[0]["message"] == "Listos para la mazmorra"
+    assert recent_group_messages(db, outsider, 10) == []

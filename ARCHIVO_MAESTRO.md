@@ -243,32 +243,33 @@ La rama de expediciones automáticas no sustituye ni aumenta automáticamente el
 
 ### 8.6 Mazmorras, grupos y jefes
 - **Desbloqueo de mazmorras desde el nivel 5.** El acceso a cada instancia podrá exigir además nivel, misión, grupo u otros requisitos concretos que se definirán por mazmorra.
-- Las mazmorras tendrán **distintos niveles de dificultad** y podrán repetirse al progresar. Las dificultades superiores deberán ofrecer desafíos y botín de mayor calidad, con requisitos y recompensas equilibrados. Quedan pendientes el número de dificultades, sus nombres, requisitos y tablas de botín.
-- Instancias con encuentros y jefes de varias fases.
-- Grupos con líder, invitaciones, roles y salida segura.
-- Las mazmorras serán otra vía principal para conseguir objetos y equipo mediante botín; se definirán tablas, probabilidades, límites y reglas de reparto.
-- Botín individual o reglas de reparto aprobadas.
-- Dificultad escalable con límites definidos.
-- Recuperación ante desconexión o reinicio sin duplicar recompensas.
+- Las mazmorras tendrán distintos niveles de dificultad, instancias, encuentros y jefes de varias fases.
+- Grupos con líder, invitaciones, roles y salida segura; el grupo inicial admite hasta cinco personajes.
+- El bot debe simular la expedición con atributos, equipo, clase y talentos de expedición, y guardar un informe reproducible.
+- Las recompensas deben liquidarse una sola vez y sobrevivir a desconexiones o reinicios.
+- **Estado técnico en rama de desarrollo:** primera instancia `camera_cartografica` (Cámara Cartográfica) con encuentros de Aster, tres dificultades (Normal nivel 5, Heroica nivel 10 y Mítica nivel 15), simulador automático, uso de equipo/habilidades/talentos de expedición e informe por combate. La expedición se puede realizar en solitario o con un grupo de hasta cinco personajes.
+- La liquidación se guarda en SQLite v5 y cada miembro reclama sus recompensas una sola vez; la migración v5 es aditiva y el validador de respaldos reconoce los esquemas v1–v5. Para evitar que repetir una instancia acelere la progresión, cada personaje recibe como máximo dos recompensas diarias de XP/oro de mazmorras; después puede repetir por botín.
+- **Pendiente:** calibrar dificultad y botín con simulaciones amplias, ampliar el catálogo de instancias y probar el flujo real de Telegram. No está desplegado en Render.
 
 ### 8.7 Gremios, economía y PvP
 - **La arena se desbloqueará a partir del nivel 15.** Quedan pendientes las modalidades, reglas de emparejamiento, temporadas, recompensas y restricciones de nivel/equipo.
-- Gremios con nombre, miembros, rangos, permisos y registro de actividad.
-- Moneda del juego y precios configurables.
-- Comercio y subastas solo cuando existan controles contra duplicación y abuso.
+- Gremios con nombre, miembros, rangos, permisos, invitaciones de amigos, límite de 30 integrantes y transferencia de liderazgo; chat privado persistente. Los grupos cooperativos incluyen roles tanque/sanador/daño/apoyo y chat privado.
+- La primera versión del mercado de jugadores usa ofertas por lote, precio total, expiración a las 72 horas y comisión de venta del 5%. La compra debe transferir oro y objetos en una sola transacción.
+- **Estado técnico en rama:** mercado, amigos, referidos, grupos y primera versión de gremios con rangos, invitaciones y chat privado entre miembros. El código usa SQLite v5 y sigue sin desplegarse. La subasta avanzada, moderación ampliada y PvP siguen pendientes.
+- Registrar las operaciones económicas y aplicar controles contra duplicación, auto-compra, doble compra y abuso.
 - PvP, arenas y campos de batalla como fases posteriores.
-- Registro de operaciones económicas para detectar exploits.
 
 
-## 8.8 Progresión de personaje y experiencia (propuesta en estudio)
+## 8.8 Progresión de personaje y experiencia
 
-El personaje tendrá un nivel independiente de las habilidades profesionales. El nivel máximo aprobado es 60.
+El personaje tendrá un nivel independiente de las habilidades profesionales. El máximo de diseño previsto sigue siendo 60, pero el límite jugable del prototipo permanece en 40 hasta que existan regiones, enemigos, misiones y recompensas para 41–60. No se debe subir el límite técnico antes de crear ese contenido.
 
-- Tomar como referencia de ritmo la progresión clásica de WoW hasta nivel 60, cuyo total de referencia es aproximadamente 4,084,700 XP, pero diseñar una curva propia y probarla antes de fijar cifras definitivas.
-- La experiencia del personaje podrá proceder de misiones, combate, mazmorras, exploración y eventos.
-- **Principio propuesto:** la recolección ordinaria de recursos no concede experiencia de personaje. Así se evita que repetir una ruta de farmeo sea la forma dominante de subir niveles.
-- La distribución porcentual entre fuentes, los valores por actividad, los requisitos de cada nivel y el tiempo objetivo para alcanzar el nivel 60 están pendientes de simulación y aprobación.
-- La curva debe ser relativamente amable en los primeros niveles y aumentar progresivamente la exigencia, sin crear tramos artificialmente lentos ni permitir alcanzar el nivel 60 en unas pocas horas.
+- La experiencia procede de misiones, combate, mazmorras, exploración y eventos; la recolección ordinaria no concede XP de personaje.
+- La curva anterior del prototipo era `100 + 45 × (nivel - 1) + 8 × (nivel - 1)²`.
+- **Ajuste provisional implementado en la rama de desarrollo:** los requisitos de XP de los niveles 5–15 se multiplican por 1,70 respecto a la curva anterior. El multiplicador desciende gradualmente entre los niveles 16–20 hasta volver a 1,00. Los niveles 1–4 conservan la curva rápida.
+- La fórmula se centraliza en `progression.py` y se utiliza para recompensas de combate, misiones y contratos diarios. Las futuras mazmorras deben llamar al mismo servicio, nunca duplicar la fórmula.
+- Este multiplicador es un primer ajuste para probar; debe calibrarse con simulaciones de tiempo real de progresión y datos de jugadores antes de considerarlo definitivo.
+- La referencia clásica aproximada de 4,084,700 XP hasta nivel 60 sirve solo para estudiar el ritmo; no se copia su tabla ni se usa para alterar el límite actual.
 
 ## 8.9 Profesiones de recolección y experiencia profesional (propuesta en estudio)
 

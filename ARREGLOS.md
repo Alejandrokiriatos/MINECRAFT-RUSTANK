@@ -556,6 +556,62 @@ Las mazmorras automáticas son una de las características centrales del proyect
 
 ---
 
+
+## 5.1 Nueva fase — progresión, mazmorras, economía y multijugador
+
+**Estado general: EN DESARROLLO EN RAMA AISLADA `feature/progression-dungeons-market-social`. No desplegado.**
+
+### 5.1.1 Curva de experiencia de niveles 5–15
+**Estado: IMPLEMENTADA EN RAMA; CI VERDE.**
+
+- Se creó `progression.py` como fuente única para calcular los requisitos y aplicar XP.
+- Niveles 1–4 conservan la curva anterior.
+- Niveles 5–15 requieren provisionalmente 1,70 veces la XP anterior.
+- El multiplicador desciende de forma gradual entre niveles 16–20 para evitar un salto brusco al terminar el tramo lento.
+- Combate, misiones y contratos diarios ya usan el mismo servicio; la XP sobrante se conserva y el límite jugable actual sigue en nivel 40.
+- Se añadieron pruebas para la curva, el arrastre de XP, el límite y valores negativos.
+- El máximo de diseño 60 del documento maestro no se activa todavía: faltan regiones y contenido para niveles 41–60.
+
+**Validación:** GitHub Actions run `49780013773` (commit `b2e7b94`): 320 pruebas aprobadas, compilación y simulación de balance correctas. **Pendiente:** calibrar tiempo de progresión con datos reales de testers.
+
+### 5.1.2 Mazmorras desde nivel 5
+**Estado: PRIMERA MAZMORRA Y SIMULADOR IMPLEMENTADOS EN RAMA; CI VERDE.**
+
+- Se creó la Cámara Cartográfica, desbloqueada desde nivel 5, con tres encuentros y un jefe final.
+- Dificultades: Normal (nivel 5), Heroica (10) y Mítica (15), con escalado propio de salud, ataque, defensa y recompensas.
+- El simulador usa el perfil real de combate, equipo, habilidades y talentos de expedición; calcula supervivencia, rondas, daño, XP, oro y botín.
+- La expedición puede realizarse solo o en grupo de hasta cinco personajes. El grupo debe estar fuera de combate y el líder inicia la instancia.
+- El informe y las recompensas se guardan en SQLite v5. Cada integrante reclama una sola vez; los callbacks repetidos no pueden duplicar monedas ni objetos. Se limita la repetición inmediata del mismo grupo/mazmorra y hay dos recompensas de progreso (XP/oro) por personaje al día; después se puede repetir por botín.
+- Comandos: `/mazmorras` y `/reclamarmazmorra`.
+- Validación automatizada aprobada; pendiente simular y ajustar por separado las tres dificultades, probar en Telegram y crear más mazmorras.
+
+### 5.1.3 Mercado y subasta
+**Estado: BACKEND Y COMANDOS INICIALES IMPLEMENTADOS EN RAMA; CI VERDE.**
+
+- Se creó un mercado de ofertas completas por lote con precio total, caducidad a las 72 horas y comisión del 5%.
+- Publicar retira los objetos de la mochila; comprar transfiere objeto y monedas en una transacción SQLite; cancelar o caducar devuelve el lote al vendedor.
+- Se bloquea la auto-compra y una oferta solo puede liquidarse una vez. Se registra el historial de ventas.
+- Comandos iniciales: `/mercado`, `/vender`, `/retirarventa`.
+- CI incluye pruebas de concurrencia; pendientes paginación avanzada, filtros, moderación y aprobación de la comisión final.
+
+### 5.1.4 Sistema social y multijugador
+**Estado: AMIGOS, REFERIDOS, GRUPOS, GREMIO Y CHATS IMPLEMENTADOS EN RAMA; CI V5 VERDE.**
+
+- Solicitudes de amistad por username, aceptación y lista de amigos; se evita autorreferencia y se validan cuentas registradas.
+- Código de referido único por cuenta; recompensa única de 100 monedas para ambas cuentas cuando el referido llega al nivel 5.
+- Grupos de hasta cinco personajes, invitaciones solo a amigos, validación de propiedad, salida y disolución.
+- Roles de grupo: tanque, sanador, daño y apoyo; cada integrante configura su función.
+- Chat privado de grupo y de gremio, historial reciente y límite de cinco mensajes por minuto; el historial se mantiene acotado.
+- Gremios de hasta 30 miembros, invitaciones solo a amigos, rangos líder/oficial/miembro, permisos para invitar/expulsar y transferencia automática del liderazgo al salir el líder.
+- Comandos: `/amigos`, `/amigo`, `/aceptaramigo`, `/referido`, `/grupo`, `/invitar`, `/aceptargrupo`, `/salirgrupo`, `/rolgrupo`, `/chatgrupo`, `/historialgrupo`, `/creargremio`, `/gremio`, `/invitar_gremio`, `/aceptargremio`, `/rango_gremio`, `/expulsar_gremio`, `/salirgremio`, `/gchat`, `/historialgremio`.
+- **Pendiente:** pruebas reales de entrega de mensajes en Telegram, balance de roles en mazmorras cooperativas y controles avanzados antiabuso.
+
+### 5.1.5 Validación y regla de despliegue
+- GitHub Actions run `49780013773`, commit `b2e7b941c0633ee2650271b9c158a31b9ce78d58`: `compileall`, **320 pruebas aprobadas** y simulación de balance correctas.
+- Las pruebas cubren permisos, liderazgo, invitaciones, límites de miembros, chat, antispam, mercado, referidos y migraciones SQLite v3/v4→v5.
+- **Pendiente:** probar entrega real de mensajes y comandos en Telegram, ejecutar migración/backup en staging privado y ajustar balance con jugadores.
+- Todos los cambios siguen en rama aislada. No modificar `GAME-ANK-DATA`, no migrar la base real y no desplegar a Render hasta completar pruebas funcionales en Telegram y aprobar la integración.
+
 ## 6. Seguridad de datos y estabilidad técnica
 
 **Estado: PROTECCIÓN DE RESPALDOS Y ARRANQUE VALIDADA AUTOMÁTICAMENTE; PRUEBA REAL PENDIENTE**
@@ -796,3 +852,10 @@ La secuencia para terminar los arreglos de la versión actual es:
 - Se generó el informe real de la última copia disponible: **5 cuentas y 5 personajes**. La lectura fue de solo lectura, con `quick_check=ok`; el archivo de producción sigue en esquema v2. Fuente: commit SQLite `471b8e8e00111dfa01ede9031a701f12dd4695cc`, SHA-256 `9f207d82eea23b24ccbbf613a5fd335555d7d6fb5a6afe8601e1ecc9f74e6bc3`. El informe detallado se entregó fuera del repositorio para no publicar los ID de Telegram ni el inventario de jugadores.
 - Se eliminó el workflow temporal de lectura del repositorio privado después de la extracción; se verificó que el YAML ya no existe y que el archivo `kame_ank.sqlite3` conserva el mismo último commit de sincronización.
 - El propietario confirmó qué cuenta le pertenece. Por privacidad, el ID exacto no se publica en este repositorio. El código de administración está integrado y usa únicamente IDs numéricos; la activación real requiere configurar el ID confirmado en `ADMIN_TELEGRAM_IDS` dentro de Render y probar el acceso desde Telegram frente a una cuenta normal. No hay evidencia de que esa variable se haya configurado, no se afirma que el rol esté activo y no se modificó la base SQLite real.
+
+
+| 2026-12-16 | Implementar gremios con invitaciones de amigos, límite de 30 miembros, rangos, permisos, transferencia de liderazgo y chat persistente | Rama `feature/progression-dungeons-market-social`; `community_systems.py`, `handlers.py`, SQLite v5 y pruebas de gremios | IMPLEMENTADO EN RAMA / CI Y PRUEBAS REALES PENDIENTES |
+
+| 2026-12-16 | Añadir chat privado y roles de grupo; acotar historial y validar tablas SQLite v5 | `community_systems.py`, `handlers.py`, `github_store.py`, `tests/test_community_systems.py`, `tests/test_github_store.py`; commit `62dd8c2` y documentación posterior | IMPLEMENTADO EN RAMA / CI V5 PENDIENTE |
+
+| 2026-12-16 | Validación integral de gremios, chats de grupo y gremio, roles y migración SQLite v5 | GitHub Actions run `49780013773`, commit `b2e7b941c0633ee2650271b9c158a31b9ce78d58`: compileall correcto, **320 pruebas aprobadas**, simulación de balance correcta | CI COMPLETADO / PRUEBAS FUNCIONALES EN TELEGRAM Y RENDER PENDIENTES |

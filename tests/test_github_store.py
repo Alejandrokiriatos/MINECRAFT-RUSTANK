@@ -766,7 +766,7 @@ def test_v2_backup_without_account_activity_remains_migratable(tmp_path):
                 "SELECT name FROM sqlite_master WHERE type='table'"
             )
         }
-    assert version == "3"
+    assert version == "5"
     assert "account_activity" in tables
     assert is_valid_sqlite_database(source) is True
 
@@ -821,3 +821,76 @@ def test_pull_preserves_manual_conflict_marker_when_remote_backup_is_missing(tmp
     assert requests == {"get": 2, "put": 0}
     assert is_valid_sqlite_database(local)
 
+
+
+def test_v3_backup_migrates_additively_to_v4_without_losing_characters(tmp_path):
+    source = tmp_path / "schema-v3.sqlite3"
+    make_valid_game_database(source, "LegacyV3")
+    new_tables = [
+        "dungeon_run_members", "dungeon_runs", "market_transactions",
+        "market_listings", "game_group_invites", "game_group_members",
+        "game_groups", "referrals", "referral_codes", "friendships",
+    ]
+    with sqlite3.connect(source) as conn:
+        for table in new_tables:
+            conn.execute(f"DROP TABLE {table}")
+        conn.execute(
+            "UPDATE schema_meta SET value='3' WHERE key='schema_version'"
+        )
+    assert is_valid_sqlite_database(source) is True
+
+    migrated = GameDatabase(source)
+    migrated.initialize()
+    with sqlite3.connect(source) as conn:
+        version = conn.execute(
+            "SELECT value FROM schema_meta WHERE key='schema_version'"
+        ).fetchone()[0]
+        tables = {
+            row[0] for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        account = conn.execute(
+            "SELECT username FROM users WHERE telegram_id=1234567"
+        ).fetchone()
+    assert version == "5"
+    assert "market_listings" in tables
+    assert "dungeon_run_members" in tables
+    assert "game_guilds" in tables
+    assert "game_guild_messages" in tables
+    assert account == ("LegacyV3",)
+    assert is_valid_sqlite_database(source) is True
+
+
+def test_v4_backup_migrates_additively_to_v5_guild_schema(tmp_path):
+    source = tmp_path / "schema-v4.sqlite3"
+    make_valid_game_database(source, "LegacyV4")
+    with sqlite3.connect(source) as conn:
+        for table in (
+            "game_group_messages", "game_guild_messages", "game_guild_invites",
+            "game_guild_members", "game_guilds",
+        ):
+            conn.execute(f"DROP TABLE {table}")
+        conn.execute(
+            "UPDATE schema_meta SET value='4' WHERE key='schema_version'"
+        )
+    assert is_valid_sqlite_database(source) is True
+
+    migrated = GameDatabase(source)
+    migrated.initialize()
+    with sqlite3.connect(source) as conn:
+        version = conn.execute(
+            "SELECT value FROM schema_meta WHERE key='schema_version'"
+        ).fetchone()[0]
+        tables = {
+            row[0] for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        account = conn.execute(
+            "SELECT username FROM users WHERE telegram_id=1234567"
+        ).fetchone()
+    assert version == "5"
+    assert {"game_group_messages", "game_guilds", "game_guild_members", "game_guild_invites", "game_guild_messages"} <= tables
+    assert account == ("LegacyV4",)
+    assert is_valid_sqlite_database(source) is True
