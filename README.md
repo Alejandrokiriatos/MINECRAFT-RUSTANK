@@ -68,6 +68,8 @@ La base **no** se guarda en el repositorio del código: el código puede ser pú
 - `/amigos`, `/amigo @usuario`, `/aceptaramigo ID`: lista y gestiona amistades entre cuentas registradas.
 - `/referido` o `/referido CODIGO`: muestra tu código o registra quién te invitó. La recompensa inicial se entrega cuando el referido llega al nivel 5.
 - `/grupo`, `/invitar @usuario`, `/aceptargrupo ID`, `/salirgrupo`: gestiona un grupo de hasta cinco personajes; solo se invita a amigos.
+- `/rolgrupo tanque|sanador|daño|apoyo`: configura tu función de combate en el grupo.
+- `/chatgrupo mensaje`, `/historialgrupo`: chat privado del grupo e historial reciente; máximo cinco mensajes por minuto.
 - `/mercado`: consulta ofertas activas.
 - `/vender ID_OBJETO CANTIDAD PRECIO_TOTAL`: publica un lote de tu mochila durante 72 horas.
 - `/retirarventa ID_OFERTA`: retira una oferta propia y devuelve el objeto.
