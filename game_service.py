@@ -23,7 +23,7 @@ from admin_system import (
     effective_rank, grant_xp, has_permission, is_owner, list_admin_audit,
     set_rank, set_suspension,
 )
-from art_data import dungeon_art, enemy_art, item_art
+from art_data import class_art, dungeon_art, enemy_art, item_art
 from creation_content import CLASS_EXPLANATIONS, FACTION_STORIES, RACE_HISTORIES
 from combat_data import ENEMIES, available_enemies
 from combat_engine import player_profile, resolve_turn, roll_drop, scaled_rewards
@@ -94,6 +94,7 @@ def character_summary(db: Any, character: dict, telegram_id: int) -> dict[str, A
         "class_id": character["class_id"],
         "class_name": cls.get("name", character["class_id"]),
         "class_icon": cls.get("icon", ""),
+        "class_art": class_art(character["class_id"]),
         "level": int(character["level"]),
         "xp": int(character["xp"]),
         "xp_next": xp_to_next_level(int(character["level"])),
@@ -145,6 +146,22 @@ def _ability_view(ability: dict) -> dict[str, Any]:
     }
 
 
+KIND_NAMES = {"weapon": "Arma", "armor": "Armadura", "accessory": "Accesorio"}
+
+_FLAVOR = {
+    "weapon": "Forjada para las rutas de Alderyn; su filo guarda el eco de "
+              "quienes la empuñaron antes.",
+    "armor": "Pieza de viaje y de guerra, remendada por manos que conocían "
+             "el camino de vuelta.",
+    "accessory": "Un objeto pequeño con una historia más grande que su tamaño; "
+                 "los cronistas lo reconocen al tacto.",
+}
+
+
+def _item_flavor(item: dict) -> str:
+    return _FLAVOR.get(item.get("kind"), "Un objeto de Alderyn.")
+
+
 def item_view(item_id: str, quantity: int = 1,
               equipped_by_slot: dict[str, str] | None = None) -> dict[str, Any]:
     item = get_item(item_id)
@@ -166,6 +183,8 @@ def item_view(item_id: str, quantity: int = 1,
         "defense": int(item["defense"]),
         "price": int(item["price"]),
         "kind": item.get("kind"),
+        "kind_name": KIND_NAMES.get(item.get("kind"), "Objeto"),
+        "description": item.get("description") or _item_flavor(item),
         "art": item_art(item_id),
     }
     current_id = (equipped_by_slot or {}).get(item["slot"])
@@ -257,7 +276,8 @@ def creation_catalog() -> dict[str, Any]:
         for fid, race_list in RACES.items()
     }
     classes = [
-        {**cls, **CLASS_EXPLANATIONS.get(cls["id"], {})} for cls in CLASSES
+        {**cls, **CLASS_EXPLANATIONS.get(cls["id"], {}),
+         "art": class_art(cls["id"])} for cls in CLASSES
     ]
     return {"factions": factions, "races": races, "classes": classes}
 
