@@ -7,6 +7,7 @@ en `art_data.py` y servidas en `/app/assets/...` con caché larga.
 - `enemies/<enemy_id>.webp` — enemigos normales y élites
 - `items/<item_id>.webp` — objetos
 - `regions/<zone_id>.webp` — regiones y mazmorras
+- `classes/<class_id>.webp` — retratos de clase con fondo blanco (Mi equipo y creación)
 
 Reglas: WebP de ~720 px y decenas de KB (conexión en Cuba), sin texto en la
 imagen, estilo oscuro de fantasía coherente. Como el conector de GitHub solo

@@ -16,6 +16,14 @@ ENEMY_ART: dict[str, str] = {
 # Objetos: assets/items/<id>.webp
 ITEM_ART: dict[str, str] = {}
 
+# Clases: assets/classes/<id>.webp (retrato fondo blanco, Mi equipo y creación)
+CLASS_ART: dict[str, str] = {
+    cid: f"/app/assets/classes/{cid}.webp"
+    for cid in ("bastion", "juramentado", "rastreador", "duelista", "luminar",
+                "tempestario", "arcanista", "vinculador", "guardaverde",
+                "sepulcral")
+}
+
 # Regiones y mazmorras: assets/regions/<id>.webp
 REGION_ART: dict[str, str] = {}
 DUNGEON_ART: dict[str, str] = {
@@ -33,3 +41,7 @@ def item_art(item_id: str | None) -> str | None:
 
 def dungeon_art(dungeon_id: str | None) -> str | None:
     return DUNGEON_ART.get(dungeon_id or "")
+
+
+def class_art(class_id: str | None) -> str | None:
+    return CLASS_ART.get(class_id or "")

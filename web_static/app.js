@@ -357,7 +357,8 @@ async function pageInicio() {
     <div class="grid">
       <div class="card tap" onclick="go('explorar')"><h3>⚔️ Explorar</h3><p class="muted small">Combate por turnos en tu región.</p></div>
       <div class="card tap" onclick="go('misiones')"><h3>📜 Misiones</h3><p class="muted small">Campaña y contrato diario.</p></div>
-      <div class="card tap" onclick="go('mochila')"><h3>🎒 Mochila</h3><p class="muted small">Inventario, equipo y banco.</p></div>
+      <div class="card tap" onclick="go('mochila')"><h3>🎒 Mochila</h3><p class="muted small">Inventario y banco.</p></div>
+      <div class="card tap" onclick="go('equipo')"><h3>🛡️ Mi equipo</h3><p class="muted small">Tus piezas puestas y tu retrato.</p></div>
       <div class="card tap" onclick="go('mercado')"><h3>🏪 Mercado</h3><p class="muted small">Compra y vende con otros jugadores.</p></div>
     </div>
     ${account.characters.length > 1 || true ? `
@@ -511,6 +512,7 @@ async function pageCrear(step = 1) {
       ${classes.map(c => pickCard(c.id === creation.class_id,
         `pickClass('${c.id}')`, `
         <h2>${c.icon} ${esc(c.name)}</h2>
+        ${c.art ? `<img class="class-art" src="${c.art}" alt="${esc(c.name)}" loading="lazy">` : ""}
         <p><span class="chip gold">${esc(c.role)}</span></p>
         <p>${esc(c.description)}</p>
         <p>${esc(c.explanation || "")}</p>
@@ -585,28 +587,80 @@ async function pageCrear(step = 1) {
   };
 }
 
-/* ---------- Mochila / inventario ---------- */
-function itemCard(item, actions) {
-  const change = (item.attack_change !== undefined)
-    ? `<span class="chip">⚔️ ${item.attack_change >= 0 ? "+" : ""}${item.attack_change}</span>
-       <span class="chip">🛡️ ${item.defense_change >= 0 ? "+" : ""}${item.defense_change}</span>
-       <span class="small muted">frente a ${esc(item.equipped_name)}</span>` : "";
-  return `<details class="item">
-    <summary><span>${item.rarity_icon || ""} <b class="rarity-${item.rarity}">${esc(item.name)}</b>
-      ${item.quantity > 1 ? ` ×${item.quantity}` : ""}</span>
-      <span class="muted small">${esc(item.slot_name || "")}</span></summary>
-    <div class="body">
-      ${item.art ? `<img class="art" src="${item.art}" alt="${esc(item.name)}" loading="lazy">` : ""}
-      <p><span class="chip">${esc(item.rarity_name || "")}</span>
-         <span class="chip">Nivel ${item.level}</span>
-         <span class="chip">⚔️ +${item.attack}</span>
-         <span class="chip">🛡️ +${item.defense}</span>
-         <span class="chip gold">🪙 ${item.price}</span></p>
-      <p>${change}</p>
-      ${actions}
-    </div>
-  </details>`;
+/* ---------- Ficha de objeto (hoja desplegable) ----------
+   Patrón clásico de MMORPG, diseño propio de GAME ANK: al tocar un
+   objeto sube desde abajo un contenedor con toda su información en
+   orden fijo: nombre por rareza, tipo y ranura, daño/armadura,
+   atributos, nivel requerido, comparación con lo equipado, historia,
+   valor y acciones. */
+const sheetItems = new Map();
+let sheetSeq = 0;
+function registerSheetItem(item, actions, extra = "") {
+  const key = "s" + (++sheetSeq);
+  sheetItems.set(key, { item, actions, extra });
+  return key;
 }
+window.closeSheet = () => {
+  document.getElementById("sheet").hidden = true;
+  document.getElementById("sheet-backdrop").hidden = true;
+};
+window.openItemSheet = key => {
+  const entry = sheetItems.get(key);
+  if (!entry) return;
+  const { item, actions, extra } = entry;
+  const c = character();
+  const levelOk = !c || c.level >= item.level;
+  const change = (item.attack_change !== undefined) ? `
+    <div class="sheet-compare">
+      <p class="small muted">Frente a lo que llevas puesto
+        (<b>${esc(item.equipped_name)}</b>):</p>
+      <p><span class="stat ${item.attack_change >= 0 ? "up" : "down"}">
+        ⚔️ Ataque ${item.attack_change >= 0 ? "+" : ""}${item.attack_change}</span>
+      <span class="stat ${item.defense_change >= 0 ? "up" : "down"}">
+        🛡️ Defensa ${item.defense_change >= 0 ? "+" : ""}${item.defense_change}</span></p>
+    </div>` : "";
+  const sheet = document.getElementById("sheet");
+  sheet.innerHTML = `
+    <div class="sheet-grab" onclick="closeSheet()"></div>
+    <button class="sheet-close" onclick="closeSheet()" aria-label="Cerrar">✕</button>
+    <div class="sheet-head">
+      ${item.art ? `<img class="sheet-art" src="${item.art}" alt="">`
+        : `<div class="sheet-icon rarity-border-${item.rarity}">${item.rarity_icon || "🎒"}</div>`}
+      <div class="grow">
+        <h2 class="sheet-name rarity-${item.rarity}">${esc(item.name)}${item.quantity > 1 ? ` <span class="muted">×${item.quantity}</span>` : ""}</h2>
+        <p class="small muted">${item.rarity_icon || ""} ${esc(item.rarity_name || "")} · ${esc(item.kind_name || "Objeto")}</p>
+        <p class="small"><span class="chip">${esc(item.slot_name || "")}</span></p>
+      </div>
+    </div>
+    <div class="sheet-stats">
+      ${item.attack ? `<p class="sheet-big">⚔️ +${item.attack} <span class="muted small">de ataque</span></p>` : ""}
+      ${item.defense ? `<p class="sheet-big">🛡️ +${item.defense} <span class="muted small">de defensa</span></p>` : ""}
+      ${item.attack ? `<p class="stat up">+${item.attack} Ataque</p>` : ""}
+      ${item.defense ? `<p class="stat up">+${item.defense} Defensa</p>` : ""}
+      <p class="${levelOk ? "muted" : "req-bad"} small">Nivel requerido: ${item.level}${levelOk ? "" : " (todavía no llegas)"}</p>
+    </div>
+    ${change}
+    ${extra}
+    ${item.description ? `<p class="sheet-flavor">«${esc(item.description)}»</p>` : ""}
+    <p class="small muted">Valor: <span class="gold-text">🪙 ${item.price} de oro</span></p>
+    <div class="btnrow">${actions}</div>`;
+  document.getElementById("sheet-backdrop").hidden = false;
+  sheet.hidden = false;
+  sheet.scrollTop = 0;
+};
+function itemRow(item, actions, extra = "") {
+  const key = registerSheetItem(item, actions, extra);
+  return `<button class="item-row" onclick="openItemSheet('${key}')">
+    <span class="item-row-icon rarity-border-${item.rarity}">${item.rarity_icon || "🎒"}</span>
+    <span class="grow item-row-main">
+      <b class="rarity-${item.rarity}">${esc(item.name)}</b>${item.quantity > 1 ? ` <span class="muted">×${item.quantity}</span>` : ""}
+      <span class="small muted item-row-sub">${esc(item.slot_name || "")} · Nivel ${item.level} · ⚔️+${item.attack} 🛡️+${item.defense}</span>
+    </span>
+    <span class="muted">›</span>
+  </button>`;
+}
+function itemCard(item, actions) { return itemRow(item, actions); }
+
 async function pageMochila() {
   const c = character();
   if (!c) { go("inicio"); return; }
@@ -623,23 +677,15 @@ async function pageMochila() {
         <button onclick="sellItem('${item.item_id}', ${item.quantity}, ${item.price})">Vender</button>
         <button onclick="moveItem('${item.item_id}', true)">Al banco</button>
       </div>`)).join("") : `<div class="card center muted">Tu mochila está vacía.</div>`}
-    <h2>🛡️ Equipo puesto</h2>
-    <div class="card">
-      ${data.equipment.map(slot => `<div class="slot">
-        <span class="muted">${esc(slot.slot_name)}</span>
-        ${slot.item ? `<span class="grow" style="text-align:right">
-            <b class="rarity-${slot.item.rarity}">${esc(slot.item.name)}</b>
-            <span class="small muted">⚔️+${slot.item.attack} 🛡️+${slot.item.defense}</span></span>
-          <button onclick="unequipItem('${slot.slot}')">Quitar</button>`
-        : `<span class="muted">— vacío —</span>`}
-      </div>`).join("")}
-    </div>
+    <div class="btnrow"><button class="primary" onclick="go('equipo')">
+      🛡️ Ver mi equipo puesto</button></div>
     <h2>🏦 Banco</h2>
     ${data.bank.length ? data.bank.map(item => itemCard(item, `
       <div class="btnrow"><button class="primary" onclick="moveItem('${item.item_id}', false)">A la mochila</button></div>`)).join("")
       : `<div class="card center muted">El banco está vacío.</div>`}`;
 }
 window.equipItem = async itemId => {
+  closeSheet();
   try {
     await api(`/api/characters/${character().id}/equip`,
       { method: "POST", body: { item_id: itemId } }, 0);
@@ -648,6 +694,7 @@ window.equipItem = async itemId => {
   } catch (err) { toast(err.message); }
 };
 window.unequipItem = async slot => {
+  closeSheet();
   try {
     await api(`/api/characters/${character().id}/unequip`,
       { method: "POST", body: { slot } }, 0);
@@ -655,6 +702,7 @@ window.unequipItem = async slot => {
   } catch (err) { toast(err.message); }
 };
 window.moveItem = async (itemId, toBank) => {
+  closeSheet();
   try {
     await api(`/api/characters/${character().id}/move-item`,
       { method: "POST", body: { item_id: itemId, quantity: 1, to_bank: toBank } }, 0);
@@ -662,6 +710,7 @@ window.moveItem = async (itemId, toBank) => {
   } catch (err) { toast(err.message); }
 };
 window.sellItem = async (itemId, owned, suggested) => {
+  closeSheet();
   const quantity = Number(prompt(`¿Cuántos vendes? Tienes ${owned}.`, "1"));
   if (!quantity) return;
   const price = Number(prompt("Precio total en oro (comisión 5%):", String(suggested * quantity)));
@@ -673,6 +722,83 @@ window.sellItem = async (itemId, owned, suggested) => {
     go("mercado");
   } catch (err) { toast(err.message); }
 };
+
+
+/* ---------- Mi equipo: ranuras a los lados, retrato en el centro ---------- */
+const SLOT_ICONS = { head: "🪖", amulet: "📿", cloak: "🧥", chest: "🦺",
+  hands: "🧤", weapon: "⚔️", offhand: "🛡️", legs: "👖", feet: "🥾",
+  ring: "💍" };
+const LEFT_SLOTS = ["head", "amulet", "cloak", "chest", "hands"];
+const RIGHT_SLOTS = ["weapon", "offhand", "legs", "feet", "ring"];
+function equipSlot(slot) {
+  if (!slot.item) {
+    return `<button class="equip-slot empty" onclick="go('mochila')"
+      aria-label="${esc(slot.slot_name)} vacío, ir a la mochila">
+      <span class="equip-icon">${SLOT_ICONS[slot.slot] || "⬜"}</span>
+      <span class="equip-slot-name">${esc(slot.slot_name)}</span>
+    </button>`;
+  }
+  const key = registerSheetItem(slot.item,
+    `<button class="danger" onclick="unequipItem('${slot.slot}')">Quitar pieza</button>
+     <button onclick="closeSheet();go('mochila')">Buscar otra en la mochila</button>`,
+    `<p class="small muted">Pieza puesta en: ${esc(slot.slot_name)}</p>`);
+  return `<button class="equip-slot rarity-border-${slot.item.rarity}"
+    onclick="openItemSheet('${key}')"
+    aria-label="${esc(slot.slot_name)}: ${esc(slot.item.name)}">
+    <span class="equip-icon">${SLOT_ICONS[slot.slot] || "🎒"}</span>
+    <span class="equip-slot-name rarity-${slot.item.rarity}">${esc(slot.item.name)}</span>
+  </button>`;
+}
+async function pageEquipo() {
+  const c = character();
+  if (!c) { go("inicio"); return; }
+  loading();
+  const [detail, data] = await Promise.all([
+    api(`/api/characters/${c.id}`),
+    api(`/api/characters/${c.id}/inventory`),
+  ]);
+  syncChrome("mochila");
+  const bySlot = {};
+  data.equipment.forEach(slot => { bySlot[slot.slot] = slot; });
+  const column = ids => `<div class="equip-col">${ids.map(id =>
+    bySlot[id] ? equipSlot(bySlot[id]) : "").join("")}</div>`;
+  view.innerHTML = `
+    <h1>🛡️ Mi equipo</h1>
+    <p class="muted small">Toca una pieza para ver su ficha completa.
+    Toca un hueco vacío para buscar en tu mochila.</p>
+    <div class="card equip-stage">
+      ${column(LEFT_SLOTS)}
+      <div class="equip-center">
+        ${detail.class_art
+          ? `<img class="equip-portrait" src="${detail.class_art}"
+               alt="${esc(detail.class_name)}">`
+          : `<div class="equip-portrait equip-portrait-empty">${detail.class_icon}</div>`}
+        <p class="equip-name">${esc(detail.display_name)}</p>
+        <p class="small muted">${detail.race_icon} ${esc(detail.race_name)} ·
+          ${detail.class_icon} ${esc(detail.class_name)}<br>
+          ${esc(detail.faction_name)} · Nivel ${detail.level}</p>
+      </div>
+      ${column(RIGHT_SLOTS)}
+    </div>
+    <div class="card">
+      <h3>📊 Tus atributos</h3>
+      <div class="slot"><span class="muted">❤️ Salud</span>
+        <b>${detail.hp}/${detail.max_hp}</b></div>
+      <div class="slot"><span class="muted">⚔️ Ataque</span>
+        <b>${detail.attack}</b><span class="small muted">base ${detail.base_attack}
+        + equipo ${detail.equipment_attack_bonus}</span></div>
+      <div class="slot"><span class="muted">🛡️ Defensa</span>
+        <b>${detail.defense}</b><span class="small muted">base ${detail.base_defense}
+        + equipo ${detail.equipment_defense_bonus}</span></div>
+      <div class="slot"><span class="muted">Piezas puestas</span>
+        <b>${detail.equipment_piece_count} de ${data.equipment.length}</b></div>
+      <div class="slot"><span class="muted">🪙 Oro</span><b>${detail.gold}</b></div>
+    </div>
+    <div class="btnrow">
+      <button onclick="go('mochila')">🎒 Ir a la mochila</button>
+      <button onclick="go('mercado')">🏪 Mercado</button>
+    </div>`;
+}
 
 /* ---------- Explorar / combate ---------- */
 async function pageExplorar() {
@@ -858,26 +984,18 @@ async function pageMercado() {
     <h1>🏪 Mercado</h1>
     <p class="muted">Tu oro: <b>🪙 ${data.character.gold}</b> · Comisión de venta 5% ·
     las ofertas caducan a las 72 horas.</p>
-    ${data.listings.length ? data.listings.map(l => `
-      <details class="item">
-        <summary><span>${l.item.rarity_icon} <b class="rarity-${l.item.rarity}">${esc(l.item.name)}</b>
-          ${l.quantity > 1 ? ` ×${l.quantity}` : ""}</span>
-          <span class="chip gold">🪙 ${l.price}</span></summary>
-        <div class="body">
-          <p class="small muted">Vende: ${esc(l.seller_name)}${l.mine ? " (tú)" : ""} ·
-            ${esc(l.item.slot_name)} · Nivel ${l.item.level} ·
-            ⚔️+${l.item.attack} 🛡️+${l.item.defense}</p>
-          <div class="btnrow">${l.mine
-            ? `<button class="danger" onclick="marketCancel(${l.listing_id})">Retirar oferta</button>`
-            : `<button class="primary" onclick="marketBuy(${l.listing_id}, ${l.price})">Comprar por 🪙 ${l.price}</button>`}
-          </div>
-        </div>
-      </details>`).join("")
+    ${data.listings.length ? data.listings.map(l => itemRow(l.item, `
+      ${l.mine
+        ? `<button class="danger" onclick="marketCancel(${l.listing_id})">Retirar oferta</button>`
+        : `<button class="primary" onclick="marketBuy(${l.listing_id}, ${l.price})">Comprar por 🪙 ${l.price}</button>`}`,
+      `<p class="small muted">Vende: ${esc(l.seller_name)}${l.mine ? " (tú)" : ""} ·
+        Precio de la oferta: <b class="gold-text">🪙 ${l.price}</b>${l.quantity > 1 ? ` · ×${l.quantity}` : ""}</p>`)).join("")
       : `<div class="card center muted">No hay ofertas ahora mismo. Vende algo desde tu mochila.</div>`}
     <div class="btnrow"><button onclick="go('mochila')">🎒 Vender desde la mochila</button></div>`;
 }
 window.marketBuy = async (listingId, price) => {
   if (!confirm(`¿Comprar por ${price} de oro?`)) return;
+  closeSheet();
   try {
     const res = await api(`/api/characters/${character().id}/market/buy`,
       { method: "POST", body: { listing_id: listingId } }, 0);
@@ -887,6 +1005,7 @@ window.marketBuy = async (listingId, price) => {
   } catch (err) { toast(err.message); }
 };
 window.marketCancel = async listingId => {
+  closeSheet();
   try {
     const res = await api(`/api/characters/${character().id}/market/cancel`,
       { method: "POST", body: { listing_id: listingId } }, 0);
@@ -1391,7 +1510,7 @@ window.logout = async () => {
 /* ---------- Router ---------- */
 const PAGES = {
   "": pageInicio, "inicio": pageInicio,
-  "mochila": pageMochila, "explorar": pageExplorar,
+  "mochila": pageMochila, "equipo": pageEquipo, "explorar": pageExplorar,
   "misiones": pageMisiones, "mercado": pageMercado, "mas": pageMas,
   "mazmorra": pageMazmorra, "grupo": pageGrupo, "gremio": pageGremio,
   "amigos": pageAmigos, "eventos": pageEventos, "admin": pageAdmin,
