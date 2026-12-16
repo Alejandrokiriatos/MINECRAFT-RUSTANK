@@ -110,7 +110,7 @@ class DatabaseTests(unittest.TestCase):
                 "character_talents", "daily_quest_progress", "friendships", "referral_codes",
                 "referrals", "game_groups", "game_group_members", "game_group_invites",
                 "market_listings", "market_transactions", "dungeon_runs", "dungeon_run_members",
-                "game_guilds", "game_guild_members", "game_guild_invites", "game_guild_messages",
+                "game_group_messages", "game_guilds", "game_guild_members", "game_guild_invites", "game_guild_messages",
             }.issubset(tables))
 
     def test_legacy_schema_migration_preserves_character_inventory_bank_and_quests(self):
