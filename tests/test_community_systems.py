@@ -13,6 +13,8 @@ from community_systems import (
     create_market_listing,
     get_group_for_character,
     get_guild_for_character,
+    list_public_guilds,
+    join_public_guild,
     get_market_listings,
     get_referral_code,
     incoming_friend_requests,
@@ -397,6 +399,50 @@ def test_guild_invitation_requires_friendship_and_character_owner(tmp_path):
     guild = get_guild_for_character(db, leader)
     assert guild["name"] == "Los Guardianes"
     assert {row["id"] for row in guild["members"]} == {leader, guest}
+
+
+def test_public_guild_directory_search_and_join_checks_ownership_and_account(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "guild-directory.sqlite3")
+    db.initialize()
+    leader = make_hero(db, 8151, "directory_leader", "DirectoryLeader")
+    guest = make_hero(db, 8152, "directory_guest", "DirectoryGuest")
+    guest_alt = db.create_character(8152, "DirectoryGuestAlt", "pacto", "auralis", "bastion")
+    outsider = make_hero(db, 8153, "directory_outsider", "DirectoryOutsider")
+    guild_id = create_guild(db, leader, "Los Caminantes")
+
+    found = list_public_guilds(db, query="caminantes")
+    assert [row["id"] for row in found] == [guild_id]
+    assert found[0]["member_count"] == 1
+    assert list_public_guilds(db, query="no existe") == []
+
+    assert join_public_guild(db, 8152, outsider, guild_id) == "not_owner"
+    assert join_public_guild(db, 8152, guest, guild_id) == "joined"
+    assert get_guild_for_character(db, guest)["id"] == guild_id
+    assert join_public_guild(db, 8152, guest_alt, guild_id) == "already_in_guild"
+
+
+def test_public_guild_directory_excludes_full_and_closed_guilds(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "guild-directory-capacity.sqlite3")
+    db.initialize()
+    leader = make_hero(db, 8160, "directory_full_leader", "DirectoryFullLeader")
+    guild_id = create_guild(db, leader, "Llenos")
+    members = [
+        make_hero(db, 8161 + index, f"directory_member_{index}", f"DirectoryMember{index}")
+        for index in range(29)
+    ]
+    with db.connection() as conn:
+        conn.executemany(
+            "INSERT INTO game_guild_members(guild_id,character_id) VALUES(?,?)",
+            [(guild_id, member) for member in members],
+        )
+    assert list_public_guilds(db) == []
+    with db.connection() as conn:
+        conn.execute("UPDATE game_guilds SET status='closed' WHERE id=?", (guild_id,))
+    assert list_public_guilds(db) == []
 
 
 def test_guild_leader_exit_transfers_leadership_and_last_member_closes(tmp_path):
