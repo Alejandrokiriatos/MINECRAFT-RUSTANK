@@ -10,10 +10,10 @@ from item_data import get_item, get_starter_items_for_class
 from talent_data import get_talent_definition, talent_points_for_level, get_class_talents
 from progression import apply_experience, growth_for_levels
 from community_systems import initialize_community_schema, apply_referral_milestone
-from admin_system import initialize_admin_schema
+from admin_system import can_use_reserved_name, initialize_admin_schema
 from typing import Any, Iterator
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 HEALTH_REGEN_INTERVAL_SECONDS = 60
 HEALTH_REGEN_PERCENT_PER_INTERVAL = 5
 
@@ -366,7 +366,7 @@ class GameDatabase:
 
             # Tablas nuevas de comunidad, grupos, mazmorras y mercado; migración aditiva.
             initialize_community_schema(conn)
-            # v6: administración de cuentas/rangos y auditoría; solo tablas nuevas.
+            # v6: administración/rangos/auditoría; v7: rango owner (CHECK ampliado).
             initialize_admin_schema(conn)
 
             # Marca el esquema después de aplicar todas las tablas y migraciones.
@@ -603,6 +603,8 @@ class GameDatabase:
         """
         if not is_class_compatible(faction_id, race_id, class_id):
             raise ValueError("La clase no es compatible con la raza y facción seleccionadas")
+        if not can_use_reserved_name(self, telegram_id, name):
+            raise ValueError("reserved_name")
         with self.connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
             session = conn.execute(
@@ -652,6 +654,8 @@ class GameDatabase:
     def create_character(self, telegram_id: int, name: str, faction_id: str, race_id: str, class_id: str) -> int:
         if not is_class_compatible(faction_id, race_id, class_id):
             raise ValueError("La clase no es compatible con la raza y facción seleccionadas")
+        if not can_use_reserved_name(self, telegram_id, name):
+            raise ValueError("reserved_name")
         with self.connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
             cursor = conn.execute("""INSERT INTO characters(telegram_id, name, faction_id, race_id, class_id)

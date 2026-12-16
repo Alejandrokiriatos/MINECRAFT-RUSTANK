@@ -1,4 +1,4 @@
-"""Rangos, suspensión, economía y auditoría administrativa (v6)."""
+"""Rangos, suspensión, economía y auditoría administrativa (v7)."""
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -34,20 +34,20 @@ def hero(db, telegram_id=300, name="HeroeAdmin", gold=100):
     return cid
 
 
-def test_schema_v6_is_additive_and_valid_backup(db, tmp_path):
+def test_schema_v7_is_additive_and_valid_backup(db, tmp_path):
     with db.connection() as conn:
         version = conn.execute(
             "SELECT value FROM schema_meta WHERE key='schema_version'"
         ).fetchone()[0]
         tables = {row[0] for row in conn.execute(
             "SELECT name FROM sqlite_master WHERE type='table'")}
-    assert version == "6"
+    assert version == "7"
     assert {"account_admin_state", "admin_audit_log"} <= tables
     assert is_valid_sqlite_database(db.path)
 
 
-def test_bootstrap_superadmin_and_rank_permissions(db):
-    assert effective_rank(db, BOOTSTRAP) == "superadmin"
+def test_bootstrap_owner_and_rank_permissions(db):
+    assert effective_rank(db, BOOTSTRAP) == "owner"
     assert has_permission(db, BOOTSTRAP, "ranks")
     assert effective_rank(db, 300) is None
 
@@ -61,8 +61,8 @@ def test_bootstrap_superadmin_and_rank_permissions(db):
     # Un moderador no puede gestionar rangos ni tocar al arranque.
     assert set_rank(db, 100, 200, "admin", "intento", "key-rank-0002")["code"] == "permission_denied"
     assert set_rank(db, BOOTSTRAP, BOOTSTRAP, None, "intento", "key-rank-0003")["code"] in (
-        "cannot_change_own_rank", "bootstrap_superadmin_immutable")
-    assert set_suspension(db, 100, BOOTSTRAP, True, "intento", "key-susp-0001")["code"] == "bootstrap_superadmin_immutable"
+        "cannot_change_own_rank", "bootstrap_owner_immutable")
+    assert set_suspension(db, 100, BOOTSTRAP, True, "intento", "key-susp-0001")["code"] == "bootstrap_owner_immutable"
 
 
 def test_suspension_hierarchy_listings_and_reactivation(db):

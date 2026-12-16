@@ -195,7 +195,7 @@ def test_reply_not_required_when_guild_creation_prompt_is_pending(tmp_path):
         from_user=SimpleNamespace(id=9921, username="no_reply_tester", first_name="Tester"),
         chat=SimpleNamespace(id=9921, type="private"),
         reply_to_message=None,
-        text="ANK-Kitiatos",
+        text="Casa-Kitiatos",
         bot=bot,
         delete=AsyncMock(return_value=True),
         answer=AsyncMock(),
@@ -204,7 +204,7 @@ def test_reply_not_required_when_guild_creation_prompt_is_pending(tmp_path):
     asyncio.run(receive_character_name(message, db))
 
     guild = get_guild_for_character(db, character_id)
-    assert guild is not None and guild["name"] == "ANK-Kitiatos"
+    assert guild is not None and guild["name"] == "Casa-Kitiatos"
     assert get_guild_text_input(db, 9921) is None
     bot.edit_message_text.assert_awaited_once()
 

@@ -5,11 +5,16 @@ from game_data import FACTIONS, RACES, get_available_classes
 from item_data import get_item, SLOTS
 
 
-def intro_keyboard() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[
+def intro_keyboard(show_admin: bool = False) -> InlineKeyboardMarkup:
+    rows = [
         [InlineKeyboardButton(text="🌟 Comenzar mi historia", callback_data="intro:continue")],
         [InlineKeyboardButton(text="📜 Leer el prólogo", callback_data="lore:show")],
-    ])
+    ]
+    if show_admin:
+        rows.append([InlineKeyboardButton(
+            text="🛡️ Administración", callback_data="admin:open"
+        )])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def faction_keyboard() -> InlineKeyboardMarkup:
@@ -42,13 +47,16 @@ CHARACTER_PAGE_SIZE = 10
 
 
 def character_list_keyboard(
-    characters: list[dict], page: int = 0
+    characters: list[dict], page: int = 0, *, owner: bool = False,
+    show_admin: bool = False,
 ) -> InlineKeyboardMarkup:
     page_count = max(1, (len(characters) + CHARACTER_PAGE_SIZE - 1) // CHARACTER_PAGE_SIZE)
     page = max(0, min(int(page), page_count - 1))
     visible = characters[page * CHARACTER_PAGE_SIZE:(page + 1) * CHARACTER_PAGE_SIZE]
+    # Solo la cuenta owner muestra la etiqueta junto a sus personajes.
+    owner_tag = " 👑 Owner" if owner else ""
     rows = [
-        [InlineKeyboardButton(text=f"🧙 {ch['name']} · Nv. {ch['level']}", callback_data=f"char:{ch['id']}")]
+        [InlineKeyboardButton(text=f"🧙 {ch['name']}{owner_tag} · Nv. {ch['level']}", callback_data=f"char:{ch['id']}")]
         for ch in visible
     ]
     if page_count > 1:
@@ -63,6 +71,10 @@ def character_list_keyboard(
             ))
         rows.append(navigation)
     rows.append([InlineKeyboardButton(text="➕ Crear otro personaje", callback_data="character:new")])
+    if show_admin:
+        rows.append([InlineKeyboardButton(
+            text="🛡️ Administración", callback_data="admin:open"
+        )])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 

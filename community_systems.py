@@ -12,6 +12,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any
 
+from admin_system import can_use_reserved_name
 from item_data import get_item
 from progression import apply_experience
 
@@ -1196,6 +1197,9 @@ def create_guild(db: Any, leader_character_id: int, name: str) -> int | None:
             "SELECT telegram_id FROM characters WHERE id=?", (leader_character_id,)
         ).fetchone()
         if not owner:
+            return None
+        # ANK es nombre reservado: solo la cuenta owner puede usarlo.
+        if not can_use_reserved_name(db, int(owner["telegram_id"]), normalized):
             return None
         occupied = conn.execute(
             """SELECT 1 FROM game_guild_members gm
