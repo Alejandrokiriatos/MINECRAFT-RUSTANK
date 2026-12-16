@@ -572,7 +572,7 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - Se añadieron pruebas para la curva, el arrastre de XP, el límite y valores negativos.
 - El máximo de diseño 60 del documento maestro no se activa todavía: faltan regiones y contenido para niveles 41–60.
 
-**Validación:** 312 pruebas automatizadas pasaron en la entrega anterior; la nueva validación v5 está pendiente; compilación y simulación de balance terminaron correctamente en el commit `aa4a6ad`. **Pendiente:** calibrar tiempo de progresión con datos reales de testers.
+**Validación:** GitHub Actions run `49780013773` (commit `b2e7b94`): 320 pruebas aprobadas, compilación y simulación de balance correctas. **Pendiente:** calibrar tiempo de progresión con datos reales de testers.
 
 ### 5.1.2 Mazmorras desde nivel 5
 **Estado: PRIMERA MAZMORRA Y SIMULADOR IMPLEMENTADOS EN RAMA; CI VERDE.**
@@ -583,7 +583,7 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - La expedición puede realizarse solo o en grupo de hasta cinco personajes. El grupo debe estar fuera de combate y el líder inicia la instancia.
 - El informe y las recompensas se guardan en SQLite v5. Cada integrante reclama una sola vez; los callbacks repetidos no pueden duplicar monedas ni objetos. Se limita la repetición inmediata del mismo grupo/mazmorra y hay dos recompensas de progreso (XP/oro) por personaje al día; después se puede repetir por botín.
 - Comandos: `/mazmorras` y `/reclamarmazmorra`.
-- Pendiente: CI, simulación de balance de las tres dificultades, pruebas reales de Telegram y contenido de las siguientes mazmorras.
+- Validación automatizada aprobada; pendiente simular y ajustar por separado las tres dificultades, probar en Telegram y crear más mazmorras.
 
 ### 5.1.3 Mercado y subasta
 **Estado: BACKEND Y COMANDOS INICIALES IMPLEMENTADOS EN RAMA; CI VERDE.**
@@ -592,22 +592,24 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - Publicar retira los objetos de la mochila; comprar transfiere objeto y monedas en una transacción SQLite; cancelar o caducar devuelve el lote al vendedor.
 - Se bloquea la auto-compra y una oferta solo puede liquidarse una vez. Se registra el historial de ventas.
 - Comandos iniciales: `/mercado`, `/vender`, `/retirarventa`.
-- Pendiente: CI, pruebas de concurrencia en CI, paginación avanzada, filtros, moderación y política final de comisiones.
+- CI incluye pruebas de concurrencia; pendientes paginación avanzada, filtros, moderación y aprobación de la comisión final.
 
 ### 5.1.4 Sistema social y multijugador
-**Estado: AMIGOS, REFERIDOS Y GRUPOS BÁSICOS IMPLEMENTADOS EN RAMA; CI VERDE.**
+**Estado: AMIGOS, REFERIDOS, GRUPOS, GREMIO Y CHATS IMPLEMENTADOS EN RAMA; CI V5 VERDE.**
 
-- Solicitudes de amistad por username de cuentas que ya hayan iniciado el bot; aceptación de solicitudes y lista de amigos.
-- Los dos usuarios deben estar registrados; las solicitudes mutuas se aceptan automáticamente y no se permite agregarse a uno mismo.
-- Código de referido único por cuenta; una cuenta solo puede registrarse con un referido y no puede usar su propio código. Al llegar el referido al nivel 5, ambos reciben 100 monedas una sola vez, si ambos tienen personaje.
-- Grupos de hasta cinco personajes, invitaciones solo a amigos, aceptación comprobando la propiedad del personaje y salida/disolución.
-- Comandos iniciales: `/amigos`, `/amigo`, `/aceptaramigo`, `/referido`, `/grupo`, `/invitar`, `/aceptargrupo`, `/salirgrupo`.
-- Pendiente: CI y pruebas reales de Telegram; mazmorras cooperativas ampliadas y controles avanzados antiabuso.
+- Solicitudes de amistad por username, aceptación y lista de amigos; se evita autorreferencia y se validan cuentas registradas.
+- Código de referido único por cuenta; recompensa única de 100 monedas para ambas cuentas cuando el referido llega al nivel 5.
+- Grupos de hasta cinco personajes, invitaciones solo a amigos, validación de propiedad, salida y disolución.
+- Roles de grupo: tanque, sanador, daño y apoyo; cada integrante configura su función.
+- Chat privado de grupo y de gremio, historial reciente y límite de cinco mensajes por minuto; el historial se mantiene acotado.
+- Gremios de hasta 30 miembros, invitaciones solo a amigos, rangos líder/oficial/miembro, permisos para invitar/expulsar y transferencia automática del liderazgo al salir el líder.
+- Comandos: `/amigos`, `/amigo`, `/aceptaramigo`, `/referido`, `/grupo`, `/invitar`, `/aceptargrupo`, `/salirgrupo`, `/rolgrupo`, `/chatgrupo`, `/historialgrupo`, `/creargremio`, `/gremio`, `/invitar_gremio`, `/aceptargremio`, `/rango_gremio`, `/expulsar_gremio`, `/salirgremio`, `/gchat`, `/historialgremio`.
+- **Pendiente:** pruebas reales de entrega de mensajes en Telegram, balance de roles en mazmorras cooperativas y controles avanzados antiabuso.
 
 ### 5.1.5 Validación y regla de despliegue
-- **CI del commit de código `aa4a6ad`:** 312 pruebas aprobadas; `compileall` y simulación de balance completados correctamente.
-- Se validó una victoria de la Cámara Cartográfica con un grupo de tres personajes de nivel 5, además de la idempotencia de recompensas y migración v3→v5.
-- **Pendiente:** pruebas reales en Telegram, balance fino de Normal/Heroica/Mítica y revisión manual de la migración.
+- GitHub Actions run `49780013773`, commit `b2e7b941c0633ee2650271b9c158a31b9ce78d58`: `compileall`, **320 pruebas aprobadas** y simulación de balance correctas.
+- Las pruebas cubren permisos, liderazgo, invitaciones, límites de miembros, chat, antispam, mercado, referidos y migraciones SQLite v3/v4→v5.
+- **Pendiente:** probar entrega real de mensajes y comandos en Telegram, ejecutar migración/backup en staging privado y ajustar balance con jugadores.
 - Todos los cambios siguen en rama aislada. No modificar `GAME-ANK-DATA`, no migrar la base real y no desplegar a Render hasta completar pruebas funcionales en Telegram y aprobar la integración.
 
 ## 6. Seguridad de datos y estabilidad técnica
