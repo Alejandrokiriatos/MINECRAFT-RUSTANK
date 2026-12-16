@@ -49,7 +49,7 @@ from community_systems import (
     list_public_guilds, join_public_guild,
     set_guild_text_input, get_guild_text_input, clear_guild_text_input,
     set_community_text_input, get_community_text_input, clear_community_text_input,
-    list_community_events, create_community_event, join_community_event,
+    list_community_events, create_community_event, join_community_event, close_community_event,
     post_guild_message, recent_guild_messages,
     set_guild_member_role, kick_guild_member,
     set_group_role, post_group_message, recent_group_messages,
@@ -2390,6 +2390,52 @@ async def referral_command(message: Message, db: GameDatabase) -> None:
             "Compártelo con alguien que todavía no haya vinculado un referido. "
             "La recompensa se activa cuando esa cuenta alcanza el nivel 5."
         )
+
+
+@router.message(Command("evento"))
+async def community_event_admin_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    if not is_admin(message.from_user.id):
+        await message.answer("Esta acción está reservada a la administración.")
+        return
+    raw = (message.text or "").partition(" ")[2].strip()
+    parts = [part.strip() for part in raw.split("|")]
+    if len(parts) == 2 and parts[0].casefold() == "cerrar":
+        try:
+            event_id = int(parts[1])
+        except ValueError:
+            await message.answer("ID de evento inválido.")
+            return
+        closed = close_community_event(db, event_id, message.from_user.id)
+        await message.answer("Inscripciones cerradas." if closed else "No existe un evento abierto creado por ti con ese ID.")
+        return
+    if len(parts) != 7 or parts[0].casefold() != "crear":
+        await message.answer(
+            "Formato de administración:\\n"
+            "<code>/evento crear | Título | Descripción | 2026-12-20T20:00:00-05:00 | nivel mínimo | nivel máximo | plazas</code>\\n"
+            "La fecha debe incluir zona horaria. Usa <code>/evento cerrar | ID</code> para cerrar inscripciones."
+        )
+        return
+    _, title, description, starts_at, min_level, max_level, capacity = parts
+    try:
+        min_level, max_level, capacity = int(min_level), int(max_level), int(capacity)
+    except ValueError:
+        await message.answer("Los niveles y las plazas deben ser números enteros.")
+        return
+    db.upsert_user(message.from_user.id, message.from_user.username, message.from_user.first_name)
+    event_id = create_community_event(
+        db, message.from_user.id, title, description, starts_at,
+        min_level, max_level, capacity,
+    )
+    if event_id is None:
+        await message.answer("No se pudo crear. Revisa título (3–60), fecha con zona horaria, niveles (1–60) y plazas (1–500).")
+        return
+    await message.answer(
+        f"🎉 Evento #{event_id} publicado.\\n"
+        f"<b>{html.escape(title)}</b>\\n"
+        "Los jugadores ya pueden verlo e inscribirse desde Comunidad → Eventos."
+    )
 
 
 @router.message(Command("mercado"))
