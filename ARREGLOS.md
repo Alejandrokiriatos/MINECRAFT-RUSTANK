@@ -877,3 +877,12 @@ La secuencia para terminar los arreglos de la versión actual es:
 - Se corrigió el mensaje de creación/chat: los metadatos de enrutamiento ya no se envían como texto legible. El marcador se codifica con caracteres Unicode invisibles y se decodifica al recibir la respuesta.
 - Se agregaron pruebas para búsqueda, unión, permisos de cuenta, teclado de directorio y ocultación del marcador.
 - **Estado:** cambios aislados en `fix/guild-discovery-hidden-prompts`; CI de Pull Request pendiente. No se ha modificado `main` ni la base de datos de producción.
+
+
+## 2026-12-16 — Reparación del envío del nombre del gremio
+
+- Se detectó que el flujo dependía exclusivamente de que Telegram devolviera `reply_to_message` con el marcador oculto. Si el cliente no conservaba esa referencia, el texto del jugador no llegaba al flujo de creación y no había respuesta.
+- Se añadió un estado pendiente temporal por cuenta (10 minutos) en SQLite, con acción, personaje y mensaje de menú. El nombre se procesa aunque el jugador lo envíe como mensaje normal, sin responder al prompt.
+- Se conserva la ruta por respuesta guiada cuando Telegram sí entrega la referencia. El estado pendiente se consume al procesar la entrada.
+- Se agregó una prueba que envía el nombre sin `reply_to_message`.
+- **Estado:** parche aislado en `fix/guild-create-no-reply-fallback`; pendiente de pruebas e integración.
