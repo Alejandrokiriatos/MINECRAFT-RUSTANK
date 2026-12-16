@@ -2,6 +2,20 @@
 
 > Documento central del proyecto. Toda decisión, regla, contenido y avance aprobado del juego debe quedar registrado aquí. Antes de implementar una función, actualizar este archivo; después de implementarla, marcar su estado y anotar cómo se probó.
 
+## Estado reconciliado — 2026-12-16
+
+Esta sección resume el estado vigente y prevalece sobre cualquier referencia histórica posterior que diga que un sistema sigue “en rama”, “pendiente de implementación” o “sin simulador”. Las secciones antiguas se conservan como historial de decisiones y entregas, no como foto actual.
+
+- **Referencia revisada:** `main` en el commit `267bc43` (`docs: update social events integration status`).
+- **Pruebas automáticas:** 337 pruebas superadas en la CI registrada para la integración de Comunidad/Eventos y verificadas de nuevo localmente el 2026-12-16.
+- **Integrado en `main`:** núcleo jugable 1–40, 46 misiones, contratos diarios, combate, equipo, talentos de combate y expedición, curva XP centralizada en `progression.py`, primera mazmorra con simulador, mercado por lotes, amigos, referidos, grupos, gremios, chats privados de grupo/gremio y agenda de eventos. El código actual usa SQLite v5.
+- **No confirmado todavía:** que Render esté ejecutando exactamente este `main`, qué esquema tiene hoy la base de producción, que `ADMIN_TELEGRAM_IDS` esté configurado en producción y el comportamiento completo con cuentas reales en Telegram.
+- **Pendiente crítico antes de ampliar sistemas:** verificar producción sin tocar datos, ejecutar sincronización/migración en un staging privado con credenciales separadas y hacer una ronda formal de pruebas reales en Telegram.
+- **PR abiertas antiguas:** #17 (centralización XP) y #22 (momento del equipo garantizado en la simulación) siguen abiertas y con conflictos frente a `main`. No deben fusionarse tal cual; primero hay que comparar qué parte ya fue integrada por trabajos posteriores y qué corrección sigue faltando.
+- **Provisional, aunque esté implementado:** nombres y catálogo de razas/clases, matriz raza-clase, técnicas, talentos, curva XP, valores de combate, recompensas y balance. El límite jugable sigue en nivel 40 hasta que exista contenido 41–60.
+
+Estados que deben distinguirse siempre: **implementado**, **probado automáticamente**, **integrado en `main`**, **desplegado en Render** y **validado con cuentas reales en Telegram**.
+
 ## 1. Identidad y visión
 
 - **Nombre oficial del proyecto:** GAME ANK.
@@ -247,15 +261,15 @@ La rama de expediciones automáticas no sustituye ni aumenta automáticamente el
 - Grupos con líder, invitaciones, roles y salida segura; el grupo inicial admite hasta cinco personajes.
 - El bot debe simular la expedición con atributos, equipo, clase y talentos de expedición, y guardar un informe reproducible.
 - Las recompensas deben liquidarse una sola vez y sobrevivir a desconexiones o reinicios.
-- **Estado técnico en rama de desarrollo:** primera instancia `camera_cartografica` (Cámara Cartográfica) con encuentros de Aster, tres dificultades (Normal nivel 5, Heroica nivel 10 y Mítica nivel 15), simulador automático, uso de equipo/habilidades/talentos de expedición e informe por combate. La expedición se puede realizar en solitario o con un grupo de hasta cinco personajes.
+- **Estado técnico integrado en `main`:** primera instancia `camera_cartografica` (Cámara Cartográfica) con encuentros de Aster, tres dificultades (Normal nivel 5, Heroica nivel 10 y Mítica nivel 15), simulador automático, uso de equipo/habilidades/talentos de expedición e informe por combate. La expedición se puede realizar en solitario o con un grupo de hasta cinco personajes.
 - La liquidación se guarda en SQLite v5 y cada miembro reclama sus recompensas una sola vez; la migración v5 es aditiva y el validador de respaldos reconoce los esquemas v1–v5. Para evitar que repetir una instancia acelere la progresión, cada personaje recibe como máximo dos recompensas diarias de XP/oro de mazmorras; después puede repetir por botín.
-- **Pendiente:** calibrar dificultad y botín con simulaciones amplias, ampliar el catálogo de instancias y probar el flujo real de Telegram. No está desplegado en Render.
+- **Pendiente:** calibrar dificultad y botín con simulaciones amplias, ampliar el catálogo de instancias y probar el flujo real de Telegram. El despliegue de esta versión en Render no está confirmado.
 
 ### 8.7 Gremios, economía y PvP
 - **La arena se desbloqueará a partir del nivel 15.** Quedan pendientes las modalidades, reglas de emparejamiento, temporadas, recompensas y restricciones de nivel/equipo.
 - Gremios con nombre, miembros, rangos, permisos, invitaciones de amigos, límite de 30 integrantes y transferencia de liderazgo; chat privado persistente. Los grupos cooperativos incluyen roles tanque/sanador/daño/apoyo y chat privado.
 - La primera versión del mercado de jugadores usa ofertas por lote, precio total, expiración a las 72 horas y comisión de venta del 5%. La compra debe transferir oro y objetos en una sola transacción.
-- **Estado técnico en rama:** mercado, amigos, referidos, grupos y primera versión de gremios con rangos, invitaciones y chat privado entre miembros. El código usa SQLite v5 y sigue sin desplegarse. La subasta avanzada, moderación ampliada y PvP siguen pendientes.
+- **Estado técnico integrado en `main`:** mercado, amigos, referidos, grupos y primera versión de gremios con rangos, invitaciones y chat privado entre miembros. El código usa SQLite v5; el despliegue en Render y la validación real en Telegram siguen pendientes de confirmar. La subasta avanzada, moderación ampliada y PvP siguen pendientes.
 - Registrar las operaciones económicas y aplicar controles contra duplicación, auto-compra, doble compra y abuso.
 - PvP, arenas y campos de batalla como fases posteriores.
 
@@ -266,7 +280,7 @@ El personaje tendrá un nivel independiente de las habilidades profesionales. El
 
 - La experiencia procede de misiones, combate, mazmorras, exploración y eventos; la recolección ordinaria no concede XP de personaje.
 - La curva anterior del prototipo era `100 + 45 × (nivel - 1) + 8 × (nivel - 1)²`.
-- **Ajuste provisional implementado en la rama de desarrollo:** los requisitos de XP de los niveles 5–15 se multiplican por 1,70 respecto a la curva anterior. El multiplicador desciende gradualmente entre los niveles 16–20 hasta volver a 1,00. Los niveles 1–4 conservan la curva rápida.
+- **Ajuste provisional integrado en `main`:** los requisitos de XP de los niveles 5–15 se multiplican por 1,70 respecto a la curva anterior. El multiplicador desciende gradualmente entre los niveles 16–20 hasta volver a 1,00. Los niveles 1–4 conservan la curva rápida.
 - La fórmula se centraliza en `progression.py` y se utiliza para recompensas de combate, misiones y contratos diarios. Las futuras mazmorras deben llamar al mismo servicio, nunca duplicar la fórmula.
 - Este multiplicador es un primer ajuste para probar; debe calibrarse con simulaciones de tiempo real de progresión y datos de jugadores antes de considerarlo definitivo.
 - La referencia clásica aproximada de 4,084,700 XP hasta nivel 60 sirve solo para estudiar el ritmo; no se copia su tabla ni se usa para alterar el límite actual.
@@ -763,7 +777,7 @@ Archivos modificados o añadidos:
 | Repositorio elegido: MINECRAFT-RUSTANK | Confirmado |
 | Rama de trabajo: main | Confirmada |
 | Plataforma: bot de Telegram | Confirmada |
-| Nombre de trabajo: GAME ANK | Provisional |
+| Nombre del proyecto: GAME ANK | Oficial según §1; el catálogo y los nombres internos del mundo siguen provisionales |
 | Inspiración: MMORPG clásico estilo WotLK 3.3.5a y clases posteriores | Confirmada como referencia |
 | Universo y contenido originales | Regla del proyecto |
 | Dos facciones: Pacto y Legión | Confirmadas |
@@ -777,14 +791,14 @@ Archivos modificados o añadidos:
 | Clases inspiradas en el repertorio de WoW, incluidas posteriores | Dirección confirmada; lista final pendiente |
 | Máximo inicial de cinco poderes por clase | Confirmado |
 | Cada clase tendrá dos ramas de talentos: combate normal y expediciones/mazmorras automáticas | Confirmado como estructura |
-| La rama automática mejora el rendimiento del personaje en la simulación de mazmorras | Árboles para diez clases e inversión independiente implementados; falta simulador que aplique los efectos |
+| La rama automática mejora el rendimiento del personaje en la simulación de mazmorras | Árboles para diez clases, inversión independiente y simulador integrados en `main`; faltan calibración y validación real |
 | Nivel máximo del personaje | Límite jugable actual 40; nivel 60 queda como objetivo de expansión futura, pendiente de contenido y balance |
 | Acceso a mazmorras desde nivel 5 | Confirmado como nivel mínimo de desbloqueo |
 | Mazmorras repetibles con distintas dificultades y mejor botín en dificultades superiores | Confirmado; escalones, requisitos y recompensas pendientes |
 | Desbloqueo de arena desde nivel 15 | Confirmado como nivel mínimo de desbloqueo |
 | Mochila mejorable y banco separado | Confirmado como dirección; capacidades, mejoras y costes pendientes |
 | Misiones organizadas por zona, suficientes para la progresión de cada región | Cuatro regiones con 46 misiones principales hasta nivel 40 implementadas; ampliar hacia el nivel 60 |
-| Misiones diarias y mazmorras como vías para obtener objetos | Contratos diarios disponibles para los niveles 1–40; mazmorras pendientes |
+| Misiones diarias y mazmorras como vías para obtener objetos | Contratos diarios 1–40 y primera mazmorra integrados en `main`; faltan más instancias, calibración y validación real |
 | Curva de experiencia progresiva hasta nivel 60, primeros niveles más fáciles y niveles posteriores más exigentes | Confirmado; estudio y cifras pendientes |
 | Separar experiencia de personaje y experiencia profesional | Propuesta de diseño en estudio |
 | Profesiones recolectoras con techos de habilidad por zona | Propuesta de diseño en estudio |
@@ -854,4 +868,4 @@ El bot valida los permisos de administración por el ID numérico de Telegram me
 - Se incorpora una primera agenda de eventos: título, descripción, fecha/hora con zona horaria convertida a UTC, rango de nivel, aforo y registro de participantes. La inscripción se valida por cuenta/personaje, nivel y plazas disponibles.
 - La publicación y cierre de eventos se restringe al ID numérico autorizado en `ADMIN_TELEGRAM_IDS`; si la variable no está configurada, el acceso falla de forma segura.
 - Esta primera fase no incluye todavía recordatorios automáticos, control de asistencia ni distribución de recompensas de evento. Esas funciones quedan como siguiente iteración tras probar el registro de eventos.
-- **Estado de implementación:** PR #38 integrada en `main` mediante commit `7b2823a`; GitHub Actions run `49793718560` aprobó compilación, 337 pruebas y simulación de balance. Render debe recoger el commit desde `main` mediante el despliegue automático. La validación funcional real en Telegram sigue pendiente.
+- **Estado de implementación:** PR #38 integrada en `main` mediante commit `7b2823a`; GitHub Actions run `49793718560` aprobó compilación, 337 pruebas y simulación de balance. No está confirmado que Render haya recogido este commit desde `main`. La validación funcional real en Telegram sigue pendiente.

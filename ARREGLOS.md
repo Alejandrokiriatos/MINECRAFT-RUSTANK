@@ -2,9 +2,9 @@
 
 **Repositorio:** `Alejandrokiriatos/MINECRAFT-RUSTANK`  
 **Rama de trabajo:** `main`  
-**Objetivo de este documento:** servir como registro permanente para corregir y estabilizar el juego tal como existe hoy.  
-**Regla principal:** primero arreglamos lo existente. No empezamos a añadir grandes sistemas nuevos hasta cerrar esta fase.
-**Avance estimado de la fase: 82%** (aproximado al 2026-12-15; auditoría del código y 290 pruebas automáticas completadas, simulación de 76.800 combates superada; faltan las pruebas reales en Telegram, la confirmación de Render y el ensayo aislado de sincronización de datos).
+**Objetivo de este documento:** servir como registro permanente de correcciones, validación y estado real del juego.
+**Regla principal:** proteger personajes y progreso; validar datos, despliegue y Telegram real antes de añadir grandes sistemas nuevos.
+**Estado reconciliado al 2026-12-16:** `main` en `267bc43`, con 337 pruebas automáticas superadas. La fase de estabilización y la primera ampliación social/económica están integradas en código; faltan la confirmación de Render, el ensayo aislado de sincronización/migración y las pruebas completas con cuentas reales en Telegram.
 
 ---
 
@@ -28,6 +28,20 @@ Cada vez que se continúe el trabajo, se debe:
 - **COMPLETADO EN CÓDIGO / FALTA PRUEBA REAL:** el cambio está en el repositorio, pero falta comprobarlo dentro de Telegram o en el servicio desplegado.
 - **PENDIENTE:** todavía necesita implementación o revisión.
 - **PARA DESPUÉS:** mejora o sistema nuevo que no forma parte de la fase de arreglos actual.
+- **INTEGRADO EN `main` / DESPLIEGUE NO CONFIRMADO:** el código ya entró en la rama principal, pero no hay evidencia suficiente de que Render ejecute esa versión.
+- **VALIDADO EN TELEGRAM:** comprobado con cuentas reales en el bot, no solo con pruebas automáticas.
+
+## Estado reconciliado — 2026-12-16
+
+Esta sección es la foto vigente. Las secciones históricas se conservan para no perder el registro de decisiones, pruebas y correcciones, pero cualquier texto antiguo que diga “en rama”, “pendiente de implementación”, “sin simulador” o “sin tienda/mercado” queda reemplazado por este resumen cuando contradiga el estado actual de `main`.
+
+- **Referencia revisada:** `main` en el commit `267bc43`.
+- **Pruebas:** 337 pruebas automáticas superadas; la CI registrada de la integración de Comunidad/Eventos también aprobó compilación y simulación de balance.
+- **Integrado en `main`:** estabilización del núcleo 1–40, curva XP centralizada, Cámara Cartográfica con simulador, mercado por lotes, amigos, referidos, grupos, gremios, chats privados y agenda de eventos. El código actual usa SQLite v5.
+- **No confirmado:** despliegue exacto en Render, esquema actual de la base de producción, configuración real de `ADMIN_TELEGRAM_IDS` y validación completa con cuentas reales en Telegram.
+- **Prioridad inmediata:** 1) verificar producción sin modificar datos; 2) staging privado para sincronización, restauración y migración; 3) ronda formal de pruebas reales en Telegram; 4) medir progresión/balance antes de cambiar valores; 5) resolver las PR antiguas #17 y #22 comparándolas con lo ya integrado.
+- **PR #17 y #22:** siguen abiertas y con conflictos. No fusionarlas tal cual ni cerrarlas sin comparar: parte de su trabajo puede haber quedado integrado por cambios posteriores y parte puede seguir siendo necesaria.
+- **No ampliar todavía** profesiones, PvP/arena, subasta avanzada ni contenido 41–60 hasta cerrar validación de datos, despliegue y Telegram real.
 
 ---
 
@@ -139,7 +153,7 @@ Cada vez que se continúe el trabajo, se debe:
 
 ---
 
-## 3. Arreglos pendientes — prioridad alta
+## 3. Arreglos de prioridad alta — registro histórico y validación pendiente
 
 ### 3.1 Reparar los botones de habilidades en combate
 **Estado: COMPLETADO EN CÓDIGO Y PRUEBAS AUTOMÁTICAS / FALTA PRUEBA REAL EN TELEGRAM**
@@ -256,7 +270,7 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 - La función no permite que un administrador se otorgue permisos desde Telegram ni añade usuarios por username. La lista se cambia solo desde el entorno privado del hosting.
 - **Validación automática inicial:** GitHub Actions ejecutó `compileall`, **265 pruebas** y la simulación de combate (run `48995120763`). **Validación combinada más reciente:** main commit `3704a493d4ec1e07447ff337c6d946b2c80cf162`, run `49010532171`, terminó correctamente con `compileall`, **273 pruebas** y simulación de **76.800 combates**. **Pendiente:** configurar `ADMIN_TELEGRAM_IDS` en el servicio privado de Render y verificar en Telegram que la cuenta propietaria accede desde un chat privado a `/admin`, `/cuentas` y `/cuenta ID_PROPIETARIO_CONFIGURADO`, mientras una cuenta normal y un administrador en un grupo reciben acceso denegado.
 
-## 4. Arreglos pendientes — sistemas que ya existen
+## 4. Sistemas existentes — auditorías, correcciones y validación pendiente
 
 ### 4.1 Misiones y encargos
 **Estado: AUDITORÍA Y PRUEBAS DE CONTENIDO COMPLETADAS; BALANCE Y PRUEBA REAL PENDIENTES**
@@ -532,9 +546,9 @@ La revisión completa de los manejadores encontró defectos que no estaban regis
 
 ---
 
-## 5. Para la siguiente fase: mazmorras automáticas
+## 5. Mazmorras automáticas — diseño original e historial
 
-**Estado: SISTEMA NUEVO PENDIENTE DE DISEÑO E IMPLEMENTACIÓN — NO FORMA PARTE DE LOS ARREGLOS DE LA VERSIÓN ACTUAL**
+**Estado reconciliado: PRIMERA MAZMORRA Y SIMULADOR INTEGRADOS EN `main`; FALTAN CALIBRACIÓN, MÁS INSTANCIAS Y VALIDACIÓN REAL.** El texto siguiente conserva los requisitos de diseño que motivaron la implementación.
 
 Las mazmorras automáticas son una de las características centrales del proyecto. No basta con mostrar un resultado aleatorio: el resultado debe depender de los personajes, sus roles, su equipo, sus habilidades y sus talentos de expedición.
 
@@ -559,10 +573,10 @@ Las mazmorras automáticas son una de las características centrales del proyect
 
 ## 5.1 Nueva fase — progresión, mazmorras, economía y multijugador
 
-**Estado general: EN DESARROLLO EN RAMA AISLADA `feature/progression-dungeons-market-social`. No desplegado.**
+**Estado general reconciliado: INTEGRADA EN `main`; DESPLIEGUE EN RENDER Y VALIDACIÓN REAL EN TELEGRAM PENDIENTES DE CONFIRMAR.** Las referencias a “rama” en los apartados siguientes describen el momento en que se implementó cada sistema.
 
 ### 5.1.1 Curva de experiencia de niveles 5–15
-**Estado: IMPLEMENTADA EN RAMA; CI VERDE.**
+**Estado: INTEGRADA EN `main`; CI VERDE; CALIBRACIÓN CON JUGADORES PENDIENTE.**
 
 - Se creó `progression.py` como fuente única para calcular los requisitos y aplicar XP.
 - Niveles 1–4 conservan la curva anterior.
@@ -575,7 +589,7 @@ Las mazmorras automáticas son una de las características centrales del proyect
 **Validación:** GitHub Actions run `49780013773` (commit `b2e7b94`): 320 pruebas aprobadas, compilación y simulación de balance correctas. **Pendiente:** calibrar tiempo de progresión con datos reales de testers.
 
 ### 5.1.2 Mazmorras desde nivel 5
-**Estado: PRIMERA MAZMORRA Y SIMULADOR IMPLEMENTADOS EN RAMA; CI VERDE.**
+**Estado: PRIMERA MAZMORRA Y SIMULADOR INTEGRADOS EN `main`; CI VERDE; VALIDACIÓN REAL PENDIENTE.**
 
 - Se creó la Cámara Cartográfica, desbloqueada desde nivel 5, con tres encuentros y un jefe final.
 - Dificultades: Normal (nivel 5), Heroica (10) y Mítica (15), con escalado propio de salud, ataque, defensa y recompensas.
@@ -586,7 +600,7 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - Validación automatizada aprobada; pendiente simular y ajustar por separado las tres dificultades, probar en Telegram y crear más mazmorras.
 
 ### 5.1.3 Mercado y subasta
-**Estado: BACKEND Y COMANDOS INICIALES IMPLEMENTADOS EN RAMA; CI VERDE.**
+**Estado: BACKEND Y COMANDOS INICIALES INTEGRADOS EN `main`; CI VERDE; VALIDACIÓN REAL PENDIENTE.**
 
 - Se creó un mercado de ofertas completas por lote con precio total, caducidad a las 72 horas y comisión del 5%.
 - Publicar retira los objetos de la mochila; comprar transfiere objeto y monedas en una transacción SQLite; cancelar o caducar devuelve el lote al vendedor.
@@ -595,7 +609,7 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - CI incluye pruebas de concurrencia; pendientes paginación avanzada, filtros, moderación y aprobación de la comisión final.
 
 ### 5.1.4 Sistema social y multijugador
-**Estado: AMIGOS, REFERIDOS, GRUPOS, GREMIO Y CHATS IMPLEMENTADOS EN RAMA; CI V5 VERDE.**
+**Estado: AMIGOS, REFERIDOS, GRUPOS, GREMIO Y CHATS INTEGRADOS EN `main`; CI V5 VERDE; VALIDACIÓN REAL PENDIENTE.**
 
 - Solicitudes de amistad por username, aceptación y lista de amigos; se evita autorreferencia y se validan cuentas registradas.
 - Código de referido único por cuenta; recompensa única de 100 monedas para ambas cuentas cuando el referido llega al nivel 5.
@@ -610,7 +624,7 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - GitHub Actions run `49780013773`, commit `b2e7b941c0633ee2650271b9c158a31b9ce78d58`: `compileall`, **320 pruebas aprobadas** y simulación de balance correctas.
 - Las pruebas cubren permisos, liderazgo, invitaciones, límites de miembros, chat, antispam, mercado, referidos y migraciones SQLite v3/v4→v5.
 - **Pendiente:** probar entrega real de mensajes y comandos en Telegram, ejecutar migración/backup en staging privado y ajustar balance con jugadores.
-- Todos los cambios siguen en rama aislada. No modificar `GAME-ANK-DATA`, no migrar la base real y no desplegar a Render hasta completar pruebas funcionales en Telegram y aprobar la integración.
+- Reconciliación 2026-12-16: estos cambios ya están integrados en `main`. Sigue prohibido modificar `GAME-ANK-DATA` o migrar la base real sin staging y verificación previa; tampoco debe darse por confirmado el despliegue en Render sin comprobar la versión en ejecución.
 
 ## 6. Seguridad de datos y estabilidad técnica
 
@@ -691,7 +705,7 @@ Ejecución final: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions
 - `ARREGLOS.md` continúa siendo la lista operativa de fallos y tareas.
 
 **Pendiente:** seguir corrigiendo cualquier referencia histórica que se confunda con el estado actual, y registrar en estos documentos los próximos commits y pruebas.
-## 8. Sistemas para después — no comenzar en esta fase
+## 8. Sistemas para después — no ampliar hasta cerrar validación
 
 Estos sistemas se conservan como ideas de expansión. No deben desplazar los arreglos actuales:
 
@@ -699,10 +713,10 @@ Estos sistemas se conservan como ideas de expansión. No deben desplazar los arr
 **Estado: CURACIÓN PROPIA IMPLEMENTADA EN CINCO CLASES; EQUILIBRIO Y CURACIÓN DE GRUPO PENDIENTES**
 
 - El catálogo contiene **20 habilidades activas** que restauran salud sin dejar de causar daño al enemigo. Las habilidades con curación propia aparecen en Juramentado, Luminar, Vinculador, Guardaverde y Sepulcral; las descripciones y el menú muestran la curación base y la recarga.
-- La curación actual se aplica al personaje que usa la habilidad. No cura a compañeros porque aún no existe un sistema de grupos y objetivos.
+- La curación actual se aplica al personaje que usa la habilidad. No cura a compañeros: ya existen grupos y roles, pero todavía no hay selección de objetivo aliado ni curación de grupo en combate.
 - La simulación del motor real registra curación acumulada: con el kit inicial, Juramentado promedia 33,2 por encuentro tras el ajuste del 15 de diciembre, Luminar 49,7, Guardaverde 53,54 y Vinculador 56,5. No es todavía una medida definitiva de balance, porque depende de la estrategia automática y del encuentro.
 - Revisar la progresión por niveles, el daño que acompaña a cada curación, las recargas y el rendimiento contra élites/jefes. No subir las curaciones globalmente sin comprobar primero la diferencia entre clases y el peso del equipo.
-- La curación de aliados/grupo se diseñará cuando exista un sistema de grupos y objetivos que permita aplicarla de forma segura.
+- La curación de aliados/grupo se diseñará sobre el sistema actual de grupos, añadiendo selección segura de objetivo y reglas de balance.
 
 ### 8.2 Mercado de comida y consumibles restauradores
 **Estado: PARA DESPUÉS DE LOS ARREGLOS — SISTEMA NUEVO**
@@ -715,8 +729,8 @@ Estos sistemas se conservan como ideas de expansión. No deben desplazar los arr
 
 
 - **Profesiones:** minería, herboristería, desuello y fabricación; definir límites de profesiones por personaje.
-- **Comercio entre jugadores:** intercambio y subastas, con protección contra duplicación y registro de operaciones.
-- **Gremios:** rangos, invitaciones, objetivos colectivos y comunicación.
+- **Comercio entre jugadores:** el mercado por lotes ya está integrado; quedan intercambio directo y subasta avanzada, con protección contra duplicación y registro de operaciones.
+- **Gremios:** rangos, invitaciones y chat ya están integrados; quedan objetivos colectivos y comunicación ampliada.
 - **Arena PvP:** enfrentamientos, clasificación, temporadas y recompensas.
 - **Mundo compartido:** localizaciones, NPC, acontecimientos, reputación y actividades comunitarias.
 - **Más regiones:** ampliar el contenido por encima del nivel 40 cuando la progresión actual esté estable.
@@ -725,16 +739,16 @@ Estos sistemas se conservan como ideas de expansión. No deben desplazar los arr
 
 ## 9. Orden de trabajo acordado
 
-La secuencia para terminar los arreglos de la versión actual es:
+Secuencia reconciliada el 2026-12-16:
 
-1. Completar la auditoría de sincronización, concurrencia y recuperación segura de la base de datos.
-2. Revisar el balance de experiencia, oro, objetos, equipo y recompensas existentes.
-3. Probar en Telegram la regeneración periódica (sección 3.6), la pausa durante combate, los callbacks de historia/menú, equipo inicial, mochila paginada y los dos árboles de talentos.
-4. Revisar de principio a fin las funciones actuales y corregir los fallos que aparezcan.
-5. Confirmar la sincronización con un repositorio aislado y credenciales de prueba; nunca usar la base real para pruebas de escritura.
-6. Actualizar este documento y cerrar la estabilización de la versión actual.
-7. **Después de esta fase**, diseñar e implementar el simulador de mazmorras automáticas y conectar los talentos de expedición. El archivo maestro deja pendiente definir formación de grupo, flujo, duración, informe, derrotas, consumibles, botín y repetición; no debemos inventar esas reglas antes de acordarlas.
-8. En una etapa posterior, completar las pasivas raciales que requieren mecánicas todavía inexistentes, ampliar la curación de aliados (sección 8.1) y diseñar el mercado de comida/maná (sección 8.2).
+1. Verificar sin modificar datos qué versión ejecuta Render, qué esquema tiene producción, si `ADMIN_TELEGRAM_IDS` funciona y si solo hay una instancia de polling.
+2. Confirmar sincronización, restauración y migración en un repositorio privado de staging con credenciales separadas; nunca usar la base real para pruebas de escritura.
+3. Ejecutar una ronda formal en Telegram con cuentas controladas: creación/menús, combate, regeneración, misiones, mochila/banco, talentos, mazmorra, mercado, amigos/referidos, grupo, gremio, chats y eventos.
+4. Medir progresión, derrotas, oro, equipo realmente obtenido y duración de combates antes de ajustar XP, estadísticas o recompensas.
+5. Resolver las PR antiguas #17 y #22 comparando su contenido con `main`; rescatar solo lo que siga faltando.
+6. Corregir los fallos reales encontrados y registrar aquí fecha, cuenta de prueba, resultado y commit.
+7. Después, calibrar mazmorras y completar huecos de equipo/pasivas cuando existan sus mecánicas.
+8. Solo al cerrar lo anterior, ampliar profesiones, PvP/arena, subasta avanzada, comida/maná o contenido 41–60.
 
 ## 10. Registro de cambios
 
@@ -823,9 +837,9 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-12 | Restringir los comandos administrativos al chat privado del bot para impedir fugas de datos en grupos | PR #28; prueba de regresión añadida; validación integrada de `main`: 273 pruebas en run `49010532171` | INTEGRADO EN MAIN / PROTECCIÓN PROBADA |
 | 2026-12-13 | Asignar fuente de botín a los 12 objetos huérfanos y dejar la auditoría de cobertura en cero pendientes | `combat_data.py`, `tests/test_balance_audit.py`, `ARREGLOS.md`; commits `6c2d388` y `e17dfeb`; Actions: éxito, compileall, **274 pruebas** y simulación de 76.800 combates (`49166826547`) | COMPLETADO EN CÓDIGO Y PRUEBAS / PRUEBA EN TELEGRAM PENDIENTE |
 | 2026-12-13 | Medir la duración de los combates de todas las batallas por clase, equipo y rango de enemigo e imprimirla en el informe | `combat_balance_simulation.py`, `tests/test_combat_balance_simulation.py`, `ARREGLOS.md`; commit `a9d6c50`; Actions: éxito (`49166826547`) | COMPLETADO EN CÓDIGO Y PRUEBAS |
-**Última revisión registrada:** 2026-12-13.  
+**Última revisión registrada en esta tabla histórica:** 2026-12-13. La reconciliación vigente está al principio del documento y al final del registro.
 **Estado general de la fase:** en curso.  
-**Siguiente tarea:** las PR #23 (registro/historial), #25 (equipo y administración), #26 (documentación), #27 (permiso de escritura de staging fail-closed) y #28 (comandos administrativos solo en chat privado) ya están fusionadas en `main`. Actualización del 2026-12-13: los doce objetos que no tenían fuente ya se obtienen como botín de nueve criaturas de Aster y la simulación mide la duración de los combates por clase y rango de enemigo. Siguen pendientes las comprobaciones reales en Telegram/Render: regeneración y pausa durante combate; historia y menú persistentes; equipo inicial, mochila, banco, inspección/equipamiento y recompensas; habilidades y talentos; y los comandos administrativos desde chat privado. La variable `ADMIN_TELEGRAM_IDS` sigue pendiente de configurar y verificar en Render. También falta ejecutar `python verify_sync_staging.py` con repositorio privado y credenciales independientes, además de revisar con partidas reales el balance y las ranuras incompletas de Nhalor/Orveth (botas y mano secundaria). La simulación señala que el kit inicial cae a 0% de victorias en los perfiles de nivel 25–40, mientras que el perfil que equipa todas las recompensas de misión alcanza 100%; este último es teórico y presupone completar y equipar toda la campaña. No cambiar estadísticas ni recompensas hasta validar el recorrido real. No se ha modificado la base real ni activado ningún rol. La tienda y el simulador de mazmorras siguen para fases posteriores.
+**Siguiente tarea:** las PR #23 (registro/historial), #25 (equipo y administración), #26 (documentación), #27 (permiso de escritura de staging fail-closed) y #28 (comandos administrativos solo en chat privado) ya están fusionadas en `main`. Actualización del 2026-12-13: los doce objetos que no tenían fuente ya se obtienen como botín de nueve criaturas de Aster y la simulación mide la duración de los combates por clase y rango de enemigo. Siguen pendientes las comprobaciones reales en Telegram/Render: regeneración y pausa durante combate; historia y menú persistentes; equipo inicial, mochila, banco, inspección/equipamiento y recompensas; habilidades y talentos; y los comandos administrativos desde chat privado. La variable `ADMIN_TELEGRAM_IDS` sigue pendiente de configurar y verificar en Render. También falta ejecutar `python verify_sync_staging.py` con repositorio privado y credenciales independientes, además de revisar con partidas reales el balance y las ranuras incompletas de Nhalor/Orveth (botas y mano secundaria). La simulación señala que el kit inicial cae a 0% de victorias en los perfiles de nivel 25–40, mientras que el perfil que equipa todas las recompensas de misión alcanza 100%; este último es teórico y presupone completar y equipar toda la campaña. No cambiar estadísticas ni recompensas hasta validar el recorrido real. No se ha modificado la base real ni activado ningún rol. Nota histórica superada: la tienda/mercado y el simulador de mazmorras se integraron después en `main`; ver el estado reconciliado del 2026-12-16.
 
 
 ---
@@ -900,3 +914,15 @@ La secuencia para terminar los arreglos de la versión actual es:
 - Comando administrativo propuesto: `/evento crear | Título | Descripción | 2026-12-20T20:00:00-05:00 | nivel mínimo | nivel máximo | plazas`; cierre: `/evento cerrar | ID`. La fecha exige zona horaria explícita.
 - **Estado de PR #38:** fusionada en `main` el 2026-12-16 mediante commit `7b2823a`; GitHub Actions run `49793718560` aprobó compilación, **337 pruebas** y simulación de balance.
 - **Pendiente:** validar el menú social y las inscripciones con cuentas reales; comprobar que `ADMIN_TELEGRAM_IDS` esté configurado antes de publicar eventos; después añadir avisos automáticos, asistencia y recompensas de eventos. No se modificó la base privada de jugadores durante la implementación.
+
+
+---
+
+## 2026-12-16 — Reconciliación documental del estado
+
+- Se contrastaron `ARCHIVO_MAESTRO.md`, `ARREGLOS.md`, `README.md`, el código de `main` (`267bc43`) y las PR abiertas.
+- Se actualizó el encabezado: ya no se usa el avance histórico de 82% ni la cifra de 290 pruebas como estado actual. La referencia vigente es `main` con 337 pruebas automáticas superadas.
+- Mazmorras, simulador, mercado, amigos, referidos, grupos, gremios, chats y eventos se registran como integrados en `main`, no como trabajo en rama.
+- No se afirma despliegue en Render ni validación real en Telegram: ambos siguen pendientes de comprobar.
+- Las PR #17 y #22 permanecen abiertas y con conflictos; deben compararse con `main` antes de rescatar, rebasar o cerrar cualquier parte.
+- No se modificó código, base de datos de producción ni `GAME-ANK-DATA` en esta reconciliación.
