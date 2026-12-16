@@ -56,6 +56,37 @@ Sin las variables SMTP, el registro por correo se anuncia «se está
 activando» con aviso claro en su página; entrar con una cuenta existente
 sigue funcionando.
 
+### Entrar con Google (sin código por correo)
+
+La vía recomendada para registrarse sin depender del correo: botón
+**«Entrar con Google»** en inicio, entrar y crear cuenta. Google verifica
+el Gmail; una cuenta por Gmail, y si ese Gmail ya tiene cuenta entra en
+esa cuenta sin duplicar ni tocar personajes. La cuenta creada con Google
+puede crear una contraseña después en Configuración.
+
+Activación, paso único del propietario desde el teléfono:
+
+1. Entra en [Google Cloud Console](https://console.cloud.google.com/) con
+   tu Gmail y crea un proyecto (por ejemplo `GAME ANK`).
+2. **APIs y servicios → Pantalla de consentimiento de OAuth**: tipo
+   *Externo*, nombre `GAME ANK`, tu correo de asistencia; guarda y
+   publica la app (sin publicar solo entran cuentas de prueba).
+3. **APIs y servicios → Credenciales → Crear credenciales → ID de
+   cliente de OAuth → Aplicación web**. En *URI de redirección
+   autorizados* pega exactamente:
+   `https://game-ank.onrender.com/api/auth/google/callback`
+4. Copia el *ID de cliente* y el *secreto de cliente* y pégalos en
+   **Render → servicio GAME ANK → Environment** como
+   `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (nunca en el chat ni en
+   el repositorio). Añade también `OWNER_EMAIL` con tu Gmail.
+5. Render redespliega solo; entra en la app y toca **Entrar con
+   Google** con tu Gmail: constas como Owner.
+
+La llave API de Render conectada a Muse no puede leer ni escribir
+variables de entorno (403 comprobado), por eso este paso lo pega el
+propietario. Mientras falte, la app lo dice claro y entrar con una
+cuenta existente sigue funcionando.
+
 ### Reinicio total y salida de Telegram (decisión del propietario)
 
 Orden seguro acordado el 2026-12-16: (1) registro Gmail + Configuración
