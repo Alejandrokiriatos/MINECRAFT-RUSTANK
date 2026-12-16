@@ -83,7 +83,7 @@ nav.addEventListener("click", e => {
 window.go = route => { location.hash = "#/" + route; };
 
 /* ---------- Entrada: inicio, entrar y registro, cada uno su página ---------- */
-let authStatus = { email_registration: false };
+let authStatus = { email_registration: false, google_login: false };
 let authNotice = "";
 
 async function enterApp() {
@@ -125,10 +125,33 @@ function authHelpers() {
   return { val, wire, showMsg, busy, checkEmailPass };
 }
 function activatingNotice() {
-  return authStatus.email_registration ? "" : `
-    <div class="alert" role="alert">📧 <b>El registro por correo se está
-    activando.</b><br>Si ya tienes cuenta, entra con tu Gmail y tu
-    contraseña. Si eres nuevo, vuelve en un rato para crearla.</div>`;
+  if (authStatus.email_registration) return "";
+  if (authStatus.google_login) return `
+    <div class="alert" role="alert">✅ <b>Ya puedes entrar con Google</b>
+    tocando el botón de abajo, sin contraseña. El código por correo se
+    está activando todavía.</div>`;
+  return `
+    <div class="alert" role="alert">📧 <b>Falta un paso del propietario
+    para crear cuentas nuevas:</b> conectar «Entrar con Google» o el
+    envío de códigos por correo. Si ya tienes cuenta, entra con tu Gmail
+    y tu contraseña; si eres nuevo, vuelve en un rato.</div>`;
+}
+function googleButton() {
+  if (authStatus.google_login) return `
+    <div class="btnrow"><a class="google-btn" href="/api/auth/google/start">
+      <span class="google-g">G</span> Entrar con Google</a></div>
+    <p class="small muted center">Con tu Gmail de siempre, sin contraseña
+    nueva. Una cuenta por Gmail.</p>`;
+  return `
+    <div class="btnrow"><button class="google-btn" id="google-pending">
+      <span class="google-g">G</span> Entrar con Google</button></div>`;
+}
+function wireGooglePending(showMsg) {
+  const el = document.getElementById("google-pending");
+  if (el) el.onclick = () => showMsg(
+    "Entrar con Google falta conectarlo: es un paso único del " +
+    "propietario en Google y Render. Mientras tanto, si ya tienes " +
+    "cuenta entra con tu Gmail y tu contraseña.");
 }
 
 function pageBienvenida() {
@@ -147,6 +170,7 @@ function pageBienvenida() {
         <button class="primary" onclick="go('registro')">Crear cuenta</button>
         <button onclick="go('entrar')">Entrar</button>
       </div>
+      ${googleButton()}
       <p class="small muted">Tu cuenta vive en la app, con tu Gmail:
       una cuenta por correo, sin pasar por Telegram.</p>
     </div>
@@ -188,6 +212,7 @@ function pageBienvenida() {
 function pageEntrar() {
   const savedEmail = esc(window._pendingEmail || "");
   authShell("Entrar", `
+    ${googleButton()}
     ${activatingNotice()}
     <label>Correo Gmail</label>
     <input id="email" type="email" autocomplete="email" value="${savedEmail}" placeholder="tu.correo@gmail.com">
@@ -198,6 +223,7 @@ function pageEntrar() {
     <p class="small muted">¿Todavía no tienes cuenta?
       <a href="#/registro">Crea tu cuenta con tu Gmail</a>.</p>`);
   const { val, wire, showMsg, busy, checkEmailPass } = authHelpers();
+  wireGooglePending(showMsg);
   wire("login", async () => {
     if (!checkEmailPass()) return;
     window._pendingEmail = val("email").trim();
@@ -214,7 +240,9 @@ function pageEntrar() {
     if (!email) { showMsg("Escribe tu Gmail y vuelve a tocar «Olvidé mi contraseña»."); return; }
     window._pendingEmail = email;
     if (!authStatus.email_registration) {
-      showMsg("El correo se está activando. Vuelve en un rato para recuperar tu contraseña.");
+      showMsg(authStatus.google_login
+        ? "El código por correo se está activando; mientras tanto entra con Google tocando el botón de arriba."
+        : "Falta un paso del propietario para enviar códigos por correo. Vuelve en un rato para recuperar tu contraseña.");
       return;
     }
     busy("login", "Enviando código…");
@@ -234,6 +262,7 @@ function pageRegistro() {
     <p class="muted">Crea tu cuenta con tu Gmail. Te enviaremos un código
     para comprobar que el correo es tuyo: <b>una cuenta por Gmail</b>, así
     nadie se crea decenas de cuentas con correos inventados.</p>
+    ${googleButton()}
     ${activatingNotice()}
     <label>Correo Gmail</label>
     <input id="email" type="email" autocomplete="email" value="${savedEmail}" placeholder="tu.correo@gmail.com">
@@ -244,6 +273,7 @@ function pageRegistro() {
     tu Gmail</a>: crearla otra vez no borra ni cambia tu cuenta ni tus
     personajes.</p>`);
   const { val, wire, showMsg, busy, checkEmailPass } = authHelpers();
+  wireGooglePending(showMsg);
   wire("register", async () => {
     if (!checkEmailPass()) return;
     if (val("password").length < 8) {
@@ -251,7 +281,9 @@ function pageRegistro() {
     }
     window._pendingEmail = val("email").trim();
     if (!authStatus.email_registration) {
-      showMsg("El registro por correo se está activando. Vuelve en un rato; tu cuenta no se ha creado todavía.");
+      showMsg(authStatus.google_login
+        ? "El código por correo se está activando, pero ya puedes crear tu cuenta tocando «Entrar con Google» aquí arriba."
+        : "Falta un paso del propietario para crear cuentas nuevas: conectar «Entrar con Google» o el envío de códigos. Tu cuenta no se ha creado todavía.");
       return;
     }
     busy("register", "Creando tu cuenta…");
@@ -1366,7 +1398,8 @@ async function pageConfiguracion() {
     <div class="card">
       <h3>📧 Correo de la cuenta</h3>
       ${st.email ? `<p><b>${esc(st.email)}</b>
-        <span class="chip">${st.email_verified ? "✅ Verificado" : "Sin verificar"}</span></p>`
+        <span class="chip">${st.email_verified ? "✅ Verificado" : "Sin verificar"}</span>
+        ${st.google_linked ? `<span class="chip">G Google enlazado</span>` : ""}</p>`
         : `<p class="muted">Todavía no tienes Gmail enlazado.</p>`}
       ${st.pending_email ? `<p class="small muted">Pendiente de verificar:
         <b>${esc(st.pending_email)}</b></p>` : ""}
@@ -1409,6 +1442,12 @@ async function pageConfiguracion() {
         <input id="new-password" type="password" autocomplete="new-password">
         <div class="btnrow"><button class="primary" id="change-pass">Cambiar contraseña</button></div>
         <p class="small muted">Al cambiarla se cierran las demás sesiones.</p>`
+        : st.email ? `
+        <p class="muted">Entraste con Google y aún no tienes contraseña.
+        Crea una para poder entrar también con tu Gmail y tu contraseña.</p>
+        <label>Contraseña nueva (mínimo 8 caracteres)</label>
+        <input id="new-password" type="password" autocomplete="new-password">
+        <div class="btnrow"><button class="primary" id="change-pass">Crear contraseña</button></div>`
         : `<p class="muted">Aún no tienes contraseña: se crea al enlazar tu Gmail.</p>`}
     </div>
     ${st.telegram_linked ? `<div class="card">
@@ -1543,6 +1582,20 @@ window.route = async function route() {
   } catch (err) { fail(err); }
   window.scrollTo(0, 0);
 };
+const NOTICE_MESSAGES = {
+  "google-pendiente": "Entrar con Google falta conectarlo: es un paso único del propietario en Google y Render. Si ya tienes cuenta, entra con tu Gmail y tu contraseña.",
+  "google-cancelado": "Cancelaste la entrada con Google. Puedes intentarlo de nuevo o entrar con tu Gmail y tu contraseña.",
+  "google-error": "Google no confirmó tu cuenta. Inténtalo de nuevo o entra con tu Gmail y tu contraseña.",
+  "cuenta-suspendida": "Esta cuenta está suspendida.",
+  "demasiados-intentos": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo."
+};
+(function readNoticeCookie() {
+  const match = document.cookie.match(/(?:^|; )game_ank_notice=([^;]*)/);
+  if (!match) return;
+  document.cookie = "game_ank_notice=; Max-Age=0; Path=/";
+  const message = NOTICE_MESSAGES[decodeURIComponent(match[1])];
+  if (message) { authNotice = message; location.hash = "#/entrar"; }
+})();
 window.addEventListener("hashchange", route);
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/app/sw.js").catch(() => {});
