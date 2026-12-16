@@ -225,3 +225,18 @@ def test_procfile_declares_only_web_process_to_avoid_double_polling():
         if line.strip()
     ]
     assert lines == ["web: python main.py"]
+
+
+def test_global_error_handler_answers_instead_of_silence():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from main import global_error_handler
+
+    message = SimpleNamespace(answer=AsyncMock())
+    event = SimpleNamespace(
+        exception=RuntimeError("boom"),
+        update=SimpleNamespace(callback_query=None, message=message),
+    )
+    assert asyncio.run(global_error_handler(event)) is True
+    assert "Tu progreso no ha cambiado" in message.answer.await_args.args[0]

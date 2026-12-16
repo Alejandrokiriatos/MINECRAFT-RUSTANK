@@ -10,6 +10,7 @@ from aiohttp import ClientSession, ClientTimeout, web
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.types import ErrorEvent
 
 from config import load_settings
 from database import SCHEMA_VERSION, GameDatabase
@@ -28,6 +29,25 @@ def health_payload() -> dict[str, object]:
         "commit": commit if re.fullmatch(r"[0-9a-f]{7,40}", commit) else None,
         "schema_version": SCHEMA_VERSION,
     }
+
+
+async def global_error_handler(event: ErrorEvent) -> bool:
+    """Última red: registra el fallo y responde en vez de dejar silencio."""
+    logger.exception("Error no controlado procesando una actualización", exc_info=event.exception)
+    update = event.update
+    try:
+        if update.callback_query is not None:
+            await update.callback_query.answer(
+                "Algo falló. Tu progreso no ha cambiado; inténtalo de nuevo.",
+                show_alert=True,
+            )
+        elif update.message is not None:
+            await update.message.answer(
+                "Algo falló. Tu progreso no ha cambiado; inténtalo de nuevo o usa /menu."
+            )
+    except Exception:
+        logger.exception("No se pudo avisar al jugador del error")
+    return True
 
 
 async def health(_: web.Request) -> web.Response:
@@ -147,6 +167,7 @@ async def main() -> None:
     dp = Dispatcher()
     dp["db"] = db
     dp.include_router(router)
+    dp.errors.register(global_error_handler)
 
     app = web.Application()
     app.router.add_get("/", health)
