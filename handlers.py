@@ -5,8 +5,8 @@ import re
 import sqlite3
 from datetime import datetime, timezone
 
-from aiogram import F, Router
-from aiogram.exceptions import TelegramBadRequest
+from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.filters import Command, CommandStart
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
@@ -39,6 +39,9 @@ from community_systems import (
     get_market_listings, get_referral_code, incoming_friend_requests,
     incoming_group_invites, invite_group_friend, leave_group, list_friends,
     register_referral, request_friend,
+    accept_guild_invite, create_guild, get_guild_for_character,
+    incoming_guild_invites, invite_guild_friend, leave_guild,
+    post_guild_message, recent_guild_messages,
 )
 
 router = Router()
@@ -2576,6 +2579,187 @@ async def group_leave_command(message: Message, db: GameDatabase) -> None:
         await message.answer("Has salido del grupo. Si eras líder, el grupo se ha disuelto.")
     else:
         await message.answer("Tu personaje no pertenece a un grupo activo.")
+
+
+
+@router.message(Command("creargremio"))
+async def create_guild_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    _register_message_user(message, db)
+    character = _first_character_for_user(db, message.from_user.id)
+    name = (message.text or "").partition(" ")[2].strip()
+    if not character:
+        await message.answer("Primero crea un personaje con /start.")
+        return
+    if not name:
+        await message.answer("Uso: <code>/creargremio Nombre del gremio</code>. El nombre debe tener entre 3 y 24 caracteres.")
+        return
+    guild_id = create_guild(db, character["id"], name)
+    if guild_id is None:
+        await message.answer("No se pudo crear: comprueba el nombre, que no exista ya y que tu personaje no pertenezca a otro gremio.")
+        return
+    await message.answer(f"🏰 Gremio <b>{html.escape(name.strip())}</b> creado. ID: <code>{guild_id}</code>. Invita amigos con /invitar_gremio @usuario.")
+
+
+@router.message(Command("gremio"))
+async def guild_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    _register_message_user(message, db)
+    character = _first_character_for_user(db, message.from_user.id)
+    if not character:
+        await message.answer("Primero crea un personaje con /start.")
+        return
+    guild = get_guild_for_character(db, character["id"])
+    invites = incoming_guild_invites(db, message.from_user.id)
+    lines = ["🏰 <b>Gremio</b>"]
+    if guild:
+        lines.append(f"<b>{html.escape(guild['name'])}</b> · ID <code>{guild['id']}</code>")
+        lines.append(f"Miembros: {len(guild['members'])}/30 · Tu rango: {guild['member_role']}")
+        for member in guild["members"]:
+            lines.append(
+                f"• {html.escape(member['name'])} · Nv. {member['level']} · "
+                f"{html.escape(member['class_id'])} · {member['role']}"
+            )
+        lines.append("\nInvitar amigos: <code>/invitar_gremio @usuario</code>")
+        lines.append("Chat: <code>/gchat mensaje</code> · Historial: <code>/historialgremio</code>")
+        lines.append("Salir: <code>/salirgremio</code>")
+    else:
+        lines.append("No perteneces a ningún gremio.")
+        lines.append("Crear uno: <code>/creargremio Nombre</code>")
+    if invites:
+        lines.append("\n<b>Invitaciones recibidas</b>")
+        lines.extend(
+            f"• {html.escape(row['guild_name'])} de {html.escape(row['inviter_name'])} "
+            f"— <code>/aceptargremio {row['guild_id']}</code>"
+            for row in invites
+        )
+    await message.answer("\n".join(lines))
+
+
+@router.message(Command("invitar_gremio"))
+async def guild_invite_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    parts = (message.text or "").split(maxsplit=1)
+    if not character or len(parts) != 2:
+        await message.answer("Uso: <code>/invitar_gremio @amigo</code>. Debes ser líder u oficial.")
+        return
+    username = parts[1].strip().lstrip("@").casefold()
+    friend = next(
+        (row for row in list_friends(db, message.from_user.id)
+         if str(row.get("username") or "").casefold() == username),
+        None,
+    )
+    if not friend:
+        await message.answer("Solo puedes invitar a una persona de tu lista de amigos. Usa /amigos.")
+        return
+    result = invite_guild_friend(db, character["id"], int(friend["telegram_id"]))
+    messages = {
+        "sent": "Invitación al gremio enviada.",
+        "not_officer": "Solo el líder o un oficial puede invitar.",
+        "not_friend": "Primero deben ser amigos.",
+        "user_missing": "La cuenta no está registrada en el bot.",
+        "already_in_guild": "Esa persona ya pertenece a un gremio.",
+        "full": "El gremio alcanzó el límite de 30 miembros.",
+        "already_invited": "Ya tiene una invitación pendiente.",
+    }
+    await message.answer(messages.get(result, "No se pudo enviar la invitación."))
+
+
+@router.message(Command("aceptargremio"))
+async def guild_accept_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    _register_message_user(message, db)
+    character = _first_character_for_user(db, message.from_user.id)
+    parts = (message.text or "").split()
+    try:
+        guild_id = int(parts[1])
+    except (IndexError, ValueError):
+        await message.answer("Uso: <code>/aceptargremio ID_GREMIO</code>. Consulta /gremio.")
+        return
+    if not character:
+        await message.answer("Primero crea un personaje.")
+        return
+    if accept_guild_invite(db, message.from_user.id, character["id"], guild_id):
+        await message.answer(f"🤝 Te uniste al gremio #{guild_id}.")
+    else:
+        await message.answer("Invitación inválida, caducada o el gremio está lleno; comprueba que tu personaje no esté en otro gremio.")
+
+
+@router.message(Command("salirgremio"))
+async def guild_leave_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    if not character:
+        await message.answer("No tienes personajes.")
+        return
+    result = leave_guild(db, character["id"])
+    messages = {
+        "left": "Has salido del gremio.",
+        "leadership_transferred": "Has salido y el liderazgo pasó al miembro con más antigüedad.",
+        "disbanded": "Eras el último miembro; el gremio se ha cerrado.",
+        "not_member": "No perteneces a un gremio.",
+    }
+    await message.answer(messages.get(result, "No se pudo salir del gremio."))
+
+
+@router.message(Command("gchat"))
+async def guild_chat_command(message: Message, db: GameDatabase, bot: Bot) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    body = (message.text or "").partition(" ")[2].strip()
+    if not character:
+        await message.answer("No tienes personajes.")
+        return
+    if not body:
+        await message.answer("Uso: <code>/gchat Tu mensaje</code> (máximo 400 caracteres).")
+        return
+    result = post_guild_message(db, character["id"], message.from_user.id, body)
+    if not result:
+        await message.answer("No se pudo enviar: no perteneces a un gremio o el mensaje supera 400 caracteres.")
+        return
+    if result.get("error") == "rate_limited":
+        await message.answer("Vas demasiado rápido. Límite: cinco mensajes por minuto.")
+        return
+    delivered = 0
+    failed = 0
+    text = (
+        f"🏰 <b>{html.escape(result['guild_name'])}</b>\n"
+        f"<b>{html.escape(result['sender_name'])}:</b> {html.escape(result['message'])}"
+    )
+    for recipient_id in result["recipients"]:
+        try:
+            await bot.send_message(recipient_id, text, parse_mode="HTML")
+            delivered += 1
+        except (TelegramForbiddenError, TelegramBadRequest):
+            failed += 1
+    await message.answer(f"Mensaje enviado a {delivered} miembro(s)." + (f" No se pudo entregar a {failed}; quizá no han iniciado el bot." if failed else ""))
+
+
+@router.message(Command("historialgremio"))
+async def guild_history_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    if not character:
+        await message.answer("No tienes personajes.")
+        return
+    rows = recent_guild_messages(db, character["id"], 15)
+    if not rows:
+        await message.answer("No hay mensajes recientes o no perteneces a un gremio.")
+        return
+    lines = ["🏰 <b>Últimos mensajes del gremio</b>"]
+    lines.extend(
+        f"• <b>{html.escape(row['sender_name'])}:</b> {html.escape(row['message'])}"
+        for row in rows
+    )
+    await message.answer("\n".join(lines))
 
 
 @router.message(Command("mazmorras"))
