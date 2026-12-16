@@ -868,3 +868,12 @@ La secuencia para terminar los arreglos de la versión actual es:
 - Los menús y las pantallas de resultado se editan en el mismo mensaje siempre que la operación no requiera escribir un nombre o un mensaje; esos dos campos usan una respuesta guiada y restauran la pantalla principal.
 - Las operaciones vuelven a validar propiedad del personaje y permisos mediante los servicios existentes; no se cambia el esquema SQLite ni se accede a la base de datos de producción.
 - **Estado:** implementación en rama feature/guild-buttons-ui; pendiente de CI y de prueba funcional real en Telegram.
+
+
+## 2026-12-16 — Corrección del flujo de búsqueda y unión a gremios
+
+- Se añadió un directorio de gremios activos con plazas disponibles, paginación y búsqueda por nombre.
+- Los jugadores sin gremio pueden abrir **Buscar gremio**, consultar miembros actuales y usar **Unirme**; el servicio valida propietario del personaje, una sola membresía por cuenta y límite de 30 miembros dentro de una transacción.
+- Se corrigió el mensaje de creación/chat: los metadatos de enrutamiento ya no se envían como texto legible. El marcador se codifica con caracteres Unicode invisibles y se decodifica al recibir la respuesta.
+- Se agregaron pruebas para búsqueda, unión, permisos de cuenta, teclado de directorio y ocultación del marcador.
+- **Estado:** cambios aislados en `fix/guild-discovery-hidden-prompts`; CI de Pull Request pendiente. No se ha modificado `main` ni la base de datos de producción.
