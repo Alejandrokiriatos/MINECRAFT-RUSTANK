@@ -1074,6 +1074,75 @@ def get_guild_for_character(db: Any, character_id: int) -> dict[str, Any] | None
         return result
 
 
+def list_public_guilds(
+    db: Any, query: str = "", limit: int = 8, offset: int = 0
+) -> list[dict[str, Any]]:
+    """Devuelve gremios activos con plazas libres para descubrirlos desde Telegram."""
+    normalized = " ".join(str(query or "").split())[:24]
+    pattern = f"%{normalized}%"
+    safe_limit = max(1, min(int(limit), 30))
+    safe_offset = max(0, int(offset))
+    with db.connection() as conn:
+        rows = conn.execute(
+            """SELECT g.id,g.name,leader.name AS leader_name,
+                      COUNT(gm.character_id) AS member_count
+               FROM game_guilds g
+               JOIN characters leader ON leader.id=g.leader_character_id
+               LEFT JOIN game_guild_members gm ON gm.guild_id=g.id
+               WHERE g.status='active' AND g.name LIKE ? COLLATE NOCASE
+               GROUP BY g.id,g.name,leader.name,g.created_at
+               HAVING COUNT(gm.character_id) < ?
+               ORDER BY g.created_at DESC,g.id DESC
+               LIMIT ? OFFSET ?""",
+            (pattern, MAX_GUILD_MEMBERS, safe_limit, safe_offset),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def join_public_guild(db: Any, telegram_id: int, character_id: int, guild_id: int) -> str:
+    """Une una cuenta a un gremio público, validando propiedad, capacidad y membresía."""
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        owner = conn.execute(
+            "SELECT telegram_id FROM characters WHERE id=?", (character_id,)
+        ).fetchone()
+        if not owner:
+            return "character_missing"
+        if int(owner["telegram_id"]) != int(telegram_id):
+            return "not_owner"
+        if conn.execute(
+            """SELECT 1 FROM game_guild_members gm
+               JOIN game_guilds g ON g.id=gm.guild_id
+               JOIN characters c ON c.id=gm.character_id
+               WHERE c.telegram_id=? AND g.status='active'""",
+            (telegram_id,),
+        ).fetchone():
+            return "already_in_guild"
+        guild = conn.execute(
+            "SELECT name,status FROM game_guilds WHERE id=?", (guild_id,)
+        ).fetchone()
+        if not guild or guild["status"] != "active":
+            return "not_available"
+        count = int(conn.execute(
+            "SELECT COUNT(*) AS n FROM game_guild_members WHERE guild_id=?",
+            (guild_id,),
+        ).fetchone()["n"])
+        if count >= MAX_GUILD_MEMBERS:
+            return "full"
+        try:
+            conn.execute(
+                "INSERT INTO game_guild_members(guild_id,character_id,role) VALUES(?,?,'member')",
+                (guild_id, character_id),
+            )
+        except sqlite3.IntegrityError:
+            return "already_in_guild"
+        conn.execute(
+            "INSERT INTO audit_log(event,details) VALUES('guild_member_joined',?)",
+            (f"guild={guild_id};character={character_id}",),
+        )
+        return "joined"
+
+
 def invite_guild_friend(db: Any, inviter_character_id: int, friend_telegram_id: int) -> str:
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
