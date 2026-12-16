@@ -101,7 +101,7 @@ async def auth_middleware(request: web.Request,
             session_account, db, request.cookies.get(SESSION_COOKIE))
         if telegram_id is None:
             return _error("Sesión no válida o cuenta suspendida. "
-                          "Pide un código nuevo con /app en el bot.", 401)
+                          "Entra de nuevo con tu Gmail.", 401)
         request["telegram_id"] = telegram_id
         if request.method not in ("GET", "HEAD") and \
                 request.headers.get(CSRF_HEADER) != "1":

@@ -83,7 +83,7 @@ nav.addEventListener("click", e => {
 window.go = route => { location.hash = "#/" + route; };
 
 /* ---------- Entrada ---------- */
-let authStatus = { email_registration: false, telegram_enabled: true };
+let authStatus = { email_registration: false };
 
 async function enterApp() {
   await loadAccount();
@@ -91,43 +91,41 @@ async function enterApp() {
   route();
 }
 
-function renderLogin(mode = "login") {
+function renderLogin(mode = "login", notice = "") {
+  if (!["login", "register", "verify", "reset"].includes(mode)) mode = "login";
   account = null;
   syncChrome("");
   const gmailReady = authStatus.email_registration;
+  const savedEmail = esc(window._pendingEmail || "");
   const tabs = `
     <div class="btnrow tabs">
       <button class="${mode === "login" ? "primary" : ""}" onclick="renderLogin('login')">Entrar</button>
       <button class="${mode === "register" ? "primary" : ""}" onclick="renderLogin('register')">Crear cuenta</button>
-      ${authStatus.telegram_enabled ? `<button class="${mode === "bot" ? "primary" : ""}" onclick="renderLogin('bot')">Código del bot</button>` : ""}
     </div>`;
+  const activating = gmailReady ? "" : `
+    <div class="alert" role="alert">📧 <b>El registro por correo se está
+    activando.</b><br>Si ya tienes cuenta, entra con tu Gmail y tu
+    contraseña. Si eres nuevo, vuelve en un rato para crearla.</div>`;
   let body = "";
   if (mode === "register") {
-    body = gmailReady ? `
+    body = `
       <p class="muted">Crea tu cuenta con tu Gmail. Te enviaremos un código
       para comprobar que el correo es tuyo: una cuenta por Gmail.</p>
+      ${activating}
       <label>Correo Gmail</label>
-      <input id="email" type="email" autocomplete="email" placeholder="tu.correo@gmail.com">
+      <input id="email" type="email" autocomplete="email" value="${savedEmail}" placeholder="tu.correo@gmail.com">
       <label>Contraseña (mínimo 8 caracteres)</label>
       <input id="password" type="password" autocomplete="new-password">
-      <div class="btnrow"><button class="primary" id="register">Crear mi cuenta</button></div>`
-      : `<p>📧 El registro por correo está en preparación.</p>
-         <p class="muted">Mientras tanto puedes entrar con el código del bot.</p>`;
-  } else if (mode === "bot") {
-    body = `
-      <p class="muted">1. Abre el bot en Telegram y envía <b>/app</b>.<br>
-      2. Escribe aquí el código que te dé.</p>
-      <input id="code" class="code" placeholder="XXXX-XXXX" autocomplete="one-time-code"
-             autocapitalize="characters" maxlength="12">
-      <div class="btnrow"><button class="primary" id="enter">Entrar al mundo</button></div>
-      <p class="small muted">El código vale 10 minutos y solo sirve una vez.</p>`;
+      <div class="btnrow"><button class="primary" id="register">Crear mi cuenta</button></div>
+      <p class="small muted">¿Ya tienes cuenta? Toca <b>Entrar</b>: crearla
+      otra vez no borra ni cambia tu cuenta.</p>`;
   } else if (mode === "verify" || mode === "reset") {
     body = `
       <p class="muted">${mode === "verify"
         ? "Te enviamos un código a tu Gmail. Escríbelo para activar tu cuenta."
         : "Si ese Gmail tiene cuenta, te enviamos un código para crear una contraseña nueva."}</p>
       <label>Correo Gmail</label>
-      <input id="email" type="email" autocomplete="email" value="${esc(window._pendingEmail || "")}">
+      <input id="email" type="email" autocomplete="email" value="${savedEmail}">
       <label>Código de 6 números</label>
       <input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
       ${mode === "reset" ? `<label>Contraseña nueva</label>
@@ -136,53 +134,76 @@ function renderLogin(mode = "login") {
       ${mode === "verify" ? `<p class="small muted">¿No llegó? Revisa el spam o
         <a href="#" id="resend">pide otro código</a>.</p>` : ""}`;
   } else {
-    body = gmailReady ? `
+    body = `
+      ${activating}
       <label>Correo Gmail</label>
-      <input id="email" type="email" autocomplete="email" placeholder="tu.correo@gmail.com">
+      <input id="email" type="email" autocomplete="email" value="${savedEmail}" placeholder="tu.correo@gmail.com">
       <label>Contraseña</label>
       <input id="password" type="password" autocomplete="current-password">
       <div class="btnrow"><button class="primary" id="login">Entrar al mundo</button></div>
-      <p class="small muted"><a href="#" id="forgot">Olvidé mi contraseña</a></p>`
-      : `<p>📧 La entrada por correo está en preparación.</p>
-         <p class="muted">Mientras tanto entra con el código del bot.</p>`;
+      <p class="small muted"><a href="#" id="forgot">Olvidé mi contraseña</a></p>`;
   }
   view.innerHTML = `
     <div class="card center">
       <h1>⚔️ GAME ANK</h1>
       <p>El mismo mundo, tus mismos personajes, sin pasar por Telegram.</p>
       ${tabs}
+      <div id="auth-msg">${notice ? `<div class="alert" role="alert">${esc(notice)}</div>` : ""}</div>
       ${body}
     </div>`;
   const val = id => (document.getElementById(id) || {}).value || "";
   const wire = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
-  wire("enter", async () => {
-    if (!val("code").trim()) { toast("Escribe el código que te dio el bot."); return; }
-    loading("Enlazando tu cuenta…");
-    try {
-      await api("/api/auth/link", { method: "POST", body: { code: val("code") } }, 0);
-      await enterApp();
-    } catch (err) { renderLogin("bot"); toast(err.message); }
-  });
+  const showMsg = msg => {
+    const box = document.getElementById("auth-msg");
+    if (box) box.innerHTML = `<div class="alert" role="alert">${esc(msg)}</div>`;
+    toast(msg);
+  };
+  const busy = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) { el.disabled = true; el.innerHTML = `<span class="spin"></span> ${esc(text)}`; }
+  };
+  const checkEmailPass = () => {
+    if (!val("email").trim()) { showMsg("Escribe tu correo Gmail."); return false; }
+    if (!val("password")) { showMsg("Escribe tu contraseña."); return false; }
+    return true;
+  };
   wire("login", async () => {
-    loading("Entrando…");
+    if (!checkEmailPass()) return;
+    window._pendingEmail = val("email").trim();
+    busy("login", "Entrando…");
     try {
       await api("/api/auth/login", { method: "POST",
         body: { email: val("email"), password: val("password") } }, 0);
       await enterApp();
-    } catch (err) { renderLogin("login"); toast(err.message); }
+    } catch (err) { renderLogin("login", err.message); }
   });
   wire("register", async () => {
-    loading("Creando tu cuenta…");
+    if (!checkEmailPass()) return;
+    if (val("password").length < 8) {
+      showMsg("La contraseña debe tener al menos 8 caracteres."); return;
+    }
+    window._pendingEmail = val("email").trim();
+    if (!gmailReady) {
+      showMsg("El registro por correo se está activando. Vuelve en un rato; tu cuenta no se ha creado todavía.");
+      return;
+    }
+    busy("register", "Creando tu cuenta…");
     try {
       const res = await api("/api/auth/register", { method: "POST",
         body: { email: val("email"), password: val("password") } }, 0);
-      window._pendingEmail = val("email");
       toast(res.message);
-      renderLogin("verify");
-    } catch (err) { renderLogin("register"); toast(err.message); }
+      renderLogin("verify", res.message);
+    } catch (err) {
+      // Cuenta ya existente u otro aviso: se ve grande y claro, y la
+      // cuenta que ya tienes queda intacta.
+      renderLogin("register", err.message);
+    }
   });
   wire("confirm", async () => {
-    loading("Comprobando el código…");
+    if (!val("email").trim()) { showMsg("Escribe tu correo Gmail."); return; }
+    if (!val("code").trim()) { showMsg("Escribe el código de 6 números."); return; }
+    window._pendingEmail = val("email").trim();
+    busy("confirm", "Comprobando el código…");
     try {
       if (mode === "verify") {
         await api("/api/auth/verify", { method: "POST",
@@ -193,30 +214,34 @@ function renderLogin(mode = "login") {
         const res = await api("/api/auth/reset/confirm", { method: "POST",
           body: { email: val("email"), code: val("code"),
                   password: val("password") } }, 0);
-        toast(res.message);
-        renderLogin("login");
+        renderLogin("login", res.message);
       }
-    } catch (err) { renderLogin(mode); toast(err.message); }
+    } catch (err) { renderLogin(mode, err.message); }
   });
   wire("resend", async e => {
     e.preventDefault();
+    busy("confirm", "Enviando otro código…");
     try {
       const res = await api("/api/auth/resend", { method: "POST",
         body: { email: val("email") } }, 0);
-      toast(res.message);
-    } catch (err) { toast(err.message); }
+      renderLogin("verify", res.message);
+    } catch (err) { renderLogin("verify", err.message); }
   });
   wire("forgot", async e => {
     e.preventDefault();
-    const email = val("email");
-    if (!email) { toast("Escribe tu Gmail y vuelve a tocar."); return; }
+    const email = val("email").trim();
+    if (!email) { showMsg("Escribe tu Gmail y vuelve a tocar «Olvidé mi contraseña»."); return; }
+    window._pendingEmail = email;
+    if (!gmailReady) {
+      showMsg("El correo se está activando. Vuelve en un rato para recuperar tu contraseña.");
+      return;
+    }
+    busy("login", "Enviando código…");
     try {
       const res = await api("/api/auth/reset/request", { method: "POST",
         body: { email } }, 0);
-      window._pendingEmail = email;
-      toast(res.message);
-      renderLogin("reset");
-    } catch (err) { toast(err.message); }
+      renderLogin("reset", res.message);
+    } catch (err) { renderLogin("login", err.message); }
   });
 }
 window.renderLogin = renderLogin;
@@ -1009,7 +1034,7 @@ async function pageConfiguracion() {
         : `<p class="muted">Todavía no tienes Gmail enlazado.</p>`}
       ${st.pending_email ? `<p class="small muted">Pendiente de verificar:
         <b>${esc(st.pending_email)}</b></p>` : ""}
-      ${!gmailReady ? `<p class="small muted">📧 El correo está en preparación;
+      ${!gmailReady ? `<p class="small muted">📧 El correo se está activando;
         esta parte se activará cuando el propietario configure el envío.</p>` : ""}
       ${gmailReady && !st.email ? `
         <label>Tu Gmail</label>
@@ -1050,24 +1075,18 @@ async function pageConfiguracion() {
         <p class="small muted">Al cambiarla se cierran las demás sesiones.</p>`
         : `<p class="muted">Aún no tienes contraseña: se crea al enlazar tu Gmail.</p>`}
     </div>
-    <div class="card">
+    ${st.telegram_linked ? `<div class="card">
       <h3>✈️ Telegram</h3>
-      ${st.telegram_linked
-        ? `<p>Enlazado${st.telegram_username ? ` como <b>@${esc(st.telegram_username)}</b>` : ""}.</p>
-           <details><summary>Desvincular Telegram</summary>
-             <p class="small muted">Tu cuenta seguirá en la app con tu Gmail
-             verificado y el bot dejará de reconocerla.</p>
-             <label>Tu contraseña</label>
-             <input id="tg-unlink-password" type="password" autocomplete="current-password">
-             <div class="btnrow"><button class="danger" id="unlink-telegram">Desvincular Telegram</button></div>
-           </details>`
-        : `<p class="muted">Sin enlazar. Si quieres jugar también desde el bot,
-           envía <b>/app</b> en Telegram y escribe aquí el código. Solo se
-           puede enlazar un Telegram sin personajes propios.</p>
-           <input id="tg-code" class="code" placeholder="XXXX-XXXX" maxlength="12"
-                  autocapitalize="characters">
-           <div class="btnrow"><button class="primary" id="link-telegram">Enlazar Telegram</button></div>`}
-    </div>
+      <p>Enlazado${st.telegram_username ? ` como <b>@${esc(st.telegram_username)}</b>` : ""}.
+      La entrada por Telegram ya se retiró de la app: entras con tu Gmail.</p>
+      <details><summary>Desvincular Telegram</summary>
+        <p class="small muted">Tu cuenta seguirá en la app con tu Gmail
+        verificado y el bot dejará de reconocerla.</p>
+        <label>Tu contraseña</label>
+        <input id="tg-unlink-password" type="password" autocomplete="current-password">
+        <div class="btnrow"><button class="danger" id="unlink-telegram">Desvincular Telegram</button></div>
+      </details>
+    </div>` : ""}
     <div class="card">
       <h3>📱 Sesiones activas</h3>
       ${st.sessions.map(ses => `
@@ -1105,8 +1124,6 @@ async function pageConfiguracion() {
   wire("change-pass", () => act2("/api/settings/password",
     { current_password: val("current-password"),
       new_password: val("new-password") }));
-  wire("link-telegram", () => act2("/api/settings/telegram/link",
-    { code: val("tg-code") }));
   wire("unlink-telegram", () => {
     if (confirm("¿Seguro que quieres desvincular Telegram de tu cuenta?"))
       act2("/api/settings/telegram/unlink",
@@ -1142,8 +1159,8 @@ async function pageMas() {
         <p class="muted small">Tu rango: ${esc(rank)}.</p></div>` : ""}
     </div>
     <div class="card">
-      <p class="small muted">La app y el bot comparten cuenta y personajes:
-      lo que hagas aquí se ve en Telegram y al revés.</p>
+      <p class="small muted">Tu cuenta y tus personajes viven en la app,
+      con tu Gmail.</p>
       <div class="btnrow"><button class="danger" onclick="logout()">Cerrar sesión en este teléfono</button></div>
     </div>`;
 }
@@ -1168,7 +1185,7 @@ window.route = async function route() {
     if (!account) await loadAccount();
   } catch (err) {
     try { authStatus = await api("/api/auth/status", {}, 0); } catch (e) {}
-    renderLogin(authStatus.email_registration ? "login" : "bot");
+    renderLogin("login");
     return;
   }
   const page = PAGES[name] || pageInicio;
