@@ -833,6 +833,25 @@ def finish_event_reminder(
         )
 
 
+def cancel_community_event(db: Any, event_id: int, actor_id: int) -> bool:
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        cursor = conn.execute(
+            """UPDATE community_events SET status='cancelled'
+               WHERE id=? AND created_by=? AND status IN ('open','closed')
+                 AND rewards_distributed=0""",
+            (int(event_id), int(actor_id)),
+        )
+        if cursor.rowcount:
+            conn.execute(
+                """UPDATE community_event_reminders SET status='failed',
+                   last_error='Evento cancelado',claimed_at=NULL
+                   WHERE event_id=? AND status IN ('pending','sending')""",
+                (int(event_id),),
+            )
+        return cursor.rowcount == 1
+
+
 def complete_community_event(db: Any, event_id: int, actor_id: int) -> dict[str, Any] | None:
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
