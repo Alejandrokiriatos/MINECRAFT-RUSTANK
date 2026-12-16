@@ -41,7 +41,7 @@ def test_schema_v7_is_additive_and_valid_backup(db, tmp_path):
         ).fetchone()[0]
         tables = {row[0] for row in conn.execute(
             "SELECT name FROM sqlite_master WHERE type='table'")}
-    assert version == "7"
+    assert version == "8"
     assert {"account_admin_state", "admin_audit_log"} <= tables
     assert is_valid_sqlite_database(db.path)
 

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14100d">
+<title>GAME ANK</title>
+<link rel="manifest" href="/app/manifest.webmanifest">
+<link rel="icon" href="/app/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app/app.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">⚔️ GAME ANK</div>
+  <div id="top-character" class="top-character"></div>
+</header>
+<main id="view" aria-live="polite">
+  <div class="card center"><p class="muted">Cargando el mundo…</p></div>
+</main>
+<nav id="bottomnav" hidden>
+  <button data-route="inicio"><span>🏠</span>Inicio</button>
+  <button data-route="mochila"><span>🎒</span>Mochila</button>
+  <button data-route="explorar"><span>⚔️</span>Explorar</button>
+  <button data-route="misiones"><span>📜</span>Misiones</button>
+  <button data-route="mas"><span>☰</span>Más</button>
+</nav>
+<div id="toast" hidden></div>
+<script src="/app/app.js"></script>
+</body>
+</html>

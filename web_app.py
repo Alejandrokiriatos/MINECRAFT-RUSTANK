@@ -1,0 +1,347 @@
+"""App web instalable de GAME ANK, servida por el mismo proceso que el bot.
+
+- ``GET /app`` y estáticos ligeros (HTML/CSS/JS propios, sin CDN ni
+  frameworks) pensados para teléfono y conexión mala.
+- ``/api/...`` JSON sobre ``game_service``: misma lógica y misma base que
+  Telegram. La identidad es la cuenta de Telegram enlazada con el código
+  de un solo uso del comando ``/app`` del bot (ver ``web_auth``).
+- Sesión en cookie HttpOnly; las peticiones que cambian estado exigen la
+  cabecera ``X-Game-Ank: 1`` (protección CSRF simple junto a SameSite=Lax).
+- Cuentas suspendidas no entran, igual que en el bot.
+"""
+from __future__ import annotations
+
+import asyncio
+import base64
+import logging
+import time
+from pathlib import Path
+from typing import Any, Awaitable, Callable
+
+from aiohttp import web
+
+import game_service as svc
+from web_auth import redeem_link_code, revoke_session, session_account
+
+logger = logging.getLogger(__name__)
+
+BASE_DIR = Path(__file__).resolve().parent
+STATIC_DIR = BASE_DIR / "web_static"
+ASSETS_DIR = BASE_DIR / "assets"
+SESSION_COOKIE = "game_ank_session"
+CSRF_HEADER = "X-Game-Ank"
+
+# Límite de intentos de enlace por IP (en memoria; proceso único).
+_LINK_ATTEMPTS: dict[str, list[float]] = {}
+_LINK_MAX_ATTEMPTS = 10
+_LINK_WINDOW_SECONDS = 10 * 60
+
+
+def _json(data: Any, status: int = 200) -> web.Response:
+    return web.json_response(data, status=status)
+
+
+def _error(message: str, status: int = 400) -> web.Response:
+    return _json({"error": message}, status=status)
+
+
+async def _body(request: web.Request) -> dict[str, Any]:
+    try:
+        data = await request.json()
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _account(request: web.Request) -> int | None:
+    return request.get("telegram_id")
+
+
+@web.middleware
+async def auth_middleware(request: web.Request,
+                          handler: Callable[[web.Request], Awaitable[web.StreamResponse]]):
+    if request.path.startswith("/api/") and request.path != "/api/auth/link":
+        db = request.app["db"]
+        telegram_id = await asyncio.to_thread(
+            session_account, db, request.cookies.get(SESSION_COOKIE))
+        if telegram_id is None:
+            return _error("Sesión no válida o cuenta suspendida. "
+                          "Pide un código nuevo con /app en el bot.", 401)
+        request["telegram_id"] = telegram_id
+        if request.method not in ("GET", "HEAD") and \
+                request.headers.get(CSRF_HEADER) != "1":
+            return _error("Petición rechazada.", 403)
+    try:
+        return await handler(request)
+    except svc.ServiceError as exc:
+        return _error(exc.message, exc.status)
+    except Exception:
+        logger.exception("Error en la app web: %s %s", request.method, request.path)
+        return _error("Algo falló. Tu progreso no ha cambiado; inténtalo de nuevo.", 500)
+
+
+def _link_rate_limited(ip: str) -> bool:
+    now = time.time()
+    attempts = [t for t in _LINK_ATTEMPTS.get(ip, [])
+                if now - t < _LINK_WINDOW_SECONDS]
+    attempts.append(now)
+    _LINK_ATTEMPTS[ip] = attempts
+    return len(attempts) > _LINK_MAX_ATTEMPTS
+
+
+async def auth_link(request: web.Request) -> web.Response:
+    if _link_rate_limited(request.remote or "?"):
+        return _error("Demasiados intentos. Espera unos minutos y pide un "
+                      "código nuevo con /app en el bot.", 429)
+    data = await _body(request)
+    result = await asyncio.to_thread(
+        redeem_link_code, request.app["db"], str(data.get("code", "")))
+    if not result:
+        return _error("Código no válido, caducado o ya usado. "
+                      "Pide uno nuevo con /app en el bot.", 401)
+    response = _json({"ok": True})
+    response.set_cookie(
+        SESSION_COOKIE, result["token"],
+        max_age=int(result["expires_at"] - time.time()),
+        httponly=True, secure=True, samesite="Lax", path="/",
+    )
+    return response
+
+
+async def auth_logout(request: web.Request) -> web.Response:
+    await asyncio.to_thread(
+        revoke_session, request.app["db"], request.cookies.get(SESSION_COOKIE))
+    response = _json({"ok": True})
+    response.del_cookie(SESSION_COOKIE, path="/")
+    return response
+
+
+async def me(request: web.Request) -> web.Response:
+    state = await asyncio.to_thread(
+        svc.account_state, request.app["db"], _account(request))
+    return _json(state)
+
+
+def _character_id(request: web.Request) -> int:
+    try:
+        return int(request.match_info["character_id"])
+    except (KeyError, ValueError):
+        raise svc.ServiceError("Personaje inválido.", 404)
+
+
+async def _call(request: web.Request, func, *args) -> web.Response:
+    result = await asyncio.to_thread(
+        func, request.app["db"], _account(request), *args)
+    return _json(result)
+
+
+async def character_detail(request: web.Request) -> web.Response:
+    return await _call(request, svc.character_detail, _character_id(request))
+
+
+async def inventory(request: web.Request) -> web.Response:
+    return await _call(request, svc.inventory_view, _character_id(request))
+
+
+async def equip(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.equip, _character_id(request),
+                       str(data.get("item_id", "")))
+
+
+async def unequip(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.unequip, _character_id(request),
+                       str(data.get("slot", "")))
+
+
+async def move_item(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.move_to_bank, _character_id(request),
+                       str(data.get("item_id", "")),
+                       int(data.get("quantity", 1) or 1),
+                       bool(data.get("to_bank")))
+
+
+async def create_character(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.create_character,
+                       str(data.get("name", "")), str(data.get("faction_id", "")),
+                       str(data.get("race_id", "")), str(data.get("class_id", "")))
+
+
+async def creation_catalog(request: web.Request) -> web.Response:
+    return _json(svc.creation_catalog())
+
+
+async def explore(request: web.Request) -> web.Response:
+    return await _call(request, svc.explore_view, _character_id(request))
+
+
+async def fight_start(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.start_fight, _character_id(request),
+                       str(data.get("enemy_id", "")))
+
+
+async def fight_action(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.battle_action, _character_id(request),
+                       str(data.get("action", "attack")))
+
+
+async def fight_flee(request: web.Request) -> web.Response:
+    return await _call(request, svc.flee_fight, _character_id(request))
+
+
+async def quests(request: web.Request) -> web.Response:
+    return await _call(request, svc.quest_board, _character_id(request))
+
+
+async def quest_accept(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.accept_quest, _character_id(request),
+                       str(data.get("quest_id", "")))
+
+
+async def quest_investigate(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.investigate_quest, _character_id(request),
+                       str(data.get("quest_id", "")))
+
+
+async def quest_choice(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.choose_quest, _character_id(request),
+                       str(data.get("quest_id", "")),
+                       str(data.get("choice_id", "")))
+
+
+async def quest_report(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.report_quest, _character_id(request),
+                       str(data.get("quest_id", "")))
+
+
+async def daily_claim(request: web.Request) -> web.Response:
+    return await _call(request, svc.claim_daily, _character_id(request))
+
+
+async def market(request: web.Request) -> web.Response:
+    return await _call(request, svc.market_view, _character_id(request))
+
+
+async def market_sell(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.market_sell, _character_id(request),
+                       str(data.get("item_id", "")),
+                       int(data.get("quantity", 1) or 1),
+                       int(data.get("price", 0) or 0))
+
+
+async def market_buy(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.market_buy, _character_id(request),
+                       int(data.get("listing_id", 0) or 0))
+
+
+async def market_cancel(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.market_cancel, _character_id(request),
+                       int(data.get("listing_id", 0) or 0))
+
+
+# --- Estáticos de la PWA ---------------------------------------------------
+
+_STATIC_FILES = {
+    "index.html": "text/html; charset=utf-8",
+    "app.css": "text/css; charset=utf-8",
+    "app.js": "application/javascript; charset=utf-8",
+    "manifest.webmanifest": "application/manifest+json",
+    "sw.js": "application/javascript; charset=utf-8",
+    "icon.svg": "image/svg+xml",
+}
+
+
+def _serve_file(path: Path, content_type: str, cache: str) -> web.Response:
+    if not path.is_file():
+        return _error("No encontrado.", 404)
+    return web.Response(
+        body=path.read_bytes(), content_type=content_type.split(";")[0],
+        charset="utf-8" if "charset" in content_type else None,
+        headers={"Cache-Control": cache},
+    )
+
+
+async def app_index(request: web.Request) -> web.Response:
+    return _serve_file(STATIC_DIR / "index.html",
+                       _STATIC_FILES["index.html"], "no-cache")
+
+
+async def app_static(request: web.Request) -> web.Response:
+    name = request.match_info["name"]
+    if name not in _STATIC_FILES:
+        return _error("No encontrado.", 404)
+    cache = "no-cache" if name in ("index.html", "sw.js") else "public, max-age=3600"
+    return _serve_file(STATIC_DIR / name, _STATIC_FILES[name], cache)
+
+
+async def app_asset(request: web.Request) -> web.Response:
+    # Solo imágenes dentro de assets/, sin salir del directorio.
+    relative = request.match_info["path"]
+    path = (ASSETS_DIR / relative).resolve()
+    if ASSETS_DIR.resolve() not in path.parents or path.suffix.lower() not in (
+            ".webp", ".png", ".jpg", ".jpeg", ".svg"):
+        return _error("No encontrado.", 404)
+    content_type = {".webp": "image/webp", ".png": "image/png",
+                    ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+                    ".svg": "image/svg+xml"}[path.suffix.lower()]
+    cache = "public, max-age=604800, immutable"
+    if path.is_file():
+        return _serve_file(path, content_type, cache)
+    # El conector de GitHub solo sube texto: el arte puede vivir en base64.
+    encoded = path.with_name(path.name + ".b64")
+    if encoded.is_file():
+        try:
+            body = base64.b64decode(encoded.read_text(encoding="ascii"))
+        except Exception:
+            return _error("No encontrado.", 404)
+        return web.Response(body=body, content_type=content_type,
+                            headers={"Cache-Control": cache})
+    return _error("No encontrado.", 404)
+
+
+def register_web_routes(app: web.Application) -> None:
+    """Registra la app y la API en la aplicación aiohttp existente."""
+    app.middlewares.append(auth_middleware)
+    router = app.router
+    router.add_get("/app", app_index)
+    router.add_get("/app/", app_index)
+    router.add_get("/app/assets/{path:.*}", app_asset)
+    router.add_get("/app/{name}", app_static)
+
+    router.add_post("/api/auth/link", auth_link)
+    router.add_post("/api/auth/logout", auth_logout)
+    router.add_get("/api/me", me)
+    router.add_get("/api/catalog/creation", creation_catalog)
+    router.add_post("/api/characters", create_character)
+    router.add_get("/api/characters/{character_id}", character_detail)
+    router.add_get("/api/characters/{character_id}/inventory", inventory)
+    router.add_post("/api/characters/{character_id}/equip", equip)
+    router.add_post("/api/characters/{character_id}/unequip", unequip)
+    router.add_post("/api/characters/{character_id}/move-item", move_item)
+    router.add_get("/api/characters/{character_id}/explore", explore)
+    router.add_post("/api/characters/{character_id}/fight/start", fight_start)
+    router.add_post("/api/characters/{character_id}/fight/action", fight_action)
+    router.add_post("/api/characters/{character_id}/fight/flee", fight_flee)
+    router.add_get("/api/characters/{character_id}/quests", quests)
+    router.add_post("/api/characters/{character_id}/quests/accept", quest_accept)
+    router.add_post("/api/characters/{character_id}/quests/investigate",
+                    quest_investigate)
+    router.add_post("/api/characters/{character_id}/quests/choice", quest_choice)
+    router.add_post("/api/characters/{character_id}/quests/report", quest_report)
+    router.add_post("/api/characters/{character_id}/daily/claim", daily_claim)
+    router.add_get("/api/characters/{character_id}/market", market)
+    router.add_post("/api/characters/{character_id}/market/sell", market_sell)
+    router.add_post("/api/characters/{character_id}/market/buy", market_buy)
+    router.add_post("/api/characters/{character_id}/market/cancel", market_cancel)

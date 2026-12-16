@@ -45,7 +45,7 @@ REQUIRED_DB_TABLES = {
     "daily_quest_progress",
 }
 SCHEMA_META_TABLE = "schema_meta"
-CURRENT_DB_SCHEMA_VERSION = 7
+CURRENT_DB_SCHEMA_VERSION = 8
 
 # Columnas mínimas del esquema histórico que GameDatabase puede migrar.
 LEGACY_REQUIRED_COLUMNS = {
@@ -164,6 +164,16 @@ SCHEMA_V6_REQUIRED_COLUMNS.update({
 # que v6, así que un respaldo v6 se acepta y se migra al arrancar.
 SCHEMA_V7_REQUIRED_COLUMNS = SCHEMA_V6_REQUIRED_COLUMNS
 
+# v8 añade la identidad de la app web (tablas nuevas, aditivo).
+SCHEMA_V8_REQUIRED_COLUMNS = {
+    table: set(columns)
+    for table, columns in SCHEMA_V7_REQUIRED_COLUMNS.items()
+}
+SCHEMA_V8_REQUIRED_COLUMNS.update({
+    "web_link_codes": {"code_hash", "telegram_id", "expires_at", "used_at", "created_at"},
+    "web_sessions": {"token_hash", "telegram_id", "expires_at", "created_at", "last_seen_at"},
+})
+
 SCHEMA_REQUIRED_COLUMNS_BY_VERSION = {
     1: SCHEMA_V1_REQUIRED_COLUMNS,
     2: SCHEMA_V2_REQUIRED_COLUMNS,
@@ -171,7 +181,8 @@ SCHEMA_REQUIRED_COLUMNS_BY_VERSION = {
     4: SCHEMA_V4_REQUIRED_COLUMNS,
     5: SCHEMA_V5_REQUIRED_COLUMNS,
     6: SCHEMA_V6_REQUIRED_COLUMNS,
-    CURRENT_DB_SCHEMA_VERSION: SCHEMA_V7_REQUIRED_COLUMNS,
+    7: SCHEMA_V7_REQUIRED_COLUMNS,
+    CURRENT_DB_SCHEMA_VERSION: SCHEMA_V8_REQUIRED_COLUMNS,
 }
 
 def _is_valid_sqlite(path: Path) -> bool:
