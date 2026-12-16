@@ -103,10 +103,16 @@ def _quest_unlock_level(
 
 
 def _quest_reward_item_ids(level: int) -> set[str]:
+    """Solo incluye recompensas obtenibles antes de empezar el nivel simulado.
+
+    Una misión desbloqueada en el mismo nivel del encuentro puede entregar
+    equipo después de derrotar a ese enemigo; no debe contarse como equipo
+    previo en la simulación de ese mismo nivel.
+    """
     memo: dict[str, int] = {}
     item_ids: set[str] = set()
     for quest_id, quest in QUESTS.items():
-        if _quest_unlock_level(quest_id, memo) <= level:
+        if _quest_unlock_level(quest_id, memo) < level:
             item_ids.update(quest.get("items", []))
     return item_ids
 
