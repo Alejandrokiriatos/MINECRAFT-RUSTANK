@@ -16,7 +16,7 @@ Cubre, solo con datos ficticios:
 
 - Bases sintéticas con el contrato de esquema v1, v2, v3, v4 y v5.
 - Validación previa de cada respaldo (`is_valid_sqlite_database`).
-- Snapshot consistente, restauración y migración aditiva a v5 conservando
+- Snapshot consistente, restauración y migración aditiva a la versión actual conservando
   personaje, nivel, XP, oro, inventario, banco y misión; migración idempotente
   al inicializar dos veces; `integrity_check` y claves foráneas en verde.
 - Sincronización simulada con publicación condicionada a la versión esperada:
@@ -50,7 +50,10 @@ el chat ni en el repositorio:
    manualmente solo el archivo `sync-probes/probe-*.sqlite3` indicado.
 
 Hasta completar esto, ninguna migración de esquema debe darse por validada
-para producción.
+para producción. En particular, la PR administrativa con esquema v6 debe
+permanecer sin fusionar: si Render despliega `main` automáticamente,
+fusionarla migraría la base real a v6 y el código anterior (validador v5)
+rechazaría ese respaldo en una vuelta atrás.
 
 ## 3. Matriz de pruebas reales en Telegram
 

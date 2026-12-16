@@ -45,7 +45,7 @@ REQUIRED_DB_TABLES = {
     "daily_quest_progress",
 }
 SCHEMA_META_TABLE = "schema_meta"
-CURRENT_DB_SCHEMA_VERSION = 5
+CURRENT_DB_SCHEMA_VERSION = 6
 
 # Columnas mínimas del esquema histórico que GameDatabase puede migrar.
 LEGACY_REQUIRED_COLUMNS = {
@@ -142,12 +142,31 @@ CURRENT_SCHEMA_REQUIRED_COLUMNS.update({
     "game_guild_messages": {"id", "guild_id", "sender_telegram_id", "sender_character_id", "message", "created_at"},
 })
 
+# v6 añade administración de cuentas/rangos y auditoría (tablas nuevas).
+SCHEMA_V5_REQUIRED_COLUMNS = CURRENT_SCHEMA_REQUIRED_COLUMNS
+SCHEMA_V6_REQUIRED_COLUMNS = {
+    table: set(columns)
+    for table, columns in SCHEMA_V5_REQUIRED_COLUMNS.items()
+}
+SCHEMA_V6_REQUIRED_COLUMNS.update({
+    "account_admin_state": {
+        "telegram_id", "rank", "suspended_at", "suspension_reason",
+        "suspended_by", "updated_at", "updated_by",
+    },
+    "admin_audit_log": {
+        "id", "idempotency_key", "actor_id", "target_telegram_id",
+        "target_character_id", "action", "reason", "before_json",
+        "after_json", "created_at",
+    },
+})
+
 SCHEMA_REQUIRED_COLUMNS_BY_VERSION = {
     1: SCHEMA_V1_REQUIRED_COLUMNS,
     2: SCHEMA_V2_REQUIRED_COLUMNS,
     3: SCHEMA_V3_REQUIRED_COLUMNS,
     4: SCHEMA_V4_REQUIRED_COLUMNS,
-    CURRENT_DB_SCHEMA_VERSION: CURRENT_SCHEMA_REQUIRED_COLUMNS,
+    5: SCHEMA_V5_REQUIRED_COLUMNS,
+    CURRENT_DB_SCHEMA_VERSION: SCHEMA_V6_REQUIRED_COLUMNS,
 }
 
 def _is_valid_sqlite(path: Path) -> bool:

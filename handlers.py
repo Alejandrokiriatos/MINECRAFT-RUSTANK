@@ -6,13 +6,18 @@ import sqlite3
 from types import SimpleNamespace
 from datetime import datetime, timezone
 
-from aiogram import Bot, F, Router
+from aiogram import BaseMiddleware, Bot, F, Router
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.filters import Command, CommandStart
 from aiogram.types import CallbackQuery, ForceReply, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from database import GameDatabase, health_regeneration_amount
 from admin_access import is_admin
+from admin_system import (
+    account_admin_state, adjust_gold, adjust_item, effective_rank,
+    grant_xp, has_permission, is_suspended, list_admin_audit, set_rank,
+    set_suspension,
+)
 from game_data import (
     MAX_CHARACTER_LEVEL, FACTIONS, RACES, get_available_classes, get_class,
     get_race, is_class_compatible,
@@ -56,6 +61,29 @@ from community_systems import (
 )
 
 router = Router()
+
+
+class SuspensionMiddleware(BaseMiddleware):
+    """Una cuenta suspendida no juega ni usa botones hasta ser reactivada."""
+
+    async def __call__(self, handler, event, data):
+        user = getattr(event, "from_user", None)
+        db = data.get("db")
+        if user is not None and db is not None and is_suspended(db, user.id):
+            text = (
+                "⛔ Tu cuenta está suspendida temporalmente. "
+                "Tu progreso se conserva; contacta con la administración del juego."
+            )
+            if isinstance(event, CallbackQuery) or hasattr(event, "data"):
+                await event.answer(text, show_alert=True)
+            elif getattr(getattr(event, "chat", None), "type", None) == "private":
+                await event.answer(text)
+            return None
+        return await handler(event, data)
+
+
+router.message.outer_middleware(SuspensionMiddleware())
+router.callback_query.outer_middleware(SuspensionMiddleware())
 
 
 async def _edit_screen(message: Message, text: str, reply_markup=None):
@@ -405,34 +433,98 @@ def _admin_chunks(blocks: list[str], limit: int = 3800) -> list[str]:
     return chunks
 
 
-async def _deny_admin(message: Message) -> bool:
-    """Restringe los informes administrativos al chat privado y a IDs autorizados."""
+async def _deny_admin(message: Message, db: GameDatabase | None = None,
+                      permission: str = "view") -> bool:
+    """Admin solo en chat privado y con el permiso mínimo del rango."""
     if not message.chat or message.chat.type != "private":
         await message.answer(
             "⛔ Las funciones administrativas solo están disponibles en el chat privado con el bot."
         )
         return True
-    if message.from_user and is_admin(message.from_user.id):
-        return False
+    if message.from_user:
+        if db is not None and has_permission(db, message.from_user.id, permission):
+            return False
+        if db is None and is_admin(message.from_user.id):
+            return False
     await message.answer("⛔ No tienes permiso para utilizar esta función.")
     return True
 
 
+def _admin_idempotency_key(message: Message) -> str:
+    chat_id = message.chat.id if message.chat else 0
+    actor_id = message.from_user.id if message.from_user else 0
+    return f"tg:{chat_id}:{message.message_id}:{actor_id}"
+
+
+def _split_admin_reason(text: str | None) -> tuple[str, str]:
+    command, _, reason = (text or "").partition("|")
+    return command.strip(), reason.strip()
+
+
+_ADMIN_ERRORS = {
+    "permission_denied": "Tu rango no permite esa acción.",
+    "target_not_found": "No encontré esa cuenta.",
+    "character_not_found": "No encontré ese personaje.",
+    "reason_required": "Debes indicar un motivo tras |.",
+    "reason_too_long": "El motivo es demasiado largo.",
+    "invalid_rank": "Rango inválido: moderador, admin, superadmin o ninguno.",
+    "invalid_amount": "Cantidad inválida o fuera de los límites permitidos.",
+    "insufficient_gold": "El personaje no tiene oro suficiente para ese retiro.",
+    "insufficient_items": "El personaje no tiene objetos suficientes para ese retiro.",
+    "unknown_item": "Ese objeto no existe en el catálogo.",
+    "cannot_suspend_self": "No puedes suspenderte a ti mismo.",
+    "cannot_change_own_rank": "No puedes cambiar tu propio rango.",
+    "bootstrap_superadmin_immutable": "Esa cuenta es superadmin de arranque (entorno privado) y no puede modificarse desde el bot.",
+    "target_rank_too_high": "No puedes actuar sobre una cuenta de rango igual o superior.",
+    "idempotency_conflict": "Esa acción ya se registró con otros datos.",
+}
+
+
+async def _answer_admin_result(message: Message, result: dict, success: str) -> None:
+    if result.get("status") == "ok":
+        await message.answer(f"✅ {success} Auditoría #{result['audit_id']}.")
+    elif result.get("status") == "duplicate":
+        await message.answer("ℹ️ Esa acción ya estaba aplicada; no se repitió.")
+    elif result.get("status") == "already":
+        await message.answer("ℹ️ La cuenta ya estaba en ese estado; no cambió nada.")
+    else:
+        await message.answer(
+            "⛔ " + _ADMIN_ERRORS.get(result.get("code", ""), "No se pudo completar la acción.")
+        )
+
+
 @router.message(Command("admin"))
-async def admin_command(message: Message) -> None:
-    if await _deny_admin(message):
+async def admin_command(message: Message, db: GameDatabase | None = None) -> None:
+    if await _deny_admin(message, db, "view"):
         return
-    await message.answer(
-        "<b>🛡️ Administración de GAME ANK</b>\n"
-        "/cuentas — listar las cuentas registradas y sus personajes.\n"
-        "/cuenta ID — consultar una cuenta y su actividad reciente.\n\n"
-        "El acceso se valida por el ID numérico de Telegram."
-    )
+    rank = effective_rank(db, message.from_user.id) if db and message.from_user else "superadmin"
+    lines = [
+        "<b>🛡️ Administración de GAME ANK</b>",
+        f"Tu rango: <b>{html.escape(str(rank))}</b>",
+        "/cuentas — cuentas y personajes.",
+        "/cuenta ID_TELEGRAM — detalle, rango y estado.",
+        "/suspender ID_TELEGRAM | motivo",
+        "/reactivar ID_TELEGRAM | motivo",
+    ]
+    if rank in ("admin", "superadmin"):
+        lines.extend([
+            "/recompensa ID_PERSONAJE oro|xp CANTIDAD | motivo",
+            "/recompensa ID_PERSONAJE objeto ID_OBJETO CANTIDAD | motivo",
+            "/retiro ID_PERSONAJE oro CANTIDAD | motivo",
+            "/retiro ID_PERSONAJE objeto ID_OBJETO CANTIDAD | motivo",
+        ])
+    if rank == "superadmin":
+        lines.extend([
+            "/rango ID_TELEGRAM moderador|admin|superadmin|ninguno | motivo",
+            "/auditoria — últimas acciones administrativas.",
+        ])
+    lines.append("Toda acción exige motivo y queda auditada. Solo chat privado.")
+    await message.answer("\n".join(lines))
 
 
 @router.message(Command("cuentas"))
 async def accounts_command(message: Message, db: GameDatabase) -> None:
-    if await _deny_admin(message):
+    if await _deny_admin(message, db, "view"):
         return
     accounts = db.get_accounts_report(activity_limit=0)
     if not accounts:
@@ -468,7 +560,7 @@ async def accounts_command(message: Message, db: GameDatabase) -> None:
 
 @router.message(Command("cuenta"))
 async def account_command(message: Message, db: GameDatabase) -> None:
-    if await _deny_admin(message):
+    if await _deny_admin(message, db, "view"):
         return
 
     parts = (message.text or "").split(maxsplit=1)
@@ -497,6 +589,11 @@ async def account_command(message: Message, db: GameDatabase) -> None:
         f"Registrada: {html.escape(str(account.get('created_at', 'No disponible')))}\n"
         f"Última actividad: {html.escape(str(account.get('last_seen_at', 'No disponible')))}"
     ]
+    admin_state = account_admin_state(db, target_id)
+    blocks[0] += (
+        f"\nRango: <b>{html.escape(str(admin_state['rank'] or 'sin rango'))}</b>"
+        f"\nEstado: <b>{'suspendida' if admin_state['suspended'] else 'activa'}</b>"
+    )
     for character in account.get("characters", []):
         stats = character.get("stats") or {}
         blocks.append(
@@ -530,6 +627,124 @@ async def account_command(message: Message, db: GameDatabase) -> None:
     for chunk in _admin_chunks(blocks):
         await message.answer(chunk)
 
+
+
+@router.message(Command("rango"))
+async def admin_rank_command(message: Message, db: GameDatabase) -> None:
+    if await _deny_admin(message, db, "ranks"):
+        return
+    command, reason = _split_admin_reason(message.text)
+    parts = command.split()
+    if len(parts) != 3 or not parts[1].isdigit():
+        await message.answer("Uso: <code>/rango ID_TELEGRAM moderador|admin|superadmin|ninguno | motivo</code>")
+        return
+    rank = None if parts[2].casefold() == "ninguno" else parts[2].casefold()
+    result = set_rank(
+        db, message.from_user.id, int(parts[1]), rank, reason,
+        _admin_idempotency_key(message),
+    )
+    await _answer_admin_result(
+        message, result,
+        f"Rango de {parts[1]} actualizado a {rank or 'sin rango'}.",
+    )
+
+
+@router.message(Command("suspender", "reactivar"))
+async def admin_suspension_command(message: Message, db: GameDatabase) -> None:
+    if await _deny_admin(message, db, "suspend"):
+        return
+    command, reason = _split_admin_reason(message.text)
+    parts = command.split()
+    if len(parts) != 2 or not parts[1].isdigit():
+        await message.answer("Uso: <code>/suspender ID_TELEGRAM | motivo</code> o <code>/reactivar ID_TELEGRAM | motivo</code>")
+        return
+    suspended = parts[0].casefold().startswith("/suspender")
+    result = set_suspension(
+        db, message.from_user.id, int(parts[1]), suspended, reason,
+        _admin_idempotency_key(message),
+    )
+    await _answer_admin_result(
+        message, result,
+        f"Cuenta {parts[1]} {'suspendida' if suspended else 'reactivada'}.",
+    )
+
+
+@router.message(Command("recompensa", "retiro"))
+async def admin_economy_command(message: Message, db: GameDatabase) -> None:
+    if await _deny_admin(message, db, "economy"):
+        return
+    command, reason = _split_admin_reason(message.text)
+    parts = command.split()
+    usage = (
+        "Uso: <code>/recompensa ID_PERSONAJE oro|xp CANTIDAD | motivo</code>, "
+        "<code>/recompensa ID_PERSONAJE objeto ID_OBJETO CANTIDAD | motivo</code> "
+        "y equivalentes con <code>/retiro</code> para oro/objetos."
+    )
+    if len(parts) < 4 or not parts[1].isdigit():
+        await message.answer(usage)
+        return
+    reward = parts[0].casefold().startswith("/recompensa")
+    character_id = int(parts[1])
+    kind = parts[2].casefold()
+    key = _admin_idempotency_key(message)
+    actor_id = message.from_user.id
+    try:
+        if kind in ("oro", "xp") and len(parts) == 4:
+            amount = int(parts[3])
+            if amount <= 0:
+                raise ValueError
+            if kind == "oro":
+                result = adjust_gold(
+                    db, actor_id, character_id, amount if reward else -amount,
+                    reason, key,
+                )
+                success = f"{'Recompensa' if reward else 'Retiro'} de {amount} monedas aplicado al personaje {character_id}."
+            elif reward:
+                result = grant_xp(db, actor_id, character_id, amount, reason, key)
+                success = f"Recompensa de {amount} XP aplicada al personaje {character_id}."
+            else:
+                await message.answer("El XP no se retira; usa oro u objetos para retiros.")
+                return
+        elif kind == "objeto" and len(parts) == 5:
+            amount = int(parts[4])
+            if amount <= 0:
+                raise ValueError
+            result = adjust_item(
+                db, actor_id, character_id, parts[3],
+                amount if reward else -amount, reason, key,
+            )
+            success = (
+                f"{'Entregados' if reward else 'Retirados'} {amount} × {parts[3]} "
+                f"{'al' if reward else 'del'} personaje {character_id}."
+            )
+        else:
+            await message.answer(usage)
+            return
+    except ValueError:
+        await message.answer("La cantidad debe ser un número entero positivo.")
+        return
+    await _answer_admin_result(message, result, success)
+
+
+@router.message(Command("auditoria"))
+async def admin_audit_command(message: Message, db: GameDatabase) -> None:
+    if await _deny_admin(message, db, "audit"):
+        return
+    entries = list_admin_audit(db, 15)
+    if not entries:
+        await message.answer("Todavía no hay acciones administrativas registradas.")
+        return
+    lines = ["<b>🧾 Auditoría administrativa reciente</b>"]
+    for entry in entries:
+        lines.append(
+            f"#{entry['id']} · {html.escape(str(entry['created_at']))} · "
+            f"<b>{html.escape(entry['action'])}</b> · actor {entry['actor_id']} → "
+            f"cuenta {entry['target_telegram_id']} · personaje {entry['target_character_id']}\n"
+            f"Motivo: {html.escape(entry['reason'])}\n"
+            f"Antes: {html.escape(str(entry['before']))} · Después: {html.escape(str(entry['after']))}"
+        )
+    for chunk in _admin_chunks(lines):
+        await message.answer(chunk)
 
 @router.callback_query(F.data.startswith("lore:show"))
 async def lore_callback(callback: CallbackQuery, db: GameDatabase) -> None:

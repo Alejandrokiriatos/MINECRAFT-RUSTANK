@@ -21,10 +21,16 @@ Las funciones administrativas se autorizan exclusivamente por el ID numérico de
 
 Ejemplo de configuración del propietario en el entorno privado del hosting: `ADMIN_TELEGRAM_IDS=ID_NUMERICO_DEL_PROPIETARIO`. Este valor es una instrucción para la configuración del servicio, no está guardado en GitHub.
 
-Comandos disponibles para los IDs autorizados:
-- `/admin`: muestra las funciones administrativas.
+Comandos según rango (moderador: consulta y suspensión; admin: + recompensas/retiros; superadmin: + rangos y auditoría). Los IDs de `ADMIN_TELEGRAM_IDS` actúan como superadmin de arranque y no se guardan en la base:
+- `/admin`: panel según tu rango.
 - `/cuentas`: lista los IDs de Telegram, nombres de usuario y personajes.
-- `/cuenta ID_TELEGRAM`: muestra el resumen de una cuenta y hasta 20 eventos recientes.
+- `/cuenta ID_TELEGRAM`: resumen, rango, estado y actividad reciente.
+- `/suspender ID_TELEGRAM | motivo` y `/reactivar ID_TELEGRAM | motivo`: la cuenta suspendida no puede jugar; sus ofertas de mercado activas se retiran y los objetos vuelven a su mochila.
+- `/recompensa ID_PERSONAJE oro|xp CANTIDAD | motivo`, `/recompensa ID_PERSONAJE objeto ID_OBJETO CANTIDAD | motivo` y equivalentes con `/retiro` para oro/objetos.
+- `/rango ID_TELEGRAM moderador|admin|superadmin|ninguno | motivo` (solo superadmin).
+- `/auditoria`: últimas acciones con actor, objetivo, motivo y antes/después.
+
+Toda acción exige motivo, es transaccional e idempotente y queda auditada. Este sistema vive en una rama con esquema v6 aditivo **sin fusionar**: no debe integrarse hasta completar el staging privado real y confirmar el despliegue, porque fusionar podría migrar producción automáticamente.
 
 Los comandos administrativos solo funcionan en el chat privado con el bot. En grupos y supergrupos se rechazan incluso para administradores, para evitar publicar IDs o datos de jugadores ante otros miembros. Los demás usuarios reciben una respuesta de acceso denegado. Cambiar el username no concede permisos. Para añadir o revocar administradores, modifica la variable en el hosting y reinicia/redespliega el servicio.
 
