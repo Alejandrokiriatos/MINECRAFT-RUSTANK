@@ -253,9 +253,9 @@ La rama de expediciones automáticas no sustituye ni aumenta automáticamente el
 
 ### 8.7 Gremios, economía y PvP
 - **La arena se desbloqueará a partir del nivel 15.** Quedan pendientes las modalidades, reglas de emparejamiento, temporadas, recompensas y restricciones de nivel/equipo.
-- Gremios con nombre, miembros, rangos, permisos y registro de actividad.
+- Gremios con nombre, miembros, rangos, permisos, invitaciones de amigos, límite de 30 integrantes y transferencia de liderazgo; chat privado persistente. Los grupos cooperativos incluyen roles tanque/sanador/daño/apoyo y chat privado.
 - La primera versión del mercado de jugadores usa ofertas por lote, precio total, expiración a las 72 horas y comisión de venta del 5%. La compra debe transferir oro y objetos en una sola transacción.
-- **Estado técnico en rama:** mercado, amigos, referidos, grupos y primera versión de gremios con rangos, invitaciones y chat privado entre miembros. El código usa SQLite v5 y sigue sin desplegarse. La subasta avanzada, más herramientas de moderación y PvP siguen pendientes.
+- **Estado técnico en rama:** mercado, amigos, referidos, grupos y primera versión de gremios con rangos, invitaciones y chat privado entre miembros. El código usa SQLite v5 y sigue sin desplegarse. La subasta avanzada, moderación ampliada y PvP siguen pendientes.
 - Registrar las operaciones económicas y aplicar controles contra duplicación, auto-compra, doble compra y abuso.
 - PvP, arenas y campos de batalla como fases posteriores.
 
