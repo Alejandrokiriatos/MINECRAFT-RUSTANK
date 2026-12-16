@@ -1136,6 +1136,68 @@ def leave_guild(db: Any, character_id: int) -> str:
         return "left"
 
 
+def set_guild_member_role(
+    db: Any, actor_character_id: int, target_character_id: int, role: str
+) -> str:
+    if role not in ("officer", "member"):
+        return "invalid_role"
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        actor = conn.execute(
+            """SELECT guild_id,role FROM game_guild_members
+               WHERE character_id=?""",
+            (actor_character_id,),
+        ).fetchone()
+        target = conn.execute(
+            """SELECT guild_id,role FROM game_guild_members
+               WHERE character_id=?""",
+            (target_character_id,),
+        ).fetchone()
+        if not actor or not target or int(actor["guild_id"]) != int(target["guild_id"]):
+            return "not_same_guild"
+        if actor["role"] != "leader":
+            return "not_leader"
+        if int(actor_character_id) == int(target_character_id):
+            return "self"
+        if target["role"] == "leader":
+            return "leader"
+        conn.execute(
+            "UPDATE game_guild_members SET role=? WHERE guild_id=? AND character_id=?",
+            (role, actor["guild_id"], target_character_id),
+        )
+        return "updated"
+
+
+def kick_guild_member(db: Any, actor_character_id: int, target_character_id: int) -> str:
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        actor = conn.execute(
+            """SELECT guild_id,role FROM game_guild_members
+               WHERE character_id=?""",
+            (actor_character_id,),
+        ).fetchone()
+        target = conn.execute(
+            """SELECT guild_id,role FROM game_guild_members
+               WHERE character_id=?""",
+            (target_character_id,),
+        ).fetchone()
+        if not actor or not target or int(actor["guild_id"]) != int(target["guild_id"]):
+            return "not_same_guild"
+        if actor["role"] not in ("leader", "officer"):
+            return "no_permission"
+        if int(actor_character_id) == int(target_character_id):
+            return "self"
+        if target["role"] == "leader":
+            return "leader"
+        if actor["role"] == "officer" and target["role"] == "officer":
+            return "no_permission"
+        conn.execute(
+            "DELETE FROM game_guild_members WHERE guild_id=? AND character_id=?",
+            (actor["guild_id"], target_character_id),
+        )
+        return "removed"
+
+
 def post_guild_message(db: Any, character_id: int, telegram_id: int, message: str) -> dict[str, Any] | None:
     clean = " ".join(str(message or "").split())
     if not clean or len(clean) > 400:
