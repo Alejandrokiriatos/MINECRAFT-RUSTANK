@@ -853,3 +853,5 @@ La secuencia para terminar los arreglos de la versión actual es:
 
 
 | 2026-12-16 | Implementar gremios con invitaciones de amigos, límite de 30 miembros, rangos, permisos, transferencia de liderazgo y chat persistente | Rama `feature/progression-dungeons-market-social`; `community_systems.py`, `handlers.py`, SQLite v5 y pruebas de gremios | IMPLEMENTADO EN RAMA / CI Y PRUEBAS REALES PENDIENTES |
+
+| 2026-12-16 | Añadir chat privado y roles de grupo; acotar historial y validar tablas SQLite v5 | `community_systems.py`, `handlers.py`, `github_store.py`, `tests/test_community_systems.py`, `tests/test_github_store.py`; commit `62dd8c2` y documentación posterior | IMPLEMENTADO EN RAMA / CI V5 PENDIENTE |
