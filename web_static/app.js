@@ -550,6 +550,337 @@ window.marketCancel = async listingId => {
   } catch (err) { toast(err.message); }
 };
 
+/* ---------- Mazmorra, grupo, gremio, amigos, eventos, administración ---------- */
+async function act(path, body, after) {
+  try {
+    const res = await api(path, { method: "POST", body: body || {} }, 0);
+    if (res.message) toast(res.message);
+    if (after) await after(res); else route();
+    return res;
+  } catch (err) { toast(err.message); return null; }
+}
+function chatCard(messages, sendFn) {
+  return `<h2>💬 Chat</h2><div class="card">
+    ${messages.length ? messages.map(m =>
+      `<p class="small"><b>${esc(m.sender_name)}:</b> ${esc(m.message)}</p>`).join("")
+      : `<p class="muted small">Sin mensajes todavía.</p>`}
+    <input id="chat-text" maxlength="400" placeholder="Escribe un mensaje…">
+    <div class="btnrow"><button class="primary" onclick="${sendFn}()">Enviar</button></div>
+  </div>`;
+}
+function memberRows(members, extra) {
+  return members.map(m => `<div class="card"><div class="row">
+    <div class="grow"><b>${esc(m.name)}</b>
+      <div class="muted small">${esc(m.class_name)} · Nivel ${m.level}</div></div>
+    <span class="chip">${esc(m.role_name || "")}</span></div>
+    ${extra ? extra(m) : ""}</div>`).join("");
+}
+
+async function pageMazmorra() {
+  const c = character(); if (!c) { go("inicio"); return; }
+  loading();
+  const data = await api(`/api/characters/${c.id}/dungeon`);
+  syncChrome("mas");
+  view.innerHTML = `<h1>🏰 Mazmorras</h1>
+    <p class="muted">${esc(data.character.display_name)} · Nivel ${data.character.level} ·
+    ❤️ ${data.character.hp}/${data.character.max_hp}</p>
+    ${data.group ? `<p class="small">Grupo de ${data.group.members.length}:
+      ${data.group.members.map(m => esc(m.name)).join(", ")}
+      ${data.group.is_leader ? "(tú lideras)" : "(solo el líder inicia)"}</p>`
+      : `<p class="small muted">Sin grupo: entrarás en solitario. Invita amigos desde Grupo.</p>`}
+    ${data.pending_rewards.map(r => `<div class="card">
+      <p>🎁 <b>${esc(r.dungeon_name)}</b> · +${r.xp} XP · +${r.gold} oro
+      ${r.item ? `· ${esc(r.item.name)}` : ""}</p>
+      <div class="btnrow"><button class="primary" onclick="dungeonClaim(${r.run_id})">Reclamar</button></div>
+    </div>`).join("")}
+    ${data.dungeons.map(d => `<div class="card">
+      ${d.art ? `<img class="art" src="${esc(d.art)}" alt="${esc(d.boss_name)}" loading="lazy">` : ""}
+      <h2>${d.icon} ${esc(d.name)}</h2>
+      <p>${esc(d.description)}</p>
+      <p class="small muted">Jefe: <b>${esc(d.boss_name)}</b> · desde nivel ${d.min_level} ·
+      grupo recomendado ${d.recommended_party}. La expedición se resuelve sola y consume salud;
+      máximo dos recompensas de progreso al día.</p>
+      <div class="btnrow">${d.difficulties.map(m => `
+        <button class="${m.unlocked ? "primary" : ""}" ${m.unlocked ? "" : "disabled"}
+          onclick="dungeonRun('${d.id}','${m.id}','${esc(m.name)}')">
+          ${m.unlocked ? "⚔️" : "🔒"} ${esc(m.name)} (Nv ${m.min_level})</button>`).join("")}
+      </div></div>`).join("")}
+    <div id="dungeon-result"></div>`;
+}
+window.dungeonRun = async (dungeonId, difficulty, modeName) => {
+  if (!confirm(`¿Entrar en dificultad ${modeName}? La expedición consume salud.`)) return;
+  const res = await act(`/api/characters/${character().id}/dungeon/run`,
+    { dungeon_id: dungeonId, difficulty }, async () => {});
+  if (!res) return;
+  await loadAccount(); syncChrome("mas");
+  document.getElementById("dungeon-result").innerHTML = `<div class="card">
+    <h2>${res.success ? "🏆 Victoria" : "💀 Derrota"} · ${esc(res.dungeon_name)} (${esc(res.difficulty_name)})</h2>
+    ${res.encounters.map(e => `<p>${e.rank === "boss" ? "👑" : "⚔️"} ${esc(e.enemy_name)}:
+      ${e.outcome === "won" ? "superado" : "no superado"} (${e.rounds} rondas)</p>`).join("")}
+    ${res.rewards.map(r => `<p class="small">• <b>${esc(r.name)}</b>${r.mine ? " (tú)" : ""} ·
+      ❤️ ${r.hp_remaining} · +${r.xp} XP · +${r.gold} oro${r.item ? ` · 🎁 ${esc(r.item.name)}` : ""}</p>`).join("")}
+    ${res.success ? "" : `<p class="muted small">Sin botín ni experiencia en derrota.</p>`}
+    <div class="btnrow"><button onclick="route()">Volver a mazmorras</button>
+    <button onclick="go('inicio')">Inicio</button></div></div>`;
+  document.getElementById("dungeon-result").scrollIntoView();
+};
+window.dungeonClaim = runId =>
+  act(`/api/characters/${character().id}/dungeon/claim`, { run_id: runId },
+      async () => { await loadAccount(); route(); });
+
+async function pageGrupo() {
+  const c = character(); if (!c) { go("inicio"); return; }
+  loading();
+  const data = await api(`/api/characters/${c.id}/group`);
+  syncChrome("mas");
+  const g = data.group;
+  view.innerHTML = `<h1>👥 Grupo</h1>
+    ${data.invites.map(i => `<div class="card"><p>📩 <b>${esc(i.leader_name)}</b> te invita a su grupo.</p>
+      <div class="btnrow"><button class="primary" onclick="groupAccept(${i.group_id})">Unirme</button></div></div>`).join("")}
+    ${g ? `${memberRows(g.members)}
+      <div class="card"><h3>Tu rol</h3><div class="btnrow">
+        ${[["tank","🛡️ Tanque"],["healer","💚 Sanador"],["damage","⚔️ Daño"],["support","✨ Apoyo"]]
+          .map(([r, label]) => `<button onclick="groupRole('${r}')">${label}</button>`).join("")}
+      </div></div>
+      ${g.is_leader ? `<div class="card"><h3>Invitar amigo</h3>
+        ${data.friends.filter(f => f.username).map(f =>
+          `<div class="btnrow"><button onclick="groupInvite('${esc(f.username)}')">
+            📩 @${esc(f.username)}</button></div>`).join("")
+          || `<p class="muted small">Añade amigos primero (página Amigos).</p>`}</div>` : ""}
+      ${chatCard(data.messages, "groupChat")}
+      <div class="btnrow"><button onclick="go('mazmorra')">🏰 Ir a la mazmorra</button>
+      <button class="danger" onclick="groupLeave()">Salir del grupo</button></div>`
+    : `<div class="card center"><p>No estás en ningún grupo. Crea uno e invita a tus amigos (máx. 5).</p>
+      <div class="btnrow"><button class="primary" onclick="groupCreate()">Crear grupo</button></div></div>`}`;
+}
+window.groupCreate = () => act(`/api/characters/${character().id}/group/create`);
+window.groupInvite = username =>
+  act(`/api/characters/${character().id}/group/invite`, { username }, async () => {});
+window.groupAccept = groupId =>
+  act(`/api/characters/${character().id}/group/accept`, { group_id: groupId });
+window.groupLeave = () => { if (confirm("¿Salir del grupo? Si eres líder, el grupo se cierra."))
+  act(`/api/characters/${character().id}/group/leave`); };
+window.groupRole = role =>
+  act(`/api/characters/${character().id}/group/role`, { role });
+window.groupChat = () => {
+  const text = document.getElementById("chat-text").value.trim();
+  if (text) act(`/api/characters/${character().id}/group/chat`, { message: text });
+};
+
+async function pageGremio() {
+  const c = character(); if (!c) { go("inicio"); return; }
+  loading();
+  const q = new URLSearchParams(location.hash.split("?")[1] || "").get("q") || "";
+  const data = await api(`/api/characters/${c.id}/guild${q ? "?q=" + encodeURIComponent(q) : ""}`);
+  syncChrome("mas");
+  const g = data.guild;
+  view.innerHTML = `<h1>🛡️ Gremio</h1>
+    ${data.invites.map(i => `<div class="card"><p>📩 Invitación al gremio <b>${esc(i.guild_name)}</b>.</p>
+      <div class="btnrow"><button class="primary" onclick="guildAccept(${i.guild_id})">Unirme</button></div></div>`).join("")}
+    ${g ? `<div class="card"><h2>${esc(g.name)}</h2>
+        <p class="muted small">${g.members.length}/30 miembros · tu rol: ${esc(g.my_role_name)}</p></div>
+      ${memberRows(g.members, m => (g.my_role === "leader" || g.my_role === "officer")
+          && m.id !== c.id && m.guild_role !== "leader" ? `<div class="btnrow">
+          ${g.my_role === "leader" ? (m.guild_role === "officer"
+            ? `<button onclick="guildRole(${m.id},'member')">Quitar oficial</button>`
+            : `<button onclick="guildRole(${m.id},'officer')">Hacer oficial</button>`) : ""}
+          <button class="danger" onclick="guildKick(${m.id},'${esc(m.name)}')">Expulsar</button>
+        </div>` : "")}
+      ${g.my_role !== "member" ? `<div class="card"><h3>Invitar amigo</h3>
+        ${data.friends.filter(f => f.username).map(f =>
+          `<div class="btnrow"><button onclick="guildInvite('${esc(f.username)}')">
+            📩 @${esc(f.username)}</button></div>`).join("")
+          || `<p class="muted small">Añade amigos primero (página Amigos).</p>`}</div>` : ""}
+      ${chatCard(data.messages, "guildChat")}
+      <div class="btnrow"><button class="danger" onclick="guildLeave()">Salir del gremio</button></div>`
+    : `<div class="card"><h3>Crear tu gremio</h3>
+        <input id="guild-name" maxlength="24" placeholder="Nombre (3-24 caracteres)">
+        <div class="btnrow"><button class="primary" onclick="guildCreate()">Crear gremio</button></div></div>
+      <div class="card"><h3>Buscar gremios</h3>
+        <input id="guild-q" maxlength="24" placeholder="Nombre…" value="${esc(q)}">
+        <div class="btnrow"><button onclick="guildSearch()">Buscar</button></div></div>
+      ${data.public_guilds.map(pg => `<div class="card"><div class="row">
+        <div class="grow"><b>${esc(pg.name)}</b>
+          <div class="muted small">Líder ${esc(pg.leader_name)} · ${pg.member_count}/30</div></div>
+        <button class="primary" onclick="guildJoin(${pg.id})">Unirme</button></div></div>`).join("")
+        || `<div class="card center muted">No hay gremios con plazas libres ahora.</div>`}`}`;
+}
+window.guildCreate = () => {
+  const name = document.getElementById("guild-name").value.trim();
+  if (name) act(`/api/characters/${character().id}/guild/create`, { name });
+};
+window.guildSearch = () => {
+  const q = document.getElementById("guild-q").value.trim();
+  location.hash = "#/gremio" + (q ? "?q=" + encodeURIComponent(q) : "");
+  route();
+};
+window.guildJoin = guildId =>
+  act(`/api/characters/${character().id}/guild/join`, { guild_id: guildId });
+window.guildInvite = username =>
+  act(`/api/characters/${character().id}/guild/invite`, { username }, async () => {});
+window.guildAccept = guildId =>
+  act(`/api/characters/${character().id}/guild/accept`, { guild_id: guildId });
+window.guildLeave = () => { if (confirm("¿Salir del gremio?"))
+  act(`/api/characters/${character().id}/guild/leave`); };
+window.guildRole = (targetId, role) =>
+  act(`/api/characters/${character().id}/guild/member-role`,
+      { target_character_id: targetId, role });
+window.guildKick = (targetId, name) => { if (confirm(`¿Expulsar a ${name}?`))
+  act(`/api/characters/${character().id}/guild/kick`,
+      { target_character_id: targetId }); };
+window.guildChat = () => {
+  const text = document.getElementById("chat-text").value.trim();
+  if (text) act(`/api/characters/${character().id}/guild/chat`, { message: text });
+};
+
+async function pageAmigos() {
+  loading();
+  const data = await api("/api/friends");
+  syncChrome("mas");
+  const label = f => f.username ? "@" + esc(f.username) : esc(f.first_name || "Sin username");
+  view.innerHTML = `<h1>🤝 Amigos</h1>
+    ${data.requests.map(r => `<div class="card"><p>📩 <b>${label(r)}</b> quiere ser tu amigo.</p>
+      ${r.username ? `<div class="btnrow"><button class="primary"
+        onclick="friendAccept('${esc(r.username)}')">Aceptar</button></div>` : ""}</div>`).join("")}
+    <div class="card"><h3>Añadir amigo</h3>
+      <input id="friend-name" maxlength="40" placeholder="Username de Telegram (sin @)">
+      <div class="btnrow"><button class="primary" onclick="friendRequest()">Enviar solicitud</button></div></div>
+    ${data.friends.length ? data.friends.map(f =>
+      `<div class="card"><b>${label(f)}</b>${f.first_name && f.username
+        ? ` <span class="muted small">${esc(f.first_name)}</span>` : ""}</div>`).join("")
+      : `<div class="card center muted">Todavía no tienes amigos en el juego.</div>`}
+    <div class="card"><h3>🎁 Tu código de referido</h3>
+      <p class="center"><b>${esc(data.referral_code || "—")}</b></p>
+      <p class="small muted">Quien se registre con tu código y llegue a nivel 5
+      os da oro a los dos.</p>
+      <input id="referral-code" maxlength="20" placeholder="¿Tienes un código? Escríbelo">
+      <div class="btnrow"><button onclick="referralRegister()">Registrar código</button></div></div>`;
+}
+window.friendRequest = () => {
+  const username = document.getElementById("friend-name").value.trim();
+  if (username) act("/api/friends/request", { username });
+};
+window.friendAccept = username => act("/api/friends/accept", { username });
+window.referralRegister = () => {
+  const code = document.getElementById("referral-code").value.trim();
+  if (code) act("/api/referral", { code }, async () => {});
+};
+
+async function pageEventos() {
+  const c = character(); if (!c) { go("inicio"); return; }
+  loading();
+  const data = await api(`/api/characters/${c.id}/events`);
+  syncChrome("mas");
+  view.innerHTML = `<h1>🎉 Eventos</h1>
+    ${data.events.length ? data.events.map(e => `<div class="card">
+      <h3>${esc(e.title)}</h3>
+      ${e.description ? `<p>${esc(e.description)}</p>` : ""}
+      <p class="small muted">🗓️ ${esc(e.starts_at)} UTC · Niveles ${e.min_level}-${e.max_level} ·
+      ${e.participant_count}/${e.capacity} apuntados</p>
+      <div class="btnrow">${e.joined
+        ? `<span class="chip">✅ Apuntado</span>`
+        : `<button class="primary" onclick="eventJoin(${e.id})">Apuntarme</button>`}
+      ${e.mine ? `<button class="danger" onclick="eventClose(${e.id})">Cerrar inscripciones</button>` : ""}
+      </div></div>`).join("")
+      : `<div class="card center muted">No hay eventos publicados por ahora.</div>`}
+    ${data.can_manage ? `<div class="card"><h3>Publicar evento (administración)</h3>
+      <input id="ev-title" maxlength="60" placeholder="Título">
+      <input id="ev-desc" maxlength="500" placeholder="Descripción">
+      <input id="ev-when" placeholder="2026-12-20T20:00:00-05:00">
+      <div class="row"><input id="ev-min" type="number" value="1" min="1" max="40">
+      <input id="ev-max" type="number" value="40" min="1" max="40">
+      <input id="ev-cap" type="number" value="100" min="1" max="500"></div>
+      <p class="small muted">Nivel mínimo · máximo · plazas. Fecha con zona horaria.</p>
+      <div class="btnrow"><button class="primary" onclick="eventCreate()">Publicar</button></div></div>` : ""}`;
+}
+window.eventJoin = eventId =>
+  act(`/api/characters/${character().id}/events/join`, { event_id: eventId });
+window.eventClose = eventId => act("/api/events/close", { event_id: eventId });
+window.eventCreate = () => act("/api/events", {
+  title: document.getElementById("ev-title").value.trim(),
+  description: document.getElementById("ev-desc").value.trim(),
+  starts_at: document.getElementById("ev-when").value.trim(),
+  min_level: Number(document.getElementById("ev-min").value || 1),
+  max_level: Number(document.getElementById("ev-max").value || 40),
+  capacity: Number(document.getElementById("ev-cap").value || 100)
+});
+
+function adminKey() {
+  return (crypto.randomUUID ? crypto.randomUUID()
+    : "web-" + Date.now() + "-" + Math.random().toString(16).slice(2));
+}
+async function pageAdmin() {
+  loading();
+  const data = await api("/api/admin");
+  syncChrome("mas");
+  const can = p => data.permissions.includes(p);
+  view.innerHTML = `<h1>🛡️ Administración</h1>
+    <p class="muted">Tu rango: <b>${esc(data.rank)}</b> · ${data.accounts.length} cuentas.
+    Toda acción pide motivo y queda auditada, igual que en el bot.</p>
+    ${data.accounts.map(a => `<details class="item">
+      <summary><span><b>${a.username ? "@" + esc(a.username) : esc(a.first_name || "Sin username")}</b>
+        ${a.rank ? `<span class="chip gold">${esc(a.rank)}</span>` : ""}
+        ${a.suspended ? `<span class="chip">⛔ suspendida</span>` : ""}</span>
+        <span class="chip">${a.characters.length} pers.</span></summary>
+      <div class="body">
+        <p class="small muted">ID Telegram: ${a.telegram_id}</p>
+        ${a.characters.map(ch => `<p class="small">🧙 <b>${esc(ch.name)}</b> (ID ${ch.id}) ·
+          Nv ${ch.level} · XP ${ch.xp} · 🪙 ${ch.gold}</p>
+          ${can("economy") ? `<div class="btnrow">
+            <button onclick="adminEconomy(${ch.id},'gold')">🪙 Oro ±</button>
+            <button onclick="adminEconomy(${ch.id},'xp')">✨ XP +</button>
+            <button onclick="adminItem(${ch.id})">🎁 Objeto ±</button></div>` : ""}`).join("")
+          || `<p class="small muted">Sin personajes.</p>`}
+        <div class="btnrow">
+          ${can("suspend") ? (a.suspended
+            ? `<button class="primary" onclick="adminSuspension(${a.telegram_id},false)">Reactivar cuenta</button>`
+            : `<button class="danger" onclick="adminSuspension(${a.telegram_id},true)">Suspender cuenta</button>`) : ""}
+          ${can("ranks") ? `<button onclick="adminRank(${a.telegram_id})">Cambiar rango</button>` : ""}
+        </div>
+      </div></details>`).join("")}
+    ${data.audit.length ? `<h2>📋 Auditoría reciente</h2><div class="card">
+      ${data.audit.map(e => `<p class="small muted">${esc(e.created_at || "")} ·
+        <b>${esc(e.action)}</b> · ${esc(e.reason || "")}</p>`).join("")}</div>` : ""}`;
+  window._adminItems = data.items;
+  window._adminRanks = data.ranks;
+}
+function adminReason() {
+  const reason = prompt("Motivo (queda en la auditoría):");
+  return reason && reason.trim() ? reason.trim() : null;
+}
+window.adminSuspension = (targetId, suspended) => {
+  const reason = adminReason(); if (!reason) return;
+  act("/api/admin/suspension",
+      { target_id: targetId, suspended, reason, key: adminKey() });
+};
+window.adminRank = targetId => {
+  const rank = prompt(`Rango nuevo (${(window._adminRanks || []).join(", ")}); vacío = quitar rango:`);
+  if (rank === null) return;
+  const reason = adminReason(); if (!reason) return;
+  act("/api/admin/rank",
+      { target_id: targetId, rank: rank.trim() || null, reason, key: adminKey() });
+};
+window.adminEconomy = (characterId, kind) => {
+  const amount = prompt(kind === "gold"
+    ? "Oro: positivo = recompensa, negativo = retiro:"
+    : "XP a entregar (positivo):");
+  if (amount === null || !Number(amount)) return;
+  const reason = adminReason(); if (!reason) return;
+  act("/api/admin/" + kind, kind === "gold"
+    ? { character_id: characterId, delta: Number(amount), reason, key: adminKey() }
+    : { character_id: characterId, amount: Number(amount), reason, key: adminKey() });
+};
+window.adminItem = characterId => {
+  const itemId = prompt("ID del objeto (ej. " +
+    ((window._adminItems || [])[0] || {}).id + "):");
+  if (!itemId) return;
+  const delta = prompt("Cantidad: positivo = entregar, negativo = retirar:");
+  if (delta === null || !Number(delta)) return;
+  const reason = adminReason(); if (!reason) return;
+  act("/api/admin/item", { character_id: characterId, item_id: itemId.trim(),
+    delta: Number(delta), reason, key: adminKey(), location: "inventory" });
+};
+
 /* ---------- Más ---------- */
 async function pageMas() {
   syncChrome("mas");
@@ -557,8 +888,14 @@ async function pageMas() {
   view.innerHTML = `
     <h1>Más</h1>
     <div class="grid">
+      <div class="card tap" onclick="go('mazmorra')"><h3>🏰 Mazmorra</h3><p class="muted small">Expediciones y jefe.</p></div>
       <div class="card tap" onclick="go('mercado')"><h3>🏪 Mercado</h3><p class="muted small">Compra y vende objetos.</p></div>
-      <div class="card"><h3>🗺️ Mazmorra y comunidad</h3><p class="muted small">Llegan en la siguiente entrega de la app; mientras, están en el bot.</p></div>
+      <div class="card tap" onclick="go('grupo')"><h3>👥 Grupo</h3><p class="muted small">Equipo de hasta 5 y su chat.</p></div>
+      <div class="card tap" onclick="go('gremio')"><h3>🛡️ Gremio</h3><p class="muted small">Hasta 30, rangos y chat.</p></div>
+      <div class="card tap" onclick="go('amigos')"><h3>🤝 Amigos</h3><p class="muted small">Solicitudes y referidos.</p></div>
+      <div class="card tap" onclick="go('eventos')"><h3>🎉 Eventos</h3><p class="muted small">Agenda e inscripción.</p></div>
+      ${rank ? `<div class="card tap" onclick="go('admin')"><h3>🛡️ Administración</h3>
+        <p class="muted small">Tu rango: ${esc(rank)}.</p></div>` : ""}
     </div>
     <div class="card">
       <p class="small muted">La app y el bot comparten cuenta y personajes:
@@ -576,7 +913,9 @@ window.logout = async () => {
 const PAGES = {
   "": pageInicio, "inicio": pageInicio, "crear": pageCrear,
   "mochila": pageMochila, "explorar": pageExplorar,
-  "misiones": pageMisiones, "mercado": pageMercado, "mas": pageMas
+  "misiones": pageMisiones, "mercado": pageMercado, "mas": pageMas,
+  "mazmorra": pageMazmorra, "grupo": pageGrupo, "gremio": pageGremio,
+  "amigos": pageAmigos, "eventos": pageEventos, "admin": pageAdmin
 };
 window.route = async function route() {
   const name = (location.hash.replace(/^#\//, "") || "inicio").split("?")[0];
