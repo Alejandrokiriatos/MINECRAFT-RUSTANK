@@ -27,6 +27,9 @@ from community_systems import (
     set_guild_member_role,
     kick_guild_member,
     leave_group,
+    post_group_message,
+    recent_group_messages,
+    set_group_role,
     leave_guild,
     save_dungeon_run,
     unclaimed_dungeon_rewards,
@@ -506,3 +509,26 @@ def test_guild_limit_is_thirty_members(tmp_path):
             (8600, 8700, 8600),
         )
     assert invite_guild_friend(db, leader, 8700) == "full"
+
+
+def test_group_chat_and_role_are_limited_to_current_members(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "group-chat.sqlite3")
+    db.initialize()
+    leader = make_hero(db, 8801, "group_chat_lead", "GroupChatLead")
+    member = make_hero(db, 8802, "group_chat_member", "GroupChatMember")
+    outsider = make_hero(db, 8803, "group_chat_outsider", "GroupChatOutsider")
+    group_id = create_group(db, leader)
+    with db.connection() as conn:
+        conn.execute(
+            "INSERT INTO game_group_members(group_id,character_id) VALUES(?,?)",
+            (group_id, member),
+        )
+    assert set_group_role(db, member, "healer") is True
+    assert set_group_role(db, outsider, "tank") is False
+    first = post_group_message(db, leader, 8801, "Listos para la mazmorra")
+    assert first and first["recipients"] == [8802]
+    assert post_group_message(db, outsider, 8803, "Intruso") is None
+    assert recent_group_messages(db, member, 10)[0]["message"] == "Listos para la mazmorra"
+    assert recent_group_messages(db, outsider, 10) == []
