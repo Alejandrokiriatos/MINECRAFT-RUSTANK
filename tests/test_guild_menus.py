@@ -129,3 +129,47 @@ def test_public_guild_directory_has_join_search_and_page_buttons():
     assert "guild:directory:46:3" in values
     assert "guild:search:46" in values
     assert "guild:open:46" in values
+
+
+def test_reply_to_guild_search_prompt_shows_matching_guilds(tmp_path):
+    from community_systems import create_guild
+
+    db = GameDatabase(tmp_path / "guild-search-ui.sqlite3")
+    db.initialize()
+    db.upsert_user(9911, "guild_search_leader", "GuildSearchLeader")
+    leader = db.create_character(
+        9911, "SearchLeader", "pacto", "auralis", "bastion"
+    )
+    db.upsert_user(9912, "guild_search_guest", "GuildSearchGuest")
+    character_id = db.create_character(
+        9912, "SearchGuest", "pacto", "auralis", "bastion"
+    )
+    create_guild(db, leader, "Los Caminantes")
+
+    marker = _guild_input_marker("search", character_id, 888)
+    prompt = SimpleNamespace(
+        from_user=SimpleNamespace(is_bot=True),
+        text="Escribe el nombre o parte del nombre del gremio.\n" + marker,
+        message_id=889,
+    )
+    bot = SimpleNamespace(
+        edit_message_text=AsyncMock(return_value=True),
+        delete_message=AsyncMock(return_value=True),
+    )
+    message = SimpleNamespace(
+        from_user=SimpleNamespace(id=9912, username="guild_search_guest", first_name="Guest"),
+        chat=SimpleNamespace(id=9912, type="private"),
+        reply_to_message=prompt,
+        text="Caminantes",
+        bot=bot,
+        delete=AsyncMock(return_value=True),
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(receive_character_name(message, db))
+
+    screen = bot.edit_message_text.await_args.kwargs
+    assert "Los Caminantes" in screen["text"]
+    callbacks = callback_values(screen["reply_markup"])
+    assert f"guild:join:{character_id}:1:0" in callbacks
+    bot.delete_message.assert_awaited_once()
