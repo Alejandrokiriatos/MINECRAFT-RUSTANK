@@ -232,7 +232,7 @@ def initialize_community_schema(conn: sqlite3.Connection) -> None:
         );
         CREATE TABLE IF NOT EXISTS community_action_inputs (
             telegram_id INTEGER PRIMARY KEY,
-            action TEXT NOT NULL CHECK(action IN ('guild_event','market_sell')),
+            action TEXT NOT NULL CHECK(action IN ('guild_event','market_sell','group_chat')),
             character_id INTEGER NOT NULL,
             payload TEXT,
             parent_message_id INTEGER NOT NULL,
@@ -524,7 +524,7 @@ def set_community_action_input(
     parent_message_id: int, prompt_message_id: int | None = None,
     payload: str | None = None,
 ) -> None:
-    if action not in ("guild_event", "market_sell"):
+    if action not in ("guild_event", "market_sell", "group_chat"):
         raise ValueError("Invalid community action input")
     with db.connection() as conn:
         conn.execute(
