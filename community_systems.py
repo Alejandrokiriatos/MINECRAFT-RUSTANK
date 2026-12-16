@@ -117,6 +117,19 @@ def initialize_community_schema(conn: sqlite3.Connection) -> None:
             FOREIGN KEY(buyer_character_id) REFERENCES characters(id),
             FOREIGN KEY(seller_character_id) REFERENCES characters(id)
         );
+        CREATE TABLE IF NOT EXISTS game_group_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            group_id INTEGER NOT NULL,
+            sender_telegram_id INTEGER NOT NULL,
+            sender_character_id INTEGER NOT NULL,
+            message TEXT NOT NULL CHECK(length(message) BETWEEN 1 AND 400),
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(group_id) REFERENCES game_groups(id) ON DELETE CASCADE,
+            FOREIGN KEY(sender_telegram_id) REFERENCES users(telegram_id) ON DELETE CASCADE,
+            FOREIGN KEY(sender_character_id) REFERENCES characters(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_group_messages_recent
+            ON game_group_messages(group_id,id DESC);
         CREATE TABLE IF NOT EXISTS game_guilds (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL COLLATE NOCASE UNIQUE,
@@ -908,6 +921,95 @@ def claim_dungeon_rewards(db: Any, run_id: int, character_id: int) -> dict[str, 
 MAX_GUILD_MEMBERS = 30
 GUILD_CHAT_RATE_LIMIT = 5
 GUILD_CHAT_WINDOW_SECONDS = 60
+
+
+def set_group_role(db: Any, character_id: int, role: str) -> bool:
+    if role not in ("tank", "healer", "damage", "support"):
+        return False
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        cursor = conn.execute(
+            """UPDATE game_group_members SET role=?
+               WHERE character_id=? AND group_id IN (
+                   SELECT id FROM game_groups WHERE status='active'
+               )""",
+            (role, character_id),
+        )
+        return cursor.rowcount == 1
+
+
+def post_group_message(
+    db: Any, character_id: int, telegram_id: int, message: str
+) -> dict[str, Any] | None:
+    clean = " ".join(str(message or "").split())
+    if not clean or len(clean) > 400:
+        return None
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        member = conn.execute(
+            """SELECT gm.group_id,c.name FROM game_group_members gm
+               JOIN game_groups g ON g.id=gm.group_id
+               JOIN characters c ON c.id=gm.character_id
+               WHERE gm.character_id=? AND c.telegram_id=? AND g.status='active'""",
+            (character_id, telegram_id),
+        ).fetchone()
+        if not member:
+            return None
+        recent = int(conn.execute(
+            """SELECT COUNT(*) AS n FROM game_group_messages
+               WHERE sender_telegram_id=? AND created_at>=datetime('now',?)""",
+            (telegram_id, f"-{GUILD_CHAT_WINDOW_SECONDS} seconds"),
+        ).fetchone()["n"])
+        if recent >= GUILD_CHAT_RATE_LIMIT:
+            return {"error": "rate_limited"}
+        cursor = conn.execute(
+            """INSERT INTO game_group_messages(
+                group_id,sender_telegram_id,sender_character_id,message
+            ) VALUES(?,?,?,?)""",
+            (member["group_id"], telegram_id, character_id, clean),
+        )
+        conn.execute(
+            """DELETE FROM game_group_messages
+               WHERE group_id=? AND id NOT IN (
+                   SELECT id FROM game_group_messages
+                   WHERE group_id=? ORDER BY id DESC LIMIT 200
+               )""",
+            (member["group_id"], member["group_id"]),
+        )
+        recipients = conn.execute(
+            """SELECT DISTINCT c.telegram_id FROM game_group_members gm
+               JOIN characters c ON c.id=gm.character_id
+               WHERE gm.group_id=? AND c.telegram_id<>?""",
+            (member["group_id"], telegram_id),
+        ).fetchall()
+        return {
+            "message_id": int(cursor.lastrowid),
+            "group_id": int(member["group_id"]),
+            "sender_name": str(member["name"]),
+            "message": clean,
+            "recipients": [int(row["telegram_id"]) for row in recipients],
+        }
+
+
+def recent_group_messages(db: Any, character_id: int, limit: int = 10) -> list[dict[str, Any]]:
+    safe_limit = max(1, min(int(limit), 30))
+    with db.connection() as conn:
+        member = conn.execute(
+            """SELECT gm.group_id FROM game_group_members gm
+               JOIN game_groups g ON g.id=gm.group_id
+               WHERE gm.character_id=? AND g.status='active'""",
+            (character_id,),
+        ).fetchone()
+        if not member:
+            return []
+        rows = conn.execute(
+            """SELECT m.sender_telegram_id,c.name AS sender_name,m.message,m.created_at
+               FROM game_group_messages m
+               JOIN characters c ON c.id=m.sender_character_id
+               WHERE m.group_id=? ORDER BY m.id DESC LIMIT ?""",
+            (member["group_id"], safe_limit),
+        ).fetchall()
+        return [dict(row) for row in reversed(rows)]
 
 
 def create_guild(db: Any, leader_character_id: int, name: str) -> int | None:
