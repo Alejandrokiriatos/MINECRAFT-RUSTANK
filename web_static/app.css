@@ -164,3 +164,10 @@ label{display:block;margin-top:10px;color:var(--muted);font-size:.9rem}
 .equip-name{font-weight:800;font-size:1.05rem;margin:.5em 0 0;color:var(--gold2)}
 .class-art{width:100%;max-height:320px;object-fit:cover;object-position:top center;
   border-radius:12px;border:1px solid var(--line);background:#fff;display:block;margin:8px 0}
+
+.google-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;
+  background:#f5efe4;color:#2b2118;border:1px solid #c9b896;border-radius:10px;
+  padding:12px;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+.google-g{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;
+  border-radius:50%;background:#fff;color:#4285f4;font-weight:800;border:1px solid #ddd}
+.center{text-align:center}

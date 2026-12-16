@@ -107,6 +107,15 @@ def initialize_email_schema(conn: sqlite3.Connection) -> None:
             ON email_codes(email_normalized, created_at DESC);
         """
     )
+    # «Entrar con Google»: identidad Google enlazada (aditivo, mismo v9).
+    columns = {row[1] for row in conn.execute(
+        "PRAGMA table_info(account_credentials)")}
+    if "google_sub" not in columns:
+        conn.execute(
+            "ALTER TABLE account_credentials ADD COLUMN google_sub TEXT")
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_credentials_google_sub "
+        "ON account_credentials(google_sub) WHERE google_sub IS NOT NULL")
 
 
 # --- Correo y contraseña ---------------------------------------------------
@@ -401,6 +410,86 @@ def login(db: Any, raw_email: str, password: str,
     return create_session(db, account_id, now=now, user_agent=user_agent)
 
 
+def google_login(db: Any, raw_email: str, google_sub: str,
+                 now: float | None = None,
+                 user_agent: str | None = None) -> dict[str, Any]:
+    """Entra (o se registra) con un Gmail ya verificado por Google.
+
+    Una cuenta por Gmail canónico: si ese Gmail ya tiene cuenta, entra en
+    esa cuenta sin duplicar ni tocar personajes. Si estaba pendiente de
+    verificar por código, Google la activa y la contraseña puesta en el
+    registro pendiente se invalida (pudo ponerla otra persona).
+    """
+    now = time.time() if now is None else now
+    email, normalized = normalize_email(raw_email)
+    sub = str(google_sub or "").strip()
+    if not sub:
+        raise AuthError("Google no confirmó tu cuenta. Inténtalo de nuevo.",
+                        401)
+    with db.connection() as conn:
+        initialize_email_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
+        by_sub = conn.execute(
+            "SELECT * FROM account_credentials WHERE google_sub=?",
+            (sub,)).fetchone()
+        by_email = _credential_by_email(conn, normalized)
+        if by_sub is not None and by_email is not None and \
+                int(by_sub["account_id"]) != int(by_email["account_id"]):
+            raise AuthError(
+                "Ese Gmail ya está enlazado a otra cuenta. "
+                "Entra con tu correo y contraseña.", 409)
+        row = by_sub or by_email
+        if row is None:
+            account_id = int(conn.execute(
+                "SELECT COALESCE(MIN(telegram_id),0)-1 AS next_id "
+                "FROM users WHERE telegram_id<0").fetchone()["next_id"])
+            conn.execute(
+                "INSERT INTO users(telegram_id, username, first_name) "
+                "VALUES(?,NULL,NULL)", (account_id,))
+            conn.execute(
+                "INSERT INTO account_credentials(account_id, email, "
+                "email_normalized, password_hash, email_verified_at, "
+                "google_sub, created_at, updated_at) "
+                "VALUES(?,?,?,?,?,?,?,?)",
+                (account_id, email, normalized, None, now, sub, now, now))
+        else:
+            account_id = int(row["account_id"])
+            if row["email_normalized"] == normalized:
+                # Cuenta ya verificada: se enlaza Google y no se toca
+                # contraseña, personajes ni sesiones.
+                conn.execute(
+                    "UPDATE account_credentials SET google_sub=?, "
+                    "email_verified_at=COALESCE(email_verified_at, ?), "
+                    "updated_at=? WHERE account_id=?",
+                    (sub, now, now, account_id))
+            elif by_sub is not None:
+                # Misma identidad Google con otro Gmail: se actualiza el
+                # correo verificado sin tocar nada más.
+                conn.execute(
+                    "UPDATE account_credentials SET email=?, "
+                    "email_normalized=?, email_verified_at=?, "
+                    "pending_email=NULL, pending_normalized=NULL, "
+                    "updated_at=? WHERE account_id=?",
+                    (email, normalized, now, now, account_id))
+            else:
+                # Registro pendiente de verificar: Google confirma que el
+                # Gmail es suyo; se activa y se invalida la contraseña
+                # puesta en el registro pendiente.
+                conn.execute(
+                    "UPDATE account_credentials SET email=?, "
+                    "email_normalized=?, password_hash=NULL, "
+                    "email_verified_at=?, pending_email=NULL, "
+                    "pending_normalized=NULL, google_sub=?, updated_at=? "
+                    "WHERE account_id=?",
+                    (email, normalized, now, sub, now, account_id))
+                conn.execute(
+                    "UPDATE email_codes SET used_at=? WHERE account_id=? "
+                    "AND used_at IS NULL", (now, account_id))
+    if is_suspended(db, account_id):
+        raise AuthError("Esta cuenta está suspendida.", 403)
+    return create_session(db, account_id, now=now, user_agent=user_agent)
+
+
 def request_password_reset(db: Any, raw_email: str,
                            sender: Sender | None,
                            now: float | None = None) -> dict[str, Any]:
@@ -469,6 +558,7 @@ def settings_view(db: Any, account_id: int,
         "email_verified": bool(row and row["email_verified_at"]),
         "pending_email": row["pending_email"] if row else None,
         "has_password": bool(row and row["password_hash"]),
+        "google_linked": bool(row and row["google_sub"]),
         "telegram_linked": int(account_id) > 0,
         "telegram_username": user["username"] if user and int(account_id) > 0 else None,
         "sessions": list_sessions(db, account_id, current_token),
@@ -590,11 +680,13 @@ def change_password(db: Any, account_id: int, current_password: str,
         initialize_email_schema(conn)
         conn.execute("BEGIN IMMEDIATE")
         row = _credential(conn, account_id)
-        if row is None or not row["password_hash"]:
+        if row is None:
             raise AuthError(
-                "Tu cuenta aún no tiene contraseña. Enlaza tu Gmail para "
-                "crear una.", 400)
-        if not verify_password(current_password, row["password_hash"]):
+                "Tu cuenta aún no tiene Gmail enlazado. Enlázalo primero "
+                "para crear una contraseña.", 400)
+        creating = not row["password_hash"]
+        if not creating and not verify_password(
+                current_password, row["password_hash"]):
             raise AuthError("La contraseña actual no es correcta.", 401)
         conn.execute(
             "UPDATE account_credentials SET password_hash=?, failed_logins=0, "
@@ -602,15 +694,17 @@ def change_password(db: Any, account_id: int, current_password: str,
             (password_hash, now, int(account_id)))
     closed = revoke_other_sessions(db, account_id, current_token)
     return {"ok": True, "closed_sessions": closed,
-            "message": "Contraseña cambiada. Cerramos las demás sesiones."}
+            "message": ("Contraseña creada. Ya puedes entrar también con "
+                        "tu Gmail y tu contraseña. Cerramos las demás "
+                        "sesiones." if creating else
+                        "Contraseña cambiada. Cerramos las demás sesiones.")}
 
 
 def unlink_email(db: Any, account_id: int, password: str,
                  now: float | None = None) -> dict[str, Any]:
     if int(account_id) < 0:
         raise AuthError(
-            "No puedes quitar el Gmail: es tu única forma de entrar. "
-            "Enlaza primero tu Telegram.", 400)
+            "No puedes quitar el Gmail: es tu única forma de entrar.", 400)
     with db.connection() as conn:
         initialize_email_schema(conn)
         conn.execute("BEGIN IMMEDIATE")
