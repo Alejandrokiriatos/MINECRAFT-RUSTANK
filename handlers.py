@@ -22,9 +22,9 @@ from keyboards import (
     quest_choice_keyboard, quest_investigate_keyboard, quest_report_keyboard,
     inventory_keyboard, item_inspection_keyboard, equipment_keyboard, bank_keyboard, fight_keyboard, battle_keyboard,
     battle_recovery_keyboard,
-    community_keyboard, guild_menu_keyboard, guild_friends_keyboard,
-    guild_members_keyboard, guild_member_actions_keyboard,
-    guild_confirmation_keyboard, guild_history_keyboard,
+    community_keyboard, guild_menu_keyboard, guild_directory_keyboard,
+    GUILD_DIRECTORY_PAGE_SIZE, guild_friends_keyboard, guild_members_keyboard,
+    guild_member_actions_keyboard, guild_confirmation_keyboard, guild_history_keyboard,
     quest_board_keyboard, daily_quest_keyboard, ability_keyboard, talent_board_keyboard,
 )
 from story import FACTION_PROMPT, LORE_NOTE, PROLOGUE
@@ -44,6 +44,7 @@ from community_systems import (
     register_referral, request_friend,
     accept_guild_invite, create_guild, get_guild_for_character,
     incoming_guild_invites, invite_guild_friend, leave_guild,
+    list_public_guilds, join_public_guild,
     post_guild_message, recent_guild_messages,
     set_guild_member_role, kick_guild_member,
     set_group_role, post_group_message, recent_group_messages,
@@ -2936,6 +2937,34 @@ def _guild_screen_text(
     return "\n".join(lines)
 
 
+def _guild_directory_text(
+    guilds: list[dict],
+    page: int = 0,
+    notice: str | None = None,
+    query: str | None = None,
+    more_results: bool = False,
+) -> str:
+    lines = []
+    if notice:
+        lines.extend([notice, ""])
+    lines.append("🔎 <b>Buscar gremio</b>")
+    if query:
+        lines.append(f"Resultados para: <b>{html.escape(query)}</b>")
+    if guilds:
+        lines.append("")
+        for guild in guilds:
+            name = html.escape(str(guild.get("name") or "Gremio"))
+            members = int(guild.get("member_count") or 0)
+            lines.append(f"• <b>{name}</b> · {members}/30 miembros")
+    else:
+        lines.append("\nNo hay gremios disponibles que coincidan con la búsqueda.")
+    if more_results:
+        lines.extend(["", "Hay más coincidencias. Prueba con una búsqueda más específica."])
+    elif not query:
+        lines.extend(["", f"Página {int(page) + 1}. Selecciona un gremio para unirte."])
+    return "\n".join(lines)
+
+
 def _guild_role_label(role: str | None) -> str:
     return {"leader": "Líder", "officer": "Oficial", "member": "Miembro"}.get(
         str(role), "Miembro"
@@ -2943,10 +2972,35 @@ def _guild_role_label(role: str | None) -> str:
 
 
 def _guild_input_marker(action: str, character_id: int, parent_message_id: int) -> str:
-    return (
-        f"\u2063GAMEANK_GUILD_INPUT:{action}:"
-        f"{int(character_id)}:{int(parent_message_id)}"
+    payload = f"{action}:{int(character_id)}:{int(parent_message_id)}".encode("ascii")
+    invisible_bits = "".join(
+        "\u200b" if ((byte >> shift) & 1) == 0 else "\u200c"
+        for byte in payload
+        for shift in range(7, -1, -1)
     )
+    return "\u2063" + invisible_bits
+
+
+def _decode_guild_input_marker(text: str) -> tuple[str, int, int] | None:
+    match = re.search(r"\u2063([\u200b\u200c]+)", str(text or ""))
+    if not match:
+        return None
+    bits = match.group(1)
+    if len(bits) % 8:
+        return None
+    raw = bytearray()
+    for start in range(0, len(bits), 8):
+        value = 0
+        for char in bits[start:start + 8]:
+            value = (value << 1) | (1 if char == "\u200c" else 0)
+        raw.append(value)
+    try:
+        action, raw_character_id, raw_parent_message_id = raw.decode("ascii").split(":")
+        if action not in ("create", "chat", "search"):
+            return None
+        return action, int(raw_character_id), int(raw_parent_message_id)
+    except (UnicodeDecodeError, ValueError):
+        return None
 
 
 async def _begin_guild_text_input(
@@ -2964,7 +3018,7 @@ async def _begin_guild_text_input(
             + _guild_input_marker(action, character_id, callback.message.message_id)
         )
         placeholder = "Nombre del gremio"
-    else:
+    elif action == "chat":
         screen_text = (
             "💬 <b>Chat del gremio</b>\n"
             "Responde al mensaje que aparecerá para enviar un mensaje de hasta 400 caracteres."
@@ -2974,6 +3028,16 @@ async def _begin_guild_text_input(
             + _guild_input_marker(action, character_id, callback.message.message_id)
         )
         placeholder = "Mensaje para el gremio"
+    else:
+        screen_text = (
+            "🔎 <b>Buscar gremio</b>\n"
+            "Escribe el nombre o una parte del nombre del gremio que quieres encontrar."
+        )
+        prompt = (
+            "Escribe el nombre o parte del nombre del gremio.\n"
+            + _guild_input_marker(action, character_id, callback.message.message_id)
+        )
+        placeholder = "Nombre del gremio"
     await _edit_screen(callback.message, screen_text)
     await callback.message.answer(
         prompt,
@@ -2996,15 +3060,10 @@ async def _handle_guild_text_input(message: Message, db: GameDatabase) -> bool:
     if not prompt_message.from_user or not prompt_message.from_user.is_bot:
         return False
     prompt_text = prompt_message.text or ""
-    match = re.search(
-        r"\u2063GAMEANK_GUILD_INPUT:(create|chat):(\d+):(\d+)",
-        prompt_text,
-    )
-    if not match:
+    decoded = _decode_guild_input_marker(prompt_text)
+    if not decoded:
         return False
-    action, raw_character_id, raw_parent_message_id = match.groups()
-    character_id = int(raw_character_id)
-    parent_message_id = int(raw_parent_message_id)
+    action, character_id, parent_message_id = decoded
     await _remove_name_input(message)
 
     character = db.get_character(character_id, message.from_user.id)
@@ -3046,6 +3105,35 @@ async def _handle_guild_text_input(message: Message, db: GameDatabase) -> bool:
                 except (TelegramForbiddenError, TelegramBadRequest):
                     continue
             notice = f"✅ Mensaje enviado a {delivered} miembro(s)."
+    if action == "search" and character:
+        query = " ".join(message.text.split())[:24]
+        results = list_public_guilds(
+            db, query=query, limit=GUILD_DIRECTORY_PAGE_SIZE + 1, offset=0
+        )
+        shown = results[:GUILD_DIRECTORY_PAGE_SIZE]
+        screen = _guild_directory_text(
+            shown, page=0, query=query,
+            more_results=len(results) > GUILD_DIRECTORY_PAGE_SIZE,
+        )
+        markup = guild_directory_keyboard(character_id, shown)
+        try:
+            await message.bot.edit_message_text(
+                chat_id=message.chat.id,
+                message_id=parent_message_id,
+                text=screen,
+                reply_markup=markup,
+            )
+        except TelegramBadRequest:
+            await message.answer(screen, reply_markup=markup)
+        try:
+            await message.bot.delete_message(
+                chat_id=message.chat.id,
+                message_id=prompt_message.message_id,
+            )
+        except TelegramBadRequest:
+            pass
+        return True
+
     guild = get_guild_for_character(db, character_id) if character else None
     invites = incoming_guild_invites(db, message.from_user.id)
     screen = _guild_screen_text(guild, invites, notice or None)
@@ -3116,6 +3204,73 @@ async def community_guild_menu_callback(
     elif action == "open" and len(parts) == 3:
         text = _guild_screen_text(guild, invites)
         markup = guild_menu_keyboard(character_id, guild, invites)
+        await callback.answer()
+    elif action == "directory" and len(parts) in (3, 4):
+        try:
+            page = max(0, int(parts[3])) if len(parts) == 4 else 0
+        except ValueError:
+            await callback.answer("Página inválida.", show_alert=True)
+            return
+        rows = list_public_guilds(
+            db, limit=GUILD_DIRECTORY_PAGE_SIZE + 1,
+            offset=page * GUILD_DIRECTORY_PAGE_SIZE,
+        )
+        shown = rows[:GUILD_DIRECTORY_PAGE_SIZE]
+        has_next = len(rows) > GUILD_DIRECTORY_PAGE_SIZE
+        text = _guild_directory_text(shown, page=page)
+        markup = guild_directory_keyboard(
+            character_id, shown, page,
+            has_next=has_next, has_previous=page > 0,
+        )
+        await callback.answer()
+    elif action == "search" and len(parts) == 3:
+        if guild:
+            await callback.answer("Ya perteneces a un gremio.", show_alert=True)
+            return
+        await callback.answer()
+        await _begin_guild_text_input(callback, "search", character_id)
+        return
+    elif action == "join" and len(parts) == 5:
+        try:
+            guild_id = int(parts[3])
+            page = max(0, int(parts[4]))
+        except ValueError:
+            await callback.answer("Gremio inválido.", show_alert=True)
+            return
+        result = join_public_guild(
+            db, callback.from_user.id, character_id, guild_id
+        )
+        current_guild = get_guild_for_character(db, character_id)
+        if result == "joined" or (result == "already_in_guild" and current_guild):
+            text = _guild_screen_text(
+                current_guild, incoming_guild_invites(db, callback.from_user.id),
+                "✅ Te has unido al gremio." if result == "joined" else "Ya perteneces a un gremio.",
+            )
+            markup = guild_menu_keyboard(
+                character_id, current_guild,
+                incoming_guild_invites(db, callback.from_user.id),
+            )
+        else:
+            messages = {
+                "already_in_guild": "Ya perteneces a otro gremio.",
+                "full": "Ese gremio ya alcanzó sus 30 miembros.",
+                "not_available": "Ese gremio ya no está disponible.",
+                "not_owner": "Ese personaje no te pertenece.",
+                "character_missing": "No se encontró tu personaje.",
+            }
+            rows = list_public_guilds(
+                db, limit=GUILD_DIRECTORY_PAGE_SIZE + 1,
+                offset=page * GUILD_DIRECTORY_PAGE_SIZE,
+            )
+            shown = rows[:GUILD_DIRECTORY_PAGE_SIZE]
+            text = _guild_directory_text(
+                shown, page=page, notice=messages.get(result, "No se pudo unir al gremio.")
+            )
+            markup = guild_directory_keyboard(
+                character_id, shown, page,
+                has_next=len(rows) > GUILD_DIRECTORY_PAGE_SIZE,
+                has_previous=page > 0,
+            )
         await callback.answer()
     elif action == "create" and len(parts) == 3:
         if guild:
