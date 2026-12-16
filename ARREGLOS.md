@@ -608,7 +608,7 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - **CI del commit de código `aa4a6ad`:** 312 pruebas aprobadas; `compileall` y simulación de balance completados correctamente.
 - Se validó una victoria de la Cámara Cartográfica con un grupo de tres personajes de nivel 5, además de la idempotencia de recompensas y migración v3→v5.
 - **Pendiente:** pruebas reales en Telegram, balance fino de Normal/Heroica/Mítica y revisión manual de la migración.
-- Todos los cambios siguen en rama aislada. No modificar `GAME-ANK-DATA`, no migrar la base real y no desplegar a Render hasta completar las validaciones y aprobar la integración.
+- Todos los cambios siguen en rama aislada. No modificar `GAME-ANK-DATA`, no migrar la base real y no desplegar a Render hasta completar pruebas funcionales en Telegram y aprobar la integración.
 
 ## 6. Seguridad de datos y estabilidad técnica
 
@@ -855,3 +855,5 @@ La secuencia para terminar los arreglos de la versión actual es:
 | 2026-12-16 | Implementar gremios con invitaciones de amigos, límite de 30 miembros, rangos, permisos, transferencia de liderazgo y chat persistente | Rama `feature/progression-dungeons-market-social`; `community_systems.py`, `handlers.py`, SQLite v5 y pruebas de gremios | IMPLEMENTADO EN RAMA / CI Y PRUEBAS REALES PENDIENTES |
 
 | 2026-12-16 | Añadir chat privado y roles de grupo; acotar historial y validar tablas SQLite v5 | `community_systems.py`, `handlers.py`, `github_store.py`, `tests/test_community_systems.py`, `tests/test_github_store.py`; commit `62dd8c2` y documentación posterior | IMPLEMENTADO EN RAMA / CI V5 PENDIENTE |
+
+| 2026-12-16 | Validación integral de gremios, chats de grupo y gremio, roles y migración SQLite v5 | GitHub Actions run `49780013773`, commit `b2e7b941c0633ee2650271b9c158a31b9ce78d58`: compileall correcto, **320 pruebas aprobadas**, simulación de balance correcta | CI COMPLETADO / PRUEBAS FUNCIONALES EN TELEGRAM Y RENDER PENDIENTES |
