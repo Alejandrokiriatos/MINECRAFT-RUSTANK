@@ -240,9 +240,15 @@ def initialize_community_schema(conn: sqlite3.Connection) -> None:
             capacity INTEGER NOT NULL DEFAULT 100 CHECK(capacity BETWEEN 1 AND 500),
             status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','closed','cancelled')),
             created_by INTEGER NOT NULL,
+            guild_id INTEGER,
+            reward_xp INTEGER NOT NULL DEFAULT 0 CHECK(reward_xp BETWEEN 0 AND 100000),
+            reward_gold INTEGER NOT NULL DEFAULT 0 CHECK(reward_gold BETWEEN 0 AND 1000000),
+            rewards_distributed INTEGER NOT NULL DEFAULT 0 CHECK(rewards_distributed IN (0,1)),
+            completed_at TEXT,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             CHECK(min_level <= max_level),
-            FOREIGN KEY(created_by) REFERENCES users(telegram_id) ON DELETE CASCADE
+            FOREIGN KEY(created_by) REFERENCES users(telegram_id) ON DELETE CASCADE,
+            FOREIGN KEY(guild_id) REFERENCES game_guilds(id) ON DELETE CASCADE
         );
         CREATE TABLE IF NOT EXISTS community_event_signups (
             event_id INTEGER NOT NULL,
@@ -258,7 +264,38 @@ def initialize_community_schema(conn: sqlite3.Connection) -> None:
             ON community_events(status,starts_at,id);
         CREATE INDEX IF NOT EXISTS idx_community_event_signups_event
             ON community_event_signups(event_id,joined_at);
+        CREATE TABLE IF NOT EXISTS community_event_reminders (
+            event_id INTEGER NOT NULL,
+            telegram_id INTEGER NOT NULL,
+            reminder_minutes INTEGER NOT NULL CHECK(reminder_minutes IN (1440,60,15)),
+            due_at TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK(status IN ('pending','sending','sent','failed')),
+            attempts INTEGER NOT NULL DEFAULT 0,
+            claimed_at TEXT,
+            sent_at TEXT,
+            last_error TEXT,
+            PRIMARY KEY(event_id,telegram_id,reminder_minutes),
+            FOREIGN KEY(event_id) REFERENCES community_events(id) ON DELETE CASCADE,
+            FOREIGN KEY(telegram_id) REFERENCES users(telegram_id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_community_event_reminders_due
+            ON community_event_reminders(status,due_at);
     """)
+    event_columns = {
+        row["name"] for row in conn.execute("PRAGMA table_info(community_events)").fetchall()
+    }
+    event_migrations = {
+        "guild_id": "ALTER TABLE community_events ADD COLUMN guild_id INTEGER REFERENCES game_guilds(id) ON DELETE CASCADE",
+        "reward_xp": "ALTER TABLE community_events ADD COLUMN reward_xp INTEGER NOT NULL DEFAULT 0",
+        "reward_gold": "ALTER TABLE community_events ADD COLUMN reward_gold INTEGER NOT NULL DEFAULT 0",
+        "rewards_distributed": "ALTER TABLE community_events ADD COLUMN rewards_distributed INTEGER NOT NULL DEFAULT 0",
+        "completed_at": "ALTER TABLE community_events ADD COLUMN completed_at TEXT",
+    }
+    for column, statement in event_migrations.items():
+        if column not in event_columns:
+            conn.execute(statement)
+
     member_columns = {
         row["name"] for row in conn.execute("PRAGMA table_info(dungeon_run_members)").fetchall()
     }
@@ -491,14 +528,58 @@ def clear_community_text_input(db: Any, telegram_id: int) -> None:
         conn.execute("DELETE FROM community_text_inputs WHERE telegram_id=?", (int(telegram_id),))
 
 
-def list_community_events(db: Any, limit: int = 10) -> list[dict[str, Any]]:
+def _normalize_event_details(
+    title: str, description: str, starts_at: str,
+    min_level: int, max_level: int, capacity: int,
+    reward_xp: int, reward_gold: int,
+) -> tuple[str, str, str, int, int, int, int, int] | None:
+    clean_title = " ".join(str(title or "").split())
+    clean_description = str(description or "").strip()[:500]
+    try:
+        low, high, places = int(min_level), int(max_level), int(capacity)
+        xp, gold = int(reward_xp), int(reward_gold)
+        parsed = datetime.fromisoformat(str(starts_at).strip().replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if not 3 <= len(clean_title) <= 60:
+        return None
+    if not 1 <= low <= high <= 60 or not 1 <= places <= 500:
+        return None
+    if not 0 <= xp <= 100000 or not 0 <= gold <= 1000000:
+        return None
+    if parsed.tzinfo is None or parsed <= datetime.now(timezone.utc):
+        return None
+    normalized_time = parsed.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    return clean_title, clean_description, normalized_time, low, high, places, xp, gold
+
+
+def list_community_events(
+    db: Any, limit: int = 10, *, telegram_id: int | None = None,
+    guild_id: int | None = None,
+) -> list[dict[str, Any]]:
+    filters = ["e.status='open'", "e.starts_at >= datetime('now','-1 day')"]
+    params: list[Any] = []
+    if guild_id is None:
+        filters.append("e.guild_id IS NULL")
+    else:
+        filters.append("e.guild_id=?")
+        params.append(int(guild_id))
+    join_signup = ""
+    signup_column = "0 AS is_registered"
+    if telegram_id is not None:
+        join_signup = "LEFT JOIN community_event_signups mine ON mine.event_id=e.id AND mine.telegram_id=?"
+        params.insert(0, int(telegram_id))
+        signup_column = "CASE WHEN mine.telegram_id IS NULL THEN 0 ELSE 1 END AS is_registered"
+    params.append(max(1, min(int(limit), 30)))
     with db.connection() as conn:
         rows = conn.execute(
-            """SELECT e.*,COUNT(s.telegram_id) AS participant_count
-               FROM community_events e LEFT JOIN community_event_signups s ON s.event_id=e.id
-               WHERE e.status='open' AND e.starts_at >= datetime('now','-1 day')
-               GROUP BY e.id ORDER BY e.starts_at,e.id LIMIT ?""",
-            (max(1, min(int(limit), 30)),),
+            f"""SELECT e.*,COUNT(s.telegram_id) AS participant_count,{signup_column}
+                FROM community_events e
+                LEFT JOIN community_event_signups s ON s.event_id=e.id
+                {join_signup}
+                WHERE {' AND '.join(filters)}
+                GROUP BY e.id ORDER BY e.starts_at,e.id LIMIT ?""",
+            tuple(params),
         ).fetchall()
         return [dict(row) for row in rows]
 
@@ -506,30 +587,62 @@ def list_community_events(db: Any, limit: int = 10) -> list[dict[str, Any]]:
 def create_community_event(
     db: Any, created_by: int, title: str, description: str, starts_at: str,
     min_level: int = 1, max_level: int = 60, capacity: int = 100,
+    reward_xp: int = 0, reward_gold: int = 0,
 ) -> int | None:
-    title = " ".join(str(title or "").split())
-    description = str(description or "").strip()[:500]
-    if not 3 <= len(title) <= 60:
+    clean = _normalize_event_details(
+        title, description, starts_at, min_level, max_level,
+        capacity, reward_xp, reward_gold,
+    )
+    if clean is None:
         return None
-    if not 1 <= int(min_level) <= int(max_level) <= 60:
-        return None
-    if not 1 <= int(capacity) <= 500:
-        return None
-    try:
-        parsed = datetime.fromisoformat(str(starts_at).replace("Z", "+00:00"))
-        if parsed.tzinfo is None:
-            return None
-        starts_at = parsed.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-    except (TypeError, ValueError):
-        return None
+    clean_title, clean_description, starts, low, high, places, xp, gold = clean
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
         if not conn.execute("SELECT 1 FROM users WHERE telegram_id=?", (int(created_by),)).fetchone():
             return None
         cursor = conn.execute(
-            """INSERT INTO community_events(title,description,starts_at,min_level,max_level,capacity,created_by)
-               VALUES(?,?,?,?,?,?,?)""",
-            (title, description, starts_at, int(min_level), int(max_level), int(capacity), int(created_by)),
+            """INSERT INTO community_events(
+                   title,description,starts_at,min_level,max_level,capacity,
+                   created_by,reward_xp,reward_gold
+               ) VALUES(?,?,?,?,?,?,?,?,?)""",
+            (clean_title, clean_description, starts, low, high, places,
+             int(created_by), xp, gold),
+        )
+        return int(cursor.lastrowid)
+
+
+def create_guild_community_event(
+    db: Any, character_id: int, title: str, description: str, starts_at: str,
+    min_level: int = 1, max_level: int = 60, capacity: int = 30,
+    reward_xp: int = 0, reward_gold: int = 0,
+) -> int | None:
+    clean = _normalize_event_details(
+        title, description, starts_at, min_level, max_level,
+        capacity, reward_xp, reward_gold,
+    )
+    if clean is None:
+        return None
+    clean_title, clean_description, starts, low, high, places, xp, gold = clean
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        member = conn.execute(
+            """SELECT g.id,c.telegram_id,gm.role
+               FROM game_guild_members gm
+               JOIN game_guilds g ON g.id=gm.guild_id
+               JOIN characters c ON c.id=gm.character_id
+               WHERE gm.character_id=? AND g.status='active'
+                 AND gm.role IN ('leader','officer')""",
+            (int(character_id),),
+        ).fetchone()
+        if not member:
+            return None
+        cursor = conn.execute(
+            """INSERT INTO community_events(
+                   title,description,starts_at,min_level,max_level,capacity,
+                   created_by,guild_id,reward_xp,reward_gold
+               ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (clean_title, clean_description, starts, low, high, places,
+             int(member["telegram_id"]), int(member["id"]), xp, gold),
         )
         return int(cursor.lastrowid)
 
@@ -538,7 +651,8 @@ def close_community_event(db: Any, event_id: int, created_by: int) -> bool:
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
         cursor = conn.execute(
-            "UPDATE community_events SET status='closed' WHERE id=? AND created_by=? AND status='open'",
+            """UPDATE community_events SET status='closed'
+               WHERE id=? AND created_by=? AND status='open'""",
             (int(event_id), int(created_by)),
         )
         return cursor.rowcount == 1
@@ -557,6 +671,12 @@ def join_community_event(db: Any, telegram_id: int, character_id: int, event_id:
         ).fetchone()
         if not event:
             return "not_available"
+        if event["guild_id"] is not None and not conn.execute(
+            """SELECT 1 FROM game_guild_members gm
+               WHERE gm.guild_id=? AND gm.character_id=?""",
+            (int(event["guild_id"]), int(character_id)),
+        ).fetchone():
+            return "not_guild_member"
         if not int(event["min_level"]) <= int(character["level"]) <= int(event["max_level"]):
             return "level"
         if conn.execute(
@@ -573,7 +693,136 @@ def join_community_event(db: Any, telegram_id: int, character_id: int, event_id:
             "INSERT INTO community_event_signups(event_id,telegram_id,character_id) VALUES(?,?,?)",
             (int(event_id), int(telegram_id), int(character_id)),
         )
+        starts = datetime.strptime(str(event["starts_at"]), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+        for minutes in (1440, 60, 15):
+            due = starts.timestamp() - minutes * 60
+            if due > time.time():
+                due_text = datetime.fromtimestamp(due, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+                conn.execute(
+                    """INSERT OR IGNORE INTO community_event_reminders(
+                           event_id,telegram_id,reminder_minutes,due_at
+                       ) VALUES(?,?,?,?)""",
+                    (int(event_id), int(telegram_id), minutes, due_text),
+                )
         return "joined"
+
+
+def leave_community_event(db: Any, telegram_id: int, event_id: int) -> bool:
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        event = conn.execute(
+            "SELECT starts_at,status FROM community_events WHERE id=?", (int(event_id),)
+        ).fetchone()
+        if not event or event["status"] != "open":
+            return False
+        if str(event["starts_at"]) <= datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"):
+            return False
+        cursor = conn.execute(
+            "DELETE FROM community_event_signups WHERE event_id=? AND telegram_id=?",
+            (int(event_id), int(telegram_id)),
+        )
+        if cursor.rowcount:
+            conn.execute(
+                "DELETE FROM community_event_reminders WHERE event_id=? AND telegram_id=? AND status='pending'",
+                (int(event_id), int(telegram_id)),
+            )
+        return cursor.rowcount == 1
+
+
+def claim_due_event_reminders(db: Any, limit: int = 100) -> list[dict[str, Any]]:
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    stale = (datetime.now(timezone.utc) - __import__("datetime").timedelta(minutes=3)).strftime("%Y-%m-%d %H:%M:%S")
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(
+            """UPDATE community_event_reminders SET status='pending',claimed_at=NULL
+               WHERE status='sending' AND claimed_at<?""",
+            (stale,),
+        )
+        rows = conn.execute(
+            """SELECT n.event_id,n.telegram_id,n.reminder_minutes,e.title,e.starts_at
+               FROM community_event_reminders n
+               JOIN community_events e ON e.id=n.event_id
+               WHERE n.status='pending' AND n.due_at<=? AND e.status='open'
+               ORDER BY n.due_at,n.event_id LIMIT ?""",
+            (now, max(1, min(int(limit), 500))),
+        ).fetchall()
+        claimed = []
+        for row in rows:
+            cursor = conn.execute(
+                """UPDATE community_event_reminders SET status='sending',claimed_at=?,attempts=attempts+1
+                   WHERE event_id=? AND telegram_id=? AND reminder_minutes=? AND status='pending'""",
+                (now, row["event_id"], row["telegram_id"], row["reminder_minutes"]),
+            )
+            if cursor.rowcount == 1:
+                claimed.append(dict(row))
+        return claimed
+
+
+def finish_event_reminder(
+    db: Any, event_id: int, telegram_id: int, reminder_minutes: int,
+    *, sent: bool, error: str = "",
+) -> None:
+    status = "sent" if sent else "pending"
+    with db.connection() as conn:
+        conn.execute(
+            """UPDATE community_event_reminders
+               SET status=?,claimed_at=NULL,sent_at=CASE WHEN ?='sent' THEN CURRENT_TIMESTAMP ELSE sent_at END,
+                   last_error=?
+               WHERE event_id=? AND telegram_id=? AND reminder_minutes=? AND status='sending'""",
+            (status, status, str(error)[:250], int(event_id), int(telegram_id), int(reminder_minutes)),
+        )
+
+
+def complete_community_event(db: Any, event_id: int, actor_id: int) -> dict[str, Any] | None:
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        event = conn.execute(
+            """SELECT * FROM community_events
+               WHERE id=? AND created_by=? AND status IN ('open','closed') AND rewards_distributed=0""",
+            (int(event_id), int(actor_id)),
+        ).fetchone()
+        if not event or str(event["starts_at"]) > datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"):
+            return None
+        participants = conn.execute(
+            """SELECT s.character_id,s.telegram_id,c.level,c.xp,c.name
+               FROM community_event_signups s
+               JOIN characters c ON c.id=s.character_id
+               WHERE s.event_id=? ORDER BY s.joined_at,s.telegram_id""",
+            (int(event_id),),
+        ).fetchall()
+        rewards = []
+        for participant in participants:
+            level, xp = apply_experience(
+                int(participant["level"]), int(participant["xp"]), int(event["reward_xp"])
+            )
+            conn.execute(
+                "UPDATE characters SET level=?,xp=?,gold=gold+? WHERE id=?",
+                (level, xp, int(event["reward_gold"]), participant["character_id"]),
+            )
+            db._apply_level_growth(conn, int(participant["character_id"]), level)
+            apply_referral_milestone(conn, int(participant["character_id"]), level)
+            rewards.append({
+                "telegram_id": int(participant["telegram_id"]),
+                "character_id": int(participant["character_id"]),
+                "name": str(participant["name"]),
+            })
+        conn.execute(
+            """UPDATE community_events SET status='closed',rewards_distributed=1,
+               completed_at=CURRENT_TIMESTAMP WHERE id=? AND rewards_distributed=0""",
+            (int(event_id),),
+        )
+        conn.execute(
+            "INSERT INTO audit_log(event,details) VALUES('community_event_completed',?)",
+            (f"event={event_id};participants={len(rewards)};xp={event['reward_xp']};gold={event['reward_gold']}",),
+        )
+        return {
+            "event_id": int(event_id),
+            "title": str(event["title"]),
+            "participants": rewards,
+            "reward_xp": int(event["reward_xp"]),
+            "reward_gold": int(event["reward_gold"]),
+        }
 
 
 def create_market_listing(
