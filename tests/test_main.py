@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from main import prepare_database
-from database import GameDatabase
+from database import SCHEMA_VERSION, GameDatabase
 
 
 def make_valid_database(path: Path) -> None:
@@ -202,3 +202,41 @@ def test_offline_startup_stops_on_conflict_marker_even_when_local_database_is_va
 
     assert database_path.exists()
     assert marker.exists()
+
+
+def test_health_payload_reports_commit_and_code_schema_without_secrets(monkeypatch):
+    from main import health_payload
+
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "763B509ABCDEF")
+    assert health_payload() == {
+        "status": "ok",
+        "app": "GAME ANK",
+        "commit": "763b509abcdef",
+        "schema_version": SCHEMA_VERSION,
+    }
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "no-es-un-commit")
+    assert health_payload()["commit"] is None
+
+
+def test_procfile_declares_only_web_process_to_avoid_double_polling():
+    lines = [
+        line.strip()
+        for line in Path("Procfile").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert lines == ["web: python main.py"]
+
+
+def test_global_error_handler_answers_instead_of_silence():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from main import global_error_handler
+
+    message = SimpleNamespace(answer=AsyncMock())
+    event = SimpleNamespace(
+        exception=RuntimeError("boom"),
+        update=SimpleNamespace(callback_query=None, message=message),
+    )
+    assert asyncio.run(global_error_handler(event)) is True
+    assert "Tu progreso no ha cambiado" in message.answer.await_args.args[0]

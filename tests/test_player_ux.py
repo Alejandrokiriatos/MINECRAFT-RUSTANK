@@ -175,3 +175,43 @@ def test_edit_screen_sends_replacement_when_message_not_editable(monkeypatch):
     result = asyncio.run(handlers._edit_screen(message, "Pantalla", reply_markup=None))
     assert result == "replacement"
     message.answer.assert_awaited_once()
+
+
+def test_creation_name_is_not_stolen_by_pending_social_input(tmp_path):
+    db = GameDatabase(tmp_path / "name-priority.sqlite3")
+    db.initialize()
+    hero = make_hero(db, 7001, "Primero")
+    set_community_text_input(db, 7001, "friend_add", hero, 555, 556)
+    db.set_session(7001, "name", "pacto", "auralis", "bastion")
+    message = SimpleNamespace(
+        from_user=SimpleNamespace(id=7001, username="user7001", first_name="Uno"),
+        chat=SimpleNamespace(id=7001, type="private"),
+        reply_to_message=None,
+        text="Segundo Heroe",
+        bot=SimpleNamespace(
+            edit_message_text=AsyncMock(return_value=True),
+            delete_message=AsyncMock(return_value=True),
+        ),
+        delete=AsyncMock(return_value=True),
+        answer=AsyncMock(return_value=SimpleNamespace(
+            chat=SimpleNamespace(id=7001), message_id=999)),
+    )
+    asyncio.run(handlers.receive_character_name(message, db))
+    names = [c["name"] for c in db.list_characters(7001)]
+    assert "Segundo Heroe" in names
+    assert get_community_text_input(db, 7001) is not None
+
+
+def test_evento_without_arguments_shows_agenda_to_players(tmp_path):
+    db = GameDatabase(tmp_path / "events-agenda.sqlite3")
+    db.initialize()
+    db.upsert_user(7002, "user7002", "Dos")
+    message = SimpleNamespace(
+        from_user=SimpleNamespace(id=7002, username="user7002", first_name="Dos"),
+        text="/evento",
+        answer=AsyncMock(),
+    )
+    asyncio.run(handlers.community_event_admin_command(message, db))
+    text = message.answer.await_args.args[0]
+    assert "Eventos de la comunidad" in text
+    assert "reservada" not in text

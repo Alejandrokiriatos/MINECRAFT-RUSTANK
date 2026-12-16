@@ -456,6 +456,10 @@ def _admin_idempotency_key(message: Message) -> str:
     return f"tg:{chat_id}:{message.message_id}:{actor_id}"
 
 
+def _is_telegram_id_text(value: str) -> bool:
+    return value.isascii() and value.isdigit() and 1 <= len(value) <= 19
+
+
 def _split_admin_reason(text: str | None) -> tuple[str, str]:
     command, _, reason = (text or "").partition("|")
     return command.strip(), reason.strip()
@@ -473,6 +477,7 @@ _ADMIN_ERRORS = {
     "insufficient_items": "El personaje no tiene objetos suficientes para ese retiro.",
     "unknown_item": "Ese objeto no existe en el catálogo.",
     "cannot_suspend_self": "No puedes suspenderte a ti mismo.",
+    "cannot_adjust_self": "No puedes darte ni quitarte recompensas a ti mismo.",
     "cannot_change_own_rank": "No puedes cambiar tu propio rango.",
     "bootstrap_superadmin_immutable": "Esa cuenta es superadmin de arranque (entorno privado) y no puede modificarse desde el bot.",
     "target_rank_too_high": "No puedes actuar sobre una cuenta de rango igual o superior.",
@@ -635,7 +640,7 @@ async def admin_rank_command(message: Message, db: GameDatabase) -> None:
         return
     command, reason = _split_admin_reason(message.text)
     parts = command.split()
-    if len(parts) != 3 or not parts[1].isdigit():
+    if len(parts) != 3 or not _is_telegram_id_text(parts[1]):
         await message.answer("Uso: <code>/rango ID_TELEGRAM moderador|admin|superadmin|ninguno | motivo</code>")
         return
     rank = None if parts[2].casefold() == "ninguno" else parts[2].casefold()
@@ -655,7 +660,7 @@ async def admin_suspension_command(message: Message, db: GameDatabase) -> None:
         return
     command, reason = _split_admin_reason(message.text)
     parts = command.split()
-    if len(parts) != 2 or not parts[1].isdigit():
+    if len(parts) != 2 or not _is_telegram_id_text(parts[1]):
         await message.answer("Uso: <code>/suspender ID_TELEGRAM | motivo</code> o <code>/reactivar ID_TELEGRAM | motivo</code>")
         return
     suspended = parts[0].casefold().startswith("/suspender")
@@ -680,7 +685,7 @@ async def admin_economy_command(message: Message, db: GameDatabase) -> None:
         "<code>/recompensa ID_PERSONAJE objeto ID_OBJETO CANTIDAD | motivo</code> "
         "y equivalentes con <code>/retiro</code> para oro/objetos."
     )
-    if len(parts) < 4 or not parts[1].isdigit():
+    if len(parts) < 4 or not _is_telegram_id_text(parts[1]):
         await message.answer(usage)
         return
     reward = parts[0].casefold().startswith("/recompensa")
@@ -1057,10 +1062,19 @@ async def talents_command(message: Message, db: GameDatabase) -> None:
 async def receive_character_name(message: Message, db: GameDatabase) -> None:
     if not message.from_user or not message.text:
         return
-    if await _handle_guild_text_input(message, db):
-        return
     session = db.get_session(message.from_user.id)
-    if not session or session["step"] != "name":
+    creating_name = bool(session and session.get("step") == "name")
+    prompt_message = getattr(message, "reply_to_message", None)
+    explicit_guild_reply = bool(
+        prompt_message and prompt_message.from_user and prompt_message.from_user.is_bot
+        and _decode_guild_input_marker(prompt_message.text or "")
+    )
+    # Una entrada social pendiente no debe robar el nombre de un personaje en
+    # creación; solo una respuesta explícita al prompt de gremio tiene prioridad.
+    if not creating_name or explicit_guild_reply:
+        if await _handle_guild_text_input(message, db):
+            return
+    if not creating_name:
         return
     menu_chat_id = session.get("menu_chat_id")
     if menu_chat_id is not None and int(menu_chat_id) != int(message.chat.id):
@@ -2663,14 +2677,37 @@ async def referral_command(message: Message, db: GameDatabase) -> None:
         )
 
 
+def _events_agenda_text(db: GameDatabase) -> str:
+    events = list_community_events(db, 10)
+    lines = ["🎉 <b>Eventos de la comunidad</b>"]
+    if not events:
+        lines.append("No hay eventos publicados por ahora.")
+    for event in events:
+        lines.append(
+            f"\n<b>#{event['id']} · {html.escape(str(event['title']))}</b>"
+            f"\n{html.escape(str(event['description']))}"
+            f"\nInicio (UTC): {html.escape(str(event['starts_at']))}"
+            f"\nNivel {event['min_level']}–{event['max_level']} · "
+            f"{event['participant_count']}/{event['capacity']} plazas"
+        )
+    lines.append("\nInscríbete desde Comunidad → Eventos en el menú de tu personaje.")
+    return "\n".join(lines)
+
+
 @router.message(Command("evento"))
 async def community_event_admin_command(message: Message, db: GameDatabase) -> None:
     if not message.from_user:
         return
-    if not is_admin(message.from_user.id):
-        await message.answer("Esta acción está reservada a la administración.")
-        return
     raw = (message.text or "").partition(" ")[2].strip()
+    if not raw:
+        await message.answer(_events_agenda_text(db))
+        return
+    if not is_admin(message.from_user.id):
+        await message.answer(
+            "Crear o cerrar eventos está reservado a la administración. "
+            "Usa /evento sin argumentos para ver la agenda."
+        )
+        return
     parts = [part.strip() for part in raw.split("|")]
     if len(parts) == 2 and parts[0].casefold() == "cerrar":
         try:

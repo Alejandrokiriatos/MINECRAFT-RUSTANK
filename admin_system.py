@@ -78,13 +78,19 @@ def _state_row(conn: sqlite3.Connection, telegram_id: int) -> dict[str, Any] | N
 
 
 def effective_rank(db: Any, telegram_id: int | None) -> str | None:
-    """Rango efectivo: entorno privado = superadmin de arranque."""
+    """Rango efectivo: entorno privado = superadmin de arranque.
+
+    Una cuenta suspendida no conserva permisos a nivel API, no solo por el
+    middleware de Telegram.
+    """
     if telegram_id is None:
         return None
     if is_admin(int(telegram_id)):
         return "superadmin"
     with db.connection() as conn:
         row = _state_row(conn, int(telegram_id))
+    if row and row.get("suspended_at"):
+        return None
     return row["rank"] if row and row.get("rank") in RANK_LEVEL else None
 
 
@@ -136,17 +142,24 @@ def _validate_common(reason: str, idempotency_key: str) -> dict[str, Any] | None
 def _duplicate(
     conn: sqlite3.Connection, key: str, actor_id: int, action: str,
     target_telegram_id: int | None, target_character_id: int | None,
+    expected_after: dict[str, Any] | None = None, reason: str | None = None,
 ) -> dict[str, Any] | None:
     row = conn.execute(
         "SELECT * FROM admin_audit_log WHERE idempotency_key=?", (key,)
     ).fetchone()
     if not row:
         return None
+    after = json.loads(row["after_json"])
+    payload_differs = bool(expected_after) and any(
+        after.get(field) != value for field, value in expected_after.items()
+    )
     if (
         int(row["actor_id"]) != int(actor_id)
         or row["action"] != action
         or row["target_telegram_id"] != target_telegram_id
         or row["target_character_id"] != target_character_id
+        or payload_differs
+        or (reason is not None and row["reason"] != reason.strip())
     ):
         return _error("idempotency_conflict")
     return {
@@ -181,7 +194,31 @@ def _actor_rank_in_conn(conn: sqlite3.Connection, actor_id: int) -> str | None:
     if is_admin(int(actor_id)):
         return "superadmin"
     row = _state_row(conn, int(actor_id))
+    if row and row.get("suspended_at"):
+        return None
     return row["rank"] if row and row.get("rank") in RANK_LEVEL else None
+
+
+def _target_rank_in_conn(conn: sqlite3.Connection, target_id: int) -> str | None:
+    if is_admin(int(target_id)):
+        return "superadmin"
+    row = _state_row(conn, int(target_id))
+    return row["rank"] if row and row.get("rank") in RANK_LEVEL else None
+
+
+def _economy_guard(
+    conn: sqlite3.Connection, actor_id: int, actor_rank: str, target_id: int,
+) -> dict[str, Any] | None:
+    """Sin auto-economía ni actuar sobre rango igual/superior (salvo arranque)."""
+    if int(actor_id) == int(target_id) and not is_admin(int(actor_id)):
+        return _error("cannot_adjust_self")
+    if is_admin(int(target_id)) and not is_admin(int(actor_id)):
+        return _error("target_rank_too_high")
+    if not is_admin(int(actor_id)) and not _can_act_on_rank(
+        actor_rank, _target_rank_in_conn(conn, target_id)
+    ):
+        return _error("target_rank_too_high")
+    return None
 
 
 def _can_act_on_rank(actor_rank: str, target_rank: str | None) -> bool:
@@ -206,17 +243,21 @@ def set_rank(
         return _error("bootstrap_superadmin_immutable")
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        duplicate = _duplicate(conn, idempotency_key, actor_id, "set_rank", int(target_id), None)
-        if duplicate:
-            return duplicate
         if _actor_rank_in_conn(conn, actor_id) != "superadmin":
             return _error("permission_denied")
+        duplicate = _duplicate(conn, idempotency_key, actor_id, "set_rank", int(target_id), None, {"rank": rank}, reason)
+        if duplicate:
+            return duplicate
         if not conn.execute(
             "SELECT 1 FROM users WHERE telegram_id=?", (int(target_id),)
         ).fetchone():
             return _error("target_not_found")
         before_row = _state_row(conn, int(target_id)) or {}
         before = {"rank": before_row.get("rank")}
+        if not is_admin(int(actor_id)) and not _can_act_on_rank(
+            "superadmin", before["rank"]
+        ):
+            return _error("target_rank_too_high")
         conn.execute(
             """INSERT INTO account_admin_state(telegram_id,rank,updated_by)
                VALUES(?,?,?)
@@ -275,24 +316,37 @@ def set_suspension(
         return _error("bootstrap_superadmin_immutable")
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        duplicate = _duplicate(conn, idempotency_key, actor_id, action, int(target_id), None)
-        if duplicate:
-            return duplicate
         actor_rank = _actor_rank_in_conn(conn, actor_id)
         if not actor_rank or "suspend" not in PERMISSIONS[actor_rank]:
             return _error("permission_denied")
+        duplicate = _duplicate(conn, idempotency_key, actor_id, action, int(target_id), None, {"suspended": suspended}, reason)
+        if duplicate:
+            return duplicate
         if not conn.execute(
             "SELECT 1 FROM users WHERE telegram_id=?", (int(target_id),)
         ).fetchone():
             return _error("target_not_found")
         row = _state_row(conn, int(target_id)) or {}
         target_rank = row.get("rank") if row.get("rank") in RANK_LEVEL else None
-        if not _can_act_on_rank(actor_rank, target_rank):
+        if not is_admin(int(actor_id)) and not _can_act_on_rank(actor_rank, target_rank):
             return _error("target_rank_too_high")
         was_suspended = bool(row.get("suspended_at"))
         before = {"suspended": was_suspended, "rank": target_rank}
+        if was_suspended and not suspended and not is_admin(int(actor_id)):
+            suspender_rank = _target_rank_in_conn(conn, int(row["suspended_by"])) \
+                if row.get("suspended_by") else None
+            if suspender_rank and not _can_act_on_rank(actor_rank, suspender_rank):
+                return _error("target_rank_too_high")
         if was_suspended == suspended:
-            return {"status": "already", "before": before, "after": dict(before)}
+            # Auditar también el no-cambio: la clave queda registrada y no
+            # puede reutilizarse después para aplicar de verdad.
+            return _audit(
+                conn, key=idempotency_key, actor_id=actor_id, action=action,
+                target_telegram_id=int(target_id), target_character_id=None,
+                reason=reason, before=before,
+                after={"suspended": suspended, "rank": target_rank,
+                       "cancelled_listings": []},
+            )
         cancelled: list[dict[str, Any]] = []
         if suspended:
             cancelled = _cancel_active_listings(conn, int(target_id))
@@ -346,16 +400,20 @@ def adjust_gold(
         conn.execute("BEGIN IMMEDIATE")
         character = _character_in_conn(conn, character_id)
         target_id = int(character["telegram_id"]) if character else None
-        duplicate = _duplicate(
-            conn, idempotency_key, actor_id, "adjust_gold", target_id, int(character_id)
-        )
-        if duplicate:
-            return duplicate
         actor_rank = _actor_rank_in_conn(conn, actor_id)
         if not actor_rank or "economy" not in PERMISSIONS[actor_rank]:
             return _error("permission_denied")
+        duplicate = _duplicate(
+            conn, idempotency_key, actor_id, "adjust_gold", target_id,
+            int(character_id), {"delta": int(delta)}, reason,
+        )
+        if duplicate:
+            return duplicate
         if not character:
             return _error("character_not_found")
+        guard = _economy_guard(conn, actor_id, actor_rank, target_id)
+        if guard:
+            return guard
         before_gold = int(character["gold"])
         after_gold = before_gold + int(delta)
         if after_gold < 0:
@@ -389,16 +447,21 @@ def adjust_item(
         conn.execute("BEGIN IMMEDIATE")
         character = _character_in_conn(conn, character_id)
         target_id = int(character["telegram_id"]) if character else None
-        duplicate = _duplicate(
-            conn, idempotency_key, actor_id, "adjust_item", target_id, int(character_id)
-        )
-        if duplicate:
-            return duplicate
         actor_rank = _actor_rank_in_conn(conn, actor_id)
         if not actor_rank or "economy" not in PERMISSIONS[actor_rank]:
             return _error("permission_denied")
+        duplicate = _duplicate(
+            conn, idempotency_key, actor_id, "adjust_item", target_id,
+            int(character_id),
+            {"item_id": item_id, "location": location, "delta": int(delta)}, reason,
+        )
+        if duplicate:
+            return duplicate
         if not character:
             return _error("character_not_found")
+        guard = _economy_guard(conn, actor_id, actor_rank, target_id)
+        if guard:
+            return guard
         row = conn.execute(
             f"SELECT quantity FROM {location} WHERE character_id=? AND item_id=?",
             (int(character_id), item_id),
@@ -443,16 +506,20 @@ def grant_xp(
         conn.execute("BEGIN IMMEDIATE")
         character = _character_in_conn(conn, character_id)
         target_id = int(character["telegram_id"]) if character else None
-        duplicate = _duplicate(
-            conn, idempotency_key, actor_id, "grant_xp", target_id, int(character_id)
-        )
-        if duplicate:
-            return duplicate
         actor_rank = _actor_rank_in_conn(conn, actor_id)
         if not actor_rank or "economy" not in PERMISSIONS[actor_rank]:
             return _error("permission_denied")
+        duplicate = _duplicate(
+            conn, idempotency_key, actor_id, "grant_xp", target_id,
+            int(character_id), {"amount": int(amount)}, reason,
+        )
+        if duplicate:
+            return duplicate
         if not character:
             return _error("character_not_found")
+        guard = _economy_guard(conn, actor_id, actor_rank, target_id)
+        if guard:
+            return guard
         before = {"level": int(character["level"]), "xp": int(character["xp"])}
         level, xp = apply_experience(before["level"], before["xp"], int(amount))
         conn.execute(

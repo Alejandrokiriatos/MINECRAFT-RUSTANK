@@ -41,7 +41,7 @@ El despliegue reportado utiliza Render. Como el almacenamiento local puede ser e
 - **Auto-ping**: el proceso consulta su propio `/health` cada `KEEPALIVE_INTERVAL_SECONDS` (600 s por defecto), usando `RENDER_EXTERNAL_URL`. El workflow `.github/workflows/keepalive.yml` también realiza pings periódicos. Esto puede reducir el riesgo de suspensión por inactividad, pero no garantiza uptime ni evita todos los reinicios de Render.
 - **Respaldo en GitHub**: al arrancar descarga `kame_ank.sqlite3` desde un repositorio **privado** y, cada `SYNC_INTERVAL_SECONDS` (300 s por defecto), publica una copia consistente (API de backup de SQLite, segura con WAL) solo si cambió. Al detenerse hace una copia final.
 
-El `Procfile` declara los dos tipos de proceso (`web` y `worker`), ambos ejecutan `python main.py`. Si se utiliza el endpoint público `/health` y el keepalive externo, Render debe ejecutar el proceso como **Web Service** con URL pública; un Background Worker no expone ese endpoint a Internet. Mantén una sola instancia para el long polling.
+El `Procfile` declara solo el proceso `web` (`python main.py`), que sirve `/health` y hace long polling en el mismo proceso; no debe existir un segundo proceso `worker` con el mismo comando o habría doble polling. `/health` expone además `commit` (si el entorno define `RENDER_GIT_COMMIT`) y `schema_version` del código, sin secretos, para verificar qué versión responde. Mantén una sola instancia.
 
 Variables necesarias en Render:
 

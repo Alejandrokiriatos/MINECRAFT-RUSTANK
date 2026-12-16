@@ -89,7 +89,8 @@ def test_suspension_hierarchy_listings_and_reactivation(db):
     # Idempotencia: misma clave no reaplica ni duplica auditoría.
     again = set_suspension(db, 100, 300, True, "spam en el chat", "key-susp-0011")
     assert again["status"] == "duplicate"
-    assert set_suspension(db, 100, 300, True, "otra vez", "key-susp-0012")["status"] == "already"
+    # Ya suspendida: se audita el no-cambio y la clave queda consumida.
+    assert set_suspension(db, 100, 300, True, "otra vez", "key-susp-0012")["status"] == "ok"
 
     result = set_suspension(db, 200, 300, False, "apelación aceptada", "key-susp-0013")
     assert result["status"] == "ok"
@@ -187,3 +188,43 @@ def test_admin_commands_require_private_chat_and_reason(db):
     asyncio.run(handlers.admin_suspension_command(message, db))
     assert is_suspended(db, 300)
     assert "Auditoría" in message.answer.await_args.args[0]
+
+
+def test_admin_hierarchy_idempotency_payload_and_suspended_actor(db):
+    set_rank(db, BOOTSTRAP, 100, "moderador", "equipo", "key-rank-0100")
+    set_rank(db, BOOTSTRAP, 200, "admin", "equipo", "key-rank-0101")
+    own = hero(db, telegram_id=200, name="AdminHero")
+    target = hero(db, telegram_id=300, name="TargetHero")
+
+    # Sin auto-economía y sin tocar rango igual/superior.
+    assert adjust_gold(db, 200, own, 50, "auto", "key-gold-0100")["code"] == "cannot_adjust_self"
+    boot = hero(db, telegram_id=BOOTSTRAP, name="BootHero")
+    assert adjust_gold(db, 200, boot, -10, "retiro", "key-gold-0101")["code"] == "target_rank_too_high"
+
+    # Misma clave con otro importe = conflicto, no duplicado silencioso.
+    assert adjust_gold(db, 200, target, 50, "premio", "key-gold-0102")["status"] == "ok"
+    assert adjust_gold(db, 200, target, 999, "premio", "key-gold-0102")["code"] == "idempotency_conflict"
+    assert adjust_gold(db, 200, target, 50, "otro motivo", "key-gold-0102")["code"] == "idempotency_conflict"
+    assert adjust_gold(db, 200, target, 50, "premio", "key-gold-0102")["status"] == "duplicate"
+
+    # Superadmin almacenado no degrada a otro superadmin; moderador no
+    # reactiva una suspensión del arranque.
+    set_rank(db, BOOTSTRAP, 200, "superadmin", "equipo", "key-rank-0102")
+    db.upsert_user(400, "u400", "Otro")
+    set_rank(db, BOOTSTRAP, 400, "superadmin", "equipo", "key-rank-0103")
+    assert set_rank(db, 200, 400, None, "degradar", "key-rank-0104")["code"] == "target_rank_too_high"
+    set_suspension(db, BOOTSTRAP, 300, True, "sanción", "key-susp-0100")
+    assert set_suspension(db, 100, 300, False, "perdón", "key-susp-0101")["code"] == "target_rank_too_high"
+
+    # El estado ya-aplicado audita y consume la clave.
+    first = set_suspension(db, BOOTSTRAP, 300, True, "sigue", "key-susp-0102")
+    assert first["status"] == "ok"
+    set_suspension(db, BOOTSTRAP, 300, False, "fin", "key-susp-0103")
+    assert set_suspension(db, BOOTSTRAP, 300, True, "sigue", "key-susp-0102")["status"] == "duplicate"
+    assert not is_suspended(db, 300)
+
+    # Suspendido = sin permisos a nivel API.
+    set_suspension(db, BOOTSTRAP, 200, True, "sanción", "key-susp-0104")
+    assert effective_rank(db, 200) is None
+    assert not has_permission(db, 200, "economy")
+    assert adjust_gold(db, 200, target, 10, "premio", "key-gold-0103")["code"] == "permission_denied"

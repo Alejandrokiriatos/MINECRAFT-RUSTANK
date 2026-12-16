@@ -221,9 +221,25 @@ def available_enemies(level: int) -> list[tuple[str, dict]]:
         zone = "bosque_vaelora"
     minimum = max(1, level - 3)
     maximum = level + 1
-    return [
+    encounters = [
         (enemy_id, enemy) for enemy_id, enemy in ENEMIES.items()
         if enemy.get("zone", "aster") == zone
         and minimum <= enemy["level"] <= maximum
         and level >= enemy.get("min_player_level", 1)
     ]
+    if not any(enemy.get("rank", "normal") == "normal" for _, enemy in encounters):
+        # Ningún nivel debe quedarse solo con élites/jefe (pasaba en el 10):
+        # se ofrece también el enemigo normal más alto de la región por
+        # debajo de la ventana, sin cambiar valores de combate.
+        normals_below = [
+            (enemy_id, enemy) for enemy_id, enemy in ENEMIES.items()
+            if enemy.get("zone", "aster") == zone
+            and enemy.get("rank", "normal") == "normal"
+            and enemy["level"] < minimum
+            and level >= enemy.get("min_player_level", 1)
+        ]
+        if normals_below:
+            encounters.insert(
+                0, max(normals_below, key=lambda item: item[1]["level"])
+            )
+    return encounters

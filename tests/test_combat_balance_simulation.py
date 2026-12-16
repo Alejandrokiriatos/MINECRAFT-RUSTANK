@@ -205,3 +205,20 @@ def test_juramentado_initial_kit_keeps_healing_and_boss_damage_viable():
 
     assert boss["win_rate_pct"] >= 35.0
     assert overall["avg_healing_per_battle"] >= 30.0
+
+
+def test_print_report_includes_mission_rewards_and_turn_headers(capsys):
+    from combat_balance_simulation import print_report
+
+    report = run_combat_balance_audit(
+        trials=1,
+        levels=(1,),
+        class_ids=("bastion",),
+        loadout_names=("recompensas_mision",),
+        seed=7,
+    )
+    print_report(report)
+    output = capsys.readouterr().out
+    assert "bastion | recompensas_mision" in output
+    assert "TURNOS-VIC.-NORMALES" in output
+    assert "VICTORIA-NORMALES" not in output
