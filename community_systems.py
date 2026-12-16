@@ -9,7 +9,7 @@ import json
 import secrets
 import sqlite3
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Any
 
 from item_data import get_item
@@ -222,8 +222,9 @@ def initialize_community_schema(conn: sqlite3.Connection) -> None:
             ON game_group_invites(invited_telegram_id,status);
         CREATE TABLE IF NOT EXISTS community_text_inputs (
             telegram_id INTEGER PRIMARY KEY,
-            action TEXT NOT NULL CHECK(action IN ('friend_add','referral')),
+            action TEXT NOT NULL CHECK(action IN ('friend_add','referral','guild_event','market_sell')),
             character_id INTEGER NOT NULL,
+            payload TEXT,
             parent_message_id INTEGER NOT NULL,
             prompt_message_id INTEGER,
             created_at REAL NOT NULL,
@@ -492,18 +493,19 @@ def apply_referral_milestone(conn: sqlite3.Connection, character_id: int, new_le
 def set_community_text_input(
     db: Any, telegram_id: int, action: str, character_id: int,
     parent_message_id: int, prompt_message_id: int | None = None,
+    payload: str | None = None,
 ) -> None:
-    if action not in ("friend_add", "referral"):
+    if action not in ("friend_add", "referral", "guild_event", "market_sell"):
         raise ValueError("Invalid community input action")
     with db.connection() as conn:
         conn.execute(
             """INSERT INTO community_text_inputs(
-                   telegram_id,action,character_id,parent_message_id,prompt_message_id,created_at
-               ) VALUES(?,?,?,?,?,?) ON CONFLICT(telegram_id) DO UPDATE SET
-               action=excluded.action,character_id=excluded.character_id,
+                   telegram_id,action,character_id,payload,parent_message_id,prompt_message_id,created_at
+               ) VALUES(?,?,?,?,?,?,?) ON CONFLICT(telegram_id) DO UPDATE SET
+               action=excluded.action,character_id=excluded.character_id,payload=excluded.payload,
                parent_message_id=excluded.parent_message_id,
                prompt_message_id=excluded.prompt_message_id,created_at=excluded.created_at""",
-            (int(telegram_id), action, int(character_id), int(parent_message_id),
+            (int(telegram_id), action, int(character_id), payload, int(parent_message_id),
              int(prompt_message_id) if prompt_message_id is not None else None, time.time()),
         )
 
@@ -511,7 +513,7 @@ def set_community_text_input(
 def get_community_text_input(db: Any, telegram_id: int) -> dict[str, Any] | None:
     with db.connection() as conn:
         row = conn.execute(
-            "SELECT action,character_id,parent_message_id,prompt_message_id,created_at FROM community_text_inputs WHERE telegram_id=?",
+            "SELECT action,character_id,payload,parent_message_id,prompt_message_id,created_at FROM community_text_inputs WHERE telegram_id=?",
             (int(telegram_id),),
         ).fetchone()
         if not row:
@@ -731,7 +733,7 @@ def leave_community_event(db: Any, telegram_id: int, event_id: int) -> bool:
 
 def claim_due_event_reminders(db: Any, limit: int = 100) -> list[dict[str, Any]]:
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-    stale = (datetime.now(timezone.utc) - __import__("datetime").timedelta(minutes=3)).strftime("%Y-%m-%d %H:%M:%S")
+    stale = (datetime.now(timezone.utc) - timedelta(minutes=3)).strftime("%Y-%m-%d %H:%M:%S")
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
         conn.execute(
@@ -763,11 +765,19 @@ def finish_event_reminder(
     db: Any, event_id: int, telegram_id: int, reminder_minutes: int,
     *, sent: bool, error: str = "",
 ) -> None:
-    status = "sent" if sent else "pending"
     with db.connection() as conn:
+        row = conn.execute(
+            """SELECT attempts FROM community_event_reminders
+               WHERE event_id=? AND telegram_id=? AND reminder_minutes=? AND status='sending'""",
+            (int(event_id), int(telegram_id), int(reminder_minutes)),
+        ).fetchone()
+        if not row:
+            return
+        status = "sent" if sent else ("failed" if int(row["attempts"]) >= 5 else "pending")
         conn.execute(
             """UPDATE community_event_reminders
-               SET status=?,claimed_at=NULL,sent_at=CASE WHEN ?='sent' THEN CURRENT_TIMESTAMP ELSE sent_at END,
+               SET status=?,claimed_at=NULL,
+                   sent_at=CASE WHEN ?='sent' THEN CURRENT_TIMESTAMP ELSE sent_at END,
                    last_error=?
                WHERE event_id=? AND telegram_id=? AND reminder_minutes=? AND status='sending'""",
             (status, status, str(error)[:250], int(event_id), int(telegram_id), int(reminder_minutes)),
