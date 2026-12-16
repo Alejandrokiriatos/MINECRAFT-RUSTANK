@@ -21,6 +21,7 @@ from item_data import (
     get_item,
     get_starter_items_for_class,
 )
+from progression import base_stats_for_level
 from quest_data import QUESTS
 
 
@@ -164,13 +165,7 @@ def build_loadouts(level: int, class_id: str) -> dict[str, list[str]]:
 
 
 def _build_profile(class_id: str, level: int, equipment_ids: list[str]) -> dict:
-    max_hp = 100 + 18 * (level - 1)
-    stats = {
-        "hp": max_hp,
-        "max_hp": max_hp,
-        "attack": 10 + 2 * (level - 1),
-        "defense": 3 + (level - 1),
-    }
+    stats = base_stats_for_level(level)
     character = {
         "id": 1,
         "class_id": class_id,

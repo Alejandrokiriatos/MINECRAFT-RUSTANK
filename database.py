@@ -8,7 +8,7 @@ from pathlib import Path
 from game_data import MAX_CHARACTER_LEVEL, is_class_compatible
 from item_data import get_item, get_starter_items_for_class
 from talent_data import get_talent_definition, talent_points_for_level, get_class_talents
-from progression import apply_experience
+from progression import apply_experience, growth_for_levels
 from community_systems import initialize_community_schema, apply_referral_milestone
 from typing import Any, Iterator
 
@@ -465,7 +465,7 @@ class GameDatabase:
         delta = target_level - int(stats["growth_level"])
         if delta <= 0:
             return
-        hp_gain = delta * 18
+        hp_gain, attack_gain, defense_gain = growth_for_levels(delta)
         conn.execute(
             """UPDATE character_stats
                SET max_hp=max_hp+?,
@@ -475,7 +475,7 @@ class GameDatabase:
                    growth_level=?,
                    health_regen_at=?
                WHERE character_id=?""",
-            (hp_gain, hp_gain, hp_gain, delta * 2, delta, target_level, time.time(), character_id),
+            (hp_gain, hp_gain, hp_gain, attack_gain, defense_gain, target_level, time.time(), character_id),
         )
 
     def upsert_user(self, telegram_id: int, username: str | None, first_name: str | None) -> None:
