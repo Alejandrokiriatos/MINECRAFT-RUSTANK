@@ -350,6 +350,9 @@ def community_keyboard(character_id: int) -> InlineKeyboardMarkup:
     ])
 
 
+GUILD_DIRECTORY_PAGE_SIZE = 8
+
+
 def guild_menu_keyboard(
     character_id: int, guild: dict | None, invites: list[dict] | None = None
 ) -> InlineKeyboardMarkup:
@@ -371,6 +374,10 @@ def guild_menu_keyboard(
             text="🏰 Crear gremio",
             callback_data=f"guild:create:{character_id}",
         )])
+        rows.append([InlineKeyboardButton(
+            text="🔎 Buscar gremio",
+            callback_data=f"guild:directory:{character_id}:0",
+        )])
         for invite in (invites or [])[:20]:
             rows.append([InlineKeyboardButton(
                 text=f"📨 Unirse: {str(invite.get('guild_name') or 'Gremio')[:35]}",
@@ -379,6 +386,46 @@ def guild_menu_keyboard(
     rows.append([InlineKeyboardButton(
         text="↩️ Volver a Comunidad",
         callback_data=f"community:open:{character_id}",
+    )])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def guild_directory_keyboard(
+    character_id: int,
+    guilds: list[dict],
+    page: int = 0,
+    *,
+    has_next: bool = False,
+    has_previous: bool = False,
+) -> InlineKeyboardMarkup:
+    rows = []
+    for guild in guilds:
+        name = str(guild.get("name") or "Gremio")
+        members = int(guild.get("member_count") or 0)
+        rows.append([InlineKeyboardButton(
+            text=f"➕ Unirme: {name[:20]} · {members}/30",
+            callback_data=f"guild:join:{character_id}:{int(guild['id'])}:{max(0, int(page))}",
+        )])
+    navigation = []
+    if has_previous:
+        navigation.append(InlineKeyboardButton(
+            text="⬅️ Anterior",
+            callback_data=f"guild:directory:{character_id}:{max(0, int(page) - 1)}",
+        ))
+    if has_next:
+        navigation.append(InlineKeyboardButton(
+            text="Siguiente ➡️",
+            callback_data=f"guild:directory:{character_id}:{max(0, int(page) + 1)}",
+        ))
+    if navigation:
+        rows.append(navigation)
+    rows.append([InlineKeyboardButton(
+        text="🔍 Buscar por nombre",
+        callback_data=f"guild:search:{character_id}",
+    )])
+    rows.append([InlineKeyboardButton(
+        text="↩️ Volver",
+        callback_data=f"guild:open:{character_id}",
     )])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
