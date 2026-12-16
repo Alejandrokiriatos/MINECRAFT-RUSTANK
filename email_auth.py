@@ -29,7 +29,7 @@ import sqlite3
 import time
 from typing import Any, Callable
 
-from admin_system import is_suspended
+from admin_system import ensure_owner_grant, is_suspended
 from web_auth import (
     consume_link_code,
     create_session,
@@ -324,6 +324,7 @@ def register(db: Any, raw_email: str, password: str,
             (account_id, email, normalized, password_hash, now, now, now))
     if is_suspended(db, account_id):
         raise AuthError("Esta cuenta está suspendida.", 403)
+    ensure_owner_grant(db, account_id)
     session = create_session(db, account_id, now=now, user_agent=user_agent)
     return {**session, "ok": True, "email": email,
             "message": "🎉 Cuenta creada. Bienvenido a Alderyn."}
@@ -373,6 +374,7 @@ def verify_registration(db: Any, raw_email: str, raw_code: str,
             (row["pending_email"], normalized, now, now, account_id))
     if is_suspended(db, account_id):
         raise AuthError("Esta cuenta está suspendida.", 403)
+    ensure_owner_grant(db, account_id)
     return create_session(db, account_id, now=now, user_agent=user_agent)
 
 
@@ -425,6 +427,7 @@ def login(db: Any, raw_email: str, password: str,
                 (now, account_id))
     if is_suspended(db, account_id):
         raise AuthError("Esta cuenta está suspendida.", 403)
+    ensure_owner_grant(db, account_id)
     return create_session(db, account_id, now=now, user_agent=user_agent)
 
 
@@ -505,6 +508,7 @@ def google_login(db: Any, raw_email: str, google_sub: str,
                     "AND used_at IS NULL", (now, account_id))
     if is_suspended(db, account_id):
         raise AuthError("Esta cuenta está suspendida.", 403)
+    ensure_owner_grant(db, account_id)
     return create_session(db, account_id, now=now, user_agent=user_agent)
 
 

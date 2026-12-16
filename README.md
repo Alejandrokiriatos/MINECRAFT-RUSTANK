@@ -43,12 +43,13 @@ En **Más → Configuración** puedes enlazar un correo a tu cuenta, cambiar
 correo confirmando tu contraseña actual, cambiar la contraseña, y ver y
 cerrar sesiones.
 
-**Owner sin Google:** el propietario se registra con su correo y reclama
-el rango en **Configuración → Propietario** con el código privado de la
-variable `OWNER_CLAIM_CODE` de Render (nunca en el chat ni en el
-repositorio); el rango queda persistido y auditado, y el código puede
-retirarse del entorno después. Si además está `OWNER_EMAIL` con su correo,
-solo la cuenta con ese correo puede reclamarlo. Variables privadas
+**Owner sin Google ni variables:** la cuenta del propietario recibe el
+rango Owner automáticamente al entrar en la app: el código guarda solo
+la huella SHA-256 con sal de su correo canónico (`OWNER_EMAIL_HASH`),
+nunca el correo en claro, y la concesión queda persistida y auditada una
+sola vez. Como vías alternativas siguen la reclamación en
+**Configuración → Propietario** con el código privado `OWNER_CLAIM_CODE`
+y la variable `OWNER_EMAIL`. Variables privadas
 opcionales en Render → servicio GAME ANK → **Environment**:
 
 | Variable | Valor |

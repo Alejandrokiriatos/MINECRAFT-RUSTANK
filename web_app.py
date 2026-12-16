@@ -22,6 +22,7 @@ from typing import Any, Awaitable, Callable
 from aiohttp import web
 
 import email_auth
+from admin_system import ensure_owner_grant
 import game_service as svc
 import google_auth
 from mailer import send_email, smtp_configured
@@ -108,6 +109,9 @@ async def auth_middleware(request: web.Request,
             return _error("Sesión no válida o cuenta suspendida. "
                           "Entra de nuevo con tu Gmail.", 401)
         request["telegram_id"] = telegram_id
+        # La cuenta del propietario recibe owner al cargar la app, sin
+        # pasos extra (concesión auditada e idempotente).
+        await asyncio.to_thread(ensure_owner_grant, db, telegram_id)
         if request.method not in ("GET", "HEAD") and \
                 request.headers.get(CSRF_HEADER) != "1":
             return _error("Petición rechazada.", 403)

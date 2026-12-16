@@ -22,6 +22,7 @@ antes/después y fecha. Repetir la misma clave no reaplica el efecto.
 """
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
 import os
@@ -47,6 +48,16 @@ RESERVED_NAME_MESSAGE = (
     "Ese nombre lleva la palabra ANK, que es un nombre reservado del juego "
     "y solo puede usarlo la cuenta propietaria. Prueba con otro nombre."
 )
+# Huella (SHA-256 con sal de aplicación) del correo canónico del
+# propietario. El correo en claro nunca va en el repositorio: solo esta
+# huella, que permite reconocer su cuenta al entrar y concederle el
+# rango owner sin variables de entorno. Cambiar de propietario = cambiar
+# esta huella en una PR.
+OWNER_EMAIL_HASH = (
+    "edeb2174e8f2ea3a18113f2236393d01e923d30dfa0e1e30ffdb0d01722ed65f"
+)
+_OWNER_EMAIL_SALT = "game-ank-owner-v1:"
+
 MAX_GOLD_DELTA = 1_000_000
 MAX_XP_GRANT = 1_000_000
 MAX_ITEM_QUANTITY = 10_000
@@ -143,25 +154,86 @@ def _canonical_gmail(raw: str) -> str:
     return _canonical_email(raw)
 
 
-def is_owner_email_account(db: Any, telegram_id: int | None) -> bool:
-    """Owner por correo del propietario (variable privada OWNER_EMAIL).
+def _owner_email_hash(canonical_email: str) -> str:
+    return hashlib.sha256(
+        (_OWNER_EMAIL_SALT + canonical_email).encode("utf-8")
+    ).hexdigest()
 
-    En la beta el correo no se verifica, así que esta vía solo actúa si
-    el propietario puso OWNER_EMAIL en el entorno privado; la vía
-    recomendada es reclamar el rango con OWNER_CLAIM_CODE (ver
-    ``claim_owner``), que además lo deja persistido y auditado.
-    """
-    owner_email = _canonical_email(os.getenv("OWNER_EMAIL", ""))
-    if not owner_email or telegram_id is None:
-        return False
+
+def _account_email_normalized(db: Any, telegram_id: int) -> str:
     try:
         with db.connection() as conn:
             row = conn.execute(
                 "SELECT email_normalized FROM account_credentials "
                 "WHERE account_id=?", (int(telegram_id),)).fetchone()
     except (sqlite3.OperationalError, AttributeError):
+        return ""
+    return str(row[0] or "") if row else ""
+
+
+def is_owner_email_account(db: Any, telegram_id: int | None) -> bool:
+    """True si el correo de la cuenta es el del propietario.
+
+    Se reconoce por la huella ``OWNER_EMAIL_HASH`` guardada en el código
+    (sin correo en claro en el repo) o, si está puesta, por la variable
+    privada ``OWNER_EMAIL``. El correo se compara en su forma canónica,
+    así que las variantes con puntos/+sufijo/googlemail del mismo buzón
+    cuentan como la misma cuenta (y el registro único impide que otra
+    persona se cree una cuenta con esas variantes).
+    """
+    if telegram_id is None:
         return False
-    return bool(row and row[0] == owner_email)
+    normalized = _account_email_normalized(db, int(telegram_id))
+    if not normalized:
+        return False
+    if hmac.compare_digest(
+            _owner_email_hash(normalized), OWNER_EMAIL_HASH):
+        return True
+    owner_email = _canonical_email(os.getenv("OWNER_EMAIL", ""))
+    return bool(owner_email) and normalized == owner_email
+
+
+def ensure_owner_grant(db: Any, telegram_id: int | None) -> bool:
+    """Concede y persiste ``owner`` a la cuenta del propietario.
+
+    Se llama al entrar y al cargar la cuenta en la app: si el correo
+    coincide con la huella del propietario y el rango aún no está
+    persistido, se asigna una sola vez, auditado e idempotente. Volver
+    a entrar no duplica la auditoría. Devuelve True si la cuenta es la
+    propietaria.
+    """
+    if telegram_id is None or not is_owner_email_account(db, telegram_id):
+        return False
+    account_id = int(telegram_id)
+    with db.connection() as conn:
+        initialize_admin_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
+        before_row = _state_row(conn, account_id) or {}
+        if before_row.get("rank") == "owner":
+            return True
+        duplicate = _duplicate(
+            conn, f"owner-email-grant-{account_id}", account_id,
+            "set_rank", account_id, None, {"rank": "owner"},
+            "Rango owner concedido a la cuenta del propietario")
+        if duplicate:
+            return True
+        conn.execute(
+            """INSERT INTO account_admin_state(telegram_id,rank,updated_by)
+               VALUES(?,?,?)
+               ON CONFLICT(telegram_id) DO UPDATE SET
+                   rank=excluded.rank, updated_by=excluded.updated_by,
+                   updated_at=CURRENT_TIMESTAMP""",
+            (account_id, "owner", account_id),
+        )
+        _audit(
+            conn, key=f"owner-email-grant-{account_id}",
+            actor_id=account_id, action="set_rank",
+            target_telegram_id=account_id, target_character_id=None,
+            reason="Rango owner concedido a la cuenta del propietario",
+            before={"rank": before_row.get("rank")},
+            after={"rank": "owner"},
+        )
+    return True
 
 
 def claim_owner(db: Any, account_id: int, raw_code: str) -> dict[str, Any]:

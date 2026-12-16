@@ -981,3 +981,8 @@ Secuencia reconciliada el 2026-12-16:
 ## 2026-12-16 — Retratos de clase como nivel 1 (corrección del propietario)
 
 - El Duelista parecía nivel 60; el propietario pidió que parezcan nivel 1. Regenerados los 10 retratos de clase: ropa sencilla y gastada, arma básica, sin épica ni brillos, fondo blanco, ligeros. Solo cambian los archivos de arte.
+
+## 2026-12-16 — Owner concedido por huella del correo (orden del propietario)
+
+- El propietario no podía usar ANK en su nombre: la reserva funcionaba pero su cuenta no constaba como Owner y no puede poner variables en Render. Ahora el código guarda solo la huella SHA-256 con sal de su correo canónico (`OWNER_EMAIL_HASH`), sin el correo en claro en el repo; al entrar o cargar la cuenta, `ensure_owner_grant` persiste `owner` una vez, auditado e idempotente. Correo distinto no recibe nada; variantes del mismo buzón son la misma cuenta protegida por registro único.
+- Pruebas: 3 nuevas en `tests/test_owner_email_grant.py`; suite completa **473 en verde**. Sin esquema nuevo ni datos borrados; se materializa cuando vuelva a entrar.
