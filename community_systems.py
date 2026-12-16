@@ -924,8 +924,9 @@ def create_guild(db: Any, leader_character_id: int, name: str) -> int | None:
         occupied = conn.execute(
             """SELECT 1 FROM game_guild_members gm
                JOIN game_guilds g ON g.id=gm.guild_id
-               WHERE gm.character_id=? AND g.status='active'""",
-            (leader_character_id,),
+               JOIN characters c ON c.id=gm.character_id
+               WHERE c.telegram_id=? AND g.status='active'""",
+            (owner["telegram_id"],),
         ).fetchone()
         if occupied:
             return None
@@ -1067,8 +1068,9 @@ def accept_guild_invite(db: Any, telegram_id: int, character_id: int, guild_id: 
         if conn.execute(
             """SELECT 1 FROM game_guild_members gm
                JOIN game_guilds g ON g.id=gm.guild_id
-               WHERE gm.character_id=? AND g.status='active'""",
-            (character_id,),
+               JOIN characters c ON c.id=gm.character_id
+               WHERE c.telegram_id=? AND g.status='active'""",
+            (telegram_id,),
         ).fetchone():
             return False
         count = int(conn.execute(
@@ -1225,6 +1227,15 @@ def post_guild_message(db: Any, character_id: int, telegram_id: int, message: st
                 guild_id,sender_telegram_id,sender_character_id,message
             ) VALUES(?,?,?,?)""",
             (membership["guild_id"], telegram_id, character_id, clean),
+        )
+        # Mantener un historial acotado para que SQLite no crezca indefinidamente.
+        conn.execute(
+            """DELETE FROM game_guild_messages
+               WHERE guild_id=? AND id NOT IN (
+                   SELECT id FROM game_guild_messages
+                   WHERE guild_id=? ORDER BY id DESC LIMIT 500
+               )""",
+            (membership["guild_id"], membership["guild_id"]),
         )
         recipients = conn.execute(
             """SELECT DISTINCT c.telegram_id FROM game_guild_members gm
