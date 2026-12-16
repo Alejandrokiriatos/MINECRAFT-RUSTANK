@@ -71,6 +71,11 @@ La base **no** se guarda en el repositorio del código: el código puede ser pú
 - `/mercado`: consulta ofertas activas.
 - `/vender ID_OBJETO CANTIDAD PRECIO_TOTAL`: publica un lote de tu mochila durante 72 horas.
 - `/retirarventa ID_OFERTA`: retira una oferta propia y devuelve el objeto.
+- `/creargremio Nombre`: crea un gremio de hasta 30 miembros.
+- `/gremio`: muestra miembros, rangos e invitaciones.
+- `/invitar_gremio @usuario`, `/aceptargremio ID`: invita amigos y acepta invitaciones.
+- `/rango_gremio Nombre oficial|miembro`, `/expulsar_gremio Nombre`: gestiona rangos y miembros con permisos.
+- `/gchat mensaje`, `/historialgremio`: chat privado del gremio e historial reciente; máximo cinco mensajes por minuto.
 
 
 ## Seguridad
