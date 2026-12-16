@@ -533,6 +533,16 @@ def create_community_event(
         return int(cursor.lastrowid)
 
 
+def close_community_event(db: Any, event_id: int, created_by: int) -> bool:
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        cursor = conn.execute(
+            "UPDATE community_events SET status='closed' WHERE id=? AND created_by=? AND status='open'",
+            (int(event_id), int(created_by)),
+        )
+        return cursor.rowcount == 1
+
+
 def join_community_event(db: Any, telegram_id: int, character_id: int, event_id: int) -> str:
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
