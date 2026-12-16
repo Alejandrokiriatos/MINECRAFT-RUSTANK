@@ -58,10 +58,12 @@ chat ni en el repositorio:
    manualmente solo el archivo `sync-probes/probe-*.sqlite3` indicado.
 
 Hasta completar esto, ninguna migración de esquema debe darse por validada
-para producción. En particular, la PR administrativa con esquema v6 debe
-permanecer sin fusionar: si Render despliega `main` automáticamente,
-fusionarla migraría la base real a v6 y el código anterior (validador v5)
-rechazaría ese respaldo en una vuelta atrás.
+en staging. Excepción por orden expresa del propietario (2026-12-16): la
+PR #46 administrativa con esquema v6 aditivo se fusiona y despliega en
+producción ya, con su cuenta Nando como superadmin, asumiendo que Render
+despliega `main` automáticamente y migra la base real a v6. El staging
+privado real y la matriz Telegram siguen pendientes como validación, y el
+runbook de vuelta atrás de la sección 6 sigue vigente si hiciera falta.
 
 ## 3. Matriz de pruebas reales en Telegram
 
@@ -112,7 +114,7 @@ Distinguir siempre: **implementado**, **probado automáticamente**,
 **integrado en `main`**, **desplegado en Render** y **validado con cuentas
 reales en Telegram**. Un estado no implica el siguiente.
 
-## 6. Vuelta atrás v6 → v5 (solo tras staging real)
+## 6. Vuelta atrás v6 → v5
 
 Probado en local con bases sintéticas: el código v5 rechaza un respaldo v6
 (falla cerrado, sin crear base vacía). El downgrade manual consiste en bajar

@@ -13,7 +13,7 @@ El proceso usa long polling; el hosting debe permitir un worker persistente y al
 
 ## Registro de cuentas e informes
 
-La base SQLite conserva el registro de cada cuenta de Telegram y, desde el esquema v3, mantiene un historial de eventos. El código actual trabaja con esquema v5; el esquema real de producción debe verificarse antes de cualquier migración para altas, actividad, creación y progreso de personajes, estadísticas, inventario, banco, equipo, misiones, talentos y combates. `GameDatabase.get_accounts_report()` genera un informe completo de todas las cuentas y sus personajes; `get_account_activity(telegram_id)` consulta el historial reciente. La migración es automática y conserva los datos anteriores.
+La base SQLite conserva el registro de cada cuenta de Telegram y, desde el esquema v3, mantiene un historial de eventos. El código de la PR #46 trabaja con esquema v6 aditivo (orden del propietario del 2026-12-16 de desplegar la administración); el esquema real de producción se verifica en `/health` tras el despliegue para altas, actividad, creación y progreso de personajes, estadísticas, inventario, banco, equipo, misiones, talentos y combates. `GameDatabase.get_accounts_report()` genera un informe completo de todas las cuentas y sus personajes; `get_account_activity(telegram_id)` consulta el historial reciente. La migración es automática y conserva los datos anteriores.
 
 ## Administración y consultas protegidas
 
@@ -30,7 +30,7 @@ Comandos según rango (moderador: consulta y suspensión; admin: + recompensas/r
 - `/rango ID_TELEGRAM moderador|admin|superadmin|ninguno | motivo` (solo superadmin).
 - `/auditoria`: últimas acciones con actor, objetivo, motivo y antes/después.
 
-Toda acción exige motivo, es transaccional e idempotente y queda auditada. Este sistema vive en una rama con esquema v6 aditivo **sin fusionar**: no debe integrarse hasta completar el staging privado real y confirmar el despliegue, porque fusionar podría migrar producción automáticamente.
+Toda acción exige motivo, es transaccional e idempotente y queda auditada. El 2026-12-16 el propietario ordenó expresamente implementar ya este sistema en producción y que su cuenta **Nando** quede como superadmin/propietario: la PR #46 (esquema v6 aditivo, probado con bases sintéticas v1–v6) se fusiona a `main` y se despliega en Render por esa orden, aunque el staging privado real y la validación completa en Telegram siguen pendientes. Nando entra como superadmin de arranque si su ID numérico está en `ADMIN_TELEGRAM_IDS`; para persistir el rango en la base, desde `/cuentas` localiza su cuenta y ejecuta `/rango <su ID> superadmin | propietario`. No se asignan rangos a ninguna otra cuenta sin orden del propietario.
 
 Los comandos administrativos solo funcionan en el chat privado con el bot. En grupos y supergrupos se rechazan incluso para administradores, para evitar publicar IDs o datos de jugadores ante otros miembros. Los demás usuarios reciben una respuesta de acceso denegado. Cambiar el username no concede permisos. Para añadir o revocar administradores, modifica la variable en el hosting y reinicia/redespliega el servicio.
 
