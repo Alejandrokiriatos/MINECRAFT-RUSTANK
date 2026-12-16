@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import os
 import logging
 import time
 from pathlib import Path
@@ -20,7 +21,9 @@ from typing import Any, Awaitable, Callable
 
 from aiohttp import web
 
+import email_auth
 import game_service as svc
+from mailer import send_email, smtp_configured
 from web_auth import redeem_link_code, revoke_session, session_account
 
 logger = logging.getLogger(__name__)
@@ -31,10 +34,37 @@ ASSETS_DIR = BASE_DIR / "assets"
 SESSION_COOKIE = "game_ank_session"
 CSRF_HEADER = "X-Game-Ank"
 
-# Límite de intentos de enlace por IP (en memoria; proceso único).
+# Límites por IP (en memoria; proceso único).
 _LINK_ATTEMPTS: dict[str, list[float]] = {}
 _LINK_MAX_ATTEMPTS = 10
 _LINK_WINDOW_SECONDS = 10 * 60
+_RATE_ATTEMPTS: dict[str, list[float]] = {}
+
+
+def _rate_limited(bucket: str, ip: str, limit: int, window: int) -> bool:
+    now = time.time()
+    key = f"{bucket}:{ip}"
+    attempts = [t for t in _RATE_ATTEMPTS.get(key, []) if now - t < window]
+    attempts.append(now)
+    _RATE_ATTEMPTS[key] = attempts
+    return len(attempts) > limit
+
+
+def _mail_sender(request: web.Request):
+    """Remitente SMTP o None si aún no está configurado en Render."""
+    if "mail_sender" in request.app:
+        return request.app["mail_sender"]
+    return send_email if smtp_configured() else None
+
+
+def _session_response(result: dict) -> web.Response:
+    response = _json({"ok": True})
+    response.set_cookie(
+        SESSION_COOKIE, result["token"],
+        max_age=int(result["expires_at"] - time.time()),
+        httponly=True, secure=True, samesite="Lax", path="/",
+    )
+    return response
 
 
 def _json(data: Any, status: int = 200) -> web.Response:
@@ -60,7 +90,12 @@ def _account(request: web.Request) -> int | None:
 @web.middleware
 async def auth_middleware(request: web.Request,
                           handler: Callable[[web.Request], Awaitable[web.StreamResponse]]):
-    if request.path.startswith("/api/") and request.path != "/api/auth/link":
+    public_paths = {
+        "/api/auth/link", "/api/auth/status", "/api/auth/register",
+        "/api/auth/verify", "/api/auth/resend", "/api/auth/login",
+        "/api/auth/reset/request", "/api/auth/reset/confirm",
+    }
+    if request.path.startswith("/api/") and request.path not in public_paths:
         db = request.app["db"]
         telegram_id = await asyncio.to_thread(
             session_account, db, request.cookies.get(SESSION_COOKIE))
@@ -73,7 +108,7 @@ async def auth_middleware(request: web.Request,
             return _error("Petición rechazada.", 403)
     try:
         return await handler(request)
-    except svc.ServiceError as exc:
+    except (svc.ServiceError, email_auth.AuthError) as exc:
         return _error(exc.message, exc.status)
     except Exception:
         logger.exception("Error en la app web: %s %s", request.method, request.path)
@@ -90,22 +125,20 @@ def _link_rate_limited(ip: str) -> bool:
 
 
 async def auth_link(request: web.Request) -> web.Response:
+    if not _telegram_enabled():
+        return _error("La entrada por Telegram ya no está disponible. "
+                      "Entra con tu Gmail.", 410)
     if _link_rate_limited(request.remote or "?"):
         return _error("Demasiados intentos. Espera unos minutos y pide un "
                       "código nuevo con /app en el bot.", 429)
     data = await _body(request)
     result = await asyncio.to_thread(
-        redeem_link_code, request.app["db"], str(data.get("code", "")))
+        redeem_link_code, request.app["db"], str(data.get("code", "")),
+        None, request.headers.get("User-Agent"))
     if not result:
         return _error("Código no válido, caducado o ya usado. "
                       "Pide uno nuevo con /app en el bot.", 401)
-    response = _json({"ok": True})
-    response.set_cookie(
-        SESSION_COOKIE, result["token"],
-        max_age=int(result["expires_at"] - time.time()),
-        httponly=True, secure=True, samesite="Lax", path="/",
-    )
-    return response
+    return _session_response(result)
 
 
 async def auth_logout(request: web.Request) -> web.Response:
@@ -114,6 +147,166 @@ async def auth_logout(request: web.Request) -> web.Response:
     response = _json({"ok": True})
     response.del_cookie(SESSION_COOKIE, path="/")
     return response
+
+
+def _telegram_enabled() -> bool:
+    return os.getenv("GAME_ANK_TELEGRAM_DISABLED", "").strip().lower() \
+        not in ("1", "true", "yes", "si", "sí")
+
+
+async def auth_status(request: web.Request) -> web.Response:
+    return _json({
+        "email_registration": _mail_sender(request) is not None,
+        "telegram_enabled": _telegram_enabled(),
+    })
+
+
+async def _auth_call(request: web.Request, func, *args) -> web.Response:
+    result = await asyncio.to_thread(func, request.app["db"], *args)
+    return _json(result)
+
+
+async def auth_register(request: web.Request) -> web.Response:
+    if _rate_limited("register", request.remote or "?", 5, 3600):
+        return _error("Demasiados registros desde esta conexión. "
+                      "Espera un rato.", 429)
+    data = await _body(request)
+    return await _auth_call(
+        request, email_auth.register, str(data.get("email", "")),
+        str(data.get("password", "")), _mail_sender(request))
+
+
+async def auth_verify(request: web.Request) -> web.Response:
+    if _rate_limited("verify", request.remote or "?", 15, 600):
+        return _error("Demasiados intentos. Espera unos minutos.", 429)
+    data = await _body(request)
+    result = await asyncio.to_thread(
+        email_auth.verify_registration, request.app["db"],
+        str(data.get("email", "")), str(data.get("code", "")), None,
+        request.headers.get("User-Agent"))
+    return _session_response(result)
+
+
+async def auth_resend(request: web.Request) -> web.Response:
+    if _rate_limited("resend", request.remote or "?", 5, 3600):
+        return _error("Demasiados códigos pedidos. Espera un rato.", 429)
+    data = await _body(request)
+    return await _auth_call(
+        request, email_auth.resend_registration_code,
+        str(data.get("email", "")), _mail_sender(request))
+
+
+async def auth_login(request: web.Request) -> web.Response:
+    if _rate_limited("login", request.remote or "?", 15, 600):
+        return _error("Demasiados intentos. Espera unos minutos.", 429)
+    data = await _body(request)
+    result = await asyncio.to_thread(
+        email_auth.login, request.app["db"], str(data.get("email", "")),
+        str(data.get("password", "")), None,
+        request.headers.get("User-Agent"))
+    return _session_response(result)
+
+
+async def auth_reset_request(request: web.Request) -> web.Response:
+    if _rate_limited("reset", request.remote or "?", 5, 3600):
+        return _error("Demasiados intentos. Espera un rato.", 429)
+    data = await _body(request)
+    return await _auth_call(
+        request, email_auth.request_password_reset,
+        str(data.get("email", "")), _mail_sender(request))
+
+
+async def auth_reset_confirm(request: web.Request) -> web.Response:
+    if _rate_limited("verify", request.remote or "?", 15, 600):
+        return _error("Demasiados intentos. Espera unos minutos.", 429)
+    data = await _body(request)
+    return await _auth_call(
+        request, email_auth.reset_password, str(data.get("email", "")),
+        str(data.get("code", "")), str(data.get("password", "")))
+
+
+# --- Configuración / gestión de cuenta -------------------------------------
+
+async def settings(request: web.Request) -> web.Response:
+    result = await asyncio.to_thread(
+        email_auth.settings_view, request.app["db"], _account(request),
+        request.cookies.get(SESSION_COOKIE))
+    result["email_registration"] = _mail_sender(request) is not None
+    return _json(result)
+
+
+async def settings_email_link(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _auth_call(
+        request, email_auth.link_email_start, _account(request),
+        str(data.get("email", "")), str(data.get("password", "")),
+        _mail_sender(request))
+
+
+async def settings_email_verify(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _auth_call(
+        request, email_auth.verify_link_email, _account(request),
+        str(data.get("code", "")))
+
+
+async def settings_email_change(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _auth_call(
+        request, email_auth.change_email_start, _account(request),
+        str(data.get("email", "")), str(data.get("password", "")),
+        _mail_sender(request))
+
+
+async def settings_email_change_verify(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _auth_call(
+        request, email_auth.verify_change_email, _account(request),
+        str(data.get("code", "")))
+
+
+async def settings_email_unlink(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _auth_call(
+        request, email_auth.unlink_email, _account(request),
+        str(data.get("password", "")))
+
+
+async def settings_password(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _auth_call(
+        request, email_auth.change_password, _account(request),
+        str(data.get("current_password", "")),
+        str(data.get("new_password", "")),
+        request.cookies.get(SESSION_COOKIE))
+
+
+async def settings_telegram_link(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _auth_call(
+        request, email_auth.link_telegram, _account(request),
+        str(data.get("code", "")))
+
+
+async def settings_telegram_unlink(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _auth_call(
+        request, email_auth.unlink_telegram, _account(request),
+        str(data.get("password", "")),
+        request.cookies.get(SESSION_COOKIE))
+
+
+async def settings_session_revoke(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _auth_call(
+        request, email_auth.close_session, _account(request),
+        str(data.get("session_id", "")))
+
+
+async def settings_sessions_revoke_others(request: web.Request) -> web.Response:
+    return await _auth_call(
+        request, email_auth.close_other_sessions, _account(request),
+        request.cookies.get(SESSION_COOKIE))
 
 
 async def me(request: web.Request) -> web.Response:
@@ -524,6 +717,28 @@ def register_web_routes(app: web.Application) -> None:
 
     router.add_post("/api/auth/link", auth_link)
     router.add_post("/api/auth/logout", auth_logout)
+    router.add_get("/api/auth/status", auth_status)
+    router.add_post("/api/auth/register", auth_register)
+    router.add_post("/api/auth/verify", auth_verify)
+    router.add_post("/api/auth/resend", auth_resend)
+    router.add_post("/api/auth/login", auth_login)
+    router.add_post("/api/auth/reset/request", auth_reset_request)
+    router.add_post("/api/auth/reset/confirm", auth_reset_confirm)
+    router.add_get("/api/settings", settings)
+    router.add_post("/api/settings/email/link", settings_email_link)
+    router.add_post("/api/settings/email/verify", settings_email_verify)
+    router.add_post("/api/settings/email/change", settings_email_change)
+    router.add_post("/api/settings/email/change/verify",
+                    settings_email_change_verify)
+    router.add_post("/api/settings/email/unlink", settings_email_unlink)
+    router.add_post("/api/settings/password", settings_password)
+    router.add_post("/api/settings/telegram/link", settings_telegram_link)
+    router.add_post("/api/settings/telegram/unlink",
+                    settings_telegram_unlink)
+    router.add_post("/api/settings/sessions/revoke",
+                    settings_session_revoke)
+    router.add_post("/api/settings/sessions/revoke-others",
+                    settings_sessions_revoke_others)
     router.add_get("/api/me", me)
     router.add_get("/api/catalog/creation", creation_catalog)
     router.add_post("/api/characters", create_character)

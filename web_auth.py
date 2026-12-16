@@ -47,12 +47,17 @@ def initialize_web_schema(conn: sqlite3.Connection) -> None:
             telegram_id INTEGER NOT NULL,
             expires_at REAL NOT NULL,
             created_at REAL NOT NULL,
-            last_seen_at REAL NOT NULL
+            last_seen_at REAL NOT NULL,
+            user_agent TEXT
         );
         CREATE INDEX IF NOT EXISTS idx_web_sessions_account
             ON web_sessions(telegram_id);
         """
     )
+    columns = {row["name"] for row in conn.execute(
+        "PRAGMA table_info(web_sessions)").fetchall()}
+    if "user_agent" not in columns:
+        conn.execute("ALTER TABLE web_sessions ADD COLUMN user_agent TEXT")
 
 
 def _hash(value: str) -> str:
@@ -92,13 +97,13 @@ def create_link_code(db: Any, telegram_id: int, now: float | None = None) -> str
     return format_code(code)
 
 
-def redeem_link_code(
+def consume_link_code(
     db: Any, raw_code: str | None, now: float | None = None
-) -> dict[str, Any] | None:
-    """Canjea el código por una sesión. Devuelve None si no es válido.
+) -> int | None:
+    """Consume un código de enlace y devuelve la cuenta de Telegram.
 
     El consumo es atómico: dos canjes simultáneos del mismo código solo
-    pueden producir una sesión.
+    pueden producir un resultado.
     """
     now = time.time() if now is None else now
     code = normalize_code(raw_code)
@@ -123,15 +128,37 @@ def redeem_link_code(
             return None
     if is_suspended(db, telegram_id):
         return None
+    return telegram_id
+
+
+def create_session(
+    db: Any, telegram_id: int, now: float | None = None,
+    user_agent: str | None = None,
+) -> dict[str, Any]:
+    """Crea una sesión web para una cuenta ya autenticada."""
+    now = time.time() if now is None else now
     token = secrets.token_urlsafe(32)
     with db.connection() as conn:
+        initialize_web_schema(conn)
         conn.execute(
-            "INSERT INTO web_sessions(token_hash, telegram_id, expires_at, created_at, last_seen_at) "
-            "VALUES(?,?,?,?,?)",
-            (_hash(token), telegram_id, now + SESSION_TTL_SECONDS, now, now),
+            "INSERT INTO web_sessions(token_hash, telegram_id, expires_at, "
+            "created_at, last_seen_at, user_agent) VALUES(?,?,?,?,?,?)",
+            (_hash(token), int(telegram_id), now + SESSION_TTL_SECONDS,
+             now, now, (user_agent or "")[:200] or None),
         )
-    return {"token": token, "telegram_id": telegram_id,
+    return {"token": token, "telegram_id": int(telegram_id),
             "expires_at": now + SESSION_TTL_SECONDS}
+
+
+def redeem_link_code(
+    db: Any, raw_code: str | None, now: float | None = None,
+    user_agent: str | None = None,
+) -> dict[str, Any] | None:
+    """Canjea el código del bot por una sesión web."""
+    telegram_id = consume_link_code(db, raw_code, now=now)
+    if telegram_id is None:
+        return None
+    return create_session(db, telegram_id, now=now, user_agent=user_agent)
 
 
 def session_account(
@@ -185,4 +212,69 @@ def revoke_account_sessions(db: Any, telegram_id: int) -> int:
         cursor = conn.execute(
             "DELETE FROM web_sessions WHERE telegram_id=?", (int(telegram_id),)
         )
+        return cursor.rowcount
+
+
+def list_sessions(
+    db: Any, telegram_id: int, current_token: str | None = None,
+    now: float | None = None,
+) -> list[dict[str, Any]]:
+    """Sesiones activas de la cuenta, sin exponer tokens completos."""
+    now = time.time() if now is None else now
+    current_hash = _hash(current_token) if current_token else None
+    with db.connection() as conn:
+        initialize_web_schema(conn)
+        conn.execute(
+            "DELETE FROM web_sessions WHERE telegram_id=? AND expires_at<=?",
+            (int(telegram_id), now),
+        )
+        rows = conn.execute(
+            "SELECT token_hash, created_at, last_seen_at, expires_at, user_agent "
+            "FROM web_sessions WHERE telegram_id=? ORDER BY last_seen_at DESC",
+            (int(telegram_id),),
+        ).fetchall()
+    return [
+        {
+            "id": row["token_hash"][:12],
+            "created_at": float(row["created_at"]),
+            "last_seen_at": float(row["last_seen_at"]),
+            "expires_at": float(row["expires_at"]),
+            "user_agent": row["user_agent"] or "",
+            "current": row["token_hash"] == current_hash,
+        }
+        for row in rows
+    ]
+
+
+def revoke_session_by_id(db: Any, telegram_id: int, session_id: str) -> bool:
+    """Cierra una sesión concreta de la cuenta por su identificador corto."""
+    clean = "".join(ch for ch in str(session_id or "") if ch.isalnum())[:12]
+    if len(clean) != 12:
+        return False
+    with db.connection() as conn:
+        initialize_web_schema(conn)
+        cursor = conn.execute(
+            "DELETE FROM web_sessions WHERE telegram_id=? "
+            "AND substr(token_hash,1,12)=?",
+            (int(telegram_id), clean),
+        )
+        return cursor.rowcount >= 1
+
+
+def revoke_other_sessions(
+    db: Any, telegram_id: int, current_token: str | None
+) -> int:
+    """Cierra todas las sesiones menos la actual (cambio de contraseña)."""
+    with db.connection() as conn:
+        initialize_web_schema(conn)
+        if current_token:
+            cursor = conn.execute(
+                "DELETE FROM web_sessions WHERE telegram_id=? AND token_hash<>?",
+                (int(telegram_id), _hash(current_token)),
+            )
+        else:
+            cursor = conn.execute(
+                "DELETE FROM web_sessions WHERE telegram_id=?",
+                (int(telegram_id),),
+            )
         return cursor.rowcount

@@ -12,9 +12,10 @@ from progression import apply_experience, growth_for_levels
 from community_systems import initialize_community_schema, apply_referral_milestone
 from admin_system import can_use_reserved_name, initialize_admin_schema
 from web_auth import initialize_web_schema
+from email_auth import initialize_email_schema
 from typing import Any, Iterator
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 HEALTH_REGEN_INTERVAL_SECONDS = 60
 HEALTH_REGEN_PERCENT_PER_INTERVAL = 5
 
@@ -371,6 +372,8 @@ class GameDatabase:
             initialize_admin_schema(conn)
             # v8: identidad de la app web (códigos de enlace y sesiones).
             initialize_web_schema(conn)
+            # v9: cuentas con Gmail verificado y gestión de cuenta.
+            initialize_email_schema(conn)
 
             # Marca el esquema después de aplicar todas las tablas y migraciones.
             # Las bases antiguas sin este marcador se migran una sola vez.

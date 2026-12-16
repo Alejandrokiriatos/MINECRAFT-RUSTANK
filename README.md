@@ -24,6 +24,50 @@ equipo, banco, explorar/combate, misiones, mercado, mazmorra, grupo,
 gremio, amigos, eventos y administración para rangos). Las cuentas
 suspendidas no entran, igual que en el bot.
 
+### Registro con Gmail y Configuración
+
+La app también acepta cuentas propias con **Gmail verificado**: en
+«Crear cuenta» escribes tu Gmail y una contraseña, te llega un código de
+6 números al correo y al escribirlo la cuenta queda activa (una cuenta
+por Gmail: las variantes con puntos o `+algo` cuentan como el mismo
+correo). Después entras con correo y contraseña, sin Telegram. Si ya
+jugabas con el bot, en **Más → Configuración** puedes enlazar tu Gmail a
+tu misma cuenta (sin duplicar personajes), cambiar correo y contraseña,
+recuperar la contraseña por código, ver y cerrar sesiones, y
+enlazar/desvincular Telegram y Gmail. El comando `/configuracion` del
+bot te lleva a esa página con un código de entrada.
+
+Para activar el envío de correos, el propietario configura en Render →
+servicio GAME ANK → **Environment** estas variables privadas (nunca en el
+chat ni en el repositorio):
+
+| Variable | Valor |
+| --- | --- |
+| `SMTP_HOST` | `smtp.gmail.com` |
+| `SMTP_PORT` | `587` |
+| `SMTP_USER` | el Gmail del propietario |
+| `SMTP_PASSWORD` | contraseña de aplicación de Google (cuenta Google → Seguridad → Verificación en 2 pasos → Contraseñas de aplicaciones); **no** la contraseña normal |
+| `SMTP_FROM` | opcional; por defecto `SMTP_USER` |
+| `OWNER_EMAIL` | el Gmail del propietario: solo esa cuenta verificada actúa como Owner |
+
+Sin las variables SMTP, el registro por correo se anuncia «en
+preparación» y la entrada con código del bot sigue funcionando igual.
+
+### Reinicio total y salida de Telegram (decisión del propietario)
+
+Orden seguro acordado el 2026-12-16: (1) registro Gmail + Configuración
+en vivo; (2) el propietario configura SMTP y `OWNER_EMAIL`, se registra
+con su Gmail y consta como Owner; (3) archivo privado de la base actual
+en el repositorio privado de datos (`archive/pre-reset-*.sqlite3`, fuera
+del juego); (4) base limpia conservando solo la credencial del
+propietario como Owner, sin personajes de nadie; (5) despliegue con
+`GAME_ANK_TELEGRAM_DISABLED=1`, con lo que el proceso sirve solo la
+app/API y el bot deja de responder. La herramienta es
+`reset_preparation.py` (probada con bases sintéticas; la fase de
+producción exige la frase de confirmación exacta y se niega si el Gmail
+del propietario no está verificado). **El borrado no se ejecuta hasta
+completar el paso 2.**
+
 ## Registro de cuentas e informes
 
 La base SQLite conserva el registro de cada cuenta de Telegram y, desde el esquema v3, mantiene un historial de eventos. El código de la PR #46 trabaja con esquema v6 aditivo (orden del propietario del 2026-12-16 de desplegar la administración); el esquema real de producción se verifica en `/health` tras el despliegue para altas, actividad, creación y progreso de personajes, estadísticas, inventario, banco, equipo, misiones, talentos y combates. `GameDatabase.get_accounts_report()` genera un informe completo de todas las cuentas y sus personajes; `get_account_activity(telegram_id)` consulta el historial reciente. La migración es automática y conserva los datos anteriores.

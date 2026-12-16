@@ -498,7 +498,8 @@ HELP_TEXT = (
     "/mercado — comprar y vender · /grupo — tu grupo · /amigos — amistades\n"
     "/gremio — tu gremio · /evento — agenda de eventos · /referido — tu código\n\n"
     "<b>Otros</b>\n"
-    "/app — jugar en la aplicación web · /lore — historia del mundo\n"
+    "/app — jugar en la aplicación web · /configuracion — tu cuenta\n"
+    "/lore — historia del mundo\n"
     "/cancelar — cancelar lo que estés escribiendo\n\n"
     "Casi todo puede hacerse con los botones del menú de tu personaje."
 )
@@ -530,6 +531,30 @@ async def app_command(message: Message, db: GameDatabase) -> None:
         "El código vale 10 minutos y solo sirve una vez. "
         "Entrarás con tu misma cuenta y tus mismos personajes. "
         "No compartas el código con nadie.")
+
+
+@router.message(Command("configuracion", "configuración", "cuenta"))
+async def settings_command(message: Message, db: GameDatabase) -> None:
+    """Gestión de cuenta: vive en la app (correo, contraseña, sesiones)."""
+    if not message.from_user:
+        return
+    if message.chat.type != "private":
+        await message.answer(
+            "⚙️ La configuración de tu cuenta se gestiona en privado: "
+            "escríbeme por el chat privado con el bot.")
+        return
+    db.upsert_user(message.from_user.id, message.from_user.username,
+                   message.from_user.first_name)
+    code = create_link_code(db, message.from_user.id)
+    base = os.getenv("RENDER_EXTERNAL_URL", "https://game-ank.onrender.com").rstrip("/")
+    await message.answer(
+        "⚙️ <b>Configuración de tu cuenta</b>\n\n"
+        "En la app, en <b>Más → Configuración</b>, puedes enlazar tu Gmail, "
+        "cambiar tu contraseña y tu correo, y ver o cerrar tus sesiones.\n\n"
+        f"1. Abre {base}/app en tu teléfono.\n"
+        f"2. Entra con este código: <code>{code}</code>\n\n"
+        "El código vale 10 minutos y solo sirve una vez. "
+        "No lo compartas con nadie.")
 
 
 @router.callback_query(F.data.startswith("help:open:"))

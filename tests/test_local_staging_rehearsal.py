@@ -25,7 +25,7 @@ def test_synthetic_versions_validate_and_migrate_preserving_progress(tmp_path, v
     GameDatabase(restored).initialize()
     GameDatabase(restored).initialize()  # idempotente
     after = progress_summary(restored)
-    assert after["schema_version"] == "8"
+    assert after["schema_version"] == "9"
     for key in ("name", "level", "xp", "gold", "inventory_units", "bank_units", "quest_status"):
         assert after[key] == before[key]
     assert after["integrity"] == "ok"
@@ -37,7 +37,7 @@ def test_full_local_rehearsal_covers_conflict_and_corrupt_recovery(tmp_path):
     assert report["result"] == "passed"
     assert report["synthetic_only"] is True
     assert report["network_used"] is False
-    assert set(report["versions"]) == {"v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8"}
+    assert set(report["versions"]) == {"v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9"}
     assert all(
         all(checks.values()) for checks in report["versions"].values()
     )
