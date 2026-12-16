@@ -2988,7 +2988,7 @@ async def _handle_guild_text_input(message: Message, db: GameDatabase) -> bool:
     if (
         not message.from_user
         or getattr(message.chat, "type", "private") != "private"
-        or not message.reply_to_message
+        or not getattr(message, "reply_to_message", None)
         or not message.text
     ):
         return False
