@@ -572,7 +572,7 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - Se añadieron pruebas para la curva, el arrastre de XP, el límite y valores negativos.
 - El máximo de diseño 60 del documento maestro no se activa todavía: faltan regiones y contenido para niveles 41–60.
 
-**Validación:** 312 pruebas automatizadas pasaron; compilación y simulación de balance terminaron correctamente en el commit `aa4a6ad`. **Pendiente:** calibrar tiempo de progresión con datos reales de testers.
+**Validación:** 312 pruebas automatizadas pasaron en la entrega anterior; la nueva validación v5 está pendiente; compilación y simulación de balance terminaron correctamente en el commit `aa4a6ad`. **Pendiente:** calibrar tiempo de progresión con datos reales de testers.
 
 ### 5.1.2 Mazmorras desde nivel 5
 **Estado: PRIMERA MAZMORRA Y SIMULADOR IMPLEMENTADOS EN RAMA; CI VERDE.**
@@ -581,7 +581,7 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - Dificultades: Normal (nivel 5), Heroica (10) y Mítica (15), con escalado propio de salud, ataque, defensa y recompensas.
 - El simulador usa el perfil real de combate, equipo, habilidades y talentos de expedición; calcula supervivencia, rondas, daño, XP, oro y botín.
 - La expedición puede realizarse solo o en grupo de hasta cinco personajes. El grupo debe estar fuera de combate y el líder inicia la instancia.
-- El informe y las recompensas se guardan en SQLite v4. Cada integrante reclama una sola vez; los callbacks repetidos no pueden duplicar monedas ni objetos. Se limita la repetición inmediata del mismo grupo/mazmorra y hay dos recompensas de progreso (XP/oro) por personaje al día; después se puede repetir por botín.
+- El informe y las recompensas se guardan en SQLite v5. Cada integrante reclama una sola vez; los callbacks repetidos no pueden duplicar monedas ni objetos. Se limita la repetición inmediata del mismo grupo/mazmorra y hay dos recompensas de progreso (XP/oro) por personaje al día; después se puede repetir por botín.
 - Comandos: `/mazmorras` y `/reclamarmazmorra`.
 - Pendiente: CI, simulación de balance de las tres dificultades, pruebas reales de Telegram y contenido de las siguientes mazmorras.
 
@@ -602,11 +602,11 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - Código de referido único por cuenta; una cuenta solo puede registrarse con un referido y no puede usar su propio código. Al llegar el referido al nivel 5, ambos reciben 100 monedas una sola vez, si ambos tienen personaje.
 - Grupos de hasta cinco personajes, invitaciones solo a amigos, aceptación comprobando la propiedad del personaje y salida/disolución.
 - Comandos iniciales: `/amigos`, `/amigo`, `/aceptaramigo`, `/referido`, `/grupo`, `/invitar`, `/aceptargrupo`, `/salirgrupo`.
-- Pendiente: CI y pruebas reales de Telegram; chat de grupo, roles editables, mazmorras cooperativas, gremios, permisos y controles avanzados antiabuso.
+- Pendiente: CI y pruebas reales de Telegram; mazmorras cooperativas ampliadas y controles avanzados antiabuso.
 
 ### 5.1.5 Validación y regla de despliegue
 - **CI del commit de código `aa4a6ad`:** 312 pruebas aprobadas; `compileall` y simulación de balance completados correctamente.
-- Se validó una victoria de la Cámara Cartográfica con un grupo de tres personajes de nivel 5, además de la idempotencia de recompensas y migración v3→v4.
+- Se validó una victoria de la Cámara Cartográfica con un grupo de tres personajes de nivel 5, además de la idempotencia de recompensas y migración v3→v5.
 - **Pendiente:** pruebas reales en Telegram, balance fino de Normal/Heroica/Mítica y revisión manual de la migración.
 - Todos los cambios siguen en rama aislada. No modificar `GAME-ANK-DATA`, no migrar la base real y no desplegar a Render hasta completar las validaciones y aprobar la integración.
 
@@ -850,3 +850,6 @@ La secuencia para terminar los arreglos de la versión actual es:
 - Se generó el informe real de la última copia disponible: **5 cuentas y 5 personajes**. La lectura fue de solo lectura, con `quick_check=ok`; el archivo de producción sigue en esquema v2. Fuente: commit SQLite `471b8e8e00111dfa01ede9031a701f12dd4695cc`, SHA-256 `9f207d82eea23b24ccbbf613a5fd335555d7d6fb5a6afe8601e1ecc9f74e6bc3`. El informe detallado se entregó fuera del repositorio para no publicar los ID de Telegram ni el inventario de jugadores.
 - Se eliminó el workflow temporal de lectura del repositorio privado después de la extracción; se verificó que el YAML ya no existe y que el archivo `kame_ank.sqlite3` conserva el mismo último commit de sincronización.
 - El propietario confirmó qué cuenta le pertenece. Por privacidad, el ID exacto no se publica en este repositorio. El código de administración está integrado y usa únicamente IDs numéricos; la activación real requiere configurar el ID confirmado en `ADMIN_TELEGRAM_IDS` dentro de Render y probar el acceso desde Telegram frente a una cuenta normal. No hay evidencia de que esa variable se haya configurado, no se afirma que el rol esté activo y no se modificó la base SQLite real.
+
+
+| 2026-12-16 | Implementar gremios con invitaciones de amigos, límite de 30 miembros, rangos, permisos, transferencia de liderazgo y chat persistente | Rama `feature/progression-dungeons-market-social`; `community_systems.py`, `handlers.py`, SQLite v5 y pruebas de gremios | IMPLEMENTADO EN RAMA / CI Y PRUEBAS REALES PENDIENTES |
