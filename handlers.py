@@ -842,10 +842,19 @@ async def talents_command(message: Message, db: GameDatabase) -> None:
 async def receive_character_name(message: Message, db: GameDatabase) -> None:
     if not message.from_user or not message.text:
         return
-    if await _handle_guild_text_input(message, db):
-        return
     session = db.get_session(message.from_user.id)
-    if not session or session["step"] != "name":
+    creating_name = bool(session and session.get("step") == "name")
+    prompt_message = getattr(message, "reply_to_message", None)
+    explicit_guild_reply = bool(
+        prompt_message and prompt_message.from_user and prompt_message.from_user.is_bot
+        and _decode_guild_input_marker(prompt_message.text or "")
+    )
+    # Una entrada social pendiente no debe robar el nombre de un personaje en
+    # creación; solo una respuesta explícita al prompt de gremio tiene prioridad.
+    if not creating_name or explicit_guild_reply:
+        if await _handle_guild_text_input(message, db):
+            return
+    if not creating_name:
         return
     menu_chat_id = session.get("menu_chat_id")
     if menu_chat_id is not None and int(menu_chat_id) != int(message.chat.id):
@@ -2448,14 +2457,37 @@ async def referral_command(message: Message, db: GameDatabase) -> None:
         )
 
 
+def _events_agenda_text(db: GameDatabase) -> str:
+    events = list_community_events(db, 10)
+    lines = ["🎉 <b>Eventos de la comunidad</b>"]
+    if not events:
+        lines.append("No hay eventos publicados por ahora.")
+    for event in events:
+        lines.append(
+            f"\n<b>#{event['id']} · {html.escape(str(event['title']))}</b>"
+            f"\n{html.escape(str(event['description']))}"
+            f"\nInicio (UTC): {html.escape(str(event['starts_at']))}"
+            f"\nNivel {event['min_level']}–{event['max_level']} · "
+            f"{event['participant_count']}/{event['capacity']} plazas"
+        )
+    lines.append("\nInscríbete desde Comunidad → Eventos en el menú de tu personaje.")
+    return "\n".join(lines)
+
+
 @router.message(Command("evento"))
 async def community_event_admin_command(message: Message, db: GameDatabase) -> None:
     if not message.from_user:
         return
-    if not is_admin(message.from_user.id):
-        await message.answer("Esta acción está reservada a la administración.")
-        return
     raw = (message.text or "").partition(" ")[2].strip()
+    if not raw:
+        await message.answer(_events_agenda_text(db))
+        return
+    if not is_admin(message.from_user.id):
+        await message.answer(
+            "Crear o cerrar eventos está reservado a la administración. "
+            "Usa /evento sin argumentos para ver la agenda."
+        )
+        return
     parts = [part.strip() for part in raw.split("|")]
     if len(parts) == 2 and parts[0].casefold() == "cerrar":
         try:

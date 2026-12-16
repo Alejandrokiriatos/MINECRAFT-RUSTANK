@@ -12,6 +12,7 @@ from progression import apply_experience, growth_for_levels
 from community_systems import initialize_community_schema, apply_referral_milestone
 from typing import Any, Iterator
 
+SCHEMA_VERSION = 5
 HEALTH_REGEN_INTERVAL_SECONDS = 60
 HEALTH_REGEN_PERCENT_PER_INTERVAL = 5
 
@@ -375,8 +376,9 @@ class GameDatabase:
             )
             conn.execute(
                 """INSERT INTO schema_meta(key,value)
-                   VALUES('schema_version','5')
-                   ON CONFLICT(key) DO UPDATE SET value=excluded.value"""
+                   VALUES('schema_version',?)
+                   ON CONFLICT(key) DO UPDATE SET value=excluded.value""",
+                (str(SCHEMA_VERSION),),
             )
 
     def get_accounts_report(self, activity_limit: int = 50) -> list[dict[str, Any]]:

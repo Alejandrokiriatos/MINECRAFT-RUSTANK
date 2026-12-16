@@ -65,3 +65,14 @@ class GameDataTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_every_level_offers_at_least_one_normal_enemy():
+    from combat_data import available_enemies
+
+    for level in range(1, 41):
+        ranks = [
+            enemy.get("rank", "normal")
+            for _enemy_id, enemy in available_enemies(level)
+        ]
+        assert "normal" in ranks, f"nivel {level} sin enemigos normales: {ranks}"

@@ -540,6 +540,7 @@ def print_report(report: dict[str, Any]) -> None:
         for loadout_name in (
             "sin_equipo",
             "kit_inicial",
+            "recompensas_mision",
             "mejor_parcial_3",
             "mejor_parcial_6",
             "mejor_disponible",
@@ -565,12 +566,13 @@ def print_report(report: dict[str, Any]) -> None:
     print("\nDURACIÓN MEDIA POR CLASE Y TIPO DE ENEMIGO (TURNOS)")
     print(
         "CLASE | EQUIPO | NORMALES | ÉLITES | JEFES | "
-        "VICTORIA-NORMALES | VICTORIA-ÉLITES | VICTORIA-JEFES"
+        "TURNOS-VIC.-NORMALES | TURNOS-VIC.-ÉLITES | TURNOS-VIC.-JEFES"
     )
     for class_id in sorted(report["by_class"]):
         for loadout_name in (
             "sin_equipo",
             "kit_inicial",
+            "recompensas_mision",
             "mejor_parcial_3",
             "mejor_parcial_6",
             "mejor_disponible",
