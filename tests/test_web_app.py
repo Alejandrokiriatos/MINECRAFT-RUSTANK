@@ -254,3 +254,127 @@ def test_http_suspended_session_rejected(db, monkeypatch):
         assert denied.status == 401
 
     _run_client(db, scenario)
+
+
+# --- Mazmorra, social, eventos y administración web -------------------------
+
+def _set_level(db, character_id, level):
+    with db.connection() as conn:
+        conn.execute("UPDATE characters SET level=? WHERE id=?",
+                     (level, character_id))
+        conn.execute(
+            "UPDATE character_stats SET hp=max_hp WHERE character_id=?",
+            (character_id,))
+
+
+def test_dungeon_view_and_run_solo(db):
+    hero = make_hero(db)
+    _set_level(db, hero, 5)
+    view = svc.dungeon_view(db, PLAYER, hero)
+    assert view["dungeons"][0]["name"] == "Cámara Cartográfica"
+    assert view["dungeons"][0]["art"].endswith("chamber_sentinel.webp")
+    assert view["dungeons"][0]["difficulties"][0]["unlocked"]
+    result = svc.run_dungeon(db, PLAYER, hero,
+                             "camera_cartografica", "normal")
+    assert result["run_id"] > 0 and result["encounters"]
+    assert result["rewards"][0]["mine"]
+    # Repetir al instante no duplica la expedición (espera de 5 minutos).
+    with pytest.raises(svc.ServiceError):
+        svc.run_dungeon(db, PLAYER, hero, "camera_cartografica", "normal")
+
+
+def test_dungeon_locked_below_level(db):
+    hero = make_hero(db)
+    with pytest.raises(svc.ServiceError):
+        svc.run_dungeon(db, PLAYER, hero, "camera_cartografica", "normal")
+
+
+def test_friends_group_and_guild_flow(db):
+    hero = make_hero(db)
+    other = make_hero(db, OTHER, "AmigoWeb")
+    # Amistad por username, sin exponer IDs de Telegram.
+    sent = svc.friend_request(db, PLAYER, f"user{OTHER}")
+    assert sent["message"] == "Solicitud enviada."
+    view = svc.friends_view(db, OTHER)
+    assert view["requests"][0]["username"] == f"user{PLAYER}"
+    assert "telegram_id" not in str(view)
+    svc.friend_accept(db, OTHER, f"user{PLAYER}")
+    assert svc.friends_view(db, PLAYER)["friends"]
+    assert svc.friends_view(db, PLAYER)["referral_code"]
+    # Grupo: crear, invitar, aceptar, rol y chat.
+    svc.group_create(db, PLAYER, hero)
+    svc.group_invite(db, PLAYER, hero, f"user{OTHER}")
+    invites = svc.group_view(db, OTHER, other)["invites"]
+    assert invites and invites[0]["leader_name"] == "HeroeWeb"
+    joined = svc.group_accept(db, OTHER, other, invites[0]["group_id"])
+    assert len(joined["group"]["members"]) == 2
+    svc.group_role(db, OTHER, other, "healer")
+    chat = svc.group_chat(db, OTHER, other, "Hola grupo")
+    assert chat["messages"][-1]["message"] == "Hola grupo"
+    # Gremio: crear, unirse desde públicos, chat y salir.
+    svc.guild_create(db, PLAYER, hero, "Gremio Web")
+    public = svc.guild_view(db, OTHER, other)["public_guilds"]
+    assert public and public[0]["name"] == "Gremio Web"
+    svc.guild_join(db, OTHER, other, public[0]["id"])
+    guild = svc.guild_view(db, PLAYER, hero)["guild"]
+    assert len(guild["members"]) == 2
+    assert "telegram_id" not in str(guild)
+    svc.guild_member_role(db, PLAYER, hero, other, "officer")
+    svc.guild_chat(db, OTHER, other, "Hola gremio")
+    assert svc.guild_leave(db, OTHER, other)["message"]
+    with pytest.raises(svc.ServiceError):
+        svc.guild_create(db, PLAYER, hero, "ANK Supremo")
+
+
+def test_events_join_and_admin_only_create(db, monkeypatch):
+    monkeypatch.setenv("ADMIN_TELEGRAM_IDS", str(OWNER))
+    hero = make_hero(db)
+    make_hero(db, OWNER, "NandoWeb")
+    with pytest.raises(svc.ServiceError) as exc:
+        svc.event_create(db, PLAYER, "Torneo", "", "2027-01-01T20:00:00-05:00",
+                         1, 40, 50)
+    assert exc.value.status == 403
+    created = svc.event_create(db, OWNER, "Torneo de prueba", "Venid",
+                               "2027-01-01T20:00:00-05:00", 1, 40, 50)
+    events = svc.events_view(db, PLAYER, hero)["events"]
+    assert events and events[0]["id"] == created["event_id"]
+    svc.event_join(db, PLAYER, hero, created["event_id"])
+    assert svc.events_view(db, PLAYER, hero)["events"][0]["joined"]
+    with pytest.raises(svc.ServiceError):
+        svc.event_join(db, PLAYER, hero, created["event_id"])
+
+
+def test_admin_panel_permissions_and_actions(db, monkeypatch):
+    monkeypatch.setenv("ADMIN_TELEGRAM_IDS", str(OWNER))
+    hero = make_hero(db)
+    make_hero(db, OWNER, "NandoWeb")
+    with pytest.raises(svc.ServiceError) as exc:
+        svc.admin_view(db, PLAYER)
+    assert exc.value.status == 403
+    view = svc.admin_view(db, OWNER)
+    assert view["rank"] == "owner" and len(view["accounts"]) == 2
+    gold_before = svc.character_detail(db, PLAYER, hero)["gold"]
+    svc.admin_adjust_gold(db, OWNER, hero, 500, "recompensa web",
+                          "web-test-gold-1")
+    # Misma clave de idempotencia: no se paga dos veces.
+    svc.admin_adjust_gold(db, OWNER, hero, 500, "recompensa web",
+                          "web-test-gold-1")
+    assert svc.character_detail(db, PLAYER, hero)["gold"] == gold_before + 500
+    svc.admin_grant_xp(db, OWNER, hero, 100, "xp web", "web-test-xp-1")
+    svc.admin_set_rank(db, OWNER, PLAYER, "moderador", "ayuda",
+                       "web-test-rank-1")
+    assert svc.account_state(db, PLAYER)["rank"] == "moderador"
+    # Un moderador ve y suspende, pero no toca economía ni rangos.
+    assert svc.admin_view(db, PLAYER)["rank"] == "moderador"
+    with pytest.raises(svc.ServiceError):
+        svc.admin_adjust_gold(db, PLAYER, hero, 10, "x", "web-test-gold-2")
+    with pytest.raises(svc.ServiceError):
+        svc.admin_set_rank(db, PLAYER, OTHER, "admin", "x", "web-test-rank-2")
+    # Suspender desde la web revoca también las sesiones web.
+    code = create_link_code(db, OTHER)
+    make_hero(db, OTHER, "OtroWeb")
+    session = redeem_link_code(db, create_link_code(db, OTHER))
+    assert session and session_account(db, session["token"]) == OTHER
+    svc.admin_set_suspension(db, OWNER, OTHER, True, "prueba web",
+                             "web-test-suspend-1")
+    assert session_account(db, session["token"]) is None

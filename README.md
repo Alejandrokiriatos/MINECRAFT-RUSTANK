@@ -20,7 +20,8 @@ el chat privado del bot y escríbelo en la app. El código vale 10 minutos y
 solo sirve una vez; no hay contraseñas nuevas. La app se puede instalar en
 la pantalla de inicio y está pensada para conexión mala: cáscara ligera con
 caché, reintentos y páginas propias por pantalla (personaje, mochila,
-equipo, banco, explorar/combate, misiones, mercado). Las cuentas
+equipo, banco, explorar/combate, misiones, mercado, mazmorra, grupo,
+gremio, amigos, eventos y administración para rangos). Las cuentas
 suspendidas no entran, igual que en el bot.
 
 ## Registro de cuentas e informes

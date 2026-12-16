@@ -251,6 +251,208 @@ async def market_cancel(request: web.Request) -> web.Response:
                        int(data.get("listing_id", 0) or 0))
 
 
+# --- Mazmorra, grupo, gremio, amigos, eventos y administración -------------
+
+def _int(data: dict, key: str, default: int = 0) -> int:
+    try:
+        return int(data.get(key, default) or default)
+    except (TypeError, ValueError):
+        raise svc.ServiceError("Número no válido.")
+
+
+async def dungeon(request: web.Request) -> web.Response:
+    return await _call(request, svc.dungeon_view, _character_id(request))
+
+
+async def dungeon_run(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.run_dungeon, _character_id(request),
+                       str(data.get("dungeon_id", "")),
+                       str(data.get("difficulty", "normal")))
+
+
+async def dungeon_claim(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.claim_dungeon, _character_id(request),
+                       _int(data, "run_id"))
+
+
+async def group(request: web.Request) -> web.Response:
+    return await _call(request, svc.group_view, _character_id(request))
+
+
+async def group_create(request: web.Request) -> web.Response:
+    return await _call(request, svc.group_create, _character_id(request))
+
+
+async def group_invite(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.group_invite, _character_id(request),
+                       str(data.get("username", "")))
+
+
+async def group_accept(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.group_accept, _character_id(request),
+                       _int(data, "group_id"))
+
+
+async def group_leave(request: web.Request) -> web.Response:
+    return await _call(request, svc.group_leave, _character_id(request))
+
+
+async def group_role(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.group_role, _character_id(request),
+                       str(data.get("role", "")))
+
+
+async def group_chat(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.group_chat, _character_id(request),
+                       str(data.get("message", "")))
+
+
+async def guild(request: web.Request) -> web.Response:
+    query = request.query.get("q", "")
+    return await _call(request, svc.guild_view, _character_id(request), query)
+
+
+async def guild_create(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.guild_create, _character_id(request),
+                       str(data.get("name", "")))
+
+
+async def guild_join(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.guild_join, _character_id(request),
+                       _int(data, "guild_id"))
+
+
+async def guild_invite(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.guild_invite, _character_id(request),
+                       str(data.get("username", "")))
+
+
+async def guild_accept(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.guild_accept, _character_id(request),
+                       _int(data, "guild_id"))
+
+
+async def guild_leave(request: web.Request) -> web.Response:
+    return await _call(request, svc.guild_leave, _character_id(request))
+
+
+async def guild_member_role(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.guild_member_role, _character_id(request),
+                       _int(data, "target_character_id"),
+                       str(data.get("role", "")))
+
+
+async def guild_kick(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.guild_kick, _character_id(request),
+                       _int(data, "target_character_id"))
+
+
+async def guild_chat(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.guild_chat, _character_id(request),
+                       str(data.get("message", "")))
+
+
+async def friends(request: web.Request) -> web.Response:
+    return await _call(request, svc.friends_view)
+
+
+async def friend_request(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.friend_request,
+                       str(data.get("username", "")))
+
+
+async def friend_accept(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.friend_accept,
+                       str(data.get("username", "")))
+
+
+async def referral_register(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.referral_register, str(data.get("code", "")))
+
+
+async def events(request: web.Request) -> web.Response:
+    return await _call(request, svc.events_view, _character_id(request))
+
+
+async def event_join(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.event_join, _character_id(request),
+                       _int(data, "event_id"))
+
+
+async def event_create(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.event_create,
+                       str(data.get("title", "")),
+                       str(data.get("description", "")),
+                       str(data.get("starts_at", "")),
+                       _int(data, "min_level", 1), _int(data, "max_level", 40),
+                       _int(data, "capacity", 100))
+
+
+async def event_close(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.event_close, _int(data, "event_id"))
+
+
+async def admin(request: web.Request) -> web.Response:
+    return await _call(request, svc.admin_view)
+
+
+async def admin_rank(request: web.Request) -> web.Response:
+    data = await _body(request)
+    rank = data.get("rank") or None
+    return await _call(request, svc.admin_set_rank, _int(data, "target_id"),
+                       str(rank) if rank else None,
+                       str(data.get("reason", "")), str(data.get("key", "")))
+
+
+async def admin_suspension(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.admin_set_suspension,
+                       _int(data, "target_id"), bool(data.get("suspended")),
+                       str(data.get("reason", "")), str(data.get("key", "")))
+
+
+async def admin_gold(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.admin_adjust_gold,
+                       _int(data, "character_id"), _int(data, "delta"),
+                       str(data.get("reason", "")), str(data.get("key", "")))
+
+
+async def admin_item(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.admin_adjust_item,
+                       _int(data, "character_id"), str(data.get("item_id", "")),
+                       _int(data, "delta"), str(data.get("reason", "")),
+                       str(data.get("key", "")),
+                       str(data.get("location", "inventory")))
+
+
+async def admin_xp(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.admin_grant_xp,
+                       _int(data, "character_id"), _int(data, "amount"),
+                       str(data.get("reason", "")), str(data.get("key", "")))
+
+
 # --- Estáticos de la PWA ---------------------------------------------------
 
 _STATIC_FILES = {
@@ -345,3 +547,37 @@ def register_web_routes(app: web.Application) -> None:
     router.add_post("/api/characters/{character_id}/market/sell", market_sell)
     router.add_post("/api/characters/{character_id}/market/buy", market_buy)
     router.add_post("/api/characters/{character_id}/market/cancel", market_cancel)
+    base = "/api/characters/{character_id}"
+    router.add_get(base + "/dungeon", dungeon)
+    router.add_post(base + "/dungeon/run", dungeon_run)
+    router.add_post(base + "/dungeon/claim", dungeon_claim)
+    router.add_get(base + "/group", group)
+    router.add_post(base + "/group/create", group_create)
+    router.add_post(base + "/group/invite", group_invite)
+    router.add_post(base + "/group/accept", group_accept)
+    router.add_post(base + "/group/leave", group_leave)
+    router.add_post(base + "/group/role", group_role)
+    router.add_post(base + "/group/chat", group_chat)
+    router.add_get(base + "/guild", guild)
+    router.add_post(base + "/guild/create", guild_create)
+    router.add_post(base + "/guild/join", guild_join)
+    router.add_post(base + "/guild/invite", guild_invite)
+    router.add_post(base + "/guild/accept", guild_accept)
+    router.add_post(base + "/guild/leave", guild_leave)
+    router.add_post(base + "/guild/member-role", guild_member_role)
+    router.add_post(base + "/guild/kick", guild_kick)
+    router.add_post(base + "/guild/chat", guild_chat)
+    router.add_get("/api/friends", friends)
+    router.add_post("/api/friends/request", friend_request)
+    router.add_post("/api/friends/accept", friend_accept)
+    router.add_post("/api/referral", referral_register)
+    router.add_get(base + "/events", events)
+    router.add_post(base + "/events/join", event_join)
+    router.add_post("/api/events", event_create)
+    router.add_post("/api/events/close", event_close)
+    router.add_get("/api/admin", admin)
+    router.add_post("/api/admin/rank", admin_rank)
+    router.add_post("/api/admin/suspension", admin_suspension)
+    router.add_post("/api/admin/gold", admin_gold)
+    router.add_post("/api/admin/item", admin_item)
+    router.add_post("/api/admin/xp", admin_xp)

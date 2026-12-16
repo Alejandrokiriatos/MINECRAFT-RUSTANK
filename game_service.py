@@ -18,16 +18,30 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
-from admin_system import account_admin_state, effective_rank, is_owner
+from admin_system import (
+    PERMISSIONS, RANKS, account_admin_state, adjust_gold, adjust_item,
+    effective_rank, grant_xp, has_permission, is_owner, list_admin_audit,
+    set_rank, set_suspension,
+)
 from art_data import dungeon_art, enemy_art, item_art
 from combat_data import ENEMIES, available_enemies
 from combat_engine import player_profile, resolve_turn, roll_drop, scaled_rewards
 from community_systems import (
-    buy_market_listing,
-    cancel_market_listing,
-    create_market_listing,
-    get_market_listings,
+    accept_friend, accept_group_invite, accept_guild_invite,
+    buy_market_listing, cancel_market_listing, claim_dungeon_rewards,
+    close_community_event, create_community_event, create_group,
+    create_guild, create_market_listing, get_group_for_character,
+    get_guild_for_character, get_market_listings, get_referral_code,
+    incoming_friend_requests, incoming_group_invites,
+    incoming_guild_invites, invite_group_friend, invite_guild_friend,
+    join_community_event, join_public_guild, kick_guild_member,
+    leave_group, leave_guild, list_community_events, list_friends,
+    list_public_guilds, post_group_message, post_guild_message,
+    recent_group_messages, recent_guild_messages, register_referral,
+    request_friend, save_dungeon_run, set_group_role,
+    set_guild_member_role, unclaimed_dungeon_rewards,
 )
+from dungeon_data import DUNGEONS, DUNGEON_DIFFICULTIES
 from daily_quest_data import build_daily_contract
 from database import health_regeneration_amount
 from game_data import CLASSES, FACTIONS, RACES, get_class, get_race
@@ -653,3 +667,609 @@ def market_cancel(db: Any, telegram_id: int, character_id: int,
     if not cancel_market_listing(db, character["id"], int(listing_id)):
         raise ServiceError("Esa oferta no es tuya o ya no está activa.")
     return {"message": "Oferta retirada; los objetos volvieron a tu mochila."}
+
+
+# --- Mazmorra ---------------------------------------------------------------
+
+ROLE_NAMES = {"tank": "Tanque", "healer": "Sanador", "damage": "Daño",
+              "support": "Apoyo"}
+GUILD_ROLE_NAMES = {"leader": "Líder", "officer": "Oficial", "member": "Miembro"}
+
+
+def _member_view(member: dict) -> dict[str, Any]:
+    cls = get_class(member.get("class_id", "")) or {}
+    return {
+        "id": int(member["id"]), "name": member["name"],
+        "level": int(member["level"]),
+        "class_name": cls.get("name", member.get("class_id", "")),
+        "role": member.get("role"),
+        "role_name": ROLE_NAMES.get(member.get("role"), member.get("role")),
+    }
+
+
+def dungeon_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    group = get_group_for_character(db, character["id"])
+    dungeons = []
+    for dungeon_id, dungeon in DUNGEONS.items():
+        boss = ENEMIES.get(dungeon.get("boss_id", ""), {})
+        dungeons.append({
+            "id": dungeon_id, "name": dungeon["name"],
+            "icon": dungeon.get("icon", "🏰"),
+            "description": dungeon.get("description", ""),
+            "min_level": int(dungeon["min_level"]),
+            "recommended_party": int(dungeon.get("recommended_party", 1)),
+            "boss_name": boss.get("name", ""),
+            "art": dungeon_art(dungeon_id) or enemy_art(dungeon.get("boss_id", "")),
+            "difficulties": [
+                {"id": mode_id, "name": mode["name"],
+                 "min_level": int(mode["min_level"]),
+                 "unlocked": int(character["level"]) >= max(
+                     int(dungeon["min_level"]), int(mode["min_level"]))}
+                for mode_id, mode in DUNGEON_DIFFICULTIES.items()
+            ],
+        })
+    pending = []
+    for row in unclaimed_dungeon_rewards(db, character["id"]):
+        pending.append({
+            "run_id": int(row["run_id"]), "dungeon_id": row["dungeon_id"],
+            "dungeon_name": DUNGEONS.get(row["dungeon_id"], {}).get("name", row["dungeon_id"]),
+            "difficulty": row["difficulty"], "status": row["status"],
+            "xp": int(row["xp_reward"]), "gold": int(row["gold_reward"]),
+            "item": item_view(row["item_reward"]) if row.get("item_reward") else None,
+        })
+    return {
+        "character": character_summary(db, character, telegram_id),
+        "dungeons": dungeons,
+        "group": _group_view(group, character["id"]) if group else None,
+        "pending_rewards": pending,
+    }
+
+
+def run_dungeon(db: Any, telegram_id: int, character_id: int,
+                dungeon_id: str, difficulty: str) -> dict[str, Any]:
+    """Expedición igual que en el bot: grupo (o solo), líder, informe y botín."""
+    character = owned_character(db, telegram_id, character_id)
+    if dungeon_id not in DUNGEONS or difficulty not in DUNGEON_DIFFICULTIES:
+        raise ServiceError("Esa mazmorra o dificultad no existe.")
+    group = get_group_for_character(db, character["id"])
+    if not group:
+        group_id = create_group(db, character["id"])
+        group = get_group_for_character(db, character["id"]) if group_id else None
+    if not group:
+        raise ServiceError("No se pudo preparar el grupo.")
+    if int(group["leader_character_id"]) != int(character["id"]):
+        raise ServiceError("Solo el líder del grupo puede iniciar la expedición.")
+    member_ids = [int(m["id"]) for m in group["members"]]
+    for member_id in member_ids:
+        battle = db.get_battle(member_id)
+        if battle and battle.get("status") == "active":
+            raise ServiceError(
+                "Todos los integrantes deben terminar sus combates antes de entrar.")
+    from dungeon_engine import simulate_dungeon
+
+    seed = int(datetime.now(timezone.utc).timestamp())
+    try:
+        result = simulate_dungeon(db, member_ids, dungeon_id, difficulty, seed=seed)
+    except ValueError as exc:
+        raise ServiceError(str(exc))
+    run_id = save_dungeon_run(db, int(group["id"]), dungeon_id, difficulty,
+                              seed, result)
+    if run_id is None:
+        raise ServiceError(
+            "No se pudo registrar la expedición. Espera unos minutos antes de repetirla.")
+    names = {int(m["id"]): m["name"] for m in group["members"]}
+    claimed = []
+    for member_id in member_ids:
+        reward = claim_dungeon_rewards(db, run_id, member_id)
+        if reward:
+            claimed.append({
+                "character_id": member_id, "name": names.get(member_id, ""),
+                "mine": member_id == int(character["id"]),
+                "hp_remaining": int(reward["hp_remaining"]),
+                "xp": int(reward["xp"]), "gold": int(reward["gold"]),
+                "item": item_view(reward["item_id"]) if reward.get("item_id") else None,
+            })
+    return {
+        "run_id": run_id, "success": bool(result.get("success")),
+        "dungeon_name": result.get("dungeon_name"),
+        "difficulty_name": result.get("difficulty_name"),
+        "art": dungeon_art(dungeon_id),
+        "encounters": [
+            {"enemy_name": e.get("enemy_name"), "rank": e.get("rank"),
+             "outcome": e.get("outcome"), "rounds": int(e.get("rounds", 0))}
+            for e in result.get("encounters", [])
+        ],
+        "rewards": claimed,
+        "character": character_summary(
+            db, owned_character(db, telegram_id, character_id), telegram_id),
+    }
+
+
+def claim_dungeon(db: Any, telegram_id: int, character_id: int,
+                  run_id: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    reward = claim_dungeon_rewards(db, int(run_id), character["id"])
+    if not reward:
+        raise ServiceError("No tienes esa recompensa pendiente.")
+    return {
+        "run_id": int(run_id), "xp": int(reward["xp"]),
+        "gold": int(reward["gold"]),
+        "item": item_view(reward["item_id"]) if reward.get("item_id") else None,
+        "character": character_summary(
+            db, owned_character(db, telegram_id, character_id), telegram_id),
+    }
+
+
+# --- Grupo ------------------------------------------------------------------
+
+def _group_view(group: dict, character_id: int) -> dict[str, Any]:
+    return {
+        "id": int(group["id"]),
+        "leader_character_id": int(group["leader_character_id"]),
+        "is_leader": int(group["leader_character_id"]) == int(character_id),
+        "members": [_member_view(m) for m in group["members"]],
+    }
+
+
+def _friend_view(row: dict) -> dict[str, Any]:
+    # Nunca se expone el ID de Telegram de otra cuenta en la app.
+    return {"username": row.get("username"),
+            "first_name": row.get("first_name") or ""}
+
+
+def _telegram_id_for_username(db: Any, username: str) -> int | None:
+    clean = str(username or "").strip().lstrip("@").casefold()
+    if not clean:
+        return None
+    with db.connection() as conn:
+        row = conn.execute(
+            "SELECT telegram_id FROM users WHERE lower(username)=?",
+            (clean,)).fetchone()
+    return int(row["telegram_id"]) if row else None
+
+
+def group_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    group = get_group_for_character(db, character["id"])
+    return {
+        "character": character_summary(db, character, telegram_id),
+        "group": _group_view(group, character["id"]) if group else None,
+        "invites": [
+            {"group_id": int(i["group_id"]), "leader_name": i["leader_name"]}
+            for i in incoming_group_invites(db, telegram_id)
+        ],
+        "friends": [_friend_view(f) for f in list_friends(db, telegram_id)],
+        "messages": _chat_view(
+            recent_group_messages(db, character["id"], 20)) if group else [],
+    }
+
+
+def _chat_view(rows: list[dict]) -> list[dict[str, Any]]:
+    return [{"sender_name": r.get("sender_name") or "?", "message": r["message"],
+             "created_at": r.get("created_at")} for r in rows]
+
+
+def group_create(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    if not create_group(db, character["id"]):
+        raise ServiceError("Ya estás en un grupo activo.")
+    return group_view(db, telegram_id, character_id)
+
+
+def group_invite(db: Any, telegram_id: int, character_id: int,
+                 username: str) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    friend_id = _telegram_id_for_username(db, username)
+    if friend_id is None:
+        raise ServiceError("Ese amigo no tiene username visible; invítalo desde el bot.")
+    result = invite_group_friend(db, character["id"], friend_id)
+    messages = {
+        "sent": "Invitación enviada.", "not_leader": "Solo el líder puede invitar.",
+        "not_friend": "Solo puedes invitar a tus amigos.",
+        "already_grouped": "Ese amigo ya está en un grupo.",
+        "full": "El grupo está lleno (5).",
+        "already_invited": "Ya tiene una invitación pendiente.",
+        "user_missing": "Esa cuenta no existe.",
+    }
+    if result != "sent":
+        raise ServiceError(messages.get(result, "No se pudo invitar."))
+    return {"message": messages["sent"]}
+
+
+def group_accept(db: Any, telegram_id: int, character_id: int,
+                 group_id: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    if not accept_group_invite(db, telegram_id, character["id"], int(group_id)):
+        raise ServiceError("No se pudo aceptar: invitación caducada, grupo lleno o ya estás en un grupo.")
+    return group_view(db, telegram_id, character_id)
+
+
+def group_leave(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    if not leave_group(db, character["id"]):
+        raise ServiceError("No estás en ningún grupo.")
+    return {"message": "Saliste del grupo."}
+
+
+def group_role(db: Any, telegram_id: int, character_id: int,
+               role: str) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    if not set_group_role(db, character["id"], str(role)):
+        raise ServiceError("Rol no válido o no estás en un grupo.")
+    return group_view(db, telegram_id, character_id)
+
+
+def group_chat(db: Any, telegram_id: int, character_id: int,
+               message: str) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    result = post_group_message(db, character["id"], telegram_id, message)
+    if not result:
+        raise ServiceError("No estás en un grupo o el mensaje no es válido (máx. 400).")
+    if result.get("error") == "rate_limited":
+        raise ServiceError("Vas muy rápido: espera un minuto para seguir escribiendo.", 429)
+    return {"message": "Mensaje enviado.",
+            "messages": _chat_view(recent_group_messages(db, character["id"], 20))}
+
+
+# --- Gremio -----------------------------------------------------------------
+
+def _guild_view(guild: dict, character_id: int) -> dict[str, Any]:
+    members = []
+    for m in guild["members"]:
+        view = _member_view(m)
+        view["guild_role"] = m.get("role")
+        view["guild_role_name"] = GUILD_ROLE_NAMES.get(m.get("role"), m.get("role"))
+        view["role"] = None
+        view["role_name"] = view["guild_role_name"]
+        members.append(view)
+    return {
+        "id": int(guild["id"]), "name": guild["name"],
+        "leader_character_id": int(guild["leader_character_id"]),
+        "my_role": guild.get("member_role"),
+        "my_role_name": GUILD_ROLE_NAMES.get(guild.get("member_role"), ""),
+        "members": members,
+    }
+
+
+def guild_view(db: Any, telegram_id: int, character_id: int,
+               query: str = "") -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    guild = get_guild_for_character(db, character["id"])
+    return {
+        "character": character_summary(db, character, telegram_id),
+        "guild": _guild_view(guild, character["id"]) if guild else None,
+        "public_guilds": [
+            {"id": int(g["id"]), "name": g["name"],
+             "leader_name": g["leader_name"],
+             "member_count": int(g["member_count"])}
+            for g in list_public_guilds(db, query, 12)
+        ] if not guild else [],
+        "invites": [
+            {"guild_id": int(i["guild_id"]), "guild_name": i.get("guild_name") or i.get("name") or ""}
+            for i in incoming_guild_invites(db, telegram_id)
+        ],
+        "friends": [_friend_view(f) for f in list_friends(db, telegram_id)],
+        "messages": _chat_view(
+            recent_guild_messages(db, character["id"], 20)) if guild else [],
+    }
+
+
+def guild_create(db: Any, telegram_id: int, character_id: int,
+                 name: str) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    if not create_guild(db, character["id"], name):
+        raise ServiceError(
+            "No se pudo crear: nombre de 3 a 24 caracteres, único, sin ANK "
+            "reservado y sin estar ya en un gremio.")
+    return guild_view(db, telegram_id, character_id)
+
+
+def guild_join(db: Any, telegram_id: int, character_id: int,
+               guild_id: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    result = join_public_guild(db, telegram_id, character["id"], int(guild_id))
+    if result != "joined":
+        raise ServiceError({
+            "already_in_guild": "Ya estás en un gremio.",
+            "not_available": "Ese gremio ya no está disponible.",
+            "full": "Ese gremio está lleno (30).",
+        }.get(result, "No se pudo unir al gremio."))
+    return guild_view(db, telegram_id, character_id)
+
+
+def guild_invite(db: Any, telegram_id: int, character_id: int,
+                 username: str) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    friend_id = _telegram_id_for_username(db, username)
+    if friend_id is None:
+        raise ServiceError("Ese amigo no tiene username visible; invítalo desde el bot.")
+    result = invite_guild_friend(db, character["id"], friend_id)
+    if result != "sent":
+        raise ServiceError({
+            "not_officer": "Solo líder y oficiales pueden invitar.",
+            "not_friend": "Solo puedes invitar a tus amigos.",
+            "already_in_guild": "Ese amigo ya está en un gremio.",
+            "full": "El gremio está lleno (30).",
+            "already_invited": "Ya tiene una invitación pendiente.",
+            "user_missing": "Esa cuenta no existe.",
+        }.get(result, "No se pudo invitar."))
+    return {"message": "Invitación enviada."}
+
+
+def guild_accept(db: Any, telegram_id: int, character_id: int,
+                 guild_id: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    if not accept_guild_invite(db, telegram_id, character["id"], int(guild_id)):
+        raise ServiceError("No se pudo aceptar: invitación caducada, gremio lleno o ya estás en un gremio.")
+    return guild_view(db, telegram_id, character_id)
+
+
+def guild_leave(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    result = leave_guild(db, character["id"])
+    if result == "not_member":
+        raise ServiceError("No estás en ningún gremio.")
+    return {"message": {
+        "left": "Saliste del gremio.",
+        "disbanded": "El gremio quedó disuelto al salir su único miembro.",
+        "leadership_transferred": "Saliste y el liderazgo pasó a otro miembro.",
+    }.get(result, "Saliste del gremio.")}
+
+
+def guild_member_role(db: Any, telegram_id: int, character_id: int,
+                      target_character_id: int, role: str) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    result = set_guild_member_role(
+        db, character["id"], int(target_character_id), str(role))
+    if result != "updated":
+        raise ServiceError({
+            "not_leader": "Solo el líder cambia roles.",
+            "not_same_guild": "Ese personaje no está en tu gremio.",
+            "self": "No puedes cambiar tu propio rol.",
+            "leader": "El rol del líder no se cambia así.",
+            "invalid_role": "Rol no válido.",
+        }.get(result, "No se pudo cambiar el rol."))
+    return guild_view(db, telegram_id, character_id)
+
+
+def guild_kick(db: Any, telegram_id: int, character_id: int,
+               target_character_id: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    result = kick_guild_member(db, character["id"], int(target_character_id))
+    if result != "removed":
+        raise ServiceError({
+            "no_permission": "No tienes permiso para expulsar a ese miembro.",
+            "not_same_guild": "Ese personaje no está en tu gremio.",
+            "self": "Para salir usa «Salir del gremio».",
+            "leader": "No se puede expulsar al líder.",
+        }.get(result, "No se pudo expulsar."))
+    return guild_view(db, telegram_id, character_id)
+
+
+def guild_chat(db: Any, telegram_id: int, character_id: int,
+               message: str) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    result = post_guild_message(db, character["id"], telegram_id, message)
+    if not result:
+        raise ServiceError("No estás en un gremio o el mensaje no es válido (máx. 400).")
+    if result.get("error") == "rate_limited":
+        raise ServiceError("Vas muy rápido: espera un minuto para seguir escribiendo.", 429)
+    return {"message": "Mensaje enviado.",
+            "messages": _chat_view(recent_guild_messages(db, character["id"], 20))}
+
+
+# --- Amigos y referidos -----------------------------------------------------
+
+def friends_view(db: Any, telegram_id: int) -> dict[str, Any]:
+    return {
+        "friends": [_friend_view(f) for f in list_friends(db, telegram_id)],
+        "requests": [_friend_view(r)
+                     for r in incoming_friend_requests(db, telegram_id)],
+        "referral_code": get_referral_code(db, telegram_id),
+    }
+
+
+def friend_request(db: Any, telegram_id: int, username: str) -> dict[str, Any]:
+    result = request_friend(db, telegram_id, username)
+    messages = {
+        "sent": "Solicitud enviada.", "accepted": "¡Ahora sois amigos!",
+        "already_friends": "Ya sois amigos.",
+        "already_pending": "Ya le enviaste una solicitud.",
+        "not_found": "No hay ninguna cuenta con ese username.",
+        "self": "No puedes agregarte a ti mismo.",
+        "blocked": "No se puede agregar a esa cuenta.",
+        "invalid": "Escribe un username válido.",
+    }
+    if result not in ("sent", "accepted"):
+        raise ServiceError(messages.get(result, "No se pudo enviar la solicitud."))
+    return {"message": messages[result], **friends_view(db, telegram_id)}
+
+
+def friend_accept(db: Any, telegram_id: int, username: str) -> dict[str, Any]:
+    requester_id = _telegram_id_for_username(db, username)
+    if requester_id is None or not accept_friend(db, telegram_id, requester_id):
+        raise ServiceError("Esa solicitud ya no está pendiente.")
+    return {"message": "¡Ahora sois amigos!", **friends_view(db, telegram_id)}
+
+
+def referral_register(db: Any, telegram_id: int, code: str) -> dict[str, Any]:
+    result = register_referral(db, telegram_id, code)
+    messages = {
+        "registered": "Referido registrado: al llegar a nivel 5, ambos ganáis oro.",
+        "not_found": "Ese código no existe.", "self": "No puedes referirte a ti mismo.",
+        "already_registered": "Ya tienes un referido registrado.",
+        "too_late": "Ya pasaste el nivel 5; el referido es para cuentas nuevas.",
+        "invalid": "Escribe un código válido.",
+    }
+    if result != "registered":
+        raise ServiceError(messages.get(result, "No se pudo registrar."))
+    return {"message": messages[result]}
+
+
+# --- Eventos ----------------------------------------------------------------
+
+def events_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    with db.connection() as conn:
+        joined = {int(r[0]) for r in conn.execute(
+            "SELECT event_id FROM community_event_signups WHERE telegram_id=?",
+            (telegram_id,)).fetchall()}
+    return {
+        "character": character_summary(db, character, telegram_id),
+        "can_manage": effective_rank(db, telegram_id) is not None,
+        "events": [
+            {"id": int(e["id"]), "title": e["title"],
+             "description": e.get("description") or "",
+             "starts_at": e["starts_at"], "min_level": int(e["min_level"]),
+             "max_level": int(e["max_level"]), "capacity": int(e["capacity"]),
+             "participant_count": int(e["participant_count"]),
+             "joined": int(e["id"]) in joined,
+             "mine": int(e["created_by"]) == int(telegram_id)}
+            for e in list_community_events(db, 20)
+        ],
+    }
+
+
+def event_join(db: Any, telegram_id: int, character_id: int,
+               event_id: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    result = join_community_event(db, telegram_id, character["id"], int(event_id))
+    if result != "joined":
+        raise ServiceError({
+            "already_joined": "Ya estás apuntado.",
+            "full": "El evento ya no tiene plazas.",
+            "level": "Tu nivel no cumple los requisitos.",
+            "not_available": "Ese evento ya no está disponible.",
+        }.get(result, "No se pudo apuntar."))
+    return {"message": "Te has apuntado al evento."}
+
+
+def event_create(db: Any, telegram_id: int, title: str, description: str,
+                 starts_at: str, min_level: int, max_level: int,
+                 capacity: int) -> dict[str, Any]:
+    if effective_rank(db, telegram_id) is None:
+        raise ServiceError("Crear eventos está reservado a la administración.", 403)
+    event_id = create_community_event(
+        db, telegram_id, title, description, starts_at,
+        int(min_level), int(max_level), int(capacity))
+    if not event_id:
+        raise ServiceError(
+            "Revisa título (3-60), fecha con zona horaria, niveles y plazas (1-500).")
+    return {"event_id": event_id, "message": "Evento publicado."}
+
+
+def event_close(db: Any, telegram_id: int, event_id: int) -> dict[str, Any]:
+    if effective_rank(db, telegram_id) is None:
+        raise ServiceError("Cerrar eventos está reservado a la administración.", 403)
+    if not close_community_event(db, int(event_id), telegram_id):
+        raise ServiceError("No existe un evento abierto creado por ti con ese ID.")
+    return {"message": "Inscripciones cerradas."}
+
+
+# --- Administración (solo rangos, igual que en el bot) ----------------------
+
+_ADMIN_ERRORS = {
+    "permission_denied": "Tu rango no permite esa acción.",
+    "target_not_found": "Esa cuenta no existe.",
+    "character_not_found": "Ese personaje no existe.",
+    "invalid_rank": "Rango no válido.",
+    "cannot_change_own_rank": "No puedes cambiar tu propio rango.",
+    "cannot_suspend_self": "No puedes suspenderte a ti mismo.",
+    "bootstrap_owner_immutable": "La cuenta owner de arranque no se puede tocar así.",
+    "target_rank_too_high": "Esa cuenta tiene un rango que no puedes tocar.",
+    "invalid_amount": "Cantidad no válida.",
+    "insufficient_gold": "Ese personaje no tiene oro suficiente.",
+    "unknown_item": "Ese objeto no existe.",
+    "invalid_location": "Ubicación no válida.",
+    "reason_required": "Escribe el motivo.",
+    "reason_too_long": "Motivo demasiado largo (máx. 300).",
+    "idempotency_key_required": "Falta la clave de seguridad; recarga la página.",
+}
+
+
+def _require_permission(db: Any, telegram_id: int, permission: str) -> str:
+    rank = effective_rank(db, telegram_id)
+    if not rank or not has_permission(db, telegram_id, permission):
+        raise ServiceError("Esta zona es solo para la administración.", 403)
+    return rank
+
+
+def _admin_result(result: dict) -> dict[str, Any]:
+    if result.get("status") == "error":
+        raise ServiceError(_ADMIN_ERRORS.get(
+            result.get("code", ""), f"No se pudo: {result.get('code')}"))
+    return {"ok": True, "result": result}
+
+
+def admin_view(db: Any, telegram_id: int) -> dict[str, Any]:
+    rank = _require_permission(db, telegram_id, "view")
+    accounts = []
+    for account in db.get_accounts_report(activity_limit=0):
+        state = account_admin_state(db, int(account["telegram_id"]))
+        accounts.append({
+            "telegram_id": int(account["telegram_id"]),
+            "username": account.get("username"),
+            "first_name": account.get("first_name") or "",
+            "rank": state["rank"], "suspended": state["suspended"],
+            "characters": [
+                {"id": int(c["id"]), "name": c["name"],
+                 "level": int(c["level"]), "xp": int(c["xp"]),
+                 "gold": int(c["gold"])}
+                for c in account.get("characters", [])
+            ],
+        })
+    return {
+        "rank": rank, "permissions": sorted(PERMISSIONS[rank]),
+        "ranks": list(RANKS), "accounts": accounts,
+        "items": [{"id": item_id, "name": item_view(item_id)["name"]}
+                  for item_id in _all_item_ids()],
+        "audit": list_admin_audit(db, 20) if has_permission(db, telegram_id, "audit") else [],
+    }
+
+
+def _all_item_ids() -> list[str]:
+    from item_data import ITEMS
+    return sorted(ITEMS)
+
+
+def admin_set_rank(db: Any, telegram_id: int, target_id: int,
+                   rank: str | None, reason: str, key: str) -> dict[str, Any]:
+    _require_permission(db, telegram_id, "ranks")
+    return _admin_result(set_rank(db, telegram_id, int(target_id),
+                                  rank or None, reason, key))
+
+
+def admin_set_suspension(db: Any, telegram_id: int, target_id: int,
+                         suspended: bool, reason: str,
+                         key: str) -> dict[str, Any]:
+    _require_permission(db, telegram_id, "suspend")
+    result = _admin_result(set_suspension(
+        db, telegram_id, int(target_id), bool(suspended), reason, key))
+    if suspended:
+        from web_auth import revoke_account_sessions
+        revoke_account_sessions(db, int(target_id))
+    return result
+
+
+def admin_adjust_gold(db: Any, telegram_id: int, character_id: int,
+                      delta: int, reason: str, key: str) -> dict[str, Any]:
+    _require_permission(db, telegram_id, "economy")
+    return _admin_result(adjust_gold(db, telegram_id, int(character_id),
+                                     int(delta), reason, key))
+
+
+def admin_adjust_item(db: Any, telegram_id: int, character_id: int,
+                      item_id: str, delta: int, reason: str, key: str,
+                      location: str = "inventory") -> dict[str, Any]:
+    _require_permission(db, telegram_id, "economy")
+    return _admin_result(adjust_item(db, telegram_id, int(character_id),
+                                     str(item_id), int(delta), reason, key,
+                                     str(location)))
+
+
+def admin_grant_xp(db: Any, telegram_id: int, character_id: int,
+                   amount: int, reason: str, key: str) -> dict[str, Any]:
+    _require_permission(db, telegram_id, "economy")
+    return _admin_result(grant_xp(db, telegram_id, int(character_id),
+                                  int(amount), reason, key))
