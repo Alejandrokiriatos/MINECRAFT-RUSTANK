@@ -3091,6 +3091,8 @@ async def community_guild_menu_callback(
         elif parts[0] == "guild" and len(parts) >= 3:
             if parts[1] == "invite" and len(parts) == 4 and parts[2] == "list":
                 character_id = int(parts[3])
+            elif parts[1] in ("kick", "leave") and len(parts) >= 4:
+                character_id = int(parts[3])
             else:
                 character_id = int(parts[2])
         else:
