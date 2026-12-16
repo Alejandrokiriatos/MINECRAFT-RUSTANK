@@ -375,7 +375,7 @@ class GameDatabase:
             )
             conn.execute(
                 """INSERT INTO schema_meta(key,value)
-                   VALUES('schema_version','4')
+                   VALUES('schema_version','5')
                    ON CONFLICT(key) DO UPDATE SET value=excluded.value"""
             )
 
