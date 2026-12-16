@@ -15,6 +15,7 @@ class Settings:
     github_branch: str
     sync_interval: int
     keepalive_interval: int
+    telegram_enabled: bool = True
 
 def load_settings() -> Settings:
     try:
@@ -22,8 +23,11 @@ def load_settings() -> Settings:
         load_dotenv()
     except ImportError:
         pass
+    telegram_enabled = os.getenv(
+        "GAME_ANK_TELEGRAM_DISABLED", "").strip().lower() not in (
+            "1", "true", "yes", "si", "sí")
     token = os.getenv("BOT_TOKEN", "").strip()
-    if not token:
+    if telegram_enabled and not token:
         raise RuntimeError("Falta BOT_TOKEN. Configúralo como variable secreta en el hosting; no lo escribas en GitHub ni en el código.")
     data_dir = Path(os.getenv("DATA_DIR", "data")).expanduser()
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -39,4 +43,5 @@ def load_settings() -> Settings:
         os.getenv("GH_DATA_BRANCH", "main").strip() or "main",
         max(60, int(os.getenv("SYNC_INTERVAL_SECONDS", "300"))),
         max(60, int(os.getenv("KEEPALIVE_INTERVAL_SECONDS", "600"))),
+        telegram_enabled,
     )

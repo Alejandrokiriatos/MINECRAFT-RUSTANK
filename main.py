@@ -161,14 +161,20 @@ async def main() -> None:
     db = GameDatabase(settings.database_path)
     db.initialize()
 
-    bot = Bot(
-        token=settings.bot_token,
-        default=DefaultBotProperties(parse_mode=ParseMode.HTML),
-    )
-    dp = Dispatcher()
-    dp["db"] = db
-    dp.include_router(router)
-    dp.errors.register(global_error_handler)
+    bot = dp = None
+    if settings.telegram_enabled:
+        bot = Bot(
+            token=settings.bot_token,
+            default=DefaultBotProperties(parse_mode=ParseMode.HTML),
+        )
+        dp = Dispatcher()
+        dp["db"] = db
+        dp.include_router(router)
+        dp.errors.register(global_error_handler)
+    else:
+        logger.warning(
+            "Telegram desactivado (GAME_ANK_TELEGRAM_DISABLED): "
+            "el proceso sirve solo la app web y su API")
 
     app = web.Application()
     app["db"] = db
@@ -215,8 +221,12 @@ async def main() -> None:
 
     try:
         logger.info("GAME ANK iniciado. Base de datos: %s", settings.database_path)
-        await bot.delete_webhook()
-        await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+        if bot is not None and dp is not None:
+            await bot.delete_webhook()
+            await dp.start_polling(
+                bot, allowed_updates=dp.resolve_used_update_types())
+        else:
+            await asyncio.Event().wait()
     finally:
         for task in background:
             task.cancel()
@@ -227,7 +237,8 @@ async def main() -> None:
             except Exception:
                 logger.exception("No se pudo publicar la copia final en GitHub")
         await runner.cleanup()
-        await bot.session.close()
+        if bot is not None:
+            await bot.session.close()
 
 
 if __name__ == "__main__":

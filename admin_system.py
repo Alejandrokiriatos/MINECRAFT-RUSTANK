@@ -23,6 +23,7 @@ antes/después y fecha. Repetir la misma clave no reaplica el efecto.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sqlite3
 import unicodedata
@@ -122,6 +123,36 @@ def _state_row(conn: sqlite3.Connection, telegram_id: int) -> dict[str, Any] | N
     return dict(row) if row else None
 
 
+def _canonical_gmail(raw: str) -> str:
+    email = str(raw or "").strip().lower()
+    if "@" not in email:
+        return ""
+    local, domain = email.rsplit("@", 1)
+    if domain not in ("gmail.com", "googlemail.com"):
+        return ""
+    return local.split("+", 1)[0].replace(".", "") + "@gmail.com"
+
+
+def is_owner_email_account(db: Any, telegram_id: int | None) -> bool:
+    """Owner por Gmail verificado (variable privada OWNER_EMAIL).
+
+    Es la vía del propietario cuando Telegram desaparezca: solo la cuenta
+    cuyo Gmail verificado coincide con OWNER_EMAIL actúa como owner.
+    """
+    owner_email = _canonical_gmail(os.getenv("OWNER_EMAIL", ""))
+    if not owner_email or telegram_id is None:
+        return False
+    try:
+        with db.connection() as conn:
+            row = conn.execute(
+                "SELECT email_normalized, email_verified_at "
+                "FROM account_credentials WHERE account_id=?",
+                (int(telegram_id),)).fetchone()
+    except (sqlite3.OperationalError, AttributeError):
+        return False
+    return bool(row and row[1] and row[0] == owner_email)
+
+
 def effective_rank(db: Any, telegram_id: int | None) -> str | None:
     """Rango efectivo: entorno privado = owner de arranque.
 
@@ -130,7 +161,7 @@ def effective_rank(db: Any, telegram_id: int | None) -> str | None:
     """
     if telegram_id is None:
         return None
-    if is_admin(int(telegram_id)):
+    if is_admin(int(telegram_id)) or is_owner_email_account(db, telegram_id):
         return "owner"
     try:
         with db.connection() as conn:
@@ -191,7 +222,7 @@ def account_admin_state(db: Any, telegram_id: int) -> dict[str, Any]:
         "telegram_id": int(telegram_id),
         "rank": effective_rank(db, telegram_id),
         "stored_rank": row.get("rank"),
-        "bootstrap_owner": is_admin(int(telegram_id)),
+        "bootstrap_owner": is_admin(int(telegram_id)) or is_owner_email_account(db, telegram_id),
         "suspended": bool(row.get("suspended_at")),
         "suspended_at": row.get("suspended_at"),
         "suspension_reason": row.get("suspension_reason"),
@@ -200,7 +231,8 @@ def account_admin_state(db: Any, telegram_id: int) -> dict[str, Any]:
 
 
 def is_suspended(db: Any, telegram_id: int | None) -> bool:
-    if telegram_id is None or is_admin(int(telegram_id)):
+    if telegram_id is None or is_admin(int(telegram_id)) \
+            or is_owner_email_account(db, telegram_id):
         return False
     with db.connection() as conn:
         row = conn.execute(

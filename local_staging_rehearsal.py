@@ -1,7 +1,7 @@
 """Ensayo local de staging con datos sintéticos, sin red ni credenciales.
 
 Simula el ciclo que debe probarse después en un repositorio privado de
-staging real: bases v1-v8, validación, snapshot, restauración, migración
+staging real: bases v1-v9, validación, snapshot, restauración, migración
 aditiva a v8, publicación con control optimista de versión, conflicto entre
 dos instancias y recuperación desde una copia válida.
 
@@ -37,6 +37,7 @@ _TABLES_ABSENT_BY_VERSION: dict[int, tuple[str, ...]] = {
         "community_text_inputs", "guild_text_inputs",
         "account_admin_state", "admin_audit_log",
         "web_link_codes", "web_sessions",
+        "account_credentials", "email_codes",
     ),
     2: (
         "account_activity", "friendships", "referral_codes", "referrals",
@@ -48,6 +49,7 @@ _TABLES_ABSENT_BY_VERSION: dict[int, tuple[str, ...]] = {
         "community_text_inputs", "guild_text_inputs",
         "account_admin_state", "admin_audit_log",
         "web_link_codes", "web_sessions",
+        "account_credentials", "email_codes",
     ),
     3: (
         "friendships", "referral_codes", "referrals", "game_groups",
@@ -58,22 +60,26 @@ _TABLES_ABSENT_BY_VERSION: dict[int, tuple[str, ...]] = {
         "community_event_registrations", "community_text_inputs",
         "guild_text_inputs",
         "web_link_codes", "web_sessions",
+        "account_credentials", "email_codes",
     ),
     4: (
         "game_group_messages", "game_guilds", "game_guild_members",
         "game_guild_invites", "game_guild_messages",
         "account_admin_state", "admin_audit_log",
         "web_link_codes", "web_sessions",
+        "account_credentials", "email_codes",
     ),
-    5: ("account_admin_state", "admin_audit_log", "web_link_codes", "web_sessions"),
-    6: ("web_link_codes", "web_sessions"),
-    7: ("web_link_codes", "web_sessions"),
-    8: (),
+    5: ("account_admin_state", "admin_audit_log", "web_link_codes", "web_sessions",
+        "account_credentials", "email_codes"),
+    6: ("web_link_codes", "web_sessions", "account_credentials", "email_codes"),
+    7: ("web_link_codes", "web_sessions", "account_credentials", "email_codes"),
+    8: ("account_credentials", "email_codes"),
+    9: (),
 }
 
 
 def create_synthetic_database(path: Path, version: int) -> int:
-    """Crea una base ficticia con el contrato de esquema ``version`` (1-8)."""
+    """Crea una base ficticia con el contrato de esquema ``version`` (1-9)."""
     if version not in _TABLES_ABSENT_BY_VERSION:
         raise ValueError(f"Versión sintética no soportada: {version}")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -275,7 +281,7 @@ def _rehearse_corrupt_recovery(root: Path) -> dict[str, bool]:
         raise RuntimeError("La copia válida no superó la validación previa")
     temporary.replace(local)
     GameDatabase(local).initialize()
-    _assert_progress(local, schema_version="8")
+    _assert_progress(local, schema_version="9")
     return {
         "corrupt_local_rejected": rejected,
         "corrupt_local_preserved": preserved.exists(),
@@ -287,7 +293,7 @@ def run_rehearsal(root: Path) -> dict[str, object]:
     """Ejecuta el ensayo completo dentro de ``root`` y devuelve el informe."""
     root.mkdir(parents=True, exist_ok=True)
     versions: dict[str, dict[str, bool]] = {}
-    for version in (1, 2, 3, 4, 5, 6, 7, 8):
+    for version in (1, 2, 3, 4, 5, 6, 7, 8, 9):
         source = root / f"synthetic-v{version}.sqlite3"
         create_synthetic_database(source, version)
         valid_before = is_valid_sqlite_database(source)
@@ -298,10 +304,10 @@ def run_rehearsal(root: Path) -> dict[str, object]:
         valid_restored = is_valid_sqlite_database(restored)
 
         GameDatabase(restored).initialize()
-        _assert_progress(restored, schema_version="8")
+        _assert_progress(restored, schema_version="9")
         # Segunda inicialización: la migración debe ser idempotente.
         GameDatabase(restored).initialize()
-        _assert_progress(restored, schema_version="8")
+        _assert_progress(restored, schema_version="9")
         versions[f"v{version}"] = {
             "valid_before_migration": valid_before,
             "snapshot_restore_valid": valid_restored,

@@ -45,7 +45,7 @@ REQUIRED_DB_TABLES = {
     "daily_quest_progress",
 }
 SCHEMA_META_TABLE = "schema_meta"
-CURRENT_DB_SCHEMA_VERSION = 8
+CURRENT_DB_SCHEMA_VERSION = 9
 
 # Columnas mínimas del esquema histórico que GameDatabase puede migrar.
 LEGACY_REQUIRED_COLUMNS = {
@@ -174,6 +174,25 @@ SCHEMA_V8_REQUIRED_COLUMNS.update({
     "web_sessions": {"token_hash", "telegram_id", "expires_at", "created_at", "last_seen_at"},
 })
 
+# v9 añade credenciales de Gmail verificado y códigos de correo.
+SCHEMA_V9_REQUIRED_COLUMNS = {
+    table: set(columns)
+    for table, columns in SCHEMA_V8_REQUIRED_COLUMNS.items()
+}
+SCHEMA_V9_REQUIRED_COLUMNS.update({
+    "web_sessions": {"token_hash", "telegram_id", "expires_at", "created_at",
+                     "last_seen_at", "user_agent"},
+    "account_credentials": {
+        "account_id", "email", "email_normalized", "password_hash",
+        "email_verified_at", "pending_email", "pending_normalized",
+        "failed_logins", "locked_until", "created_at", "updated_at",
+    },
+    "email_codes": {
+        "id", "account_id", "purpose", "email_normalized", "code_hash",
+        "expires_at", "attempts", "used_at", "created_at",
+    },
+})
+
 SCHEMA_REQUIRED_COLUMNS_BY_VERSION = {
     1: SCHEMA_V1_REQUIRED_COLUMNS,
     2: SCHEMA_V2_REQUIRED_COLUMNS,
@@ -182,7 +201,8 @@ SCHEMA_REQUIRED_COLUMNS_BY_VERSION = {
     5: SCHEMA_V5_REQUIRED_COLUMNS,
     6: SCHEMA_V6_REQUIRED_COLUMNS,
     7: SCHEMA_V7_REQUIRED_COLUMNS,
-    CURRENT_DB_SCHEMA_VERSION: SCHEMA_V8_REQUIRED_COLUMNS,
+    8: SCHEMA_V8_REQUIRED_COLUMNS,
+    CURRENT_DB_SCHEMA_VERSION: SCHEMA_V9_REQUIRED_COLUMNS,
 }
 
 def _is_valid_sqlite(path: Path) -> bool:
