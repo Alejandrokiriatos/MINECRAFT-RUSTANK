@@ -43,7 +43,9 @@ Esta sección es la foto vigente. Las secciones históricas se conservan para no
 - **PR #39, #40 y #41 fusionadas** el 2026-12-16 con CI verde (354 pruebas locales tras el ensayo). Las antiguas #17 y #22 quedaron cerradas como sustituidas.
 - **Mejoras de cara al jugador** integradas en código y probadas automáticamente (ayuda, botones visibles, confirmaciones de mercado/mazmorra, grupo correcto, navegación); falta validación Telegram real.
 - **Ensayo local de staging en verde** con datos sintéticos v1–v5 (`local_staging_rehearsal.py`); runbook y matriz real en `STAGING_Y_VALIDACION.md`. Staging privado real sigue pendiente de credencial separada del propietario.
-- **Render:** health público OK el 2026-12-16, sin confirmar versión/esquema/Telegram.
+- **Render:** health público OK el 2026-12-16 en formato antiguo, sin identificar commit; el código pasa a exponer `commit`/`schema_version` en `/health` y `Procfile` queda solo `web` (sin doble polling).
+- **Staging privado real:** crear `GAME-ANK-STAGING-DATA` con el conector fue rechazado por GitHub con 403 (la App no puede crear repositorios); sigue pendiente del propietario por flujo seguro, con `GH_STAGING_TOKEN` separado. `GAME-ANK-DATA` intacto.
+- **Balance medido (sin cambiar valores):** 28.800 combates; sin equipo 43,46%, kit inicial 48,90%, recompensas de misión 100%, 3 mejores piezas 92,25%; XP nivel 40 = 202.919, misiones = 60.455 XP (29,79%); nivel 10 sin enemigos normales.
 - **No ampliar todavía** profesiones, PvP/arena, subasta avanzada ni contenido 41–60 hasta cerrar validación de datos, despliegue y Telegram real.
 
 ---

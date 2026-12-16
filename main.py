@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 from pathlib import Path
 
 from aiohttp import ClientSession, ClientTimeout, web
@@ -11,15 +12,26 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 
 from config import load_settings
-from database import GameDatabase
+from database import SCHEMA_VERSION, GameDatabase
 from github_store import GitHubStore, is_valid_sqlite_database, sync_loop
 from handlers import router
 
 logger = logging.getLogger(__name__)
 
 
+def health_payload() -> dict[str, object]:
+    """Datos públicos no secretos para verificar qué código responde."""
+    commit = os.getenv("RENDER_GIT_COMMIT", "").strip().lower()
+    return {
+        "status": "ok",
+        "app": "GAME ANK",
+        "commit": commit if re.fullmatch(r"[0-9a-f]{7,40}", commit) else None,
+        "schema_version": SCHEMA_VERSION,
+    }
+
+
 async def health(_: web.Request) -> web.Response:
-    return web.json_response({"status": "ok", "app": "GAME ANK"})
+    return web.json_response(health_payload())
 
 
 async def prepare_database(store: GitHubStore, database_path: Path) -> None:

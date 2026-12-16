@@ -1,9 +1,12 @@
 # Staging y validación — GAME ANK
 
 Estado al 2026-12-16: ensayo **local con datos sintéticos** ejecutado y en
-verde. Todavía **no** existe staging privado real ni validación completa con
-cuentas reales de Telegram. Nada de este documento autoriza tocar producción
-ni `GAME-ANK-DATA`.
+verde. Se intentó crear `GAME-ANK-STAGING-DATA` (privado, vacío) con el
+conector GitHub autorizado y GitHub lo rechazó con **403 «Resource not
+accessible by integration»**: la GitHub App instalada no tiene permiso de
+crear repositorios. El repositorio no existe todavía y no se tocó
+`GAME-ANK-DATA`. Sigue sin existir staging privado real ni validación
+completa con cuentas reales de Telegram.
 
 ## 1. Ensayo local (sin red ni credenciales)
 
@@ -31,8 +34,13 @@ Telegram.
 
 ## 2. Único paso seguro pendiente para staging privado real
 
-Requiere acción del propietario por un flujo seguro; no pegar credenciales en
-el chat ni en el repositorio:
+La sonda por conector (crear/leer/actualizar con SHA, conflicto, restaurar,
+limpiar) no pudo ejecutarse porque no hay repositorio de staging que
+sondear. Además, aunque existiera, la sonda por conector probaría la API con
+la identidad de la App, no la ruta del bot: `verify_sync_staging.py` exige
+`GH_STAGING_TOKEN`, una credencial separada de mínimo privilegio que solo
+puede crear el propietario por un flujo seguro. No pegar credenciales en el
+chat ni en el repositorio:
 
 1. Crear un repositorio **privado y vacío** de staging, distinto de
    `GAME-ANK-DATA` (por ejemplo `GAME-ANK-STAGING-DATA`).
@@ -78,8 +86,16 @@ No usar personajes reales de la comunidad para pruebas destructivas.
 
 ## 4. Verificación de Render sin tocar datos
 
-- `GET /health` responde `{"status":"ok","app":"GAME ANK"}` (confirmado el
-  2026-12-16). Esto solo prueba que el servicio web vive.
+- `GET /health` responde `{"status":"ok","app":"GAME ANK"}` (reconfirmado el
+  2026-12-16). Esto solo prueba que el servicio web vive; el formato antiguo
+  no identifica el commit desplegado.
+- El código de `main` pasa a exponer en `/health` también `commit` (de
+  `RENDER_GIT_COMMIT`, si Render lo inyecta y tiene formato de SHA) y
+  `schema_version` del código, sin secretos. Cuando el health público
+  devuelva esos campos, el commit desplegado quedará probado; hasta
+  entonces no debe afirmarse.
+- `Procfile` declara solo el proceso `web`: se retiró `worker` para que
+  Render no levante un segundo proceso con long polling (doble polling).
 - Pendiente de confirmar en el panel privado: commit desplegado, una sola
   instancia de long polling, variables `ADMIN_TELEGRAM_IDS`, `GH_DATA_REPO`,
   `GH_DATA_PATH`, `GH_DATA_BRANCH` y que el respaldo apunta al repositorio
