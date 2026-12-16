@@ -248,14 +248,14 @@ La rama de expediciones automáticas no sustituye ni aumenta automáticamente el
 - El bot debe simular la expedición con atributos, equipo, clase y talentos de expedición, y guardar un informe reproducible.
 - Las recompensas deben liquidarse una sola vez y sobrevivir a desconexiones o reinicios.
 - **Estado técnico en rama de desarrollo:** primera instancia `camera_cartografica` (Cámara Cartográfica) con encuentros de Aster, tres dificultades (Normal nivel 5, Heroica nivel 10 y Mítica nivel 15), simulador automático, uso de equipo/habilidades/talentos de expedición e informe por combate. La expedición se puede realizar en solitario o con un grupo de hasta cinco personajes.
-- La liquidación se guarda en SQLite v4 y cada miembro reclama sus recompensas una sola vez; la migración v4 es aditiva y el validador de respaldos reconoce los esquemas v1–v4. Para evitar que repetir una instancia acelere la progresión, cada personaje recibe como máximo dos recompensas diarias de XP/oro de mazmorras; después puede repetir por botín.
+- La liquidación se guarda en SQLite v5 y cada miembro reclama sus recompensas una sola vez; la migración v5 es aditiva y el validador de respaldos reconoce los esquemas v1–v5. Para evitar que repetir una instancia acelere la progresión, cada personaje recibe como máximo dos recompensas diarias de XP/oro de mazmorras; después puede repetir por botín.
 - **Pendiente:** calibrar dificultad y botín con simulaciones amplias, ampliar el catálogo de instancias y probar el flujo real de Telegram. No está desplegado en Render.
 
 ### 8.7 Gremios, economía y PvP
 - **La arena se desbloqueará a partir del nivel 15.** Quedan pendientes las modalidades, reglas de emparejamiento, temporadas, recompensas y restricciones de nivel/equipo.
 - Gremios con nombre, miembros, rangos, permisos y registro de actividad.
 - La primera versión del mercado de jugadores usa ofertas por lote, precio total, expiración a las 72 horas y comisión de venta del 5%. La compra debe transferir oro y objetos en una sola transacción.
-- **Estado técnico:** backend y comandos iniciales de mercado, amigos, referidos y grupos añadidos en una rama de desarrollo; todavía no desplegados ni validados por CI/Telegram. La subasta avanzada, gremios, chat de grupo y PvP siguen pendientes.
+- **Estado técnico en rama:** mercado, amigos, referidos, grupos y primera versión de gremios con rangos, invitaciones y chat privado entre miembros. El código usa SQLite v5 y sigue sin desplegarse. La subasta avanzada, más herramientas de moderación y PvP siguen pendientes.
 - Registrar las operaciones económicas y aplicar controles contra duplicación, auto-compra, doble compra y abuso.
 - PvP, arenas y campos de batalla como fases posteriores.
 
