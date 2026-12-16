@@ -3,6 +3,7 @@ from __future__ import annotations
 import html
 import re
 import sqlite3
+from types import SimpleNamespace
 from datetime import datetime, timezone
 
 from aiogram import Bot, F, Router
