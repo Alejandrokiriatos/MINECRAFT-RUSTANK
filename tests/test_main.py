@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from main import prepare_database
-from database import GameDatabase
+from database import SCHEMA_VERSION, GameDatabase
 
 
 def make_valid_database(path: Path) -> None:
@@ -212,7 +212,7 @@ def test_health_payload_reports_commit_and_code_schema_without_secrets(monkeypat
         "status": "ok",
         "app": "GAME ANK",
         "commit": "763b509abcdef",
-        "schema_version": 5,
+        "schema_version": SCHEMA_VERSION,
     }
     monkeypatch.setenv("RENDER_GIT_COMMIT", "no-es-un-commit")
     assert health_payload()["commit"] is None

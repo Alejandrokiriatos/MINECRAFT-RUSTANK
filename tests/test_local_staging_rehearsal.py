@@ -10,7 +10,7 @@ from local_staging_rehearsal import (
 )
 
 
-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5])
+@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6])
 def test_synthetic_versions_validate_and_migrate_preserving_progress(tmp_path, version):
     source = tmp_path / f"synthetic-v{version}.sqlite3"
     create_synthetic_database(source, version)
@@ -25,7 +25,7 @@ def test_synthetic_versions_validate_and_migrate_preserving_progress(tmp_path, v
     GameDatabase(restored).initialize()
     GameDatabase(restored).initialize()  # idempotente
     after = progress_summary(restored)
-    assert after["schema_version"] == "5"
+    assert after["schema_version"] == "6"
     for key in ("name", "level", "xp", "gold", "inventory_units", "bank_units", "quest_status"):
         assert after[key] == before[key]
     assert after["integrity"] == "ok"
@@ -37,7 +37,7 @@ def test_full_local_rehearsal_covers_conflict_and_corrupt_recovery(tmp_path):
     assert report["result"] == "passed"
     assert report["synthetic_only"] is True
     assert report["network_used"] is False
-    assert set(report["versions"]) == {"v1", "v2", "v3", "v4", "v5"}
+    assert set(report["versions"]) == {"v1", "v2", "v3", "v4", "v5", "v6"}
     assert all(
         all(checks.values()) for checks in report["versions"].values()
     )
