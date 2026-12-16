@@ -53,7 +53,7 @@ function loading(text = "Cargando…") {
 }
 function fail(err) {
   if (err.status === 401) { account = null; location.hash = "#/bienvenida"; route(); return; }
-  view.innerHTML = `<div class="card center"><p>⚠️ ${esc(err.message)}</p>
+  view.innerHTML = `<div class="card center"><p>⚠️ ${esc(friendlyError(err))}</p>
     <div class="btnrow"><button class="primary" onclick="route()">Reintentar</button></div></div>`;
 }
 function bar(value, max, cls = "") {
@@ -86,6 +86,19 @@ window.go = route => { location.hash = "#/" + route; };
 let authStatus = { email_registration: true, beta_open_registration: true, password_reset: false, google_login: false };
 let authNotice = "";
 
+async function loadAccount() {
+  account = await api("/api/me");
+  const c = character();
+  if (c) setCharacter(c.id);
+  return account;
+}
+function friendlyError(err) {
+  const msg = (err && err.message) || "";
+  if (!msg || /is not defined|is not a function|Cannot read|Failed to fetch|NetworkError|Load failed/i.test(msg)) {
+    return "Algo falló al entrar. Cierra la app, ábrela de nuevo e inténtalo otra vez.";
+  }
+  return msg;
+}
 async function enterApp() {
   await loadAccount();
   location.hash = "#/inicio";
@@ -210,7 +223,7 @@ function pageEntrar() {
       await api("/api/auth/login", { method: "POST",
         body: { email: val("email"), password: val("password") } }, 0);
       await enterApp();
-    } catch (err) { authNotice = err.message; pageEntrar(); }
+    } catch (err) { authNotice = friendlyError(err); pageEntrar(); }
   });
   wire("forgot", async e => {
     e.preventDefault();
@@ -228,7 +241,7 @@ function pageEntrar() {
       authNotice = res.message;
       location.hash = "#/recuperar";
       route();
-    } catch (err) { authNotice = err.message; pageEntrar(); }
+    } catch (err) { authNotice = friendlyError(err); pageEntrar(); }
   });
 }
 
@@ -265,7 +278,7 @@ function pageRegistro() {
     } catch (err) {
       // Cuenta ya existente u otro aviso: se ve grande y claro, y la
       // cuenta que ya tienes queda intacta.
-      authNotice = err.message;
+      authNotice = friendlyError(err);
       pageRegistro();
     }
   });
@@ -310,7 +323,7 @@ function pageCodigo(mode) {
         location.hash = "#/entrar";
         route();
       }
-    } catch (err) { authNotice = err.message; pageCodigo(mode); }
+    } catch (err) { authNotice = friendlyError(err); pageCodigo(mode); }
   });
   wire("resend", async e => {
     e.preventDefault();
@@ -320,7 +333,7 @@ function pageCodigo(mode) {
         body: { email: val("email") } }, 0);
       authNotice = res.message;
       pageCodigo("verify");
-    } catch (err) { authNotice = err.message; pageCodigo("verify"); }
+    } catch (err) { authNotice = friendlyError(err); pageCodigo("verify"); }
   });
 }
 
@@ -582,7 +595,7 @@ async function pageCrear(step = 1) {
     } catch (err) {
       btn.disabled = false;
       btn.textContent = "🎉 Crear personaje";
-      showMsg(err.message);
+      showMsg(friendlyError(err));
     }
   };
 }
@@ -691,7 +704,7 @@ window.equipItem = async itemId => {
       { method: "POST", body: { item_id: itemId } }, 0);
     toast("Objeto equipado.");
     route();
-  } catch (err) { toast(err.message); }
+  } catch (err) { toast(friendlyError(err)); }
 };
 window.unequipItem = async slot => {
   closeSheet();
@@ -699,7 +712,7 @@ window.unequipItem = async slot => {
     await api(`/api/characters/${character().id}/unequip`,
       { method: "POST", body: { slot } }, 0);
     route();
-  } catch (err) { toast(err.message); }
+  } catch (err) { toast(friendlyError(err)); }
 };
 window.moveItem = async (itemId, toBank) => {
   closeSheet();
@@ -707,7 +720,7 @@ window.moveItem = async (itemId, toBank) => {
     await api(`/api/characters/${character().id}/move-item`,
       { method: "POST", body: { item_id: itemId, quantity: 1, to_bank: toBank } }, 0);
     route();
-  } catch (err) { toast(err.message); }
+  } catch (err) { toast(friendlyError(err)); }
 };
 window.sellItem = async (itemId, owned, suggested) => {
   closeSheet();
@@ -720,7 +733,7 @@ window.sellItem = async (itemId, owned, suggested) => {
       { method: "POST", body: { item_id: itemId, quantity, price } }, 0);
     toast(res.message);
     go("mercado");
-  } catch (err) { toast(err.message); }
+  } catch (err) { toast(friendlyError(err)); }
 };
 
 
@@ -856,7 +869,7 @@ window.startFight = async enemyId => {
       { method: "POST", body: { enemy_id: enemyId } }, 0);
     battleLog = res.message;
     renderBattle(res.battle);
-  } catch (err) { toast(err.message); route(); }
+  } catch (err) { toast(friendlyError(err)); route(); }
 };
 window.fightAction = async action => {
   try {
@@ -878,7 +891,7 @@ window.fightAction = async action => {
       await loadAccount();
       route();
     }
-  } catch (err) { toast(err.message); route(); }
+  } catch (err) { toast(friendlyError(err)); route(); }
 };
 window.fleeFight = async () => {
   try {
@@ -886,7 +899,7 @@ window.fleeFight = async () => {
       { method: "POST", body: {} }, 0);
     battleLog = res.message;
     route();
-  } catch (err) { toast(err.message); route(); }
+  } catch (err) { toast(friendlyError(err)); route(); }
 };
 
 /* ---------- Misiones ---------- */
@@ -953,7 +966,7 @@ window.questPost = async (kind, questId) => {
     if (res.message) toast(res.message.split("\n")[0].slice(0, 140));
     if (kind === "report") await loadAccount();
     route();
-  } catch (err) { toast(err.message); }
+  } catch (err) { toast(friendlyError(err)); }
 };
 window.questChoice = async (questId, choiceId) => {
   try {
@@ -961,7 +974,7 @@ window.questChoice = async (questId, choiceId) => {
       { method: "POST", body: { quest_id: questId, choice_id: choiceId } }, 0);
     toast(res.message.split("\n")[0].slice(0, 140));
     route();
-  } catch (err) { toast(err.message); }
+  } catch (err) { toast(friendlyError(err)); }
 };
 window.claimDaily = async () => {
   try {
@@ -970,7 +983,7 @@ window.claimDaily = async () => {
     toast(`🏆 +${res.xp_reward} XP · +${res.gold_reward} oro`);
     await loadAccount();
     route();
-  } catch (err) { toast(err.message); }
+  } catch (err) { toast(friendlyError(err)); }
 };
 
 /* ---------- Mercado ---------- */
@@ -1002,7 +1015,7 @@ window.marketBuy = async (listingId, price) => {
     toast(`✅ Compraste ${res.item.name}.`);
     await loadAccount();
     route();
-  } catch (err) { toast(err.message); }
+  } catch (err) { toast(friendlyError(err)); }
 };
 window.marketCancel = async listingId => {
   closeSheet();
@@ -1011,7 +1024,7 @@ window.marketCancel = async listingId => {
       { method: "POST", body: { listing_id: listingId } }, 0);
     toast(res.message);
     route();
-  } catch (err) { toast(err.message); }
+  } catch (err) { toast(friendlyError(err)); }
 };
 
 /* ---------- Mazmorra, grupo, gremio, amigos, eventos, administración ---------- */
@@ -1021,7 +1034,7 @@ async function act(path, body, after) {
     if (res.message) toast(res.message);
     if (after) await after(res); else route();
     return res;
-  } catch (err) { toast(err.message); return null; }
+  } catch (err) { toast(friendlyError(err)); return null; }
 }
 function chatCard(messages, sendFn) {
   return `<h2>💬 Chat</h2><div class="card">
@@ -1446,7 +1459,7 @@ async function pageConfiguracion() {
       const res = await api(path, { method: "POST", body }, 0);
       toast(res.message || "Hecho.");
       if (reload) route();
-    } catch (err) { toast(err.message); }
+    } catch (err) { toast(friendlyError(err)); }
   };
   wire("link-email", () => act2("/api/settings/email/link",
     { email: val("set-email"), password: val("set-password") }));
@@ -1474,7 +1487,7 @@ window.closeSession = async id => {
       { method: "POST", body: { session_id: id } }, 0);
     toast(res.message);
     route();
-  } catch (err) { toast(err.message); }
+  } catch (err) { toast(friendlyError(err)); }
 };
 
 /* ---------- Más ---------- */
