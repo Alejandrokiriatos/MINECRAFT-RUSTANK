@@ -43,6 +43,7 @@ from community_systems import (
     incoming_guild_invites, invite_guild_friend, leave_guild,
     post_guild_message, recent_guild_messages,
     set_guild_member_role, kick_guild_member,
+    set_group_role, post_group_message, recent_group_messages,
 )
 
 router = Router()
@@ -2516,6 +2517,7 @@ async def group_command(message: Message, db: GameDatabase) -> None:
             f"{html.escape(member['class_id'])} · {member['role']}"
         )
     lines.append("Invita a un amigo con <code>/invitar @usuario</code>.")
+    lines.append("Roles: <code>/rolgrupo tanque|sanador|daño|apoyo</code> · Chat: <code>/chatgrupo mensaje</code> · Historial: <code>/historialgrupo</code>.")
     lines.append("Salir o disolver: <code>/salirgrupo</code>.")
     await message.answer("\n".join(lines))
 
@@ -2581,6 +2583,77 @@ async def group_leave_command(message: Message, db: GameDatabase) -> None:
     else:
         await message.answer("Tu personaje no pertenece a un grupo activo.")
 
+
+
+
+@router.message(Command("rolgrupo"))
+async def group_role_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    role = (message.text or "").partition(" ")[2].strip().casefold()
+    labels = {"tanque": "tank", "sanador": "healer", "daño": "damage", "apoyo": "support"}
+    normalized = labels.get(role, role)
+    if not character:
+        await message.answer("No tienes personajes.")
+    elif set_group_role(db, character["id"], normalized):
+        await message.answer(f"Tu función de grupo ahora es <b>{html.escape(role)}</b>.")
+    else:
+        await message.answer("Rol inválido o no perteneces a un grupo. Usa tanque, sanador, daño o apoyo.")
+
+
+@router.message(Command("chatgrupo"))
+async def group_chat_command(message: Message, db: GameDatabase, bot: Bot) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    body = (message.text or "").partition(" ")[2].strip()
+    if not character or not body:
+        await message.answer("Uso: <code>/chatgrupo mensaje</code>. Debes pertenecer a un grupo.")
+        return
+    result = post_group_message(db, character["id"], message.from_user.id, body)
+    if not result:
+        await message.answer("No se pudo enviar: no perteneces a un grupo o el mensaje supera 400 caracteres.")
+        return
+    if result.get("error") == "rate_limited":
+        await message.answer("Vas demasiado rápido. Límite: cinco mensajes por minuto.")
+        return
+    delivered = 0
+    failed = 0
+    text = (
+        f"👥 <b>Grupo #{result['group_id']}</b>\n"
+        f"<b>{html.escape(result['sender_name'])}:</b> {html.escape(result['message'])}"
+    )
+    for recipient_id in result["recipients"]:
+        try:
+            await bot.send_message(recipient_id, text, parse_mode="HTML")
+            delivered += 1
+        except (TelegramForbiddenError, TelegramBadRequest):
+            failed += 1
+    await message.answer(
+        f"Mensaje enviado a {delivered} compañero(s)."
+        + (f" No se pudo entregar a {failed}; quizá no han iniciado el bot." if failed else "")
+    )
+
+
+@router.message(Command("historialgrupo"))
+async def group_history_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    if not character:
+        await message.answer("No tienes personajes.")
+        return
+    rows = recent_group_messages(db, character["id"], 15)
+    if not rows:
+        await message.answer("No hay mensajes recientes o no perteneces a un grupo.")
+        return
+    lines = ["👥 <b>Últimos mensajes del grupo</b>"]
+    lines.extend(
+        f"• <b>{html.escape(row['sender_name'])}:</b> {html.escape(row['message'])}"
+        for row in rows
+    )
+    await message.answer("\n".join(lines))
 
 
 @router.message(Command("creargremio"))
