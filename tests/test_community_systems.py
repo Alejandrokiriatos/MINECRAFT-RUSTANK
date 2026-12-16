@@ -489,15 +489,15 @@ def test_guild_limit_is_thirty_members(tmp_path):
     db.initialize()
     leader = make_hero(db, 8600, "guild_cap_leader", "GuildCapLeader")
     guild_id = create_guild(db, leader, "Treinta")
+    members = [
+        make_hero(db, 8601 + index, f"guild_cap_{index}", f"GuildCap{index}")
+        for index in range(29)
+    ]
     with db.connection() as conn:
-        for index in range(29):
-            member = make_hero(
-                db, 8601 + index, f"guild_cap_{index}", f"GuildCap{index}"
-            )
-            conn.execute(
-                "INSERT INTO game_guild_members(guild_id,character_id) VALUES(?,?)",
-                (guild_id, member),
-            )
+        conn.executemany(
+            "INSERT INTO game_guild_members(guild_id,character_id) VALUES(?,?)",
+            [(guild_id, member) for member in members],
+        )
     extra = make_hero(db, 8700, "guild_cap_extra", "GuildCapExtra")
     assert invite_guild_friend(db, leader, 8700) == "not_friend"
     with db.connection() as conn:
