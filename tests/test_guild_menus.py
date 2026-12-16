@@ -8,6 +8,9 @@ from handlers import receive_character_name, _guild_input_marker, _decode_guild_
 from keyboards import (
     character_actions_keyboard,
     community_keyboard,
+    community_friends_keyboard,
+    community_referral_keyboard,
+    community_events_keyboard,
     guild_friends_keyboard,
     guild_directory_keyboard,
     guild_member_actions_keyboard,
@@ -204,3 +207,25 @@ def test_reply_not_required_when_guild_creation_prompt_is_pending(tmp_path):
     assert guild is not None and guild["name"] == "ANK-Kitiatos"
     assert get_guild_text_input(db, 9921) is None
     bot.edit_message_text.assert_awaited_once()
+
+
+def test_community_menu_exposes_friends_guilds_referrals_and_events():
+    values = callback_values(community_keyboard(99))
+    assert "community:friends:99" in values
+    assert "guild:open:99" in values
+    assert "community:referral:99" in values
+    assert "community:events:99" in values
+
+
+def test_community_social_keyboards_use_button_callbacks():
+    friends = callback_values(community_friends_keyboard(
+        100, [{"telegram_id": 55, "first_name": "Invitado"}]
+    ))
+    referral = callback_values(community_referral_keyboard(100))
+    events = callback_values(community_events_keyboard(
+        100, [{"id": 7, "title": "Asalto", "participant_count": 2, "capacity": 20}], 1000
+    ))
+    assert "community:friendadd:100" in friends
+    assert "community:friendaccept:100:55" in friends
+    assert "community:referraladd:100" in referral
+    assert "community:eventjoin:100:7" in events
