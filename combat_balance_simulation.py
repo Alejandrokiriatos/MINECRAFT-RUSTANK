@@ -103,10 +103,17 @@ def _quest_unlock_level(
 
 
 def _quest_reward_item_ids(level: int) -> set[str]:
+    """Equipo garantizado al empezar ``level``.
+
+    Solo cuentan misiones desbloqueadas en niveles anteriores. Incluir las
+    del mismo nivel sería circular: el perfil podría equipar antes del
+    combate la recompensa que entrega ese propio tramo. Es una cota
+    conservadora, no todo lo obtenible dentro del nivel.
+    """
     memo: dict[str, int] = {}
     item_ids: set[str] = set()
     for quest_id, quest in QUESTS.items():
-        if _quest_unlock_level(quest_id, memo) <= level:
+        if _quest_unlock_level(quest_id, memo) < level:
             item_ids.update(quest.get("items", []))
     return item_ids
 

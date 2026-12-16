@@ -926,3 +926,5 @@ Secuencia reconciliada el 2026-12-16:
 - No se afirma despliegue en Render ni validación real en Telegram: ambos siguen pendientes de comprobar.
 - Las PR #17 y #22 permanecen abiertas y con conflictos; deben compararse con `main` antes de rescatar, rebasar o cerrar cualquier parte.
 - No se modificó código, base de datos de producción ni `GAME-ANK-DATA` en esta reconciliación.
+
+- **Corrección de momento de recompensas (rescate de PR #22, 2026-12-16):** el perfil `recompensas_mision` ya no incluye equipo de misiones desbloqueadas en el mismo nivel; representa el equipo garantizado al empezar el nivel. Nueva corrida de 76.800 combates: sin equipo 43,50%; kit inicial 48,95%; recompensas de misión 100%; tres mejores piezas 92,24%; seis mejores piezas 100%; conjunto completo 100%. El 100% persiste incluso con la cota conservadora, pero sigue siendo un perfil teórico que supone completar y equipar la cadena; no sustituye medición con jugadores. Las cifras anteriores a esta corrección quedan como historial.
