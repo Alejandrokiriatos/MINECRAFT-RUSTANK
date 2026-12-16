@@ -601,6 +601,10 @@ def test_community_events_are_level_gated_capacity_limited_and_owner_checked(tmp
     assert join_community_event(db, 9901, low, event_id) == "level"
     assert join_community_event(db, 9902, high, event_id) == "joined"
     assert join_community_event(db, 9902, high, event_id) == "already_joined"
+    extra = make_hero(db, 9903, "event_extra", "EventExtra")
+    with db.connection() as conn:
+        conn.execute("UPDATE characters SET level=8 WHERE id=?", (extra,))
+    assert join_community_event(db, 9903, extra, event_id) == "full"
     assert join_community_event(db, 9901, low, event_id) == "level"
     listed = list_community_events(db)
     assert listed[0]["id"] == event_id
