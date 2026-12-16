@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.filters import Command, CommandStart
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, ForceReply, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from database import GameDatabase, health_regeneration_amount
 from admin_access import is_admin
@@ -22,6 +22,9 @@ from keyboards import (
     quest_choice_keyboard, quest_investigate_keyboard, quest_report_keyboard,
     inventory_keyboard, item_inspection_keyboard, equipment_keyboard, bank_keyboard, fight_keyboard, battle_keyboard,
     battle_recovery_keyboard,
+    community_keyboard, guild_menu_keyboard, guild_friends_keyboard,
+    guild_members_keyboard, guild_member_actions_keyboard,
+    guild_confirmation_keyboard, guild_history_keyboard,
     quest_board_keyboard, daily_quest_keyboard, ability_keyboard, talent_board_keyboard,
 )
 from story import FACTION_PROMPT, LORE_NOTE, PROLOGUE
@@ -776,6 +779,8 @@ async def talents_command(message: Message, db: GameDatabase) -> None:
 @router.message(F.text & ~F.text.startswith("/"))
 async def receive_character_name(message: Message, db: GameDatabase) -> None:
     if not message.from_user or not message.text:
+        return
+    if await _handle_guild_text_input(message, db):
         return
     session = db.get_session(message.from_user.id)
     if not session or session["step"] != "name":
@@ -2898,6 +2903,414 @@ async def guild_history_command(message: Message, db: GameDatabase) -> None:
         for row in rows
     )
     await message.answer("\n".join(lines))
+
+
+
+# --- Navegación de Comunidad y Gremios con botones inline ---
+
+def _guild_screen_text(
+    guild: dict | None, invites: list[dict], notice: str | None = None
+) -> str:
+    lines = []
+    if notice:
+        lines.extend([notice, ""])
+    lines.append("🏰 <b>Gremios</b>")
+    if not guild:
+        lines.append("Todavía no perteneces a ningún gremio.")
+        lines.append("Puedes crear uno o aceptar una invitación recibida.")
+    else:
+        lines.append(f"<b>{html.escape(str(guild['name']))}</b>")
+        lines.append(
+            f"Miembros: <b>{len(guild['members'])}/30</b> · "
+            f"Tu rango: <b>{_guild_role_label(guild.get('member_role'))}</b>"
+        )
+        lines.append("")
+        role_labels = {"leader": "Líder", "officer": "Oficial", "member": "Miembro"}
+        for member in guild["members"]:
+            lines.append(
+                f"• {html.escape(str(member['name']))} · Nv. {int(member['level'])} · "
+                f"{role_labels.get(str(member['role']), 'Miembro')}"
+            )
+    if invites and not guild:
+        lines.extend(["", f"📨 Invitaciones pendientes: <b>{len(invites)}</b>"])
+    return "\n".join(lines)
+
+
+def _guild_role_label(role: str | None) -> str:
+    return {"leader": "Líder", "officer": "Oficial", "member": "Miembro"}.get(
+        str(role), "Miembro"
+    )
+
+
+def _guild_input_marker(action: str, character_id: int, parent_message_id: int) -> str:
+    return (
+        f"\u2063GAMEANK_GUILD_INPUT:{action}:"
+        f"{int(character_id)}:{int(parent_message_id)}"
+    )
+
+
+async def _begin_guild_text_input(
+    callback: CallbackQuery, action: str, character_id: int
+) -> None:
+    if not callback.message:
+        return
+    if action == "create":
+        screen_text = (
+            "🏰 <b>Crear gremio</b>\n"
+            "Responde al mensaje que aparecerá con un nombre de entre 3 y 24 caracteres."
+        )
+        prompt = (
+            "Escribe el nombre de tu nuevo gremio (3–24 caracteres).\n"
+            + _guild_input_marker(action, character_id, callback.message.message_id)
+        )
+        placeholder = "Nombre del gremio"
+    else:
+        screen_text = (
+            "💬 <b>Chat del gremio</b>\n"
+            "Responde al mensaje que aparecerá para enviar un mensaje de hasta 400 caracteres."
+        )
+        prompt = (
+            "Escribe el mensaje para los miembros de tu gremio (máximo 400 caracteres).\n"
+            + _guild_input_marker(action, character_id, callback.message.message_id)
+        )
+        placeholder = "Mensaje para el gremio"
+    await _edit_screen(callback.message, screen_text)
+    await callback.message.answer(
+        prompt,
+        reply_markup=ForceReply(
+            selective=True,
+            input_field_placeholder=placeholder,
+        ),
+    )
+
+
+async def _handle_guild_text_input(message: Message, db: GameDatabase) -> bool:
+    if (
+        not message.from_user
+        or getattr(message.chat, "type", "private") != "private"
+        or not getattr(message, "reply_to_message", None)
+        or not message.text
+    ):
+        return False
+    prompt_message = message.reply_to_message
+    if not prompt_message.from_user or not prompt_message.from_user.is_bot:
+        return False
+    prompt_text = prompt_message.text or ""
+    match = re.search(
+        r"\u2063GAMEANK_GUILD_INPUT:(create|chat):(\d+):(\d+)",
+        prompt_text,
+    )
+    if not match:
+        return False
+    action, raw_character_id, raw_parent_message_id = match.groups()
+    character_id = int(raw_character_id)
+    parent_message_id = int(raw_parent_message_id)
+    await _remove_name_input(message)
+
+    character = db.get_character(character_id, message.from_user.id)
+    notice = ""
+    if not character:
+        notice = "⛔ Ese personaje no te pertenece o ya no existe."
+    elif action == "create":
+        name = " ".join(message.text.split())
+        if not 3 <= len(name) <= 24:
+            notice = "⚠️ El nombre debe tener entre 3 y 24 caracteres."
+        else:
+            guild_id = create_guild(db, character_id, name)
+            notice = (
+                f"✅ Gremio <b>{html.escape(name)}</b> creado."
+                if guild_id is not None
+                else "⚠️ No se pudo crear. Comprueba que el nombre no exista y que tu cuenta no pertenezca ya a otro gremio."
+            )
+    elif action == "chat":
+        result = post_guild_message(
+            db, character_id, message.from_user.id, message.text
+        )
+        if not result:
+            notice = "⚠️ No se pudo enviar. Comprueba que sigas perteneciendo al gremio y que el mensaje no supere 400 caracteres."
+        elif result.get("error") == "rate_limited":
+            notice = "⏳ Has enviado demasiados mensajes. El límite es de cinco por minuto."
+        else:
+            payload = (
+                f"🏰 <b>{html.escape(str(result['guild_name']))}</b>\n"
+                f"<b>{html.escape(str(result['sender_name']))}:</b> "
+                f"{html.escape(str(result['message']))}"
+            )
+            delivered = 0
+            for recipient_id in result["recipients"]:
+                try:
+                    await message.bot.send_message(
+                        int(recipient_id), payload, parse_mode="HTML"
+                    )
+                    delivered += 1
+                except (TelegramForbiddenError, TelegramBadRequest):
+                    continue
+            notice = f"✅ Mensaje enviado a {delivered} miembro(s)."
+    guild = get_guild_for_character(db, character_id) if character else None
+    invites = incoming_guild_invites(db, message.from_user.id)
+    screen = _guild_screen_text(guild, invites, notice or None)
+    markup = guild_menu_keyboard(character_id, guild, invites)
+    try:
+        await message.bot.edit_message_text(
+            chat_id=message.chat.id,
+            message_id=parent_message_id,
+            text=screen,
+            reply_markup=markup,
+        )
+    except TelegramBadRequest:
+        await message.answer(screen, reply_markup=markup)
+    try:
+        await message.bot.delete_message(
+            chat_id=message.chat.id,
+            message_id=prompt_message.message_id,
+        )
+    except TelegramBadRequest:
+        pass
+    return True
+
+
+@router.callback_query(
+    F.data.startswith("community:") | F.data.startswith("guild:")
+)
+async def community_guild_menu_callback(
+    callback: CallbackQuery, db: GameDatabase
+) -> None:
+    if not callback.from_user or not callback.message:
+        await callback.answer("No pude identificar esta pantalla.", show_alert=True)
+        return
+    if callback.message.chat.type != "private":
+        await callback.answer(
+            "La Comunidad y los gremios se administran en el chat privado con el bot.",
+            show_alert=True,
+        )
+        return
+    parts = (callback.data or "").split(":")
+    try:
+        if parts[0] == "community" and len(parts) == 3 and parts[1] == "open":
+            character_id = int(parts[2])
+        elif parts[0] == "guild" and len(parts) >= 3:
+            if parts[1] == "invite" and len(parts) == 4 and parts[2] == "list":
+                character_id = int(parts[3])
+            elif parts[1] in ("kick", "leave") and len(parts) >= 4:
+                character_id = int(parts[3])
+            else:
+                character_id = int(parts[2])
+        else:
+            raise ValueError
+    except (TypeError, ValueError, IndexError):
+        await callback.answer("Acción o personaje inválido.", show_alert=True)
+        return
+    character = db.get_character(character_id, callback.from_user.id)
+    if not character:
+        await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+        return
+
+    guild = get_guild_for_character(db, character_id)
+    invites = incoming_guild_invites(db, callback.from_user.id)
+    action = parts[1]
+
+    if parts[0] == "community":
+        text = "🤝 <b>Comunidad</b>\nOrganiza tus alianzas y encuentra un gremio."
+        markup = community_keyboard(character_id)
+        await callback.answer()
+    elif action == "open" and len(parts) == 3:
+        text = _guild_screen_text(guild, invites)
+        markup = guild_menu_keyboard(character_id, guild, invites)
+        await callback.answer()
+    elif action == "create" and len(parts) == 3:
+        if guild:
+            await callback.answer("Ya perteneces a un gremio.", show_alert=True)
+            return
+        await callback.answer()
+        await _begin_guild_text_input(callback, "create", character_id)
+        return
+    elif action == "accept" and len(parts) == 4:
+        try:
+            guild_id = int(parts[3])
+        except ValueError:
+            await callback.answer("Invitación inválida.", show_alert=True)
+            return
+        if accept_guild_invite(db, callback.from_user.id, character_id, guild_id):
+            notice = "✅ Te has unido al gremio."
+        else:
+            notice = "⚠️ La invitación ya no es válida o tu personaje ya pertenece a un gremio."
+        guild = get_guild_for_character(db, character_id)
+        invites = incoming_guild_invites(db, callback.from_user.id)
+        text = _guild_screen_text(guild, invites, notice)
+        markup = guild_menu_keyboard(character_id, guild, invites)
+        await callback.answer()
+    elif action == "invite" and len(parts) == 4 and parts[2] == "list":
+        if not guild or guild.get("member_role") not in ("leader", "officer"):
+            await callback.answer("Solo el líder o un oficial puede invitar.", show_alert=True)
+            return
+        friends = list_friends(db, callback.from_user.id)
+        text = "🤝 <b>Invitar amigos al gremio</b>\nSolo puedes invitar a personas que ya estén en tu lista de amigos."
+        if not friends:
+            text += "\n\nTodavía no tienes amigos disponibles para invitar."
+        markup = guild_friends_keyboard(character_id, friends)
+        await callback.answer()
+    elif action == "invite" and len(parts) == 4:
+        try:
+            friend_id = int(parts[3])
+        except ValueError:
+            await callback.answer("Amigo inválido.", show_alert=True)
+            return
+        result = invite_guild_friend(db, character_id, friend_id)
+        messages = {
+            "sent": "✅ Invitación enviada.",
+            "not_officer": "Solo el líder o un oficial puede invitar.",
+            "not_friend": "Solo puedes invitar a un amigo aceptado.",
+            "user_missing": "Esa cuenta todavía no ha iniciado el bot.",
+            "already_in_guild": "Esa persona ya pertenece a un gremio.",
+            "full": "El gremio alcanzó el límite de 30 miembros.",
+            "already_invited": "Ya existe una invitación pendiente.",
+        }
+        text = _guild_screen_text(
+            get_guild_for_character(db, character_id),
+            incoming_guild_invites(db, callback.from_user.id),
+            messages.get(result, "No se pudo enviar la invitación."),
+        )
+        markup = guild_menu_keyboard(
+            character_id, get_guild_for_character(db, character_id),
+            incoming_guild_invites(db, callback.from_user.id),
+        )
+        await callback.answer()
+    elif action == "members" and len(parts) == 3:
+        if not guild:
+            await callback.answer("No perteneces a un gremio.", show_alert=True)
+            return
+        text = "👥 <b>Miembros del gremio</b>\nSelecciona a un miembro para ver las acciones disponibles."
+        markup = guild_members_keyboard(character_id, guild["members"])
+        await callback.answer()
+    elif action == "member" and len(parts) == 4:
+        try:
+            target_id = int(parts[3])
+        except ValueError:
+            await callback.answer("Miembro inválido.", show_alert=True)
+            return
+        target = next(
+            (row for row in guild["members"] if int(row["id"]) == target_id),
+            None,
+        ) if guild else None
+        if not target:
+            await callback.answer("Ese miembro ya no pertenece al gremio.", show_alert=True)
+            return
+        text = (
+            f"👤 <b>{html.escape(str(target['name']))}</b>\n"
+            f"Rango: <b>{_guild_role_label(target.get('role'))}</b> · "
+            f"Nivel {int(target['level'])}"
+        )
+        if guild.get("member_role") == "leader":
+            text += "\nEl líder puede promover o degradar oficiales y administrar miembros."
+        elif guild.get("member_role") == "officer":
+            text += "\nLos oficiales pueden invitar amigos y expulsar miembros, pero no cambiar rangos."
+        else:
+            text += "\nNo tienes permisos de administración."
+        markup = guild_member_actions_keyboard(character_id, guild["member_role"], target)
+        await callback.answer()
+    elif action == "role" and len(parts) == 5:
+        try:
+            target_id = int(parts[3])
+        except ValueError:
+            await callback.answer("Miembro inválido.", show_alert=True)
+            return
+        result = set_guild_member_role(db, character_id, target_id, parts[4])
+        labels = {
+            "updated": "✅ Rango actualizado.",
+            "not_leader": "Solo el líder puede cambiar rangos.",
+            "self": "No puedes cambiar tu propio rango.",
+            "leader": "No se puede cambiar el rango del líder.",
+            "invalid_role": "Rango inválido.",
+            "not_same_guild": "Ese personaje ya no pertenece al gremio.",
+        }
+        guild = get_guild_for_character(db, character_id)
+        text = "👥 <b>Miembros del gremio</b>\n" + labels.get(result, "No se pudo cambiar el rango.")
+        markup = guild_members_keyboard(character_id, guild["members"]) if guild else guild_menu_keyboard(character_id, None, invites)
+        await callback.answer()
+    elif action == "kick" and len(parts) == 5 and parts[2] == "confirm":
+        try:
+            target_id = int(parts[4])
+        except ValueError:
+            await callback.answer("Miembro inválido.", show_alert=True)
+            return
+        target = next(
+            (row for row in guild["members"] if int(row["id"]) == target_id),
+            None,
+        ) if guild else None
+        if not target or target.get("role") == "leader" or target_id == character_id:
+            await callback.answer("No se puede expulsar a ese miembro.", show_alert=True)
+            return
+        text = f"⚠️ ¿Seguro que deseas expulsar a <b>{html.escape(str(target['name']))}</b> del gremio?"
+        markup = guild_confirmation_keyboard(character_id, "kick", target_id)
+        await callback.answer()
+    elif action == "kick" and len(parts) == 5 and parts[2] == "yes":
+        try:
+            target_id = int(parts[4])
+        except ValueError:
+            await callback.answer("Miembro inválido.", show_alert=True)
+            return
+        result = kick_guild_member(db, character_id, target_id)
+        notices = {
+            "removed": "✅ El miembro ha sido expulsado.",
+            "no_permission": "No tienes permiso para expulsar a ese miembro.",
+            "self": "No puedes expulsarte a ti mismo.",
+            "leader": "No se puede expulsar al líder.",
+            "not_same_guild": "Ese personaje ya no pertenece a tu gremio.",
+        }
+        guild = get_guild_for_character(db, character_id)
+        text = _guild_screen_text(guild, invites, notices.get(result, "No se pudo expulsar al miembro."))
+        markup = guild_menu_keyboard(character_id, guild, invites)
+        await callback.answer()
+    elif action == "leave" and len(parts) == 4 and parts[2] == "confirm":
+        if not guild:
+            await callback.answer("No perteneces a un gremio.", show_alert=True)
+            return
+        extra = (
+            "\n\nComo líder, al salir el liderazgo pasará automáticamente al miembro con más antigüedad."
+            if guild.get("member_role") == "leader" else ""
+        )
+        text = "⚠️ ¿Seguro que deseas abandonar el gremio?" + extra
+        markup = guild_confirmation_keyboard(character_id, "leave")
+        await callback.answer()
+    elif action == "leave" and len(parts) == 4 and parts[2] == "yes":
+        result = leave_guild(db, character_id)
+        notices = {
+            "left": "Has salido del gremio.",
+            "leadership_transferred": "Has salido y el liderazgo pasó al miembro con más antigüedad.",
+            "disbanded": "Eras el último miembro; el gremio se ha cerrado.",
+            "not_member": "No perteneces a un gremio.",
+        }
+        guild = get_guild_for_character(db, character_id)
+        invites = incoming_guild_invites(db, callback.from_user.id)
+        text = _guild_screen_text(guild, invites, notices.get(result, "No se pudo salir del gremio."))
+        markup = guild_menu_keyboard(character_id, guild, invites)
+        await callback.answer()
+    elif action == "chat" and len(parts) == 3:
+        if not guild:
+            await callback.answer("No perteneces a un gremio.", show_alert=True)
+            return
+        await callback.answer()
+        await _begin_guild_text_input(callback, "chat", character_id)
+        return
+    elif action == "history" and len(parts) == 3:
+        rows = recent_guild_messages(db, character_id, 15)
+        lines = ["📜 <b>Historial del gremio</b>"]
+        if rows:
+            lines.extend(
+                f"• <b>{html.escape(str(row['sender_name']))}:</b> "
+                f"{html.escape(str(row['message']))}"
+                for row in rows
+            )
+        else:
+            lines.append("Todavía no hay mensajes o no perteneces a un gremio.")
+        text = "\n".join(lines)
+        markup = guild_history_keyboard(character_id)
+        await callback.answer()
+    else:
+        await callback.answer("Esta opción no está disponible.", show_alert=True)
+        return
+
+    await _edit_screen(callback.message, text, markup)
 
 
 @router.message(Command("mazmorras"))

@@ -76,6 +76,7 @@ def character_actions_keyboard(character_id: int) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="🧰 Equipo", callback_data=f"item:equipment:{character_id}")],
         [InlineKeyboardButton(text="📖 Historia del mundo", callback_data=f"lore:show:{character_id}")],
         [InlineKeyboardButton(text="👥 Mis personajes", callback_data="character:list")],
+        [InlineKeyboardButton(text="🤝 Comunidad", callback_data=f"community:open:{character_id}")],
     ])
 
 
@@ -340,3 +341,131 @@ def lore_keyboard(character_id: int | None = None) -> InlineKeyboardMarkup:
             callback_data="intro:back",
         )
     return InlineKeyboardMarkup(inline_keyboard=[[back]])
+
+
+def community_keyboard(character_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🏰 Gremios", callback_data=f"guild:open:{character_id}")],
+        [InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")],
+    ])
+
+
+def guild_menu_keyboard(
+    character_id: int, guild: dict | None, invites: list[dict] | None = None
+) -> InlineKeyboardMarkup:
+    rows = []
+    if guild:
+        if guild.get("member_role") in ("leader", "officer"):
+            rows.append([InlineKeyboardButton(
+                text="🤝 Invitar a un amigo",
+                callback_data=f"guild:invite:list:{character_id}",
+            )])
+        rows.extend([
+            [InlineKeyboardButton(text="👥 Miembros", callback_data=f"guild:members:{character_id}")],
+            [InlineKeyboardButton(text="💬 Chat del gremio", callback_data=f"guild:chat:{character_id}")],
+            [InlineKeyboardButton(text="📜 Historial del chat", callback_data=f"guild:history:{character_id}")],
+            [InlineKeyboardButton(text="🚪 Abandonar gremio", callback_data=f"guild:leave:confirm:{character_id}")],
+        ])
+    else:
+        rows.append([InlineKeyboardButton(
+            text="🏰 Crear gremio",
+            callback_data=f"guild:create:{character_id}",
+        )])
+        for invite in (invites or [])[:20]:
+            rows.append([InlineKeyboardButton(
+                text=f"📨 Unirse: {str(invite.get('guild_name') or 'Gremio')[:35]}",
+                callback_data=f"guild:accept:{character_id}:{int(invite['guild_id'])}",
+            )])
+    rows.append([InlineKeyboardButton(
+        text="↩️ Volver a Comunidad",
+        callback_data=f"community:open:{character_id}",
+    )])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def guild_friends_keyboard(character_id: int, friends: list[dict]) -> InlineKeyboardMarkup:
+    rows = []
+    for friend in friends[:30]:
+        label = friend.get("username")
+        if label:
+            label = "@" + str(label).lstrip("@")
+        else:
+            label = str(friend.get("first_name") or "Amigo")
+        rows.append([InlineKeyboardButton(
+            text=f"➕ {label[:45]}",
+            callback_data=f"guild:invite:{character_id}:{int(friend['telegram_id'])}",
+        )])
+    rows.append([InlineKeyboardButton(
+        text="↩️ Volver al gremio",
+        callback_data=f"guild:open:{character_id}",
+    )])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def guild_members_keyboard(character_id: int, members: list[dict]) -> InlineKeyboardMarkup:
+    rows = []
+    labels = {"leader": "Líder", "officer": "Oficial", "member": "Miembro"}
+    for member in members[:30]:
+        name = str(member.get("name") or "Personaje")
+        role = labels.get(str(member.get("role")), "Miembro")
+        rows.append([InlineKeyboardButton(
+            text=f"👤 {name[:28]} · {role}",
+            callback_data=f"guild:member:{character_id}:{int(member['id'])}",
+        )])
+    rows.append([InlineKeyboardButton(
+        text="↩️ Volver al gremio",
+        callback_data=f"guild:open:{character_id}",
+    )])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def guild_member_actions_keyboard(
+    character_id: int, actor_role: str, target: dict
+) -> InlineKeyboardMarkup:
+    rows = []
+    target_id = int(target["id"])
+    target_role = str(target.get("role", "member"))
+    if actor_role == "leader" and target_role != "leader":
+        new_role = "member" if target_role == "officer" else "officer"
+        label = "⬇️ Degradar a miembro" if new_role == "member" else "⬆️ Promover a oficial"
+        rows.append([InlineKeyboardButton(
+            text=label,
+            callback_data=f"guild:role:{character_id}:{target_id}:{new_role}",
+        )])
+    can_kick = (
+        actor_role == "leader"
+        or (actor_role == "officer" and target_role == "member")
+    )
+    if can_kick and target_role != "leader":
+        rows.append([InlineKeyboardButton(
+            text="🚫 Expulsar miembro",
+            callback_data=f"guild:kick:confirm:{character_id}:{target_id}",
+        )])
+    rows.append([InlineKeyboardButton(
+        text="↩️ Volver a miembros",
+        callback_data=f"guild:members:{character_id}",
+    )])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def guild_confirmation_keyboard(
+    character_id: int, action: str, target_character_id: int | None = None
+) -> InlineKeyboardMarkup:
+    if action == "leave":
+        confirm = f"guild:leave:yes:{character_id}"
+        cancel = f"guild:open:{character_id}"
+    else:
+        if target_character_id is None:
+            raise ValueError("Se necesita el personaje que se va a expulsar.")
+        confirm = f"guild:kick:yes:{character_id}:{target_character_id}"
+        cancel = f"guild:member:{character_id}:{target_character_id}"
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="✅ Confirmar", callback_data=confirm)],
+        [InlineKeyboardButton(text="↩️ Cancelar", callback_data=cancel)],
+    ])
+
+
+def guild_history_keyboard(character_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="↩️ Volver al gremio", callback_data=f"guild:open:{character_id}")],
+    ])

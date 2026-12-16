@@ -1,0 +1,109 @@
+import asyncio
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+from community_systems import get_guild_for_character
+from database import GameDatabase
+from handlers import receive_character_name
+from keyboards import (
+    character_actions_keyboard,
+    community_keyboard,
+    guild_friends_keyboard,
+    guild_member_actions_keyboard,
+    guild_menu_keyboard,
+)
+
+
+def callback_values(markup):
+    return [
+        button.callback_data
+        for row in markup.inline_keyboard
+        for button in row
+    ]
+
+
+def test_character_menu_exposes_community_button():
+    values = callback_values(character_actions_keyboard(41))
+    assert "community:open:41" in values
+
+
+def test_community_screen_opens_guilds_and_returns_to_character():
+    values = callback_values(community_keyboard(42))
+    assert "guild:open:42" in values
+    assert "char:42" in values
+
+
+def test_player_without_guild_sees_create_and_accept_invitation_buttons():
+    values = callback_values(guild_menu_keyboard(
+        43, None, [{"guild_id": 9, "guild_name": "Los Caminantes"}]
+    ))
+    assert "guild:create:43" in values
+    assert "guild:accept:43:9" in values
+    assert all(not value.startswith("/") for value in values)
+
+
+def test_guild_menu_exposes_social_actions_without_commands():
+    guild = {
+        "id": 5,
+        "name": "Guardianes",
+        "member_role": "leader",
+        "members": [{"id": 101, "name": "Heroe", "role": "leader", "level": 3}],
+    }
+    values = callback_values(guild_menu_keyboard(44, guild))
+    assert "guild:invite:list:44" in values
+    assert "guild:members:44" in values
+    assert "guild:chat:44" in values
+    assert "guild:history:44" in values
+    assert "guild:leave:confirm:44" in values
+
+
+def test_friend_invite_buttons_use_friend_accounts():
+    values = callback_values(guild_friends_keyboard(
+        45, [{"telegram_id": 991, "username": "amigo", "first_name": "Amigo"}]
+    ))
+    assert "guild:invite:45:991" in values
+
+
+def test_member_management_shows_only_actions_allowed_by_role():
+    target = {"id": 102, "name": "Aliado", "role": "member"}
+    leader_values = callback_values(guild_member_actions_keyboard(46, "leader", target))
+    officer_values = callback_values(guild_member_actions_keyboard(46, "officer", target))
+    assert "guild:role:46:102:officer" in leader_values
+    assert "guild:kick:confirm:46:102" in leader_values
+    assert "guild:role:46:102:officer" not in officer_values
+    assert "guild:kick:confirm:46:102" in officer_values
+
+
+def test_reply_to_guild_create_prompt_creates_guild_and_restores_menu(tmp_path):
+    db = GameDatabase(tmp_path / "guild-ui.sqlite3")
+    db.initialize()
+    db.upsert_user(9901, "tester", "Tester")
+    character_id = db.create_character(9901, "TesterHero", "pacto", "auralis", "bastion")
+    marker = f"\u2063GAMEANK_GUILD_INPUT:create:{character_id}:777"
+    prompt = SimpleNamespace(
+        from_user=SimpleNamespace(is_bot=True),
+        text="Escribe el nombre del gremio.\n" + marker,
+        message_id=778,
+    )
+    bot = SimpleNamespace(
+        edit_message_text=AsyncMock(return_value=True),
+        delete_message=AsyncMock(return_value=True),
+    )
+    message = SimpleNamespace(
+        from_user=SimpleNamespace(id=9901, username="tester", first_name="Tester"),
+        chat=SimpleNamespace(id=9901, type="private"),
+        reply_to_message=prompt,
+        text="Los Caminantes",
+        bot=bot,
+        delete=AsyncMock(return_value=True),
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(receive_character_name(message, db))
+
+    guild = get_guild_for_character(db, character_id)
+    assert guild is not None
+    assert guild["name"] == "Los Caminantes"
+    bot.edit_message_text.assert_awaited_once()
+    bot.delete_message.assert_awaited_once()
+    message.delete.assert_awaited_once()
