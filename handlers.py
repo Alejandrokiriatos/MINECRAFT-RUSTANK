@@ -3366,7 +3366,7 @@ async def community_guild_menu_callback(
         await callback.answer()
         return
     elif parts[0] == "community" and action == "events" and len(parts) == 3:
-        events = list_community_events(db, 10)
+        events = list_community_events(db, 10, telegram_id=callback.from_user.id)
         lines = ["🎉 <b>Eventos de la comunidad</b>"]
         if not events:
             lines.append("No hay eventos publicados por ahora.")
@@ -3390,8 +3390,9 @@ async def community_guild_menu_callback(
         result = join_community_event(db, callback.from_user.id, character_id, event_id)
         notices = {"joined":"Te has apuntado al evento.","already_joined":"Ya estás apuntado.",
                    "full":"El evento ya no tiene plazas.","level":"Tu nivel no cumple los requisitos.",
-                   "not_available":"El evento ya no está disponible.","not_owner":"Ese personaje no te pertenece."}
-        events = list_community_events(db, 10)
+                   "not_available":"El evento ya no está disponible.","not_owner":"Ese personaje no te pertenece.",
+                   "not_guild_member":"Este evento es exclusivo para miembros del gremio."}
+        events = list_community_events(db, 10, telegram_id=callback.from_user.id)
         lines = ["🎉 <b>Eventos de la comunidad</b>", notices.get(result, "No se pudo completar la inscripción.")]
         for event in events:
             lines.append(
@@ -3401,6 +3402,322 @@ async def community_guild_menu_callback(
             )
         text = "\\n".join(lines)
         markup = community_events_keyboard(character_id, events, callback.from_user.id)
+        await callback.answer()
+    elif parts[0] == "community" and action == "eventleave" and len(parts) == 4:
+        try:
+            event_id = int(parts[3])
+        except ValueError:
+            await callback.answer("Evento inválido.", show_alert=True)
+            return
+        left = leave_community_event(db, callback.from_user.id, event_id)
+        events = list_community_events(db, 10, telegram_id=callback.from_user.id)
+        text = "Has cancelado tu inscripción." if left else "No se pudo cancelar: el evento quizá ya comenzó o no estabas inscrito."
+        text = "🎉 <b>Eventos de la comunidad</b>\\n" + text
+        markup = community_events_keyboard(character_id, events, callback.from_user.id)
+        await callback.answer()
+    elif parts[0] == "community" and action == "group" and len(parts) == 3:
+        group = get_group_for_character(db, character_id)
+        group_invites = incoming_group_invites(db, callback.from_user.id)
+        friends = list_friends(db, callback.from_user.id)
+        lines = ["⚔️ <b>Grupo cooperativo</b>"]
+        if group:
+            lines.append(f"Grupo #{group['id']} · {len(group['members'])}/5 integrantes")
+            for member in group["members"]:
+                role_names = {"tank":"Tanque","healer":"Sanador","damage":"Daño","support":"Apoyo"}
+                lines.append(
+                    f"• {html.escape(member['name'])} · Nv. {member['level']} · "
+                    f"{role_names.get(member['role'], member['role'])}"
+                )
+            if int(group["leader_character_id"]) != character_id:
+                lines.append("El líder es quien puede iniciar una mazmorra.")
+        else:
+            lines.append("No perteneces a un grupo. Puedes crear uno o aceptar una invitación.")
+        if group_invites:
+            lines.append(f"\nInvitaciones pendientes: <b>{len(group_invites)}</b>")
+        markup = community_group_keyboard(character_id, group, group_invites, len(friends))
+        text = "\\n".join(lines)
+        await callback.answer()
+    elif parts[0] == "community" and action == "groupcreate" and len(parts) == 3:
+        group = get_group_for_character(db, character_id)
+        if not group:
+            group_id = create_group(db, character_id)
+            group = get_group_for_character(db, character_id) if group_id else None
+        if group:
+            text = f"✅ Grupo #{group['id']} preparado. Invita hasta cuatro amigos."
+        else:
+            text = "No se pudo crear el grupo. Comprueba que tu personaje no pertenezca ya a otro."
+        markup = community_group_keyboard(
+            character_id, group, incoming_group_invites(db, callback.from_user.id),
+            len(list_friends(db, callback.from_user.id)),
+        )
+        await callback.answer()
+    elif parts[0] == "community" and action == "groupinvite" and len(parts) == 3:
+        group = get_group_for_character(db, character_id)
+        if not group or int(group["leader_character_id"]) != character_id:
+            await callback.answer("Solo el líder puede invitar amigos.", show_alert=True)
+            return
+        friends = list_friends(db, callback.from_user.id)
+        lines = ["🤝 <b>Invitar a un amigo al grupo</b>"]
+        lines.append("Elige un amigo registrado. El grupo admite cinco integrantes.")
+        text = "\\n".join(lines)
+        markup = community_group_invite_keyboard(character_id, friends)
+        await callback.answer()
+    elif parts[0] == "community" and action == "groupinvitefriend" and len(parts) == 4:
+        try:
+            friend_id = int(parts[3])
+        except ValueError:
+            await callback.answer("Amigo inválido.", show_alert=True)
+            return
+        result = invite_group_friend(db, character_id, friend_id)
+        notices = {
+            "sent":"Invitación enviada.","not_leader":"Solo el líder puede invitar.",
+            "not_friend":"Solo puedes invitar a un amigo aceptado.",
+            "already_grouped":"Ese jugador ya pertenece a un grupo.",
+            "full":"El grupo ya tiene cinco integrantes.",
+            "already_invited":"Ya existe una invitación pendiente.",
+            "user_missing":"La cuenta no ha iniciado el bot."
+        }
+        group = get_group_for_character(db, character_id)
+        text = notices.get(result, "No se pudo enviar la invitación.")
+        text = "⚔️ <b>Grupo cooperativo</b>\\n" + text
+        markup = community_group_keyboard(character_id, group, incoming_group_invites(db, callback.from_user.id), len(list_friends(db, callback.from_user.id)))
+        await callback.answer()
+    elif parts[0] == "community" and action == "groupaccept" and len(parts) == 4:
+        try:
+            group_id = int(parts[3])
+        except ValueError:
+            await callback.answer("Grupo inválido.", show_alert=True)
+            return
+        accepted = accept_group_invite(db, callback.from_user.id, character_id, group_id)
+        group = get_group_for_character(db, character_id)
+        text = "✅ Te has unido al grupo." if accepted else "La invitación ya no es válida o el grupo está lleno."
+        text = "⚔️ <b>Grupo cooperativo</b>\\n" + text
+        markup = community_group_keyboard(character_id, group, incoming_group_invites(db, callback.from_user.id), len(list_friends(db, callback.from_user.id)))
+        await callback.answer()
+    elif parts[0] == "community" and action == "grouproles" and len(parts) == 3:
+        if not get_group_for_character(db, character_id):
+            await callback.answer("No perteneces a un grupo.", show_alert=True)
+            return
+        text = "🎭 <b>Elige tu función en el grupo</b>\\nTanque, sanador, daño o apoyo."
+        markup = community_group_roles_keyboard(character_id)
+        await callback.answer()
+    elif parts[0] == "community" and action == "grouprole" and len(parts) == 4:
+        role = parts[3]
+        if role not in ("tank","healer","damage","support") or not set_group_role(db, character_id, role):
+            await callback.answer("No se pudo cambiar la función.", show_alert=True)
+            return
+        labels = {"tank":"Tanque","healer":"Sanador","damage":"Daño","support":"Apoyo"}
+        group = get_group_for_character(db, character_id)
+        text = f"✅ Tu función ahora es <b>{labels[role]}</b>."
+        markup = community_group_keyboard(character_id, group, incoming_group_invites(db, callback.from_user.id), len(list_friends(db, callback.from_user.id)))
+        await callback.answer()
+    elif parts[0] == "community" and action == "groupchat" and len(parts) == 3:
+        if not get_group_for_character(db, character_id):
+            await callback.answer("No perteneces a un grupo.", show_alert=True)
+            return
+        sent = await callback.message.answer(
+            "Escribe el mensaje para tu grupo (máximo 400 caracteres).",
+            reply_markup=ForceReply(selective=True, input_field_placeholder="Mensaje del grupo"),
+        )
+        set_community_action_input(
+            db, callback.from_user.id, "group_chat", character_id,
+            callback.message.message_id, sent.message_id,
+        )
+        await callback.answer()
+        return
+    elif parts[0] == "community" and action == "grouphistory" and len(parts) == 3:
+        rows = recent_group_messages(db, character_id, 15)
+        lines = ["📜 <b>Historial del grupo</b>"]
+        if rows:
+            lines.extend(
+                f"• <b>{html.escape(str(row['sender_name']))}:</b> {html.escape(str(row['message']))}"
+                for row in rows
+            )
+        else:
+            lines.append("Todavía no hay mensajes del grupo.")
+        text = "\\n".join(lines)
+        markup = community_group_keyboard(character_id, get_group_for_character(db, character_id), incoming_group_invites(db, callback.from_user.id), len(list_friends(db, callback.from_user.id)))
+        await callback.answer()
+    elif parts[0] == "community" and action == "groupleave" and len(parts) == 3:
+        if not get_group_for_character(db, character_id):
+            await callback.answer("No perteneces a un grupo.", show_alert=True)
+            return
+        text = "⚠️ ¿Seguro que deseas salir del grupo? Si eres líder, el grupo se disolverá."
+        markup = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="✅ Confirmar salida", callback_data=f"community:groupleaveyes:{character_id}")],
+            [InlineKeyboardButton(text="↩️ Cancelar", callback_data=f"community:group:{character_id}")],
+        ])
+        await callback.answer()
+    elif parts[0] == "community" and action == "groupleaveyes" and len(parts) == 3:
+        left = leave_group(db, character_id)
+        group = get_group_for_character(db, character_id)
+        text = "Has salido del grupo." if left else "No pertenecías a un grupo."
+        markup = community_group_keyboard(character_id, group, incoming_group_invites(db, callback.from_user.id), len(list_friends(db, callback.from_user.id)))
+        await callback.answer()
+    elif parts[0] == "community" and action == "groupdungeons" and len(parts) == 3:
+        from dungeon_data import DUNGEON_DIFFICULTIES, available_dungeons
+        available = available_dungeons(int(character["level"]))
+        lines = ["🏰 <b>Mazmorras disponibles</b>"]
+        buttons = []
+        if not available:
+            lines.append("Se desbloquean en nivel 5.")
+        for dungeon in available:
+            lines.append(f"\\n<b>{html.escape(dungeon['name'])}</b> · Nivel {dungeon['min_level']}")
+            for difficulty_id, mode in DUNGEON_DIFFICULTIES.items():
+                required = max(int(dungeon["min_level"]), int(mode["min_level"]))
+                if int(character["level"]) >= required:
+                    buttons.append([InlineKeyboardButton(
+                        text=f"{dungeon['name']} · {mode['name']}",
+                        callback_data=f"dungeon:start:{dungeon['id']}:{difficulty_id}",
+                    )])
+        buttons.append([InlineKeyboardButton(text="↩️ Volver al grupo", callback_data=f"community:group:{character_id}")])
+        text = "\\n".join(lines)
+        markup = InlineKeyboardMarkup(inline_keyboard=buttons)
+        await callback.answer()
+    elif parts[0] == "community" and action == "market" and len(parts) == 3:
+        listings = get_market_listings(db, 12)
+        lines = ["🏪 <b>Mercado de jugadores</b>", "Precio total por lote · comisión del vendedor: 5%."]
+        if not listings:
+            lines.append("No hay ofertas activas.")
+        for listing in listings:
+            item = get_item(listing["item_id"]) or {"name": listing["item_id"]}
+            lines.append(
+                f"\\n<b>#{listing['id']} · {html.escape(item['name'])}</b> ×{listing['quantity']}"
+                f"\\nVendedor: {html.escape(listing['seller_name'])} · {listing['price']} monedas"
+            )
+        text = "\\n".join(lines)
+        markup = community_market_keyboard(character_id, listings)
+        await callback.answer()
+    elif parts[0] == "community" and action == "marketsell" and len(parts) == 3:
+        items = db.get_items(character_id)
+        lines = ["📦 <b>Vender objeto</b>", "Elige un objeto de tu mochila para crear una oferta por lote."]
+        if not items:
+            lines.append("Tu mochila está vacía.")
+        text = "\\n".join(lines)
+        markup = community_market_items_keyboard(character_id, items)
+        await callback.answer()
+    elif parts[0] == "community" and action == "marketsellitem" and len(parts) == 4:
+        item_id = parts[3]
+        owned = next((row for row in db.get_items(character_id) if row["item_id"] == item_id), None)
+        if not owned:
+            await callback.answer("Ese objeto ya no está en tu mochila.", show_alert=True)
+            return
+        sent = await callback.message.answer(
+            f"Escribe cantidad y precio total para <b>{html.escape(item_id)}</b>, separados por |. "
+            f"Disponibles: {owned['quantity']}. Ejemplo: 2 | 150",
+            reply_markup=ForceReply(selective=True, input_field_placeholder="Cantidad | precio total"),
+        )
+        set_community_action_input(
+            db, callback.from_user.id, "market_sell", character_id,
+            callback.message.message_id, sent.message_id, payload=item_id,
+        )
+        await callback.answer()
+        return
+    elif parts[0] == "community" and action == "marketbuy" and len(parts) == 4:
+        try:
+            listing_id = int(parts[3])
+        except ValueError:
+            await callback.answer("Oferta inválida.", show_alert=True)
+            return
+        bought = buy_market_listing(db, character_id, listing_id)
+        lines = ["🏪 <b>Mercado de jugadores</b>"]
+        if bought:
+            item = get_item(bought["item_id"]) or {"name": bought["item_id"]}
+            lines.append(f"✅ Compraste {html.escape(item['name'])} ×{bought['quantity']} por {bought['price']} monedas.")
+        else:
+            lines.append("No se pudo comprar: quizá la oferta expiró, es tuya o no tienes oro suficiente.")
+        listings = get_market_listings(db, 12)
+        text = "\\n".join(lines)
+        markup = community_market_keyboard(character_id, listings)
+        await callback.answer()
+    elif parts[0] == "community" and action == "rankings" and len(parts) == 3:
+        text = "🏆 <b>Clasificaciones</b>\\nConsulta los mejores personajes y gremios."
+        markup = community_rankings_keyboard(character_id)
+        await callback.answer()
+    elif parts[0] == "community" and action == "rankingplayers" and len(parts) == 3:
+        rows = get_player_rankings(db, 10)
+        lines = ["⭐ <b>Mejores jugadores</b>"]
+        if not rows:
+            lines.append("Todavía no hay personajes clasificados.")
+        for index, row in enumerate(rows, 1):
+            guild_name = f" · {html.escape(str(row['guild_name']))}" if row.get("guild_name") else ""
+            lines.append(f"{index}. <b>{html.escape(row['name'])}</b> · Nv. {row['level']}{guild_name}")
+        text = "\\n".join(lines)
+        markup = community_rankings_keyboard(character_id)
+        await callback.answer()
+    elif parts[0] == "community" and action == "rankingguilds" and len(parts) == 3:
+        rows = get_guild_rankings(db, 10)
+        lines = ["🏰 <b>Mejores gremios</b>"]
+        if not rows:
+            lines.append("Todavía no hay gremios clasificados.")
+        for index, row in enumerate(rows, 1):
+            lines.append(
+                f"{index}. <b>{html.escape(row['name'])}</b> · "
+                f"{row['member_count']}/30 miembros · {row['total_levels']} niveles acumulados"
+            )
+        text = "\\n".join(lines)
+        markup = community_rankings_keyboard(character_id)
+        await callback.answer()
+    elif parts[0] == "guild" and action == "events" and len(parts) == 3:
+        if not guild:
+            await callback.answer("No perteneces a un gremio.", show_alert=True)
+            return
+        events = list_community_events(db, 10, telegram_id=callback.from_user.id, guild_id=int(guild["id"]))
+        lines = [f"📅 <b>Eventos de {html.escape(guild['name'])}</b>"]
+        if not events:
+            lines.append("Este gremio todavía no tiene eventos publicados.")
+        for event in events:
+            lines.append(
+                f"\\n<b>#{event['id']} · {html.escape(str(event['title']))}</b>"
+                f"\\n{html.escape(str(event['description']))}"
+                f"\\nInicio UTC: {html.escape(str(event['starts_at']))}"
+                f" · {event['participant_count']}/{event['capacity']} plazas"
+            )
+        text = "\\n".join(lines)
+        markup = guild_events_keyboard(character_id, guild, events)
+        await callback.answer()
+    elif parts[0] == "guild" and action == "eventcreate" and len(parts) == 3:
+        if not guild or guild.get("member_role") not in ("leader", "officer"):
+            await callback.answer("Solo el líder o un oficial puede crear eventos.", show_alert=True)
+            return
+        sent = await callback.message.answer(
+            "Escribe los datos separados por |:\\n"
+            "Título | descripción | fecha ISO con zona (ej. 2027-01-20T20:00:00Z) | nivel mínimo | nivel máximo | plazas | XP | oro",
+            reply_markup=ForceReply(selective=True, input_field_placeholder="Título | descripción | fecha | ..."),
+        )
+        set_community_action_input(
+            db, callback.from_user.id, "guild_event", character_id,
+            callback.message.message_id, sent.message_id,
+        )
+        await callback.answer()
+        return
+    elif parts[0] == "guild" and action in ("eventjoin","eventleave") and len(parts) == 4:
+        try:
+            event_id = int(parts[3])
+        except ValueError:
+            await callback.answer("Evento inválido.", show_alert=True)
+            return
+        result = (
+            join_community_event(db, callback.from_user.id, character_id, event_id)
+            if action == "eventjoin"
+            else ("left" if leave_community_event(db, callback.from_user.id, event_id) else "failed")
+        )
+        guild = get_guild_for_character(db, character_id)
+        events = list_community_events(db, 10, telegram_id=callback.from_user.id, guild_id=int(guild["id"])) if guild else []
+        labels = {
+            "joined":"Te has inscrito al evento del gremio.",
+            "already_joined":"Ya estabas inscrito.",
+            "full":"El evento ya no tiene plazas.",
+            "level":"Tu nivel no cumple los requisitos.",
+            "not_available":"El evento ya no está disponible.",
+            "not_owner":"Ese personaje no te pertenece.",
+            "not_guild_member":"El evento es exclusivo del gremio.",
+            "left":"Has cancelado tu inscripción.",
+            "failed":"No se pudo cancelar la inscripción.",
+        }
+        text = labels.get(result, "No se pudo completar la acción.")
+        text = "📅 <b>Eventos del gremio</b>\\n" + text
+        markup = guild_events_keyboard(character_id, guild, events) if guild else guild_menu_keyboard(character_id, None, incoming_guild_invites(db, callback.from_user.id))
         await callback.answer()
     elif action == "open" and len(parts) == 3:
         text = _guild_screen_text(guild, invites)
