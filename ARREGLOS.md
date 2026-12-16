@@ -886,3 +886,17 @@ La secuencia para terminar los arreglos de la versión actual es:
 - Se conserva la ruta por respuesta guiada cuando Telegram sí entrega la referencia. El estado pendiente se consume al procesar la entrada.
 - Se agregó una prueba que envía el nombre sin `reply_to_message`.
 - **Estado:** parche aislado en `fix/guild-create-no-reply-fallback`; pendiente de pruebas e integración.
+
+
+---
+
+## 2026-12-16 — Reconciliación de gremios y ampliación de Comunidad
+
+- PR #36 integró en `main` el directorio público de gremios, búsqueda, unión por botones, límite de 30 miembros y ocultación de metadatos internos.
+- PR #37 integró en `main` el estado pendiente temporal para procesar el nombre del gremio aunque Telegram no entregue `reply_to_message`. La CI reportó 333 pruebas aprobadas en esa integración.
+- La documentación histórica anterior que indicaba que esas dos PR seguían pendientes queda reemplazada por este registro: ambas están integradas en `main`; falta validación manual posterior en Telegram/Render.
+- PR #38 propone ampliar **Comunidad** con menús de Amigos, Referidos y Eventos. Amigos: solicitudes y aceptación con botones; Referidos: código propio y registro sin comandos, manteniendo la recompensa existente de 100 monedas al llegar el primer personaje del referido a nivel 5.
+- Se añade agenda de eventos con fecha/hora almacenada en UTC, descripción, rango de nivel, aforo, inscripción única por cuenta y cierre de inscripciones. La publicación/cierre queda restringida a `ADMIN_TELEGRAM_IDS`.
+- Comando administrativo propuesto: `/evento crear | Título | Descripción | 2026-12-20T20:00:00-05:00 | nivel mínimo | nivel máximo | plazas`; cierre: `/evento cerrar | ID`. La fecha exige zona horaria explícita.
+- **Estado de PR #38:** cambios en rama `feature/community-events-social-ui`; primera CI detectó un import faltante (1 fallo, 336 aprobadas), ya corregido en el commit `27c1850`. Nueva CI en curso.
+- **Pendiente:** validar el menú social y las inscripciones con cuentas reales; comprobar que `ADMIN_TELEGRAM_IDS` esté configurado antes de publicar eventos; después añadir avisos automáticos, asistencia y recompensas de eventos. No se modifica la base privada de jugadores en esta fase.

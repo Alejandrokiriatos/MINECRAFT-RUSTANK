@@ -345,9 +345,51 @@ def lore_keyboard(character_id: int | None = None) -> InlineKeyboardMarkup:
 
 def community_keyboard(character_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="👥 Amigos", callback_data=f"community:friends:{character_id}")],
         [InlineKeyboardButton(text="🏰 Gremios", callback_data=f"guild:open:{character_id}")],
+        [InlineKeyboardButton(text="🎟️ Referidos", callback_data=f"community:referral:{character_id}")],
+        [InlineKeyboardButton(text="🎉 Eventos", callback_data=f"community:events:{character_id}")],
         [InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")],
     ])
+
+
+def community_friends_keyboard(character_id: int, requests: list[dict]) -> InlineKeyboardMarkup:
+    rows = [[InlineKeyboardButton(
+        text=f"➕ Añadir amigo",
+        callback_data=f"community:friendadd:{character_id}",
+    )]]
+    for request in requests[:15]:
+        name = request.get("first_name") or request.get("username") or "Jugador"
+        rows.append([InlineKeyboardButton(
+            text=f"✅ Aceptar: {str(name)[:35]}",
+            callback_data=f"community:friendaccept:{character_id}:{int(request['telegram_id'])}",
+        )])
+    rows.append([InlineKeyboardButton(
+        text="↩️ Volver a Comunidad",
+        callback_data=f"community:open:{character_id}",
+    )])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def community_referral_keyboard(character_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📝 Registrar código", callback_data=f"community:referraladd:{character_id}")],
+        [InlineKeyboardButton(text="↩️ Volver a Comunidad", callback_data=f"community:open:{character_id}")],
+    ])
+
+
+def community_events_keyboard(character_id: int, events: list[dict], telegram_id: int) -> InlineKeyboardMarkup:
+    rows = []
+    for event in events[:10]:
+        rows.append([InlineKeyboardButton(
+            text=f"🎉 {str(event['title'])[:30]} · {int(event['participant_count'])}/{int(event['capacity'])}",
+            callback_data=f"community:eventjoin:{character_id}:{int(event['id'])}",
+        )])
+    rows.append([InlineKeyboardButton(
+        text="↩️ Volver a Comunidad",
+        callback_data=f"community:open:{character_id}",
+    )])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 GUILD_DIRECTORY_PAGE_SIZE = 8

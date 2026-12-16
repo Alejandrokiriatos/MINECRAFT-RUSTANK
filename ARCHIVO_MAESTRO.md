@@ -844,3 +844,14 @@ La tabla `users` sigue siendo la identidad maestra vinculada al ID numérico de 
 ## Administración y control de cuentas (acceso privado)
 
 El bot valida los permisos de administración por el ID numérico de Telegram mediante la variable privada de entorno `ADMIN_TELEGRAM_IDS`, separada por comas. Los usernames no conceden permisos. Los comandos protegidos son `/admin`, `/cuentas` y `/cuenta ID_TELEGRAM`. La lista de administradores no se almacena en el repositorio público ni se puede modificar desde el propio bot; su gestión se hace en el entorno privado del hosting. La activación del ID propietario en producción requiere configurar `ADMIN_TELEGRAM_IDS` en Render y probar el acceso real.
+
+
+## 8.7.1 — Comunidad social y eventos (actualización 2026-12-16)
+
+- La integración de gremios en `main` incluye directorio, búsqueda/unión por botones, invitaciones de amigos, roles, permisos, transferencia de liderazgo, chat e historial. El límite permanece en 30 miembros.
+- Los servicios de amigos y referidos ya existen. La ampliación de interfaz propuesta en PR #38 los lleva al menú Comunidad con solicitudes/aceptación y registro de código mediante respuestas guiadas, sin obligar a usar comandos.
+- El programa de referidos conserva una recompensa única de 100 monedas para el invitador y el nuevo jugador cuando el primer personaje del referido alcanza nivel 5. El código no debe poder cambiarse después de registrarlo.
+- Se incorpora una primera agenda de eventos: título, descripción, fecha/hora con zona horaria convertida a UTC, rango de nivel, aforo y registro de participantes. La inscripción se valida por cuenta/personaje, nivel y plazas disponibles.
+- La publicación y cierre de eventos se restringe al ID numérico autorizado en `ADMIN_TELEGRAM_IDS`; si la variable no está configurada, el acceso falla de forma segura.
+- Esta primera fase no incluye todavía recordatorios automáticos, control de asistencia ni distribución de recompensas de evento. Esas funciones quedan como siguiente iteración tras probar el registro de eventos.
+- **Estado de implementación:** PR #38 en revisión y CI; no considerar disponible en producción hasta su integración en `main` y despliegue automático.

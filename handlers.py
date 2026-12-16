@@ -23,7 +23,8 @@ from keyboards import (
     quest_choice_keyboard, quest_investigate_keyboard, quest_report_keyboard,
     inventory_keyboard, item_inspection_keyboard, equipment_keyboard, bank_keyboard, fight_keyboard, battle_keyboard,
     battle_recovery_keyboard,
-    community_keyboard, guild_menu_keyboard, guild_directory_keyboard,
+    community_keyboard, community_friends_keyboard, community_referral_keyboard,
+    community_events_keyboard, guild_menu_keyboard, guild_directory_keyboard,
     GUILD_DIRECTORY_PAGE_SIZE, guild_friends_keyboard, guild_members_keyboard,
     guild_member_actions_keyboard, guild_confirmation_keyboard, guild_history_keyboard,
     quest_board_keyboard, daily_quest_keyboard, ability_keyboard, talent_board_keyboard,
@@ -47,6 +48,8 @@ from community_systems import (
     incoming_guild_invites, invite_guild_friend, leave_guild,
     list_public_guilds, join_public_guild,
     set_guild_text_input, get_guild_text_input, clear_guild_text_input,
+    set_community_text_input, get_community_text_input, clear_community_text_input,
+    list_community_events, create_community_event, join_community_event, close_community_event,
     post_guild_message, recent_guild_messages,
     set_guild_member_role, kick_guild_member,
     set_group_role, post_group_message, recent_group_messages,
@@ -2389,6 +2392,52 @@ async def referral_command(message: Message, db: GameDatabase) -> None:
         )
 
 
+@router.message(Command("evento"))
+async def community_event_admin_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    if not is_admin(message.from_user.id):
+        await message.answer("Esta acción está reservada a la administración.")
+        return
+    raw = (message.text or "").partition(" ")[2].strip()
+    parts = [part.strip() for part in raw.split("|")]
+    if len(parts) == 2 and parts[0].casefold() == "cerrar":
+        try:
+            event_id = int(parts[1])
+        except ValueError:
+            await message.answer("ID de evento inválido.")
+            return
+        closed = close_community_event(db, event_id, message.from_user.id)
+        await message.answer("Inscripciones cerradas." if closed else "No existe un evento abierto creado por ti con ese ID.")
+        return
+    if len(parts) != 7 or parts[0].casefold() != "crear":
+        await message.answer(
+            "Formato de administración:\\n"
+            "<code>/evento crear | Título | Descripción | 2026-12-20T20:00:00-05:00 | nivel mínimo | nivel máximo | plazas</code>\\n"
+            "La fecha debe incluir zona horaria. Usa <code>/evento cerrar | ID</code> para cerrar inscripciones."
+        )
+        return
+    _, title, description, starts_at, min_level, max_level, capacity = parts
+    try:
+        min_level, max_level, capacity = int(min_level), int(max_level), int(capacity)
+    except ValueError:
+        await message.answer("Los niveles y las plazas deben ser números enteros.")
+        return
+    db.upsert_user(message.from_user.id, message.from_user.username, message.from_user.first_name)
+    event_id = create_community_event(
+        db, message.from_user.id, title, description, starts_at,
+        min_level, max_level, capacity,
+    )
+    if event_id is None:
+        await message.answer("No se pudo crear. Revisa título (3–60), fecha con zona horaria, niveles (1–60) y plazas (1–500).")
+        return
+    await message.answer(
+        f"🎉 Evento #{event_id} publicado.\\n"
+        f"<b>{html.escape(title)}</b>\\n"
+        "Los jugadores ya pueden verlo e inscribirse desde Comunidad → Eventos."
+    )
+
+
 @router.message(Command("mercado"))
 async def market_command(message: Message, db: GameDatabase) -> None:
     if not message.from_user:
@@ -3062,6 +3111,41 @@ async def _handle_guild_text_input(message: Message, db: GameDatabase) -> bool:
         or not callable(getattr(db, "connection", None))
     ):
         return False
+    community_pending = get_community_text_input(db, message.from_user.id)
+    if community_pending:
+        character_id = int(community_pending["character_id"])
+        action = str(community_pending["action"])
+        clear_community_text_input(db, message.from_user.id)
+        await _remove_name_input(message)
+        character = db.get_character(character_id, message.from_user.id)
+        if not character:
+            result_text = "Ese personaje no te pertenece o ya no existe."
+        elif action == "friend_add":
+            result = request_friend(db, message.from_user.id, message.text.strip())
+            result_text = {"sent":"Solicitud de amistad enviada.","accepted":"La solicitud mutua se aceptó; ahora son amigos.",
+                "already_friends":"Ya son amigos.","already_pending":"Ya enviaste una solicitud a esa cuenta.",
+                "not_found":"No encuentro esa cuenta. Debe haber iniciado el bot y tener un @usuario.",
+                "self":"No puedes añadirte a ti mismo.","blocked":"No se puede enviar esa solicitud."}.get(result,"No se pudo procesar la solicitud.")
+        else:
+            result = register_referral(db, message.from_user.id, message.text.strip())
+            result_text = {"registered":"Código registrado. Ambos recibirán 100 monedas cuando tu primer personaje alcance nivel 5.",
+                "self":"No puedes usar tu propio código.","already_registered":"Tu cuenta ya tiene un referido asignado.",
+                "too_late":"Debes registrar el código antes de alcanzar nivel 5.","not_found":"Ese código no existe.",
+                "user_missing":"Primero inicia el bot.","invalid":"Código inválido."}.get(result,"No se pudo registrar el código.")
+        try:
+            await message.bot.edit_message_text(chat_id=message.chat.id,
+                message_id=int(community_pending["parent_message_id"]),
+                text=f"🤝 <b>Comunidad</b>\\n{html.escape(result_text)}",
+                reply_markup=community_keyboard(character_id))
+        except TelegramBadRequest:
+            await message.answer(result_text, reply_markup=community_keyboard(character_id))
+        prompt_id = community_pending.get("prompt_message_id")
+        if prompt_id:
+            try:
+                await message.bot.delete_message(chat_id=message.chat.id,message_id=int(prompt_id))
+            except TelegramBadRequest:
+                pass
+        return True
     pending = get_guild_text_input(db, message.from_user.id)
     prompt_message = getattr(message, "reply_to_message", None)
     decoded = None
@@ -3192,7 +3276,7 @@ async def community_guild_menu_callback(
         return
     parts = (callback.data or "").split(":")
     try:
-        if parts[0] == "community" and len(parts) == 3 and parts[1] == "open":
+        if parts[0] == "community" and len(parts) >= 3:
             character_id = int(parts[2])
         elif parts[0] == "guild" and len(parts) >= 3:
             if parts[1] == "invite" and len(parts) == 4 and parts[2] == "list":
@@ -3215,9 +3299,103 @@ async def community_guild_menu_callback(
     invites = incoming_guild_invites(db, callback.from_user.id)
     action = parts[1]
 
-    if parts[0] == "community":
-        text = "🤝 <b>Comunidad</b>\nOrganiza tus alianzas y encuentra un gremio."
+    if parts[0] == "community" and action == "open" and len(parts) == 3:
+        text = "🤝 <b>Comunidad</b>\\nAmigos, gremios, referidos y actividades del mundo."
         markup = community_keyboard(character_id)
+        await callback.answer()
+    elif parts[0] == "community" and action == "friends" and len(parts) == 3:
+        friends = list_friends(db, callback.from_user.id)
+        requests = incoming_friend_requests(db, callback.from_user.id)
+        lines = ["👥 <b>Mis amigos</b>", f"Amigos: <b>{len(friends)}</b>"]
+        for row in friends[:25]:
+            name = row.get("first_name") or row.get("username") or "Jugador"
+            suffix = f" · @{html.escape(row['username'])}" if row.get("username") else ""
+            lines.append(f"• {html.escape(str(name))}{suffix}")
+        if not friends:
+            lines.append("Todavía no tienes amigos. Añade jugadores por su @usuario.")
+        lines.append(f"\\nSolicitudes recibidas: <b>{len(requests)}</b>")
+        for row in requests[:15]:
+            lines.append("• " + html.escape(str(row.get("first_name") or row.get("username") or "Jugador")))
+        text = "\\n".join(lines)
+        markup = community_friends_keyboard(character_id, requests)
+        await callback.answer()
+    elif parts[0] == "community" and action == "friendadd" and len(parts) == 3:
+        sent = await callback.message.answer(
+            "Escribe el @usuario de Telegram de la persona que quieres añadir.",
+            reply_markup=ForceReply(selective=True, input_field_placeholder="@usuario"),
+        )
+        set_community_text_input(db, callback.from_user.id, "friend_add", character_id,
+                                 callback.message.message_id, sent.message_id)
+        await callback.answer()
+        return
+    elif parts[0] == "community" and action == "friendaccept" and len(parts) == 4:
+        try:
+            requester_id = int(parts[3])
+        except ValueError:
+            await callback.answer("Solicitud inválida.", show_alert=True)
+            return
+        accepted = accept_friend(db, callback.from_user.id, requester_id)
+        friends = list_friends(db, callback.from_user.id)
+        requests = incoming_friend_requests(db, callback.from_user.id)
+        text = ("🤝 Solicitud aceptada." if accepted else "La solicitud ya no está disponible.")
+        text += f"\\n\\nAmigos: <b>{len(friends)}</b> · Pendientes: <b>{len(requests)}</b>"
+        markup = community_friends_keyboard(character_id, requests)
+        await callback.answer()
+    elif parts[0] == "community" and action == "referral" and len(parts) == 3:
+        code = get_referral_code(db, callback.from_user.id)
+        text = (
+            "🎟️ <b>Programa de referidos</b>\\n"
+            f"Tu código: <code>{html.escape(code or 'No disponible')}</code>\\n"
+            "Compártelo con alguien nuevo. Cuando su primer personaje alcance nivel 5, "
+            "ambos reciben 100 monedas una sola vez."
+        )
+        markup = community_referral_keyboard(character_id)
+        await callback.answer()
+    elif parts[0] == "community" and action == "referraladd" and len(parts) == 3:
+        sent = await callback.message.answer(
+            "Escribe el código de referido que te compartieron.",
+            reply_markup=ForceReply(selective=True, input_field_placeholder="Código de referido"),
+        )
+        set_community_text_input(db, callback.from_user.id, "referral", character_id,
+                                 callback.message.message_id, sent.message_id)
+        await callback.answer()
+        return
+    elif parts[0] == "community" and action == "events" and len(parts) == 3:
+        events = list_community_events(db, 10)
+        lines = ["🎉 <b>Eventos de la comunidad</b>"]
+        if not events:
+            lines.append("No hay eventos publicados por ahora.")
+        for event in events:
+            lines.append(
+                f"\\n<b>#{event['id']} · {html.escape(str(event['title']))}</b>"
+                f"\\n{html.escape(str(event['description']))}"
+                f"\\nInicio (UTC): {html.escape(str(event['starts_at']))}"
+                f"\\nNivel {event['min_level']}–{event['max_level']} · "
+                f"{event['participant_count']}/{event['capacity']} plazas"
+            )
+        text = "\\n".join(lines)
+        markup = community_events_keyboard(character_id, events, callback.from_user.id)
+        await callback.answer()
+    elif parts[0] == "community" and action == "eventjoin" and len(parts) == 4:
+        try:
+            event_id = int(parts[3])
+        except ValueError:
+            await callback.answer("Evento inválido.", show_alert=True)
+            return
+        result = join_community_event(db, callback.from_user.id, character_id, event_id)
+        notices = {"joined":"Te has apuntado al evento.","already_joined":"Ya estás apuntado.",
+                   "full":"El evento ya no tiene plazas.","level":"Tu nivel no cumple los requisitos.",
+                   "not_available":"El evento ya no está disponible.","not_owner":"Ese personaje no te pertenece."}
+        events = list_community_events(db, 10)
+        lines = ["🎉 <b>Eventos de la comunidad</b>", notices.get(result, "No se pudo completar la inscripción.")]
+        for event in events:
+            lines.append(
+                f"\\n<b>#{event['id']} · {html.escape(str(event['title']))}</b>"
+                f"\\nInicio (UTC): {html.escape(str(event['starts_at']))} · "
+                f"{event['participant_count']}/{event['capacity']} plazas"
+            )
+        text = "\\n".join(lines)
+        markup = community_events_keyboard(character_id, events, callback.from_user.id)
         await callback.answer()
     elif action == "open" and len(parts) == 3:
         text = _guild_screen_text(guild, invites)
