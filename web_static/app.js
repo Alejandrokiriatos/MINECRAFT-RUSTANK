@@ -83,7 +83,7 @@ nav.addEventListener("click", e => {
 window.go = route => { location.hash = "#/" + route; };
 
 /* ---------- Entrada: inicio, entrar y registro, cada uno su página ---------- */
-let authStatus = { email_registration: false, google_login: false };
+let authStatus = { email_registration: true, beta_open_registration: true, password_reset: false, google_login: false };
 let authNotice = "";
 
 async function enterApp() {
@@ -118,41 +118,20 @@ function authHelpers() {
     if (el) { el.disabled = true; el.innerHTML = `<span class="spin"></span> ${esc(text)}`; }
   };
   const checkEmailPass = () => {
-    if (!val("email").trim()) { showMsg("Escribe tu correo Gmail."); return false; }
+    if (!val("email").trim()) { showMsg("Escribe tu correo."); return false; }
     if (!val("password")) { showMsg("Escribe tu contraseña."); return false; }
     return true;
   };
   return { val, wire, showMsg, busy, checkEmailPass };
 }
 function activatingNotice() {
-  if (authStatus.email_registration) return "";
-  if (authStatus.google_login) return `
-    <div class="alert" role="alert">✅ <b>Ya puedes entrar con Google</b>
-    tocando el botón de abajo, sin contraseña. El código por correo se
-    está activando todavía.</div>`;
   return `
-    <div class="alert" role="alert">📧 <b>Falta un paso del propietario
-    para crear cuentas nuevas:</b> conectar «Entrar con Google» o el
-    envío de códigos por correo. Si ya tienes cuenta, entra con tu Gmail
-    y tu contraseña; si eres nuevo, vuelve en un rato.</div>`;
+    <div class="alert" role="alert">🧪 <b>Versión beta:</b> crea tu cuenta
+    con cualquier correo y contraseña y entra a jugar al momento, sin
+    códigos ni verificación. Guarda bien tu contraseña.</div>`;
 }
-function googleButton() {
-  if (authStatus.google_login) return `
-    <div class="btnrow"><a class="google-btn" href="/api/auth/google/start">
-      <span class="google-g">G</span> Entrar con Google</a></div>
-    <p class="small muted center">Con tu Gmail de siempre, sin contraseña
-    nueva. Una cuenta por Gmail.</p>`;
-  return `
-    <div class="btnrow"><button class="google-btn" id="google-pending">
-      <span class="google-g">G</span> Entrar con Google</button></div>`;
-}
-function wireGooglePending(showMsg) {
-  const el = document.getElementById("google-pending");
-  if (el) el.onclick = () => showMsg(
-    "Entrar con Google falta conectarlo: es un paso único del " +
-    "propietario en Google y Render. Mientras tanto, si ya tienes " +
-    "cuenta entra con tu Gmail y tu contraseña.");
-}
+function googleButton() { return ""; }
+function wireGooglePending(showMsg) {}
 
 function pageBienvenida() {
   account = null;
@@ -171,8 +150,7 @@ function pageBienvenida() {
         <button onclick="go('entrar')">Entrar</button>
       </div>
       ${googleButton()}
-      <p class="small muted">Tu cuenta vive en la app, con tu Gmail:
-      una cuenta por correo, sin pasar por Telegram.</p>
+      <p class="small muted">Tu cuenta vive en la app: una cuenta por correo, sin pasar por Telegram. 🧪 Versión beta.</p>
     </div>
     <div class="card">
       <h2>🌌 La historia</h2>
@@ -214,14 +192,14 @@ function pageEntrar() {
   authShell("Entrar", `
     ${googleButton()}
     ${activatingNotice()}
-    <label>Correo Gmail</label>
-    <input id="email" type="email" autocomplete="email" value="${savedEmail}" placeholder="tu.correo@gmail.com">
+    <label>Correo</label>
+    <input id="email" type="email" autocomplete="email" value="${savedEmail}" placeholder="tu.correo@ejemplo.com">
     <label>Contraseña</label>
     <input id="password" type="password" autocomplete="current-password">
     <div class="btnrow"><button class="primary" id="login">Entrar al mundo</button></div>
     <p class="small muted"><a href="#" id="forgot">Olvidé mi contraseña</a></p>
     <p class="small muted">¿Todavía no tienes cuenta?
-      <a href="#/registro">Crea tu cuenta con tu Gmail</a>.</p>`);
+      <a href="#/registro">Crea tu cuenta</a>.</p>`);
   const { val, wire, showMsg, busy, checkEmailPass } = authHelpers();
   wireGooglePending(showMsg);
   wire("login", async () => {
@@ -237,14 +215,12 @@ function pageEntrar() {
   wire("forgot", async e => {
     e.preventDefault();
     const email = val("email").trim();
-    if (!email) { showMsg("Escribe tu Gmail y vuelve a tocar «Olvidé mi contraseña»."); return; }
-    window._pendingEmail = email;
-    if (!authStatus.email_registration) {
-      showMsg(authStatus.google_login
-        ? "El código por correo se está activando; mientras tanto entra con Google tocando el botón de arriba."
-        : "Falta un paso del propietario para enviar códigos por correo. Vuelve en un rato para recuperar tu contraseña.");
+    if (!authStatus.password_reset) {
+      showMsg("En esta versión beta la recuperación de contraseña por correo no está disponible. Guarda bien tu contraseña; si la olvidas, crea una cuenta nueva.");
       return;
     }
+    if (!email) { showMsg("Escribe tu correo y vuelve a tocar «Olvidé mi contraseña»."); return; }
+    window._pendingEmail = email;
     busy("login", "Enviando código…");
     try {
       const res = await api("/api/auth/reset/request", { method: "POST",
@@ -259,18 +235,18 @@ function pageEntrar() {
 function pageRegistro() {
   const savedEmail = esc(window._pendingEmail || "");
   authShell("Crear cuenta", `
-    <p class="muted">Crea tu cuenta con tu Gmail. Te enviaremos un código
-    para comprobar que el correo es tuyo: <b>una cuenta por Gmail</b>, así
-    nadie se crea decenas de cuentas con correos inventados.</p>
+    <p class="muted">Crea tu cuenta con <b>cualquier correo</b> y una
+    contraseña, y entra a jugar al momento. 🧪 Versión beta, sin códigos
+    ni verificación. <b>Una cuenta por correo.</b></p>
     ${googleButton()}
     ${activatingNotice()}
-    <label>Correo Gmail</label>
-    <input id="email" type="email" autocomplete="email" value="${savedEmail}" placeholder="tu.correo@gmail.com">
+    <label>Correo</label>
+    <input id="email" type="email" autocomplete="email" value="${savedEmail}" placeholder="tu.correo@ejemplo.com">
     <label>Contraseña (mínimo 8 caracteres)</label>
     <input id="password" type="password" autocomplete="new-password">
     <div class="btnrow"><button class="primary" id="register">Crear mi cuenta</button></div>
-    <p class="small muted">¿Ya tienes cuenta? <a href="#/entrar">Entra con
-    tu Gmail</a>: crearla otra vez no borra ni cambia tu cuenta ni tus
+    <p class="small muted">¿Ya tienes cuenta? <a href="#/entrar">Entra
+    aquí</a>: crearla otra vez no borra ni cambia tu cuenta ni tus
     personajes.</p>`);
   const { val, wire, showMsg, busy, checkEmailPass } = authHelpers();
   wireGooglePending(showMsg);
@@ -280,20 +256,12 @@ function pageRegistro() {
       showMsg("La contraseña debe tener al menos 8 caracteres."); return;
     }
     window._pendingEmail = val("email").trim();
-    if (!authStatus.email_registration) {
-      showMsg(authStatus.google_login
-        ? "El código por correo se está activando, pero ya puedes crear tu cuenta tocando «Entrar con Google» aquí arriba."
-        : "Falta un paso del propietario para crear cuentas nuevas: conectar «Entrar con Google» o el envío de códigos. Tu cuenta no se ha creado todavía.");
-      return;
-    }
     busy("register", "Creando tu cuenta…");
     try {
-      const res = await api("/api/auth/register", { method: "POST",
+      await api("/api/auth/register", { method: "POST",
         body: { email: val("email"), password: val("password") } }, 0);
-      toast(res.message);
-      authNotice = res.message;
-      location.hash = "#/verificar";
-      route();
+      toast("🎉 Cuenta creada. Bienvenido a Alderyn.");
+      await enterApp();
     } catch (err) {
       // Cuenta ya existente u otro aviso: se ve grande y claro, y la
       // cuenta que ya tienes queda intacta.
@@ -310,7 +278,7 @@ function pageCodigo(mode) {
     <p class="muted">${isVerify
       ? "Te enviamos un código a tu Gmail. Escríbelo para activar tu cuenta y crear tu primer personaje."
       : "Si ese Gmail tiene cuenta, te enviamos un código para crear una contraseña nueva."}</p>
-    <label>Correo Gmail</label>
+    <label>Correo</label>
     <input id="email" type="email" autocomplete="email" value="${savedEmail}">
     <label>Código de 6 números</label>
     <input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
@@ -321,7 +289,7 @@ function pageCodigo(mode) {
       <a href="#" id="resend">pide otro código</a>.</p>` : ""}`);
   const { val, wire, showMsg, busy } = authHelpers();
   wire("confirm", async () => {
-    if (!val("email").trim()) { showMsg("Escribe tu correo Gmail."); return; }
+    if (!val("email").trim()) { showMsg("Escribe tu correo."); return; }
     if (!val("code").trim()) { showMsg("Escribe el código de 6 números."); return; }
     if (!isVerify && val("password").length < 8) {
       showMsg("La contraseña debe tener al menos 8 caracteres."); return;
@@ -1398,39 +1366,29 @@ async function pageConfiguracion() {
     <div class="card">
       <h3>📧 Correo de la cuenta</h3>
       ${st.email ? `<p><b>${esc(st.email)}</b>
-        <span class="chip">${st.email_verified ? "✅ Verificado" : "Sin verificar"}</span>
+        <span class="chip">🧪 Beta</span>
         ${st.google_linked ? `<span class="chip">G Google enlazado</span>` : ""}</p>`
-        : `<p class="muted">Todavía no tienes Gmail enlazado.</p>`}
-      ${st.pending_email ? `<p class="small muted">Pendiente de verificar:
-        <b>${esc(st.pending_email)}</b></p>` : ""}
-      ${!gmailReady ? `<p class="small muted">📧 El correo se está activando;
-        esta parte se activará cuando el propietario configure el envío.</p>` : ""}
+        : `<p class="muted">Todavía no tienes correo enlazado.</p>`}
+
       ${gmailReady && !st.email ? `
-        <label>Tu Gmail</label>
-        <input id="set-email" type="email" autocomplete="email" placeholder="tu.correo@gmail.com">
+        <label>Tu correo</label>
+        <input id="set-email" type="email" autocomplete="email" placeholder="tu.correo@ejemplo.com">
         <label>Crea una contraseña para entrar con correo</label>
         <input id="set-password" type="password" autocomplete="new-password">
-        <div class="btnrow"><button class="primary" id="link-email">Enlazar mi Gmail</button></div>` : ""}
-      ${gmailReady && st.pending_email && !st.email ? `
-        <label>Código que te enviamos</label>
-        <input id="set-code" class="code" inputmode="numeric" maxlength="6" placeholder="123456">
-        <div class="btnrow"><button class="primary" id="verify-email">Verificar Gmail</button></div>` : ""}
+        <div class="btnrow"><button class="primary" id="link-email">Enlazar mi correo</button></div>` : ""}
       ${gmailReady && st.email ? `
         <details><summary>Cambiar correo</summary>
           <label>Correo nuevo</label>
           <input id="new-email" type="email" autocomplete="email">
           <label>Tu contraseña actual</label>
           <input id="change-password" type="password" autocomplete="current-password">
-          <div class="btnrow"><button id="change-email">Enviar código al correo nuevo</button></div>
-          <label>Código del correo nuevo</label>
-          <input id="change-code" class="code" inputmode="numeric" maxlength="6" placeholder="123456">
-          <div class="btnrow"><button class="primary" id="verify-change">Confirmar cambio</button></div>
+          <div class="btnrow"><button class="primary" id="change-email">Cambiar correo</button></div>
         </details>
-        <details><summary>Desvincular Gmail</summary>
+        <details><summary>Desvincular correo</summary>
           <p class="small muted">Dejarás de entrar con correo y contraseña.</p>
           <label>Tu contraseña</label>
           <input id="unlink-password" type="password" autocomplete="current-password">
-          <div class="btnrow"><button class="danger" id="unlink-email">Desvincular Gmail</button></div>
+          <div class="btnrow"><button class="danger" id="unlink-email">Desvincular correo</button></div>
         </details>` : ""}
     </div>
     <div class="card">
@@ -1443,25 +1401,31 @@ async function pageConfiguracion() {
         <div class="btnrow"><button class="primary" id="change-pass">Cambiar contraseña</button></div>
         <p class="small muted">Al cambiarla se cierran las demás sesiones.</p>`
         : st.email ? `
-        <p class="muted">Entraste con Google y aún no tienes contraseña.
-        Crea una para poder entrar también con tu Gmail y tu contraseña.</p>
+        <p class="muted">Aún no tienes contraseña. Crea una para entrar con tu correo.</p>
         <label>Contraseña nueva (mínimo 8 caracteres)</label>
         <input id="new-password" type="password" autocomplete="new-password">
         <div class="btnrow"><button class="primary" id="change-pass">Crear contraseña</button></div>`
-        : `<p class="muted">Aún no tienes contraseña: se crea al enlazar tu Gmail.</p>`}
+        : `<p class="muted">Aún no tienes contraseña: se crea al enlazar tu correo.</p>`}
     </div>
     ${st.telegram_linked ? `<div class="card">
       <h3>✈️ Telegram</h3>
       <p>Enlazado${st.telegram_username ? ` como <b>@${esc(st.telegram_username)}</b>` : ""}.
-      La entrada por Telegram ya se retiró de la app: entras con tu Gmail.</p>
+      La entrada por Telegram ya se retiró de la app: entras con tu correo.</p>
       <details><summary>Desvincular Telegram</summary>
-        <p class="small muted">Tu cuenta seguirá en la app con tu Gmail
-        verificado y el bot dejará de reconocerla.</p>
+        <p class="small muted">Tu cuenta seguirá en la app con tu correo y el bot dejará de reconocerla.</p>
         <label>Tu contraseña</label>
         <input id="tg-unlink-password" type="password" autocomplete="current-password">
         <div class="btnrow"><button class="danger" id="unlink-telegram">Desvincular Telegram</button></div>
       </details>
     </div>` : ""}
+    <div class="card">
+      <h3>👑 Propietario</h3>
+      <p class="small muted">Solo para el dueño del juego: escribe el código
+      privado de propietario para reclamar el rango Owner en esta cuenta.</p>
+      <label>Código de propietario</label>
+      <input id="owner-claim-code" type="password" autocomplete="off">
+      <div class="btnrow"><button id="claim-owner">Reclamar Owner</button></div>
+    </div>
     <div class="card">
       <h3>📱 Sesiones activas</h3>
       ${st.sessions.map(ses => `
@@ -1486,14 +1450,10 @@ async function pageConfiguracion() {
   };
   wire("link-email", () => act2("/api/settings/email/link",
     { email: val("set-email"), password: val("set-password") }));
-  wire("verify-email", () => act2("/api/settings/email/verify",
-    { code: val("set-code") }));
   wire("change-email", () => act2("/api/settings/email/change",
-    { email: val("new-email"), password: val("change-password") }, false));
-  wire("verify-change", () => act2("/api/settings/email/change/verify",
-    { code: val("change-code") }));
+    { email: val("new-email"), password: val("change-password") }));
   wire("unlink-email", () => {
-    if (confirm("¿Seguro que quieres desvincular tu Gmail?"))
+    if (confirm("¿Seguro que quieres desvincular tu correo?"))
       act2("/api/settings/email/unlink", { password: val("unlink-password") });
   });
   wire("change-pass", () => act2("/api/settings/password",
@@ -1504,6 +1464,8 @@ async function pageConfiguracion() {
       act2("/api/settings/telegram/unlink",
         { password: val("tg-unlink-password") });
   });
+  wire("claim-owner", () => act2("/api/settings/claim-owner",
+    { code: val("owner-claim-code") }));
   wire("close-others", () => act2("/api/settings/sessions/revoke-others", {}));
 }
 window.closeSession = async id => {
@@ -1535,7 +1497,7 @@ async function pageMas() {
     </div>
     <div class="card">
       <p class="small muted">Tu cuenta y tus personajes viven en la app,
-      con tu Gmail.</p>
+      con tu correo.</p>
       <div class="btnrow"><button class="danger" onclick="logout()">Cerrar sesión en este teléfono</button></div>
     </div>`;
 }
@@ -1558,7 +1520,7 @@ const PAGES = {
 const PUBLIC_PAGES = {
   "bienvenida": pageBienvenida, "entrar": pageEntrar,
   "registro": pageRegistro,
-  "verificar": () => pageCodigo("verify"),
+  "verificar": pageEntrar,
   "recuperar": () => pageCodigo("reset")
 };
 const CREATION_STEPS = { "crear": 1, "crear/raza": 2, "crear/clase": 3,
@@ -1583,9 +1545,6 @@ window.route = async function route() {
   window.scrollTo(0, 0);
 };
 const NOTICE_MESSAGES = {
-  "google-pendiente": "Entrar con Google falta conectarlo: es un paso único del propietario en Google y Render. Si ya tienes cuenta, entra con tu Gmail y tu contraseña.",
-  "google-cancelado": "Cancelaste la entrada con Google. Puedes intentarlo de nuevo o entrar con tu Gmail y tu contraseña.",
-  "google-error": "Google no confirmó tu cuenta. Inténtalo de nuevo o entra con tu Gmail y tu contraseña.",
   "cuenta-suspendida": "Esta cuenta está suspendida.",
   "demasiados-intentos": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo."
 };

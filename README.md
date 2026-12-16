@@ -16,8 +16,8 @@ El proceso usa long polling; el hosting debe permitir un worker persistente y al
 GAME ANK también se juega fuera de Telegram, en el mismo servidor y con la
 misma cuenta y personajes: abre `/app` en el teléfono (en producción,
 https://game-ank.onrender.com/app). Cada paso tiene su página: **inicio**
-(portada e historia), **entrar** y **crear cuenta** con Gmail, verificación
-por código, y la **creación de personaje por páginas** —1) facción con su
+(portada e historia), **entrar** y **crear cuenta** con cualquier correo (beta, sin
+verificación), y la **creación de personaje por páginas** —1) facción con su
 explicación, 2) raza con su historia y talento, 3) clase con su explicación
 y rol en grupo, 4) nombre y resumen—, con botón atrás sin perder lo
 elegido. La app se puede instalar en la pantalla de inicio y está pensada
@@ -26,81 +26,50 @@ por pantalla (personaje, mochila, equipo, banco, explorar/combate,
 misiones, mercado, mazmorra, grupo, gremio, amigos, eventos, configuración
 y administración para rangos). Las cuentas suspendidas no entran.
 
-### Registro con Gmail y Configuración
+### Registro abierto beta y Configuración
 
-La app también acepta cuentas propias con **Gmail verificado**: en
-«Crear cuenta» escribes tu Gmail y una contraseña, te llega un código de
-6 números al correo y al escribirlo la cuenta queda activa (una cuenta
-por Gmail: las variantes con puntos o `+algo` cuentan como el mismo
-correo). Después entras con correo y contraseña, sin Telegram. Si ya
-jugabas con el bot, en **Más → Configuración** puedes enlazar tu Gmail a
-tu misma cuenta (sin duplicar personajes), cambiar correo y contraseña,
-recuperar la contraseña por código, ver y cerrar sesiones, y
-enlazar/desvincular Telegram y Gmail. El comando `/configuracion` del
-bot te lleva a esa página con un código de entrada.
+Decisión del propietario (2026-12-16): como es **versión beta**, cualquiera
+se crea cuenta con **cualquier correo** y una contraseña y entra a jugar
+al momento, **sin código de verificación y sin Google**. Se mantienen las
+protecciones que no estorban: una cuenta por correo (las variantes con
+puntos o `+algo` en Gmail cuentan como el mismo), crear de nuevo un correo
+ya registrado no borra ni toca la cuenta existente ni sus personajes,
+contraseñas con hash fuerte y bloqueo tras intentos fallidos. Las cuentas
+que quedaron pendientes de verificar con el sistema anterior se activan al
+entrar con su contraseña. La recuperación de contraseña por correo no está
+disponible en la beta sin SMTP: guarda bien tu contraseña.
 
-Para activar el envío de correos, el propietario configura en Render →
-servicio GAME ANK → **Environment** estas variables privadas (nunca en el
-chat ni en el repositorio):
+En **Más → Configuración** puedes enlazar un correo a tu cuenta, cambiar
+correo confirmando tu contraseña actual, cambiar la contraseña, y ver y
+cerrar sesiones.
+
+**Owner sin Google:** el propietario se registra con su correo y reclama
+el rango en **Configuración → Propietario** con el código privado de la
+variable `OWNER_CLAIM_CODE` de Render (nunca en el chat ni en el
+repositorio); el rango queda persistido y auditado, y el código puede
+retirarse del entorno después. Si además está `OWNER_EMAIL` con su correo,
+solo la cuenta con ese correo puede reclamarlo. Variables privadas
+opcionales en Render → servicio GAME ANK → **Environment**:
 
 | Variable | Valor |
 | --- | --- |
-| `SMTP_HOST` | `smtp.gmail.com` |
-| `SMTP_PORT` | `587` |
-| `SMTP_USER` | el Gmail del propietario |
-| `SMTP_PASSWORD` | contraseña de aplicación de Google (cuenta Google → Seguridad → Verificación en 2 pasos → Contraseñas de aplicaciones); **no** la contraseña normal |
-| `SMTP_FROM` | opcional; por defecto `SMTP_USER` |
-| `OWNER_EMAIL` | el Gmail del propietario: solo esa cuenta verificada actúa como Owner |
-
-Sin las variables SMTP, el registro por correo se anuncia «se está
-activando» con aviso claro en su página; entrar con una cuenta existente
-sigue funcionando.
-
-### Entrar con Google (sin código por correo)
-
-La vía recomendada para registrarse sin depender del correo: botón
-**«Entrar con Google»** en inicio, entrar y crear cuenta. Google verifica
-el Gmail; una cuenta por Gmail, y si ese Gmail ya tiene cuenta entra en
-esa cuenta sin duplicar ni tocar personajes. La cuenta creada con Google
-puede crear una contraseña después en Configuración.
-
-Activación, paso único del propietario desde el teléfono:
-
-1. Entra en [Google Cloud Console](https://console.cloud.google.com/) con
-   tu Gmail y crea un proyecto (por ejemplo `GAME ANK`).
-2. **APIs y servicios → Pantalla de consentimiento de OAuth**: tipo
-   *Externo*, nombre `GAME ANK`, tu correo de asistencia; guarda y
-   publica la app (sin publicar solo entran cuentas de prueba).
-3. **APIs y servicios → Credenciales → Crear credenciales → ID de
-   cliente de OAuth → Aplicación web**. En *URI de redirección
-   autorizados* pega exactamente:
-   `https://game-ank.onrender.com/api/auth/google/callback`
-4. Copia el *ID de cliente* y el *secreto de cliente* y pégalos en
-   **Render → servicio GAME ANK → Environment** como
-   `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (nunca en el chat ni en
-   el repositorio). Añade también `OWNER_EMAIL` con tu Gmail.
-5. Render redespliega solo; entra en la app y toca **Entrar con
-   Google** con tu Gmail: constas como Owner.
-
-La llave API de Render conectada a Muse no puede leer ni escribir
-variables de entorno (403 comprobado), por eso este paso lo pega el
-propietario. Mientras falte, la app lo dice claro y entrar con una
-cuenta existente sigue funcionando.
+| `OWNER_CLAIM_CODE` | código secreto elegido por el propietario para reclamar Owner |
+| `OWNER_EMAIL` | correo del propietario (opcional, refuerza la reclamación) |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` | solo si algún día se quiere recuperar contraseña por correo |
 
 ### Reinicio total y salida de Telegram (decisión del propietario)
 
-Orden seguro acordado el 2026-12-16: (1) registro Gmail + Configuración
-en vivo; (2) el propietario configura SMTP y `OWNER_EMAIL`, se registra
-con su Gmail y consta como Owner; (3) archivo privado de la base actual
-en el repositorio privado de datos (`archive/pre-reset-*.sqlite3`, fuera
-del juego); (4) base limpia conservando solo la credencial del
+Orden seguro acordado el 2026-12-16: (1) registro + Configuración en
+vivo; (2) el propietario se registra con su correo y consta como Owner
+(reclamación con `OWNER_CLAIM_CODE`); (3) archivo privado de la base
+actual en el repositorio privado de datos (`archive/pre-reset-*.sqlite3`,
+fuera del juego); (4) base limpia conservando solo la credencial del
 propietario como Owner, sin personajes de nadie; (5) despliegue con
 `GAME_ANK_TELEGRAM_DISABLED=1`, con lo que el proceso sirve solo la
 app/API y el bot deja de responder. La herramienta es
 `reset_preparation.py` (probada con bases sintéticas; la fase de
-producción exige la frase de confirmación exacta y se niega si el Gmail
-del propietario no está verificado). **El borrado no se ejecuta hasta
-completar el paso 2.**
+producción exige la frase de confirmación exacta). **El borrado no se
+ejecuta hasta completar el paso 2.**
 
 ## Registro de cuentas e informes
 

@@ -160,9 +160,13 @@ def _telegram_enabled() -> bool:
 
 
 async def auth_status(request: web.Request) -> web.Response:
+    # Beta: registro abierto con cualquier correo, sin verificación
+    # ni Google. La recuperación por correo solo si hay SMTP.
     return _json({
-        "email_registration": _mail_sender(request) is not None,
-        "google_login": google_auth.configured(),
+        "email_registration": True,
+        "beta_open_registration": True,
+        "password_reset": _mail_sender(request) is not None,
+        "google_login": False,
         "telegram_enabled": _telegram_enabled(),
     })
 
@@ -237,13 +241,16 @@ async def _auth_call(request: web.Request, func, *args) -> web.Response:
 
 
 async def auth_register(request: web.Request) -> web.Response:
-    if _rate_limited("register", request.remote or "?", 5, 3600):
+    # Límite generoso: en Cuba muchas personas comparten IP.
+    if _rate_limited("register", request.remote or "?", 30, 3600):
         return _error("Demasiados registros desde esta conexión. "
                       "Espera un rato.", 429)
     data = await _body(request)
-    return await _auth_call(
-        request, email_auth.register, str(data.get("email", "")),
-        str(data.get("password", "")), _mail_sender(request))
+    result = await asyncio.to_thread(
+        email_auth.register, request.app["db"], str(data.get("email", "")),
+        str(data.get("password", "")), None, None,
+        request.headers.get("User-Agent"))
+    return _session_response(result)
 
 
 async def auth_verify(request: web.Request) -> web.Response:
@@ -267,7 +274,7 @@ async def auth_resend(request: web.Request) -> web.Response:
 
 
 async def auth_login(request: web.Request) -> web.Response:
-    if _rate_limited("login", request.remote or "?", 15, 600):
+    if _rate_limited("login", request.remote or "?", 60, 600):
         return _error("Demasiados intentos. Espera unos minutos.", 429)
     data = await _body(request)
     result = await asyncio.to_thread(
@@ -301,8 +308,10 @@ async def settings(request: web.Request) -> web.Response:
     result = await asyncio.to_thread(
         email_auth.settings_view, request.app["db"], _account(request),
         request.cookies.get(SESSION_COOKIE))
-    result["email_registration"] = _mail_sender(request) is not None
-    result["google_login"] = google_auth.configured()
+    result["email_registration"] = True
+    result["beta_open_registration"] = True
+    result["password_reset"] = _mail_sender(request) is not None
+    result["google_login"] = False
     return _json(result)
 
 
@@ -365,6 +374,20 @@ async def settings_telegram_unlink(request: web.Request) -> web.Response:
         request, email_auth.unlink_telegram, _account(request),
         str(data.get("password", "")),
         request.cookies.get(SESSION_COOKIE))
+
+
+async def settings_claim_owner(request: web.Request) -> web.Response:
+    if _rate_limited("owner-claim", request.remote or "?", 10, 3600):
+        return _error("Demasiados intentos. Espera un rato.", 429)
+    data = await _body(request)
+    import admin_system
+    result = await asyncio.to_thread(
+        admin_system.claim_owner, request.app["db"], _account(request),
+        str(data.get("code", "")))
+    if result.get("status") == "error":
+        return _error("Ese código no es válido para esta cuenta.", 403)
+    return _json({"ok": True,
+                  "message": "👑 Ya eres Owner. Tu rango quedó guardado."})
 
 
 async def settings_session_revoke(request: web.Request) -> web.Response:
@@ -808,6 +831,7 @@ def register_web_routes(app: web.Application) -> None:
     router.add_post("/api/settings/telegram/link", settings_telegram_link)
     router.add_post("/api/settings/telegram/unlink",
                     settings_telegram_unlink)
+    router.add_post("/api/settings/claim-owner", settings_claim_owner)
     router.add_post("/api/settings/sessions/revoke",
                     settings_session_revoke)
     router.add_post("/api/settings/sessions/revoke-others",

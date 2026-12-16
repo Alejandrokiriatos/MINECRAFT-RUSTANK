@@ -1,18 +1,22 @@
-"""Cuentas con Gmail verificado y gestión de cuenta (esquema v9).
+"""Cuentas con correo y gestión de cuenta (esquema v9, registro beta).
 
 La identidad interna sigue siendo ``users.telegram_id``: las cuentas de
-Telegram conservan su ID positivo y las cuentas creadas solo con Gmail
+Telegram conservan su ID positivo y las cuentas creadas con correo
 reciben un ID interno negativo, invisible para los jugadores. Así la
 misma lógica, personajes, rangos y suspensión sirven para ambas vías.
 
-Seguridad:
-- Solo se aceptan direcciones Gmail/Googlemail verificadas con código.
-  La forma canónica ignora puntos y sufijos ``+algo`` para que una misma
-  persona no cree 30 cuentas con variantes de su correo.
+Registro abierto beta (decisión del propietario, 2026-12-16): cualquiera
+se crea cuenta con cualquier correo y contraseña y entra a jugar sin
+código de verificación y sin Google. Se mantienen las protecciones que
+no estorban:
+- Una cuenta por correo en su forma canónica (en Gmail/Googlemail se
+  ignoran puntos y sufijos ``+algo``; en el resto, el sufijo ``+algo``).
+- Crear de nuevo un correo ya registrado no borra ni toca la cuenta
+  existente, su contraseña, personajes ni sesiones.
 - Contraseñas con scrypt y sal aleatoria; nunca en claro ni en logs.
-- Códigos de 6 dígitos hasheados, 15 minutos, un solo uso, 5 intentos.
-- Sin SMTP configurado el registro se anuncia en preparación y no se
-  crea ninguna cuenta pendiente.
+- Bloqueo temporal tras intentos fallidos de entrada.
+Las cuentas que quedaron pendientes de verificar con el sistema anterior
+se activan al entrar con su contraseña.
 """
 from __future__ import annotations
 
@@ -121,20 +125,32 @@ def initialize_email_schema(conn: sqlite3.Connection) -> None:
 # --- Correo y contraseña ---------------------------------------------------
 
 def normalize_email(raw: str | None) -> tuple[str, str]:
-    """Devuelve (correo visible, forma canónica) o lanza AuthError."""
+    """Devuelve (correo visible, forma canónica) o lanza AuthError.
+
+    Beta: vale cualquier correo con formato válido, sin exigir Gmail ni
+    que el dominio exista. La forma canónica evita cuentas duplicadas con
+    variantes: en Gmail/Googlemail se ignoran puntos y sufijos ``+algo``
+    y ambos dominios cuentan como el mismo; en el resto de dominios se
+    ignora el sufijo ``+algo``.
+    """
     email = str(raw or "").strip().lower()
     if len(email) > 254 or not _EMAIL_RE.match(email):
-        raise AuthError("Escribe un correo Gmail válido.")
+        raise AuthError("Escribe un correo válido, por ejemplo "
+                        "nombre@ejemplo.com.")
     local, domain = email.rsplit("@", 1)
-    if domain in _DISPOSABLE_DOMAINS:
-        raise AuthError("Ese correo temporal no se acepta. Usa tu Gmail.")
-    if domain not in _GMAIL_DOMAINS:
-        raise AuthError("El registro es con Gmail: usa una dirección "
-                        "@gmail.com.")
-    canonical_local = local.split("+", 1)[0].replace(".", "")
+    if local.startswith(".") or local.endswith(".") or ".." in local \
+            or domain.startswith((".", "-")) or domain.endswith((".", "-")) \
+            or ".." in domain:
+        raise AuthError("Escribe un correo válido, por ejemplo "
+                        "nombre@ejemplo.com.")
+    canonical_local = local.split("+", 1)[0]
+    if domain in _GMAIL_DOMAINS:
+        canonical_local = canonical_local.replace(".", "")
+        domain = "gmail.com"
     if not canonical_local:
-        raise AuthError("Escribe un correo Gmail válido.")
-    return email, f"{canonical_local}@gmail.com"
+        raise AuthError("Escribe un correo válido, por ejemplo "
+                        "nombre@ejemplo.com.")
+    return email, f"{canonical_local}@{domain}"
 
 
 def _validate_password(password: str | None) -> str:
@@ -275,10 +291,14 @@ def _require_sender(sender: Sender | None) -> Sender:
 # --- Registro y entrada ----------------------------------------------------
 
 def register(db: Any, raw_email: str, password: str,
-             sender: Sender | None, now: float | None = None,
+             sender: Sender | None = None, now: float | None = None,
              user_agent: str | None = None) -> dict[str, Any]:
-    """Crea una cuenta pendiente y envía el código de verificación."""
-    sender = _require_sender(sender)
+    """Crea la cuenta activa y devuelve una sesión (beta, sin verificar).
+
+    ``sender`` se acepta por compatibilidad y ya no se usa: no se envía
+    ningún código. Si el correo ya existe (activo o pendiente del sistema
+    anterior), se rechaza sin tocar la cuenta existente.
+    """
     now = time.time() if now is None else now
     email, normalized = normalize_email(raw_email)
     password_hash = hash_password(_validate_password(password))
@@ -287,41 +307,26 @@ def register(db: Any, raw_email: str, password: str,
         conn.execute("BEGIN IMMEDIATE")
         existing = _credential_by_email(conn, normalized)
         if existing is not None:
-            # La cuenta ya existe (verificada, enlazada o con registro
-            # pendiente): jamás se sobrescribe ni se borra al intentar
-            # crearla de nuevo. Contraseña, personajes y sesiones quedan
-            # intactos; el jugador entra o verifica/recupera su acceso.
-            if existing["email_normalized"] == normalized:
-                raise AuthError(
-                    "Esa cuenta ya existe. Entra con tu contraseña.", 409)
+            # Jamás se sobrescribe ni se borra al intentar crearla de
+            # nuevo: contraseña, personajes y sesiones quedan intactos.
             raise AuthError(
-                "Esa cuenta ya existe y está pendiente de verificar. "
-                "Escribe el código que te enviamos o pide uno nuevo; "
-                "no hace falta crearla otra vez.", 409)
-        else:
-            account_id = int(conn.execute(
-                "SELECT COALESCE(MIN(telegram_id),0)-1 AS next_id "
-                "FROM users WHERE telegram_id<0").fetchone()["next_id"])
-            conn.execute(
-                "INSERT INTO users(telegram_id, username, first_name) "
-                "VALUES(?,NULL,NULL)", (account_id,))
-            conn.execute(
-                "INSERT INTO account_credentials(account_id, password_hash, "
-                "pending_email, pending_normalized, created_at, updated_at) "
-                "VALUES(?,?,?,?,?,?)",
-                (account_id, password_hash, email, normalized, now, now))
-        code = _issue_code(conn, account_id, "register", email, normalized, now)
-    try:
-        _send_code(sender, email, code, "register")
-    except AuthError:
-        raise
-    except Exception:
-        raise AuthError(
-            "No se pudo enviar el correo ahora mismo. Inténtalo de nuevo "
-            "en unos minutos.", 503)
-    return {"ok": True, "email": email,
-            "message": "Te enviamos un código a tu Gmail. "
-                       "Escríbelo para activar tu cuenta."}
+                "Esa cuenta ya existe. Entra con tu contraseña.", 409)
+        account_id = int(conn.execute(
+            "SELECT COALESCE(MIN(telegram_id),0)-1 AS next_id "
+            "FROM users WHERE telegram_id<0").fetchone()["next_id"])
+        conn.execute(
+            "INSERT INTO users(telegram_id, username, first_name) "
+            "VALUES(?,NULL,NULL)", (account_id,))
+        conn.execute(
+            "INSERT INTO account_credentials(account_id, email, "
+            "email_normalized, password_hash, email_verified_at, "
+            "created_at, updated_at) VALUES(?,?,?,?,?,?,?)",
+            (account_id, email, normalized, password_hash, now, now, now))
+    if is_suspended(db, account_id):
+        raise AuthError("Esta cuenta está suspendida.", 403)
+    session = create_session(db, account_id, now=now, user_agent=user_agent)
+    return {**session, "ok": True, "email": email,
+            "message": "🎉 Cuenta creada. Bienvenido a Alderyn."}
 
 
 def resend_registration_code(db: Any, raw_email: str,
@@ -379,9 +384,9 @@ def login(db: Any, raw_email: str, password: str,
     with db.connection() as conn:
         initialize_email_schema(conn)
         conn.execute("BEGIN IMMEDIATE")
-        row = conn.execute(
-            "SELECT * FROM account_credentials WHERE email_normalized=?",
-            (normalized,)).fetchone()
+        # También entra una cuenta que quedó pendiente de verificar con
+        # el sistema anterior: al acertar su contraseña se activa.
+        row = _credential_by_email(conn, normalized)
         if row is not None and row["locked_until"] and \
                 float(row["locked_until"]) > now:
             raise AuthError(
@@ -401,10 +406,23 @@ def login(db: Any, raw_email: str, password: str,
                 conn.commit()  # el fallo cuenta aunque la petición falle
             raise AuthError("Correo o contraseña incorrectos.", 401)
         account_id = int(row["account_id"])
-        conn.execute(
-            "UPDATE account_credentials SET failed_logins=0, "
-            "locked_until=NULL, updated_at=? WHERE account_id=?",
-            (now, account_id))
+        if row["pending_normalized"] == normalized and \
+                not row["email_normalized"]:
+            conn.execute(
+                "UPDATE account_credentials SET email=?, "
+                "email_normalized=?, email_verified_at=?, "
+                "pending_email=NULL, pending_normalized=NULL, "
+                "failed_logins=0, locked_until=NULL, updated_at=? "
+                "WHERE account_id=?",
+                (row["pending_email"], normalized, now, now, account_id))
+            conn.execute(
+                "UPDATE email_codes SET used_at=? WHERE account_id=? "
+                "AND used_at IS NULL", (now, account_id))
+        else:
+            conn.execute(
+                "UPDATE account_credentials SET failed_logins=0, "
+                "locked_until=NULL, updated_at=? WHERE account_id=?",
+                (now, account_id))
     if is_suspended(db, account_id):
         raise AuthError("Esta cuenta está suspendida.", 403)
     return create_session(db, account_id, now=now, user_agent=user_agent)
@@ -493,7 +511,11 @@ def google_login(db: Any, raw_email: str, google_sub: str,
 def request_password_reset(db: Any, raw_email: str,
                            sender: Sender | None,
                            now: float | None = None) -> dict[str, Any]:
-    sender = _require_sender(sender)
+    if sender is None:
+        raise AuthError(
+            "En esta versión beta la recuperación de contraseña por "
+            "correo no está disponible. Guarda bien tu contraseña; si "
+            "la olvidas, crea una cuenta nueva.", 503)
     now = time.time() if now is None else now
     email, normalized = normalize_email(raw_email)
     generic = {"ok": True,
@@ -566,10 +588,9 @@ def settings_view(db: Any, account_id: int,
 
 
 def link_email_start(db: Any, account_id: int, raw_email: str,
-                     password: str, sender: Sender | None,
+                     password: str, sender: Sender | None = None,
                      now: float | None = None) -> dict[str, Any]:
-    """Enlaza un Gmail (con contraseña) a la cuenta actual."""
-    sender = _require_sender(sender)
+    """Enlaza un correo (con contraseña) a la cuenta actual, sin código."""
     now = time.time() if now is None else now
     email, normalized = normalize_email(raw_email)
     password_hash = hash_password(_validate_password(password))
@@ -578,28 +599,30 @@ def link_email_start(db: Any, account_id: int, raw_email: str,
         conn.execute("BEGIN IMMEDIATE")
         owner = _credential_by_email(conn, normalized)
         if owner is not None and int(owner["account_id"]) != int(account_id):
-            raise AuthError("Ese Gmail ya está enlazado a otra cuenta.", 409)
+            raise AuthError("Ese correo ya está enlazado a otra cuenta.", 409)
         row = _credential(conn, account_id)
         if row is not None and row["email_normalized"]:
             raise AuthError(
-                "Tu cuenta ya tiene un Gmail enlazado. Usa «Cambiar correo».",
-                409)
+                "Tu cuenta ya tiene un correo enlazado. "
+                "Usa «Cambiar correo».", 409)
         if row is None:
             conn.execute(
-                "INSERT INTO account_credentials(account_id, password_hash, "
-                "pending_email, pending_normalized, created_at, updated_at) "
-                "VALUES(?,?,?,?,?,?)",
-                (int(account_id), password_hash, email, normalized, now, now))
+                "INSERT INTO account_credentials(account_id, email, "
+                "email_normalized, password_hash, email_verified_at, "
+                "created_at, updated_at) VALUES(?,?,?,?,?,?,?)",
+                (int(account_id), email, normalized, password_hash, now,
+                 now, now))
         else:
             conn.execute(
-                "UPDATE account_credentials SET password_hash=?, "
-                "pending_email=?, pending_normalized=?, updated_at=? "
+                "UPDATE account_credentials SET email=?, "
+                "email_normalized=?, password_hash=?, email_verified_at=?, "
+                "pending_email=NULL, pending_normalized=NULL, updated_at=? "
                 "WHERE account_id=?",
-                (password_hash, email, normalized, now, int(account_id)))
-        code = _issue_code(conn, int(account_id), "link", email, normalized, now)
-    _send_code(sender, email, code, "link")
+                (email, normalized, password_hash, now, now,
+                 int(account_id)))
     return {"ok": True,
-            "message": "Te enviamos un código a ese Gmail para enlazarlo."}
+            "message": "Correo enlazado. Ya puedes entrar también con "
+                       "correo y contraseña."}
 
 
 def verify_link_email(db: Any, account_id: int, raw_code: str,
@@ -623,9 +646,10 @@ def verify_link_email(db: Any, account_id: int, raw_code: str,
 
 
 def change_email_start(db: Any, account_id: int, raw_email: str,
-                       current_password: str, sender: Sender | None,
+                       current_password: str,
+                       sender: Sender | None = None,
                        now: float | None = None) -> dict[str, Any]:
-    sender = _require_sender(sender)
+    """Cambia el correo confirmando la contraseña actual, sin código."""
     now = time.time() if now is None else now
     email, normalized = normalize_email(raw_email)
     with db.connection() as conn:
@@ -633,23 +657,20 @@ def change_email_start(db: Any, account_id: int, raw_email: str,
         conn.execute("BEGIN IMMEDIATE")
         row = _credential(conn, account_id)
         if row is None or not row["email_normalized"]:
-            raise AuthError("Primero enlaza un Gmail a tu cuenta.", 400)
+            raise AuthError("Primero enlaza un correo a tu cuenta.", 400)
         if not verify_password(current_password, row["password_hash"]):
             raise AuthError("La contraseña actual no es correcta.", 401)
         if normalized == row["email_normalized"]:
             raise AuthError("Ese ya es tu correo actual.", 400)
         owner = _credential_by_email(conn, normalized)
         if owner is not None and int(owner["account_id"]) != int(account_id):
-            raise AuthError("Ese Gmail ya está enlazado a otra cuenta.", 409)
+            raise AuthError("Ese correo ya está enlazado a otra cuenta.", 409)
         conn.execute(
-            "UPDATE account_credentials SET pending_email=?, "
-            "pending_normalized=?, updated_at=? WHERE account_id=?",
-            (email, normalized, now, int(account_id)))
-        code = _issue_code(conn, int(account_id), "change", email,
-                           normalized, now)
-    _send_code(sender, email, code, "change")
-    return {"ok": True,
-            "message": "Te enviamos un código al correo nuevo."}
+            "UPDATE account_credentials SET email=?, email_normalized=?, "
+            "email_verified_at=?, pending_email=NULL, "
+            "pending_normalized=NULL, updated_at=? WHERE account_id=?",
+            (email, normalized, now, now, int(account_id)))
+    return {"ok": True, "message": "Correo cambiado."}
 
 
 def verify_change_email(db: Any, account_id: int, raw_code: str,

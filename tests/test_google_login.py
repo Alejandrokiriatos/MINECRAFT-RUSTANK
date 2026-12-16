@@ -59,10 +59,7 @@ def test_google_registers_verified_and_plays(db):
 
 
 def test_google_enters_existing_account_without_touching_it(db):
-    mailer = FakeMailer()
-    email_auth.register(db, "dueno@gmail.com", PASSWORD, mailer)
-    session = email_auth.verify_registration(db, "dueno@gmail.com",
-                                             mailer.last_code())
+    session = email_auth.register(db, "dueno@gmail.com", PASSWORD, None)
     account_id = session_account(db, session["token"])
     import game_service as svc
     svc.create_character(db, account_id, "PersonajeDueno", "legion",
@@ -78,20 +75,28 @@ def test_google_enters_existing_account_without_touching_it(db):
 
 
 def test_google_activates_pending_and_invalidates_pending_password(db):
-    mailer = FakeMailer()
-    email_auth.register(db, "pendiente@gmail.com", "clave-ajena-1", mailer)
+    import time
+    now = time.time()
+    with db.connection() as conn:
+        email_auth.initialize_email_schema(conn)
+        conn.execute(
+            "INSERT INTO users(telegram_id, username, first_name) "
+            "VALUES(-5,NULL,NULL)")
+        conn.execute(
+            "INSERT INTO account_credentials(account_id, password_hash, "
+            "pending_email, pending_normalized, created_at, updated_at) "
+            "VALUES(-5,?,?,?,?,?)",
+            (email_auth.hash_password("clave-ajena-1"),
+             "pendiente@gmail.com", "pendiente@gmail.com", now, now))
     session = email_auth.google_login(db, "pendiente@gmail.com", "sub-p")
     account_id = session_account(db, session["token"])
-    assert account_id is not None
-    # La contraseña del registro pendiente ya no sirve.
+    assert account_id == -5
     with pytest.raises(email_auth.AuthError):
         email_auth.login(db, "pendiente@gmail.com", "clave-ajena-1")
     assert email_auth.settings_view(db, account_id)["email_verified"]
 
 
-def test_google_rejects_non_gmail_and_suspended(db, monkeypatch):
-    with pytest.raises(email_auth.AuthError):
-        email_auth.google_login(db, "alguien@yahoo.com", "sub-y")
+def test_google_rejects_suspended(db, monkeypatch):
     session = email_auth.google_login(db, "suspendido@gmail.com", "sub-s")
     account_id = session_account(db, session["token"])
     monkeypatch.setenv("ADMIN_TELEGRAM_IDS", str(OWNER_TG))
@@ -136,7 +141,7 @@ async def _http_google_flow(db, monkeypatch):
     register_web_routes(app)
     async with TestClient(TestServer(app)) as client:
         status = await (await client.get("/api/auth/status")).json()
-        assert status["google_login"] is True
+        assert status["google_login"] is False  # beta: sin botón Google
         start = await client.get("/api/auth/google/start",
                                  allow_redirects=False)
         assert start.status == 302
@@ -178,8 +183,8 @@ async def _http_google_not_configured(db, monkeypatch):
         assert start.status == 302
         assert start.cookies["game_ank_notice"].value == "google-pendiente"
         page = await (await client.get("/app/app.js")).text()
-        assert "Entrar con Google" in page
-        assert "paso único del propietario" in page
+        assert "Entrar con Google" not in page
+        assert "Versión beta" in page
 
 
 def test_reset_preserves_google_owner_without_password(db, tmp_path):
