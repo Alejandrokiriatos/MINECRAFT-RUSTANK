@@ -11,6 +11,18 @@ Bot MMORPG de Telegram en Python + aiogram 3.34.0. La versión actual de `main` 
 
 El proceso usa long polling; el hosting debe permitir un worker persistente y almacenamiento persistente para `DATA_DIR` (por defecto `data`). Si el proveedor borra el disco al reiniciar o redeplegar, SQLite no podrá conservar los personajes: para eso está el respaldo en GitHub.
 
+## Aplicación web (PWA)
+
+GAME ANK también se juega fuera de Telegram, en el mismo servidor y con la
+misma cuenta y personajes: abre `/app` en el teléfono (en producción,
+https://game-ank.onrender.com/app), pide un código con el comando `/app` en
+el chat privado del bot y escríbelo en la app. El código vale 10 minutos y
+solo sirve una vez; no hay contraseñas nuevas. La app se puede instalar en
+la pantalla de inicio y está pensada para conexión mala: cáscara ligera con
+caché, reintentos y páginas propias por pantalla (personaje, mochila,
+equipo, banco, explorar/combate, misiones, mercado). Las cuentas
+suspendidas no entran, igual que en el bot.
+
 ## Registro de cuentas e informes
 
 La base SQLite conserva el registro de cada cuenta de Telegram y, desde el esquema v3, mantiene un historial de eventos. El código de la PR #46 trabaja con esquema v6 aditivo (orden del propietario del 2026-12-16 de desplegar la administración); el esquema real de producción se verifica en `/health` tras el despliegue para altas, actividad, creación y progreso de personajes, estadísticas, inventario, banco, equipo, misiones, talentos y combates. `GameDatabase.get_accounts_report()` genera un informe completo de todas las cuentas y sus personajes; `get_account_activity(telegram_id)` consulta el historial reciente. La migración es automática y conserva los datos anteriores.

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import html
+import os
 import re
 import sqlite3
 from types import SimpleNamespace
@@ -36,6 +37,7 @@ from keyboards import (
     quest_board_keyboard, daily_quest_keyboard, ability_keyboard, talent_board_keyboard,
 )
 from story import FACTION_PROMPT, LORE_NOTE, PROLOGUE
+from web_auth import create_link_code
 from quest_data import QUESTS
 from item_data import ITEMS, RARITIES, SLOTS, STARTER_ITEMS, get_item
 from combat_data import ENEMIES, available_enemies
@@ -496,7 +498,8 @@ HELP_TEXT = (
     "/mercado — comprar y vender · /grupo — tu grupo · /amigos — amistades\n"
     "/gremio — tu gremio · /evento — agenda de eventos · /referido — tu código\n\n"
     "<b>Otros</b>\n"
-    "/lore — historia del mundo · /cancelar — cancelar lo que estés escribiendo\n\n"
+    "/app — jugar en la aplicación web · /lore — historia del mundo\n"
+    "/cancelar — cancelar lo que estés escribiendo\n\n"
     "Casi todo puede hacerse con los botones del menú de tu personaje."
 )
 
@@ -504,6 +507,29 @@ HELP_TEXT = (
 @router.message(Command("ayuda", "help"))
 async def help_command(message: Message) -> None:
     await message.answer(HELP_TEXT)
+
+
+@router.message(Command("app"))
+async def app_command(message: Message, db: GameDatabase) -> None:
+    """Código de un solo uso para entrar en la app web con esta cuenta."""
+    if not message.from_user:
+        return
+    if message.chat.type != "private":
+        await message.answer(
+            "📱 Pídeme el código de la app en el chat privado con el bot, "
+            "para que nadie más lo vea.")
+        return
+    db.upsert_user(message.from_user.id, message.from_user.username,
+                   message.from_user.first_name)
+    code = create_link_code(db, message.from_user.id)
+    base = os.getenv("RENDER_EXTERNAL_URL", "https://game-ank.onrender.com").rstrip("/")
+    await message.answer(
+        "📱 <b>App de GAME ANK</b>\n\n"
+        f"1. Abre {base}/app en tu teléfono.\n"
+        f"2. Escribe este código: <code>{code}</code>\n\n"
+        "El código vale 10 minutos y solo sirve una vez. "
+        "Entrarás con tu misma cuenta y tus mismos personajes. "
+        "No compartas el código con nadie.")
 
 
 @router.callback_query(F.data.startswith("help:open:"))

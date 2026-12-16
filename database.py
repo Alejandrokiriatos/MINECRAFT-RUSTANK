@@ -11,9 +11,10 @@ from talent_data import get_talent_definition, talent_points_for_level, get_clas
 from progression import apply_experience, growth_for_levels
 from community_systems import initialize_community_schema, apply_referral_milestone
 from admin_system import can_use_reserved_name, initialize_admin_schema
+from web_auth import initialize_web_schema
 from typing import Any, Iterator
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 HEALTH_REGEN_INTERVAL_SECONDS = 60
 HEALTH_REGEN_PERCENT_PER_INTERVAL = 5
 
@@ -368,6 +369,8 @@ class GameDatabase:
             initialize_community_schema(conn)
             # v6: administración/rangos/auditoría; v7: rango owner (CHECK ampliado).
             initialize_admin_schema(conn)
+            # v8: identidad de la app web (códigos de enlace y sesiones).
+            initialize_web_schema(conn)
 
             # Marca el esquema después de aplicar todas las tablas y migraciones.
             # Las bases antiguas sin este marcador se migran una sola vez.

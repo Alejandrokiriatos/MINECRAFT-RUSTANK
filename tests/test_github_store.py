@@ -766,7 +766,7 @@ def test_v2_backup_without_account_activity_remains_migratable(tmp_path):
                 "SELECT name FROM sqlite_master WHERE type='table'"
             )
         }
-    assert version == "7"
+    assert version == "8"
     assert "account_activity" in tables
     assert is_valid_sqlite_database(source) is True
 
@@ -853,7 +853,7 @@ def test_v3_backup_migrates_additively_to_v4_without_losing_characters(tmp_path)
         account = conn.execute(
             "SELECT username FROM users WHERE telegram_id=1234567"
         ).fetchone()
-    assert version == "7"
+    assert version == "8"
     assert "market_listings" in tables
     assert "dungeon_run_members" in tables
     assert "game_guilds" in tables
@@ -890,7 +890,7 @@ def test_v4_backup_migrates_additively_to_v5_guild_schema(tmp_path):
         account = conn.execute(
             "SELECT username FROM users WHERE telegram_id=1234567"
         ).fetchone()
-    assert version == "7"
+    assert version == "8"
     assert {"game_group_messages", "game_guilds", "game_guild_members", "game_guild_invites", "game_guild_messages"} <= tables
     assert account == ("LegacyV4",)
     assert is_valid_sqlite_database(source) is True

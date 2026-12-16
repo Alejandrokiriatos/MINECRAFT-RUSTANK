@@ -16,6 +16,7 @@ from config import load_settings
 from database import SCHEMA_VERSION, GameDatabase
 from github_store import GitHubStore, is_valid_sqlite_database, sync_loop
 from handlers import router
+from web_app import register_web_routes
 
 logger = logging.getLogger(__name__)
 
@@ -170,8 +171,10 @@ async def main() -> None:
     dp.errors.register(global_error_handler)
 
     app = web.Application()
+    app["db"] = db
     app.router.add_get("/", health)
     app.router.add_get("/health", health)
+    register_web_routes(app)
     runner = web.AppRunner(app)
     await runner.setup()
     port = int(os.getenv("PORT", "10000"))
