@@ -173,3 +173,34 @@ def test_reply_to_guild_search_prompt_shows_matching_guilds(tmp_path):
     callbacks = callback_values(screen["reply_markup"])
     assert f"guild:join:{character_id}:1:0" in callbacks
     bot.delete_message.assert_awaited_once()
+
+
+def test_reply_not_required_when_guild_creation_prompt_is_pending(tmp_path):
+    from community_systems import get_guild_text_input, set_guild_text_input
+
+    db = GameDatabase(tmp_path / "guild-no-reply.sqlite3")
+    db.initialize()
+    db.upsert_user(9921, "no_reply_tester", "NoReplyTester")
+    character_id = db.create_character(9921, "NoReplyHero", "pacto", "auralis", "bastion")
+    set_guild_text_input(db, 9921, "create", character_id, 777, 778)
+
+    bot = SimpleNamespace(
+        edit_message_text=AsyncMock(return_value=True),
+        delete_message=AsyncMock(return_value=True),
+    )
+    message = SimpleNamespace(
+        from_user=SimpleNamespace(id=9921, username="no_reply_tester", first_name="Tester"),
+        chat=SimpleNamespace(id=9921, type="private"),
+        reply_to_message=None,
+        text="ANK-Kitiatos",
+        bot=bot,
+        delete=AsyncMock(return_value=True),
+        answer=AsyncMock(),
+    )
+
+    asyncio.run(receive_character_name(message, db))
+
+    guild = get_guild_for_character(db, character_id)
+    assert guild is not None and guild["name"] == "ANK-Kitiatos"
+    assert get_guild_text_input(db, 9921) is None
+    bot.edit_message_text.assert_awaited_once()
