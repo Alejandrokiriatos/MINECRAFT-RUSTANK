@@ -76,7 +76,11 @@ def character_actions_keyboard(character_id: int) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="🧰 Equipo", callback_data=f"item:equipment:{character_id}")],
         [InlineKeyboardButton(text="📖 Historia del mundo", callback_data=f"lore:show:{character_id}")],
         [InlineKeyboardButton(text="👥 Mis personajes", callback_data="character:list")],
-        [InlineKeyboardButton(text="🤝 Comunidad", callback_data=f"community:open:{character_id}")],
+        [InlineKeyboardButton(text="🏰 Mazmorras", callback_data=f"dungeon:list:{character_id}"),
+         InlineKeyboardButton(text="🏪 Mercado", callback_data=f"market:open:{character_id}")],
+        [InlineKeyboardButton(text="👥 Grupo", callback_data=f"group:open:{character_id}"),
+         InlineKeyboardButton(text="🤝 Comunidad", callback_data=f"community:open:{character_id}")],
+        [InlineKeyboardButton(text="❓ Ayuda", callback_data=f"help:open:{character_id}")],
     ])
 
 
@@ -349,6 +353,10 @@ def community_keyboard(character_id: int) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="🏰 Gremios", callback_data=f"guild:open:{character_id}")],
         [InlineKeyboardButton(text="🎟️ Referidos", callback_data=f"community:referral:{character_id}")],
         [InlineKeyboardButton(text="🎉 Eventos", callback_data=f"community:events:{character_id}")],
+        [InlineKeyboardButton(text="👥 Grupo", callback_data=f"group:open:{character_id}"),
+         InlineKeyboardButton(text="🏪 Mercado", callback_data=f"market:open:{character_id}")],
+        [InlineKeyboardButton(text="🏰 Mazmorras", callback_data=f"dungeon:list:{character_id}"),
+         InlineKeyboardButton(text="❓ Ayuda", callback_data=f"help:open:{character_id}")],
         [InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")],
     ])
 

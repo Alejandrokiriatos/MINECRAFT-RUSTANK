@@ -58,8 +58,8 @@ from community_systems import (
 router = Router()
 
 
-async def _edit_screen(message: Message, text: str, reply_markup=None) -> None:
-    """Actualiza la pantalla existente; evita crear mensajes nuevos al navegar."""
+async def _edit_screen(message: Message, text: str, reply_markup=None):
+    """Actualiza la pantalla existente; devuelve el reemplazo si hubo que enviarlo."""
     if reply_markup is None:
         # También limpia los botones anteriores cuando una pantalla ya no tiene acciones.
         reply_markup = InlineKeyboardMarkup(inline_keyboard=[])
@@ -67,8 +67,12 @@ async def _edit_screen(message: Message, text: str, reply_markup=None) -> None:
         await message.edit_text(text, reply_markup=reply_markup)
     except TelegramBadRequest as exc:
         # Pulsar de nuevo una opción que ya está abierta no debe romper el menú.
-        if "message is not modified" not in str(exc).lower():
-            raise
+        if "message is not modified" in str(exc).lower():
+            return None
+        # El menú pudo ser borrado o dejar de ser editable: se envía una
+        # pantalla nueva en lugar de dejar el botón aparentemente muerto.
+        return await message.answer(text, reply_markup=reply_markup)
+    return None
 
 
 async def _render_screen(
@@ -84,10 +88,8 @@ async def _edit_creation_screen(
     message: Message, db: GameDatabase, telegram_id: int, text: str, reply_markup=None
 ) -> None:
     """Edita el menú de creación y lo reemplaza si Telegram ya no permite editarlo."""
-    try:
-        await _edit_screen(message, text, reply_markup)
-    except TelegramBadRequest:
-        sent = await message.answer(text, reply_markup=reply_markup)
+    sent = await _edit_screen(message, text, reply_markup)
+    if sent is not None:
         db.set_session_menu_message(telegram_id, sent.chat.id, sent.message_id)
 
 
@@ -317,11 +319,65 @@ async def lore_command(message: Message) -> None:
     await message.answer(PROLOGUE + "\n\n" + LORE_NOTE, reply_markup=lore_keyboard())
 
 
+HELP_TEXT = (
+    "❓ <b>Ayuda de GAME ANK</b>\n\n"
+    "<b>Tu personaje</b>\n"
+    "/menu — tus personajes · /mochila — inventario · /talentos — árbol de talentos\n"
+    "/combatir — explorar y combatir · /mazmorras — expediciones (nivel 5+)\n\n"
+    "<b>Comunidad</b>\n"
+    "/mercado — comprar y vender · /grupo — tu grupo · /amigos — amistades\n"
+    "/gremio — tu gremio · /evento — agenda de eventos · /referido — tu código\n\n"
+    "<b>Otros</b>\n"
+    "/lore — historia del mundo · /cancelar — cancelar lo que estés escribiendo\n\n"
+    "Casi todo puede hacerse con los botones del menú de tu personaje."
+)
+
+
+@router.message(Command("ayuda", "help"))
+async def help_command(message: Message) -> None:
+    await message.answer(HELP_TEXT)
+
+
+@router.callback_query(F.data.startswith("help:open:"))
+async def help_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    try:
+        character_id = int((callback.data or "").rsplit(":", 1)[1])
+    except ValueError:
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    if not callback.from_user or not db.get_character(character_id, callback.from_user.id):
+        await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+        return
+    await callback.answer()
+    if callback.message:
+        await _edit_screen(
+            callback.message, HELP_TEXT,
+            InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")
+            ]]),
+        )
+
+
 @router.message(Command("cancelar"))
 async def cancel_command(message: Message, db: GameDatabase) -> None:
+    cancelled = []
     if message.from_user:
+        if get_community_text_input(db, message.from_user.id):
+            clear_community_text_input(db, message.from_user.id)
+            cancelled.append("la entrada de Comunidad")
+        if get_guild_text_input(db, message.from_user.id):
+            clear_guild_text_input(db, message.from_user.id)
+            cancelled.append("la entrada de gremio")
+        session = db.get_session(message.from_user.id)
         db.cancel_session(message.from_user.id)
-    await message.answer("Creación cancelada. Tu progreso anterior no ha cambiado.")
+        if session and session.get("step") not in (None, "idle"):
+            cancelled.append("la creación")
+    if cancelled:
+        await message.answer(
+            "Cancelado: " + " y ".join(cancelled) + ". Tu progreso no ha cambiado."
+        )
+    else:
+        await message.answer("No había nada en curso que cancelar. Usa /menu o /ayuda.")
 
 
 
@@ -2412,8 +2468,8 @@ async def community_event_admin_command(message: Message, db: GameDatabase) -> N
         return
     if len(parts) != 7 or parts[0].casefold() != "crear":
         await message.answer(
-            "Formato de administración:\\n"
-            "<code>/evento crear | Título | Descripción | 2026-12-20T20:00:00-05:00 | nivel mínimo | nivel máximo | plazas</code>\\n"
+            "Formato de administración:\n"
+            "<code>/evento crear | Título | Descripción | 2026-12-20T20:00:00-05:00 | nivel mínimo | nivel máximo | plazas</code>\n"
             "La fecha debe incluir zona horaria. Usa <code>/evento cerrar | ID</code> para cerrar inscripciones."
         )
         return
@@ -2432,10 +2488,45 @@ async def community_event_admin_command(message: Message, db: GameDatabase) -> N
         await message.answer("No se pudo crear. Revisa título (3–60), fecha con zona horaria, niveles (1–60) y plazas (1–500).")
         return
     await message.answer(
-        f"🎉 Evento #{event_id} publicado.\\n"
-        f"<b>{html.escape(title)}</b>\\n"
+        f"🎉 Evento #{event_id} publicado.\n"
+        f"<b>{html.escape(title)}</b>\n"
         "Los jugadores ya pueden verlo e inscribirse desde Comunidad → Eventos."
     )
+
+
+async def _show_market(message: Message, db: GameDatabase, character: dict, *, edit: bool = False) -> None:
+    listings = get_market_listings(db, 12)
+    lines = [
+        "🏪 <b>Mercado de jugadores</b>",
+        f"Personaje: <b>{html.escape(character['name'])}</b> · Oro: <b>{character['gold']} 🪙</b>",
+        "Precio total por el lote · comisión del vendedor: 5%.",
+    ]
+    rows = []
+    if not listings:
+        lines.append("\nNo hay ofertas activas. Publica la tuya con <code>/vender ID_OBJETO CANTIDAD PRECIO_TOTAL</code>.")
+    for listing in listings:
+        item = get_item(listing["item_id"]) or {"name": listing["item_id"]}
+        own = int(listing["seller_character_id"]) == int(character["id"])
+        lines.append(
+            f"\n<b>#{listing['id']} · {html.escape(item['name'])}</b> ×{listing['quantity']}"
+            f"\nVendedor: {html.escape(listing['seller_name'])} · {listing['price']} monedas"
+            + (" · <b>tu oferta</b>" if own else "")
+        )
+        if own:
+            rows.append([InlineKeyboardButton(
+                text=f"Retirar mi oferta #{listing['id']}",
+                callback_data=f"market:withdraw:{character['id']}:{listing['id']}",
+            )])
+        else:
+            rows.append([InlineKeyboardButton(
+                text=f"Comprar #{listing['id']} · {listing['price']} 🪙",
+                callback_data=f"market:confirm:{character['id']}:{listing['id']}",
+            )])
+    rows.append([InlineKeyboardButton(
+        text="↩️ Volver al personaje", callback_data=f"char:{character['id']}"
+    )])
+    await _render_screen(message, "\n".join(lines),
+                         InlineKeyboardMarkup(inline_keyboard=rows), edit=edit)
 
 
 @router.message(Command("mercado"))
@@ -2443,23 +2534,11 @@ async def market_command(message: Message, db: GameDatabase) -> None:
     if not message.from_user:
         return
     _register_message_user(message, db)
-    listings = get_market_listings(db, 12)
-    if not listings:
-        await message.answer("🏪 <b>Mercado</b>\nNo hay ofertas activas.")
+    character = _first_character_for_user(db, message.from_user.id)
+    if not character:
+        await message.answer("Primero crea un personaje con /start para usar el mercado.")
         return
-    lines = ["🏪 <b>Mercado de jugadores</b>", "Precio total por el lote · comisión del vendedor: 5%."]
-    rows = []
-    for listing in listings:
-        item = get_item(listing["item_id"]) or {"name": listing["item_id"]}
-        lines.append(
-            f"\n<b>#{listing['id']} · {html.escape(item['name'])}</b> ×{listing['quantity']}"
-            f"\nVendedor: {html.escape(listing['seller_name'])} · {listing['price']} monedas"
-        )
-        rows.append([InlineKeyboardButton(
-            text=f"Comprar #{listing['id']} · {listing['price']} 🪙",
-            callback_data=f"market:buy:{listing['id']}",
-        )])
-    await message.answer("\n".join(lines), reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+    await _show_market(message, db, character)
 
 
 @router.message(Command("vender"))
@@ -2519,36 +2598,169 @@ async def market_cancel_command(message: Message, db: GameDatabase) -> None:
         await message.answer("No se pudo retirar: la oferta no existe o no te pertenece.")
 
 
-@router.callback_query(F.data.startswith("market:buy:"))
-async def market_buy_callback(callback: CallbackQuery, db: GameDatabase) -> None:
-    if not callback.from_user:
+@router.callback_query(F.data.startswith("market:"))
+async def market_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    if not callback.from_user or not callback.message:
         await callback.answer()
         return
+    parts = (callback.data or "").split(":")
+    if len(parts) == 3 and parts[1] == "open":
+        try:
+            character_id = int(parts[2])
+        except ValueError:
+            await callback.answer("Personaje inválido.", show_alert=True)
+            return
+        character = db.get_character(character_id, callback.from_user.id)
+        if not character:
+            await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+            return
+        await callback.answer()
+        await _show_market(callback.message, db, character, edit=True)
+        return
+    # Botones antiguos market:buy:<oferta>: van a confirmación, nunca compran.
+    if len(parts) == 3 and parts[1] == "buy":
+        character = _first_character_for_user(db, callback.from_user.id)
+        if not character:
+            await callback.answer("Primero crea un personaje.", show_alert=True)
+            return
+        parts = ["market", "confirm", str(character["id"]), parts[2]]
+    if len(parts) != 4:
+        await callback.answer("Acción de mercado inválida.", show_alert=True)
+        return
+    action = parts[1]
     try:
-        listing_id = int(callback.data.rsplit(":", 1)[1])
-    except (TypeError, ValueError):
-        await callback.answer("Oferta inválida.", show_alert=True)
+        character_id = int(parts[2])
+        listing_id = int(parts[3])
+    except ValueError:
+        await callback.answer("Acción de mercado inválida.", show_alert=True)
         return
-    character = _first_character_for_user(db, callback.from_user.id)
+    character = db.get_character(character_id, callback.from_user.id)
     if not character:
-        await callback.answer("Primero crea un personaje.", show_alert=True)
+        await callback.answer("Ese personaje no te pertenece.", show_alert=True)
         return
-    result = buy_market_listing(db, character["id"], listing_id)
-    if not result:
-        await callback.answer(
-            "Compra no disponible: oferta vendida/caducada, saldo insuficiente o no puedes comprarte tu propia oferta.",
-            show_alert=True,
+    if action == "confirm":
+        listing = next(
+            (row for row in get_market_listings(db, 100) if int(row["id"]) == listing_id),
+            None,
+        )
+        if not listing:
+            await callback.answer("Esa oferta ya no está disponible.", show_alert=True)
+            await _show_market(callback.message, db, character, edit=True)
+            return
+        if int(listing["seller_character_id"]) == character_id:
+            await callback.answer("Es tu propia oferta; puedes retirarla.", show_alert=True)
+            await _show_market(callback.message, db, character, edit=True)
+            return
+        item = get_item(listing["item_id"]) or {"name": listing["item_id"]}
+        enough = int(character["gold"]) >= int(listing["price"])
+        await callback.answer()
+        await _edit_screen(
+            callback.message,
+            "🏪 <b>Confirmar compra</b>\n\n"
+            f"<b>{html.escape(item['name'])}</b> ×{listing['quantity']} por "
+            f"<b>{listing['price']} monedas</b>\n"
+            f"Comprador: <b>{html.escape(character['name'])}</b> · "
+            f"Oro: {character['gold']} → {int(character['gold']) - int(listing['price'])} 🪙"
+            + ("" if enough else "\n\n⚠️ No tienes oro suficiente."),
+            InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(
+                    text="✅ Confirmar compra",
+                    callback_data=f"market:buy:{character_id}:{listing_id}",
+                )],
+                [InlineKeyboardButton(
+                    text="✖️ Cancelar",
+                    callback_data=f"market:open:{character_id}",
+                )],
+            ]),
         )
         return
-    item = get_item(result["item_id"]) or {"name": result["item_id"]}
-    await callback.answer("Compra completada.")
-    if callback.message:
+    if action == "buy":
+        result = buy_market_listing(db, character_id, listing_id)
+        if not result:
+            await callback.answer(
+                "Compra no disponible: oferta vendida/caducada, saldo insuficiente o es tu propia oferta.",
+                show_alert=True,
+            )
+            fresh = db.get_character(character_id, callback.from_user.id) or character
+            await _show_market(callback.message, db, fresh, edit=True)
+            return
+        item = get_item(result["item_id"]) or {"name": result["item_id"]}
+        await callback.answer("Compra completada.")
         await _edit_screen(
             callback.message,
             f"✅ Compraste {html.escape(item['name'])} ×{result['quantity']} por "
-            f"{result['price']} monedas. Comisión del mercado: {result['fee']}.",
-            InlineKeyboardMarkup(inline_keyboard=[]),
+            f"{result['price']} monedas con {html.escape(character['name'])}. "
+            f"Comisión del mercado: {result['fee']}.",
+            InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="🏪 Volver al mercado", callback_data=f"market:open:{character_id}")],
+                [InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")],
+            ]),
         )
+        return
+    if action == "withdraw":
+        if cancel_market_listing(db, character_id, listing_id):
+            await callback.answer("Oferta retirada; el objeto volvió a tu mochila.")
+        else:
+            await callback.answer("No se pudo retirar esa oferta.", show_alert=True)
+        fresh = db.get_character(character_id, callback.from_user.id) or character
+        await _show_market(callback.message, db, fresh, edit=True)
+        return
+    await callback.answer("Acción de mercado inválida.", show_alert=True)
+
+
+ROLE_LABELS = {"tank": "tanque", "healer": "sanador", "damage": "daño", "support": "apoyo"}
+
+
+async def _show_group(message: Message, db: GameDatabase, character: dict, telegram_id: int, *, edit: bool = False) -> None:
+    group = get_group_for_character(db, character["id"])
+    if not group:
+        invites = incoming_group_invites(db, telegram_id)
+        lines = [
+            "👥 <b>Grupo</b>",
+            f"Personaje: <b>{html.escape(character['name'])}</b>",
+            "Todavía no perteneces a un grupo. Puedes crear uno e invitar a tus amigos (máximo cinco).",
+        ]
+        rows = [[InlineKeyboardButton(
+            text="➕ Crear grupo", callback_data=f"group:create:{character['id']}"
+        )]]
+        for invite in invites[:10]:
+            lines.append(f"📨 Invitación al grupo #{invite['group_id']}")
+            rows.append([InlineKeyboardButton(
+                text=f"✅ Aceptar invitación #{invite['group_id']}",
+                callback_data=f"group:accept:{character['id']}:{invite['group_id']}",
+            )])
+        rows.append([InlineKeyboardButton(
+            text="↩️ Volver al personaje", callback_data=f"char:{character['id']}"
+        )])
+        await _render_screen(message, "\n".join(lines),
+                             InlineKeyboardMarkup(inline_keyboard=rows), edit=edit)
+        return
+    leader = next(
+        (m for m in group["members"] if int(m["id"]) == int(group["leader_character_id"])),
+        None,
+    )
+    lines = [
+        f"👥 <b>Grupo #{group['id']}</b> · Líder: "
+        f"{html.escape(leader['name']) if leader else '—'}",
+        f"Personaje: <b>{html.escape(character['name'])}</b>",
+    ]
+    for member in group["members"]:
+        class_info = get_class(member["class_id"]) or {}
+        lines.append(
+            f"• {html.escape(member['name'])} · Nv. {member['level']} · "
+            f"{html.escape(class_info.get('name', member['class_id']))} · "
+            f"{ROLE_LABELS.get(member['role'], member['role'])}"
+        )
+    lines.append("Invita a un amigo con <code>/invitar @usuario</code> (solo el líder).")
+    lines.append("Rol: <code>/rolgrupo tanque|sanador|daño|apoyo</code>")
+    rows = [
+        [InlineKeyboardButton(text="💬 Chat del grupo", callback_data=f"group:chatinfo:{character['id']}"),
+         InlineKeyboardButton(text="📜 Historial", callback_data=f"group:history:{character['id']}")],
+        [InlineKeyboardButton(text="🚪 Salir del grupo", callback_data=f"group:leaveconfirm:{character['id']}")],
+        [InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character['id']}")],
+    ]
+    await _render_screen(message, "\n".join(lines),
+                         InlineKeyboardMarkup(inline_keyboard=rows), edit=edit)
 
 
 @router.message(Command("grupo"))
@@ -2560,23 +2772,97 @@ async def group_command(message: Message, db: GameDatabase) -> None:
     if not character:
         await message.answer("Primero crea un personaje con /start.")
         return
-    group = get_group_for_character(db, character["id"])
-    if not group:
-        group_id = create_group(db, character["id"])
-        if not group_id:
-            await message.answer("No se pudo crear el grupo; quizá otro de tus personajes ya pertenece a uno.")
+    await _show_group(message, db, character, message.from_user.id)
+
+
+@router.callback_query(F.data.startswith("group:"))
+async def group_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    if not callback.from_user or not callback.message:
+        await callback.answer()
+        return
+    parts = (callback.data or "").split(":")
+    if len(parts) < 3:
+        await callback.answer("Acción de grupo inválida.", show_alert=True)
+        return
+    action = parts[1]
+    try:
+        character_id = int(parts[2])
+    except ValueError:
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    character = db.get_character(character_id, callback.from_user.id)
+    if not character:
+        await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+        return
+    if action == "open":
+        await callback.answer()
+        await _show_group(callback.message, db, character, callback.from_user.id, edit=True)
+    elif action == "create":
+        if create_group(db, character_id):
+            await callback.answer("Grupo creado.")
+        else:
+            await callback.answer(
+                "No se pudo crear; quizá ya perteneces a un grupo.", show_alert=True
+            )
+        await _show_group(callback.message, db, character, callback.from_user.id, edit=True)
+    elif action == "accept" and len(parts) == 4:
+        try:
+            group_id = int(parts[3])
+        except ValueError:
+            await callback.answer("Invitación inválida.", show_alert=True)
             return
-        group = get_group_for_character(db, character["id"])
-    lines = [f"👥 <b>Grupo #{group['id']}</b> · Líder: {html.escape(character['name'])}"]
-    for member in group["members"]:
-        lines.append(
-            f"• {html.escape(member['name'])} · Nv. {member['level']} · "
-            f"{html.escape(member['class_id'])} · {member['role']}"
+        accepted = accept_group_invite(db, callback.from_user.id, character_id, group_id)
+        await callback.answer(
+            "Te uniste al grupo." if accepted else "Invitación inválida o grupo lleno.",
+            show_alert=not accepted,
         )
-    lines.append("Invita a un amigo con <code>/invitar @usuario</code>.")
-    lines.append("Roles: <code>/rolgrupo tanque|sanador|daño|apoyo</code> · Chat: <code>/chatgrupo mensaje</code> · Historial: <code>/historialgrupo</code>.")
-    lines.append("Salir o disolver: <code>/salirgrupo</code>.")
-    await message.answer("\n".join(lines))
+        await _show_group(callback.message, db, character, callback.from_user.id, edit=True)
+    elif action == "chatinfo":
+        await callback.answer()
+        await _edit_screen(
+            callback.message,
+            "💬 <b>Chat del grupo</b>\nEscribe <code>/chatgrupo tu mensaje</code> en este chat privado. "
+            "Límite: cinco mensajes por minuto.",
+            InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardButton(text="↩️ Volver al grupo", callback_data=f"group:open:{character_id}")
+            ]]),
+        )
+    elif action == "history":
+        rows = recent_group_messages(db, character_id, 15)
+        lines = ["👥 <b>Últimos mensajes del grupo</b>"]
+        if rows:
+            lines.extend(
+                f"• <b>{html.escape(row['sender_name'])}:</b> {html.escape(row['message'])}"
+                for row in rows
+            )
+        else:
+            lines.append("No hay mensajes recientes.")
+        await callback.answer()
+        await _edit_screen(
+            callback.message, "\n".join(lines),
+            InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardButton(text="↩️ Volver al grupo", callback_data=f"group:open:{character_id}")
+            ]]),
+        )
+    elif action == "leaveconfirm":
+        await callback.answer()
+        await _edit_screen(
+            callback.message,
+            "🚪 <b>¿Salir del grupo?</b>\nSi eres el líder, el grupo se disolverá para todos.",
+            InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="✅ Sí, salir", callback_data=f"group:leave:{character_id}")],
+                [InlineKeyboardButton(text="✖️ Cancelar", callback_data=f"group:open:{character_id}")],
+            ]),
+        )
+    elif action == "leave":
+        left = leave_group(db, character_id)
+        await callback.answer(
+            "Has salido del grupo." if left else "No pertenecías a un grupo activo.",
+            show_alert=not left,
+        )
+        await _show_group(callback.message, db, character, callback.from_user.id, edit=True)
+    else:
+        await callback.answer("Acción de grupo inválida.", show_alert=True)
 
 
 @router.message(Command("invitar"))
@@ -3135,7 +3421,7 @@ async def _handle_guild_text_input(message: Message, db: GameDatabase) -> bool:
         try:
             await message.bot.edit_message_text(chat_id=message.chat.id,
                 message_id=int(community_pending["parent_message_id"]),
-                text=f"🤝 <b>Comunidad</b>\\n{html.escape(result_text)}",
+                text=f"🤝 <b>Comunidad</b>\n{html.escape(result_text)}",
                 reply_markup=community_keyboard(character_id))
         except TelegramBadRequest:
             await message.answer(result_text, reply_markup=community_keyboard(character_id))
@@ -3300,7 +3586,7 @@ async def community_guild_menu_callback(
     action = parts[1]
 
     if parts[0] == "community" and action == "open" and len(parts) == 3:
-        text = "🤝 <b>Comunidad</b>\\nAmigos, gremios, referidos y actividades del mundo."
+        text = "🤝 <b>Comunidad</b>\nAmigos, gremios, referidos y actividades del mundo."
         markup = community_keyboard(character_id)
         await callback.answer()
     elif parts[0] == "community" and action == "friends" and len(parts) == 3:
@@ -3313,10 +3599,10 @@ async def community_guild_menu_callback(
             lines.append(f"• {html.escape(str(name))}{suffix}")
         if not friends:
             lines.append("Todavía no tienes amigos. Añade jugadores por su @usuario.")
-        lines.append(f"\\nSolicitudes recibidas: <b>{len(requests)}</b>")
+        lines.append(f"\nSolicitudes recibidas: <b>{len(requests)}</b>")
         for row in requests[:15]:
             lines.append("• " + html.escape(str(row.get("first_name") or row.get("username") or "Jugador")))
-        text = "\\n".join(lines)
+        text = "\n".join(lines)
         markup = community_friends_keyboard(character_id, requests)
         await callback.answer()
     elif parts[0] == "community" and action == "friendadd" and len(parts) == 3:
@@ -3338,14 +3624,14 @@ async def community_guild_menu_callback(
         friends = list_friends(db, callback.from_user.id)
         requests = incoming_friend_requests(db, callback.from_user.id)
         text = ("🤝 Solicitud aceptada." if accepted else "La solicitud ya no está disponible.")
-        text += f"\\n\\nAmigos: <b>{len(friends)}</b> · Pendientes: <b>{len(requests)}</b>"
+        text += f"\n\nAmigos: <b>{len(friends)}</b> · Pendientes: <b>{len(requests)}</b>"
         markup = community_friends_keyboard(character_id, requests)
         await callback.answer()
     elif parts[0] == "community" and action == "referral" and len(parts) == 3:
         code = get_referral_code(db, callback.from_user.id)
         text = (
-            "🎟️ <b>Programa de referidos</b>\\n"
-            f"Tu código: <code>{html.escape(code or 'No disponible')}</code>\\n"
+            "🎟️ <b>Programa de referidos</b>\n"
+            f"Tu código: <code>{html.escape(code or 'No disponible')}</code>\n"
             "Compártelo con alguien nuevo. Cuando su primer personaje alcance nivel 5, "
             "ambos reciben 100 monedas una sola vez."
         )
@@ -3367,13 +3653,13 @@ async def community_guild_menu_callback(
             lines.append("No hay eventos publicados por ahora.")
         for event in events:
             lines.append(
-                f"\\n<b>#{event['id']} · {html.escape(str(event['title']))}</b>"
-                f"\\n{html.escape(str(event['description']))}"
-                f"\\nInicio (UTC): {html.escape(str(event['starts_at']))}"
-                f"\\nNivel {event['min_level']}–{event['max_level']} · "
+                f"\n<b>#{event['id']} · {html.escape(str(event['title']))}</b>"
+                f"\n{html.escape(str(event['description']))}"
+                f"\nInicio (UTC): {html.escape(str(event['starts_at']))}"
+                f"\nNivel {event['min_level']}–{event['max_level']} · "
                 f"{event['participant_count']}/{event['capacity']} plazas"
             )
-        text = "\\n".join(lines)
+        text = "\n".join(lines)
         markup = community_events_keyboard(character_id, events, callback.from_user.id)
         await callback.answer()
     elif parts[0] == "community" and action == "eventjoin" and len(parts) == 4:
@@ -3390,11 +3676,11 @@ async def community_guild_menu_callback(
         lines = ["🎉 <b>Eventos de la comunidad</b>", notices.get(result, "No se pudo completar la inscripción.")]
         for event in events:
             lines.append(
-                f"\\n<b>#{event['id']} · {html.escape(str(event['title']))}</b>"
-                f"\\nInicio (UTC): {html.escape(str(event['starts_at']))} · "
+                f"\n<b>#{event['id']} · {html.escape(str(event['title']))}</b>"
+                f"\nInicio (UTC): {html.escape(str(event['starts_at']))} · "
                 f"{event['participant_count']}/{event['capacity']} plazas"
             )
-        text = "\\n".join(lines)
+        text = "\n".join(lines)
         markup = community_events_keyboard(character_id, events, callback.from_user.id)
         await callback.answer()
     elif action == "open" and len(parts) == 3:
@@ -3662,22 +3948,27 @@ async def community_guild_menu_callback(
     await _edit_screen(callback.message, text, markup)
 
 
-@router.message(Command("mazmorras"))
-async def dungeons_command(message: Message, db: GameDatabase) -> None:
-    if not message.from_user:
-        return
-    _register_message_user(message, db)
-    character = _first_character_for_user(db, message.from_user.id)
-    if not character:
-        await message.answer("Primero crea un personaje con /start.")
-        return
-    from dungeon_data import DUNGEONS, DUNGEON_DIFFICULTIES, available_dungeons
+async def _show_dungeons(message: Message, db: GameDatabase, character: dict, *, edit: bool = False) -> None:
+    from dungeon_data import DUNGEON_DIFFICULTIES, available_dungeons
 
+    back = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character['id']}")
+    ]])
     available = available_dungeons(int(character["level"]))
     if not available:
-        await message.answer("🗺️ Las mazmorras se desbloquean al alcanzar el nivel 5.")
+        await _render_screen(
+            message,
+            "🏰 <b>Mazmorras</b>\n"
+            f"Personaje: <b>{html.escape(character['name'])}</b> · Nivel {character['level']}\n\n"
+            "Las mazmorras se desbloquean al alcanzar el nivel 5. "
+            "Sigue con misiones y combate para subir de nivel.",
+            back, edit=edit,
+        )
         return
-    lines = ["🏰 <b>Mazmorras disponibles</b>"]
+    lines = [
+        "🏰 <b>Mazmorras disponibles</b>",
+        f"Personaje: <b>{html.escape(character['name'])}</b> · Nivel {character['level']}",
+    ]
     buttons = []
     for dungeon in available:
         lines.append(
@@ -3689,14 +3980,102 @@ async def dungeons_command(message: Message, db: GameDatabase) -> None:
             if int(character["level"]) >= required:
                 buttons.append([InlineKeyboardButton(
                     text=f"{dungeon['name']} · {mode['name']}",
-                    callback_data=f"dungeon:start:{dungeon['id']}:{difficulty_id}",
+                    callback_data=f"dungeon:confirm:{character['id']}:{dungeon['id']}:{difficulty_id}",
                 )])
             else:
                 lines.append(f"   • {mode['name']}: se desbloquea en nivel {required}.")
-    lines.append("\nPuedes entrar solo o con un grupo de hasta cinco personajes.")
-    await message.answer(
-        "\n".join(lines),
-        reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons),
+    lines.append("\nPuedes entrar solo o con un grupo de hasta cinco personajes. "
+                 "Al pulsar una dificultad verás un resumen antes de entrar.")
+    buttons.append([InlineKeyboardButton(
+        text="↩️ Volver al personaje", callback_data=f"char:{character['id']}"
+    )])
+    await _render_screen(message, "\n".join(lines),
+                         InlineKeyboardMarkup(inline_keyboard=buttons), edit=edit)
+
+
+@router.message(Command("mazmorras"))
+async def dungeons_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    _register_message_user(message, db)
+    character = _first_character_for_user(db, message.from_user.id)
+    if not character:
+        await message.answer("Primero crea un personaje con /start.")
+        return
+    await _show_dungeons(message, db, character)
+
+
+@router.callback_query(F.data.startswith("dungeon:list:"))
+async def dungeon_list_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    if not callback.from_user or not callback.message:
+        await callback.answer()
+        return
+    try:
+        character_id = int((callback.data or "").rsplit(":", 1)[1])
+    except ValueError:
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    character = db.get_character(character_id, callback.from_user.id)
+    if not character:
+        await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+        return
+    await callback.answer()
+    await _show_dungeons(callback.message, db, character, edit=True)
+
+
+@router.callback_query(F.data.startswith("dungeon:confirm:"))
+async def dungeon_confirm_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    if not callback.from_user or not callback.message:
+        await callback.answer()
+        return
+    parts = (callback.data or "").split(":")
+    if len(parts) != 5:
+        await callback.answer("Solicitud inválida.", show_alert=True)
+        return
+    try:
+        character_id = int(parts[2])
+    except ValueError:
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    dungeon_id, difficulty = parts[3], parts[4]
+    character = db.get_character(character_id, callback.from_user.id)
+    if not character:
+        await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+        return
+    from dungeon_data import DUNGEONS, DUNGEON_DIFFICULTIES
+
+    dungeon = DUNGEONS.get(dungeon_id)
+    mode = DUNGEON_DIFFICULTIES.get(difficulty)
+    if not dungeon or not mode:
+        await callback.answer("Mazmorra o dificultad inválida.", show_alert=True)
+        return
+    group = get_group_for_character(db, character_id)
+    if group:
+        members = ", ".join(
+            f"{html.escape(m['name'])} (Nv. {m['level']})" for m in group["members"]
+        )
+        group_line = f"Grupo: {members}"
+        if int(group["leader_character_id"]) != character_id:
+            group_line += "\n⚠️ Solo el líder del grupo puede iniciar la expedición."
+    else:
+        group_line = "Entrarás en solitario; se creará un grupo solo para ti."
+    await callback.answer()
+    await _edit_screen(
+        callback.message,
+        f"🏰 <b>{html.escape(dungeon['name'])} · {html.escape(mode['name'])}</b>\n\n"
+        f"Personaje: <b>{html.escape(character['name'])}</b> · Nivel {character['level']}\n"
+        f"{group_line}\n\n"
+        "La expedición se resuelve automáticamente y consume salud. "
+        "Máximo dos recompensas diarias de progreso por personaje; después puedes repetir por botín.",
+        InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(
+                text="⚔️ Entrar ahora",
+                callback_data=f"dungeon:start:{character_id}:{dungeon_id}:{difficulty}",
+            )],
+            [InlineKeyboardButton(
+                text="✖️ Cancelar", callback_data=f"dungeon:list:{character_id}"
+            )],
+        ]),
     )
 
 
@@ -3706,13 +4085,26 @@ async def dungeon_start_callback(callback: CallbackQuery, db: GameDatabase) -> N
         await callback.answer()
         return
     parts = callback.data.split(":")
-    if len(parts) != 4:
+    if len(parts) == 5:
+        try:
+            character_id = int(parts[2])
+        except ValueError:
+            await callback.answer("Personaje inválido.", show_alert=True)
+            return
+        dungeon_id, difficulty = parts[3], parts[4]
+        character = db.get_character(character_id, callback.from_user.id)
+        if not character:
+            await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+            return
+    elif len(parts) == 4:
+        # Botones antiguos sin personaje explícito.
+        dungeon_id, difficulty = parts[2], parts[3]
+        character = _first_character_for_user(db, callback.from_user.id)
+        if not character:
+            await callback.answer("Primero crea un personaje.", show_alert=True)
+            return
+    else:
         await callback.answer("Solicitud inválida.", show_alert=True)
-        return
-    dungeon_id, difficulty = parts[2], parts[3]
-    character = _first_character_for_user(db, callback.from_user.id)
-    if not character:
-        await callback.answer("Primero crea un personaje.", show_alert=True)
         return
     group = get_group_for_character(db, character["id"])
     if not group:
@@ -3775,7 +4167,13 @@ async def dungeon_start_callback(callback: CallbackQuery, db: GameDatabase) -> N
         lines.append("\nEl grupo no superó todos los encuentros. No se entregó botín ni experiencia.")
     elif claimed and all(int(row["xp"]) == 0 and int(row["gold"]) == 0 for row in claimed):
         lines.append("\nSe alcanzó el límite diario de dos recompensas de progreso de mazmorra. Puedes repetirla por el botín.")
-    await _edit_screen(callback.message, "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=[]))
+    await _edit_screen(
+        callback.message, "\n".join(lines),
+        InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🏰 Mazmorras", callback_data=f"dungeon:list:{character['id']}")],
+            [InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character['id']}")],
+        ]),
+    )
 
 
 @router.message(Command("reclamarmazmorra"))
@@ -3804,3 +4202,10 @@ async def dungeon_claim_command(message: Message, db: GameDatabase) -> None:
             line += f" · {html.escape(item['name'])}"
         lines.append(line)
     await message.answer("\n".join(lines))
+
+
+@router.message(F.text.startswith("/"))
+async def unknown_command(message: Message) -> None:
+    await message.answer(
+        "No reconozco ese comando. Usa /ayuda para ver los comandos o /menu para abrir tus personajes."
+    )
