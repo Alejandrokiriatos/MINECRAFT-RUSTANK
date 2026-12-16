@@ -23,6 +23,7 @@ from aiohttp import web
 
 import email_auth
 import game_service as svc
+import google_auth
 from mailer import send_email, smtp_configured
 from web_auth import redeem_link_code, revoke_session, session_account
 
@@ -32,6 +33,9 @@ BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "web_static"
 ASSETS_DIR = BASE_DIR / "assets"
 SESSION_COOKIE = "game_ank_session"
+GOOGLE_STATE_COOKIE = "game_ank_google_state"
+GOOGLE_VERIFIER_COOKIE = "game_ank_google_verifier"
+NOTICE_COOKIE = "game_ank_notice"
 CSRF_HEADER = "X-Game-Ank"
 
 # Límites por IP (en memoria; proceso único).
@@ -94,6 +98,7 @@ async def auth_middleware(request: web.Request,
         "/api/auth/link", "/api/auth/status", "/api/auth/register",
         "/api/auth/verify", "/api/auth/resend", "/api/auth/login",
         "/api/auth/reset/request", "/api/auth/reset/confirm",
+        "/api/auth/google/start", "/api/auth/google/callback",
     }
     if request.path.startswith("/api/") and request.path not in public_paths:
         db = request.app["db"]
@@ -157,8 +162,73 @@ def _telegram_enabled() -> bool:
 async def auth_status(request: web.Request) -> web.Response:
     return _json({
         "email_registration": _mail_sender(request) is not None,
+        "google_login": google_auth.configured(),
         "telegram_enabled": _telegram_enabled(),
     })
+
+
+def _google_redirect_uri(request: web.Request) -> str:
+    scheme = request.headers.get("X-Forwarded-Proto", request.scheme)
+    return google_auth.redirect_uri(scheme.split(",")[0].strip(),
+                                    request.host)
+
+
+def _notice_redirect(code: str) -> web.Response:
+    """Vuelve a la app con un aviso claro que la página enseña al abrir."""
+    response = web.HTTPFound("/app#/entrar")
+    response.set_cookie(NOTICE_COOKIE, code, max_age=300,
+                        samesite="Lax", path="/")
+    return response
+
+
+async def auth_google_start(request: web.Request) -> web.Response:
+    if not google_auth.configured():
+        return _notice_redirect("google-pendiente")
+    if _rate_limited("google", request.remote or "?", 20, 600):
+        return _notice_redirect("demasiados-intentos")
+    state = google_auth.new_state()
+    verifier = google_auth.new_verifier()
+    response = web.HTTPFound(google_auth.authorize_url(
+        _google_redirect_uri(request), state, verifier))
+    secure = request.headers.get(
+        "X-Forwarded-Proto", request.scheme).split(",")[0].strip() == "https"
+    for name, value in ((GOOGLE_STATE_COOKIE, state),
+                        (GOOGLE_VERIFIER_COOKIE, verifier)):
+        response.set_cookie(name, value, max_age=600, httponly=True,
+                            secure=secure, samesite="Lax", path="/")
+    return response
+
+
+async def auth_google_callback(request: web.Request) -> web.Response:
+    if request.query.get("error"):
+        return _notice_redirect("google-cancelado")
+    state = request.cookies.get(GOOGLE_STATE_COOKIE, "")
+    verifier = request.cookies.get(GOOGLE_VERIFIER_COOKIE, "")
+    code = request.query.get("code", "")
+    if not state or not verifier or not code or \
+            request.query.get("state", "") != state:
+        return _notice_redirect("google-error")
+    exchanger = request.app.get("google_exchanger",
+                                google_auth.exchange_code)
+    try:
+        claims = await asyncio.to_thread(
+            exchanger, code, _google_redirect_uri(request), verifier)
+        result = await asyncio.to_thread(
+            email_auth.google_login, request.app["db"], claims["email"],
+            claims["sub"], None, request.headers.get("User-Agent"))
+    except email_auth.AuthError as exc:
+        return _notice_redirect(
+            "cuenta-suspendida" if exc.status == 403 else "google-error")
+    except google_auth.GoogleAuthError:
+        return _notice_redirect("google-error")
+    response = web.HTTPFound("/app#/inicio")
+    response.set_cookie(
+        SESSION_COOKIE, result["token"],
+        max_age=int(result["expires_at"] - time.time()),
+        httponly=True, secure=True, samesite="Lax", path="/")
+    response.del_cookie(GOOGLE_STATE_COOKIE, path="/")
+    response.del_cookie(GOOGLE_VERIFIER_COOKIE, path="/")
+    return response
 
 
 async def _auth_call(request: web.Request, func, *args) -> web.Response:
@@ -232,6 +302,7 @@ async def settings(request: web.Request) -> web.Response:
         email_auth.settings_view, request.app["db"], _account(request),
         request.cookies.get(SESSION_COOKIE))
     result["email_registration"] = _mail_sender(request) is not None
+    result["google_login"] = google_auth.configured()
     return _json(result)
 
 
@@ -722,6 +793,8 @@ def register_web_routes(app: web.Application) -> None:
     router.add_post("/api/auth/verify", auth_verify)
     router.add_post("/api/auth/resend", auth_resend)
     router.add_post("/api/auth/login", auth_login)
+    router.add_get("/api/auth/google/start", auth_google_start)
+    router.add_get("/api/auth/google/callback", auth_google_callback)
     router.add_post("/api/auth/reset/request", auth_reset_request)
     router.add_post("/api/auth/reset/confirm", auth_reset_confirm)
     router.add_get("/api/settings", settings)
