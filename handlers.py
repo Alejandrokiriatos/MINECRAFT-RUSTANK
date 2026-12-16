@@ -3059,6 +3059,7 @@ async def _handle_guild_text_input(message: Message, db: GameDatabase) -> bool:
         not message.from_user
         or getattr(message.chat, "type", "private") != "private"
         or not message.text
+        or not callable(getattr(db, "connection", None))
     ):
         return False
     pending = get_guild_text_input(db, message.from_user.id)
