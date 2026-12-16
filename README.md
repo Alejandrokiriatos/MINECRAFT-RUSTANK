@@ -15,14 +15,16 @@ El proceso usa long polling; el hosting debe permitir un worker persistente y al
 
 GAME ANK también se juega fuera de Telegram, en el mismo servidor y con la
 misma cuenta y personajes: abre `/app` en el teléfono (en producción,
-https://game-ank.onrender.com/app), pide un código con el comando `/app` en
-el chat privado del bot y escríbelo en la app. El código vale 10 minutos y
-solo sirve una vez; no hay contraseñas nuevas. La app se puede instalar en
-la pantalla de inicio y está pensada para conexión mala: cáscara ligera con
-caché, reintentos y páginas propias por pantalla (personaje, mochila,
-equipo, banco, explorar/combate, misiones, mercado, mazmorra, grupo,
-gremio, amigos, eventos y administración para rangos). Las cuentas
-suspendidas no entran, igual que en el bot.
+https://game-ank.onrender.com/app). Cada paso tiene su página: **inicio**
+(portada e historia), **entrar** y **crear cuenta** con Gmail, verificación
+por código, y la **creación de personaje por páginas** —1) facción con su
+explicación, 2) raza con su historia y talento, 3) clase con su explicación
+y rol en grupo, 4) nombre y resumen—, con botón atrás sin perder lo
+elegido. La app se puede instalar en la pantalla de inicio y está pensada
+para conexión mala: cáscara ligera con caché, reintentos y páginas propias
+por pantalla (personaje, mochila, equipo, banco, explorar/combate,
+misiones, mercado, mazmorra, grupo, gremio, amigos, eventos, configuración
+y administración para rangos). Las cuentas suspendidas no entran.
 
 ### Registro con Gmail y Configuración
 
@@ -50,8 +52,9 @@ chat ni en el repositorio):
 | `SMTP_FROM` | opcional; por defecto `SMTP_USER` |
 | `OWNER_EMAIL` | el Gmail del propietario: solo esa cuenta verificada actúa como Owner |
 
-Sin las variables SMTP, el registro por correo se anuncia «en
-preparación» y la entrada con código del bot sigue funcionando igual.
+Sin las variables SMTP, el registro por correo se anuncia «se está
+activando» con aviso claro en su página; entrar con una cuenta existente
+sigue funcionando.
 
 ### Reinicio total y salida de Telegram (decisión del propietario)
 

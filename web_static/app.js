@@ -52,7 +52,7 @@ function loading(text = "Cargando…") {
   view.innerHTML = `<div class="card center"><span class="spin"></span> <span class="muted">${esc(text)}</span></div>`;
 }
 function fail(err) {
-  if (err.status === 401) { renderLogin(); return; }
+  if (err.status === 401) { account = null; location.hash = "#/bienvenida"; route(); return; }
   view.innerHTML = `<div class="card center"><p>⚠️ ${esc(err.message)}</p>
     <div class="btnrow"><button class="primary" onclick="route()">Reintentar</button></div></div>`;
 }
@@ -82,8 +82,9 @@ nav.addEventListener("click", e => {
 });
 window.go = route => { location.hash = "#/" + route; };
 
-/* ---------- Entrada ---------- */
+/* ---------- Entrada: inicio, entrar y registro, cada uno su página ---------- */
 let authStatus = { email_registration: false };
+let authNotice = "";
 
 async function enterApp() {
   await loadAccount();
@@ -91,72 +92,26 @@ async function enterApp() {
   route();
 }
 
-function renderLogin(mode = "login", notice = "") {
-  if (!["login", "register", "verify", "reset"].includes(mode)) mode = "login";
+function authShell(title, body) {
   account = null;
   syncChrome("");
-  const gmailReady = authStatus.email_registration;
-  const savedEmail = esc(window._pendingEmail || "");
-  const tabs = `
-    <div class="btnrow tabs">
-      <button class="${mode === "login" ? "primary" : ""}" onclick="renderLogin('login')">Entrar</button>
-      <button class="${mode === "register" ? "primary" : ""}" onclick="renderLogin('register')">Crear cuenta</button>
-    </div>`;
-  const activating = gmailReady ? "" : `
-    <div class="alert" role="alert">📧 <b>El registro por correo se está
-    activando.</b><br>Si ya tienes cuenta, entra con tu Gmail y tu
-    contraseña. Si eres nuevo, vuelve en un rato para crearla.</div>`;
-  let body = "";
-  if (mode === "register") {
-    body = `
-      <p class="muted">Crea tu cuenta con tu Gmail. Te enviaremos un código
-      para comprobar que el correo es tuyo: una cuenta por Gmail.</p>
-      ${activating}
-      <label>Correo Gmail</label>
-      <input id="email" type="email" autocomplete="email" value="${savedEmail}" placeholder="tu.correo@gmail.com">
-      <label>Contraseña (mínimo 8 caracteres)</label>
-      <input id="password" type="password" autocomplete="new-password">
-      <div class="btnrow"><button class="primary" id="register">Crear mi cuenta</button></div>
-      <p class="small muted">¿Ya tienes cuenta? Toca <b>Entrar</b>: crearla
-      otra vez no borra ni cambia tu cuenta.</p>`;
-  } else if (mode === "verify" || mode === "reset") {
-    body = `
-      <p class="muted">${mode === "verify"
-        ? "Te enviamos un código a tu Gmail. Escríbelo para activar tu cuenta."
-        : "Si ese Gmail tiene cuenta, te enviamos un código para crear una contraseña nueva."}</p>
-      <label>Correo Gmail</label>
-      <input id="email" type="email" autocomplete="email" value="${savedEmail}">
-      <label>Código de 6 números</label>
-      <input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
-      ${mode === "reset" ? `<label>Contraseña nueva</label>
-      <input id="password" type="password" autocomplete="new-password">` : ""}
-      <div class="btnrow"><button class="primary" id="confirm">${mode === "verify" ? "Activar mi cuenta" : "Cambiar contraseña"}</button></div>
-      ${mode === "verify" ? `<p class="small muted">¿No llegó? Revisa el spam o
-        <a href="#" id="resend">pide otro código</a>.</p>` : ""}`;
-  } else {
-    body = `
-      ${activating}
-      <label>Correo Gmail</label>
-      <input id="email" type="email" autocomplete="email" value="${savedEmail}" placeholder="tu.correo@gmail.com">
-      <label>Contraseña</label>
-      <input id="password" type="password" autocomplete="current-password">
-      <div class="btnrow"><button class="primary" id="login">Entrar al mundo</button></div>
-      <p class="small muted"><a href="#" id="forgot">Olvidé mi contraseña</a></p>`;
-  }
   view.innerHTML = `
-    <div class="card center">
-      <h1>⚔️ GAME ANK</h1>
-      <p>El mismo mundo, tus mismos personajes, sin pasar por Telegram.</p>
-      ${tabs}
-      <div id="auth-msg">${notice ? `<div class="alert" role="alert">${esc(notice)}</div>` : ""}</div>
+    <div class="card">
+      <p class="small"><a href="#/bienvenida">← Volver al inicio</a></p>
+      <h1>${title}</h1>
+      <div id="auth-msg">${authNotice ? `<div class="alert" role="alert">${esc(authNotice)}</div>` : ""}</div>
       ${body}
     </div>`;
+  authNotice = "";
+}
+function authHelpers() {
   const val = id => (document.getElementById(id) || {}).value || "";
   const wire = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
   const showMsg = msg => {
     const box = document.getElementById("auth-msg");
     if (box) box.innerHTML = `<div class="alert" role="alert">${esc(msg)}</div>`;
     toast(msg);
+    window.scrollTo(0, 0);
   };
   const busy = (id, text) => {
     const el = document.getElementById(id);
@@ -167,6 +122,82 @@ function renderLogin(mode = "login", notice = "") {
     if (!val("password")) { showMsg("Escribe tu contraseña."); return false; }
     return true;
   };
+  return { val, wire, showMsg, busy, checkEmailPass };
+}
+function activatingNotice() {
+  return authStatus.email_registration ? "" : `
+    <div class="alert" role="alert">📧 <b>El registro por correo se está
+    activando.</b><br>Si ya tienes cuenta, entra con tu Gmail y tu
+    contraseña. Si eres nuevo, vuelve en un rato para crearla.</div>`;
+}
+
+function pageBienvenida() {
+  account = null;
+  syncChrome("");
+  view.innerHTML = `
+    <div class="card center hero">
+      <div class="hero-icon">⚔️</div>
+      <h1>GAME ANK</h1>
+      <p class="hero-sub">La Gema que no debía despertar</p>
+      <p>Un MMORPG de texto en el mundo de <b>Alderyn</b>: dos facciones,
+      catorce razas y diez clases, misiones, mazmorras, mercado, gremios
+      y combates por turnos, pensado para tu teléfono y para conexiones
+      difíciles.</p>
+      <div class="btnrow">
+        <button class="primary" onclick="go('registro')">Crear cuenta</button>
+        <button onclick="go('entrar')">Entrar</button>
+      </div>
+      <p class="small muted">Tu cuenta vive en la app, con tu Gmail:
+      una cuenta por correo, sin pasar por Telegram.</p>
+    </div>
+    <div class="card">
+      <h2>🌌 La historia</h2>
+      <p>La Hermandad del Umbral encontró <b>Ankara, la Gema Primordial</b>,
+      bajo una ciudad que no aparecía en ningún mapa. La gema respondía a la
+      voluntad de quien la tocaba. La discusión sobre qué hacer con ella se
+      volvió ruptura, la ruptura guerra, y en la <b>Noche de las Dos
+      Auroras</b> Ankara se partió en dos.</p>
+      <p>De las cenizas nacieron dos caminos: <b>🛡️ el Pacto</b>, que quiere
+      contener su poder, y <b>⚔️ la Legión</b>, que quiere dominarlo para
+      proteger a los suyos. Ninguna bandera decide por sí sola quién tiene
+      razón. Tu historia comienza ahora.</p>
+    </div>
+    <div class="grid">
+      <div class="card"><h3>🧭 Crea tu héroe</h3>
+        <p class="muted small">Elige facción, raza con su historia y clase
+        con su explicación, paso a paso.</p></div>
+      <div class="card"><h3>📜 Vive la campaña</h3>
+        <p class="muted small">Misiones, contrato diario y regiones hasta
+        el nivel 40.</p></div>
+      <div class="card"><h3>🏰 Entra en la mazmorra</h3>
+        <p class="muted small">Expediciones con jefe, informe y
+        recompensas.</p></div>
+      <div class="card"><h3>👥 Juega acompañado</h3>
+        <p class="muted small">Grupos, gremios, amigos, mercado y
+        eventos.</p></div>
+    </div>
+    <div class="card center">
+      <p>¿Listo para entrar en Alderyn?</p>
+      <div class="btnrow">
+        <button class="primary" onclick="go('registro')">Crear mi cuenta</button>
+        <button onclick="go('entrar')">Ya tengo cuenta</button>
+      </div>
+    </div>`;
+}
+
+function pageEntrar() {
+  const savedEmail = esc(window._pendingEmail || "");
+  authShell("Entrar", `
+    ${activatingNotice()}
+    <label>Correo Gmail</label>
+    <input id="email" type="email" autocomplete="email" value="${savedEmail}" placeholder="tu.correo@gmail.com">
+    <label>Contraseña</label>
+    <input id="password" type="password" autocomplete="current-password">
+    <div class="btnrow"><button class="primary" id="login">Entrar al mundo</button></div>
+    <p class="small muted"><a href="#" id="forgot">Olvidé mi contraseña</a></p>
+    <p class="small muted">¿Todavía no tienes cuenta?
+      <a href="#/registro">Crea tu cuenta con tu Gmail</a>.</p>`);
+  const { val, wire, showMsg, busy, checkEmailPass } = authHelpers();
   wire("login", async () => {
     if (!checkEmailPass()) return;
     window._pendingEmail = val("email").trim();
@@ -175,15 +206,51 @@ function renderLogin(mode = "login", notice = "") {
       await api("/api/auth/login", { method: "POST",
         body: { email: val("email"), password: val("password") } }, 0);
       await enterApp();
-    } catch (err) { renderLogin("login", err.message); }
+    } catch (err) { authNotice = err.message; pageEntrar(); }
   });
+  wire("forgot", async e => {
+    e.preventDefault();
+    const email = val("email").trim();
+    if (!email) { showMsg("Escribe tu Gmail y vuelve a tocar «Olvidé mi contraseña»."); return; }
+    window._pendingEmail = email;
+    if (!authStatus.email_registration) {
+      showMsg("El correo se está activando. Vuelve en un rato para recuperar tu contraseña.");
+      return;
+    }
+    busy("login", "Enviando código…");
+    try {
+      const res = await api("/api/auth/reset/request", { method: "POST",
+        body: { email } }, 0);
+      authNotice = res.message;
+      location.hash = "#/recuperar";
+      route();
+    } catch (err) { authNotice = err.message; pageEntrar(); }
+  });
+}
+
+function pageRegistro() {
+  const savedEmail = esc(window._pendingEmail || "");
+  authShell("Crear cuenta", `
+    <p class="muted">Crea tu cuenta con tu Gmail. Te enviaremos un código
+    para comprobar que el correo es tuyo: <b>una cuenta por Gmail</b>, así
+    nadie se crea decenas de cuentas con correos inventados.</p>
+    ${activatingNotice()}
+    <label>Correo Gmail</label>
+    <input id="email" type="email" autocomplete="email" value="${savedEmail}" placeholder="tu.correo@gmail.com">
+    <label>Contraseña (mínimo 8 caracteres)</label>
+    <input id="password" type="password" autocomplete="new-password">
+    <div class="btnrow"><button class="primary" id="register">Crear mi cuenta</button></div>
+    <p class="small muted">¿Ya tienes cuenta? <a href="#/entrar">Entra con
+    tu Gmail</a>: crearla otra vez no borra ni cambia tu cuenta ni tus
+    personajes.</p>`);
+  const { val, wire, showMsg, busy, checkEmailPass } = authHelpers();
   wire("register", async () => {
     if (!checkEmailPass()) return;
     if (val("password").length < 8) {
       showMsg("La contraseña debe tener al menos 8 caracteres."); return;
     }
     window._pendingEmail = val("email").trim();
-    if (!gmailReady) {
+    if (!authStatus.email_registration) {
       showMsg("El registro por correo se está activando. Vuelve en un rato; tu cuenta no se ha creado todavía.");
       return;
     }
@@ -192,20 +259,45 @@ function renderLogin(mode = "login", notice = "") {
       const res = await api("/api/auth/register", { method: "POST",
         body: { email: val("email"), password: val("password") } }, 0);
       toast(res.message);
-      renderLogin("verify", res.message);
+      authNotice = res.message;
+      location.hash = "#/verificar";
+      route();
     } catch (err) {
       // Cuenta ya existente u otro aviso: se ve grande y claro, y la
       // cuenta que ya tienes queda intacta.
-      renderLogin("register", err.message);
+      authNotice = err.message;
+      pageRegistro();
     }
   });
+}
+
+function pageCodigo(mode) {
+  const savedEmail = esc(window._pendingEmail || "");
+  const isVerify = mode === "verify";
+  authShell(isVerify ? "Verifica tu Gmail" : "Contraseña nueva", `
+    <p class="muted">${isVerify
+      ? "Te enviamos un código a tu Gmail. Escríbelo para activar tu cuenta y crear tu primer personaje."
+      : "Si ese Gmail tiene cuenta, te enviamos un código para crear una contraseña nueva."}</p>
+    <label>Correo Gmail</label>
+    <input id="email" type="email" autocomplete="email" value="${savedEmail}">
+    <label>Código de 6 números</label>
+    <input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
+    ${isVerify ? "" : `<label>Contraseña nueva (mínimo 8 caracteres)</label>
+    <input id="password" type="password" autocomplete="new-password">`}
+    <div class="btnrow"><button class="primary" id="confirm">${isVerify ? "Activar mi cuenta" : "Cambiar contraseña"}</button></div>
+    ${isVerify ? `<p class="small muted">¿No llegó? Revisa el spam o
+      <a href="#" id="resend">pide otro código</a>.</p>` : ""}`);
+  const { val, wire, showMsg, busy } = authHelpers();
   wire("confirm", async () => {
     if (!val("email").trim()) { showMsg("Escribe tu correo Gmail."); return; }
     if (!val("code").trim()) { showMsg("Escribe el código de 6 números."); return; }
+    if (!isVerify && val("password").length < 8) {
+      showMsg("La contraseña debe tener al menos 8 caracteres."); return;
+    }
     window._pendingEmail = val("email").trim();
     busy("confirm", "Comprobando el código…");
     try {
-      if (mode === "verify") {
+      if (isVerify) {
         await api("/api/auth/verify", { method: "POST",
           body: { email: val("email"), code: val("code") } }, 0);
         toast("🎉 Cuenta activada. Bienvenido a Alderyn.");
@@ -214,9 +306,11 @@ function renderLogin(mode = "login", notice = "") {
         const res = await api("/api/auth/reset/confirm", { method: "POST",
           body: { email: val("email"), code: val("code"),
                   password: val("password") } }, 0);
-        renderLogin("login", res.message);
+        authNotice = res.message;
+        location.hash = "#/entrar";
+        route();
       }
-    } catch (err) { renderLogin(mode, err.message); }
+    } catch (err) { authNotice = err.message; pageCodigo(mode); }
   });
   wire("resend", async e => {
     e.preventDefault();
@@ -224,33 +318,10 @@ function renderLogin(mode = "login", notice = "") {
     try {
       const res = await api("/api/auth/resend", { method: "POST",
         body: { email: val("email") } }, 0);
-      renderLogin("verify", res.message);
-    } catch (err) { renderLogin("verify", err.message); }
+      authNotice = res.message;
+      pageCodigo("verify");
+    } catch (err) { authNotice = err.message; pageCodigo("verify"); }
   });
-  wire("forgot", async e => {
-    e.preventDefault();
-    const email = val("email").trim();
-    if (!email) { showMsg("Escribe tu Gmail y vuelve a tocar «Olvidé mi contraseña»."); return; }
-    window._pendingEmail = email;
-    if (!gmailReady) {
-      showMsg("El correo se está activando. Vuelve en un rato para recuperar tu contraseña.");
-      return;
-    }
-    busy("login", "Enviando código…");
-    try {
-      const res = await api("/api/auth/reset/request", { method: "POST",
-        body: { email } }, 0);
-      renderLogin("reset", res.message);
-    } catch (err) { renderLogin("login", err.message); }
-  });
-}
-window.renderLogin = renderLogin;
-
-async function loadAccount() {
-  account = await api("/api/me");
-  const c = character();
-  if (c) setCharacter(c.id);
-  return account;
 }
 
 /* ---------- Inicio / personajes ---------- */
@@ -310,61 +381,207 @@ async function pageInicio() {
 }
 window.pickCharacter = id => { setCharacter(id); route(); };
 
-/* ---------- Crear personaje ---------- */
-async function pageCrear() {
+/* ---------- Crear personaje, página a página ----------
+   1 facción → 2 raza (con su historia) → 3 clase (con su explicación)
+   → 4 nombre y resumen. Volver atrás no pierde lo elegido: la selección
+   vive en memoria y en sessionStorage por si la página se recarga. */
+let creationCatalog = null;
+let creation = loadCreation();
+
+function loadCreation() {
+  try {
+    return JSON.parse(sessionStorage.getItem("game_ank_creation") || "{}");
+  } catch (e) { return {}; }
+}
+function saveCreation() {
+  try { sessionStorage.setItem("game_ank_creation", JSON.stringify(creation)); }
+  catch (e) {}
+}
+function clearCreation() {
+  creation = {};
+  try { sessionStorage.removeItem("game_ank_creation"); } catch (e) {}
+}
+async function catalog() {
+  if (!creationCatalog) creationCatalog = await api("/api/catalog/creation");
+  return creationCatalog;
+}
+function creationHead(step, title, subtitle) {
+  const labels = ["Facción", "Raza", "Clase", "Nombre"];
+  return `
+    <p class="small muted">Crear personaje · Paso ${step} de 4</p>
+    <div class="steps">${labels.map((label, i) =>
+      `<span class="${i + 1 === step ? "on" : i + 1 < step ? "done" : ""}">${i + 1}. ${label}</span>`).join("")}</div>
+    <div class="bar xp"><i style="width:${step * 25}%"></i></div>
+    <h1>${title}</h1>
+    <p class="muted">${subtitle}</p>`;
+}
+function pickCard(selected, onclick, inner) {
+  return `<div class="card pick ${selected ? "selected" : ""}" onclick="${onclick}"
+    role="button" aria-pressed="${selected ? "true" : "false"}">${inner}
+    ${selected ? `<p class="picked">✅ Elegido</p>` : ""}</div>`;
+}
+window.pickFaction = id => {
+  if (creation.faction_id !== id) {
+    creation = { faction_id: id };
+  }
+  saveCreation();
+  route();
+};
+window.pickRace = id => {
+  if (creation.race_id !== id) {
+    creation.race_id = id;
+    delete creation.class_id;
+  }
+  saveCreation();
+  route();
+};
+window.pickClass = id => {
+  creation.class_id = id;
+  saveCreation();
+  route();
+};
+
+async function pageCrear(step = 1) {
   loading();
-  const catalog = await api("/api/catalog/creation");
+  const data = await catalog();
   syncChrome("inicio");
+  const faction = data.factions.find(f => f.id === creation.faction_id);
+  const race = faction
+    ? (data.races[faction.id] || []).find(r => r.id === creation.race_id) : null;
+  const cls = race
+    ? data.classes.find(c => c.id === creation.class_id &&
+        race.compatible_classes.includes(c.id)) : null;
+  if (step > 1 && !faction) { location.hash = "#/crear"; return; }
+  if (step > 2 && !race) { location.hash = "#/crear/raza"; return; }
+  if (step > 3 && !cls) { location.hash = "#/crear/clase"; return; }
+
+  if (step === 1) {
+    view.innerHTML = `
+      ${creationHead(1, "Elige tu facción",
+        "Dos caminos, una misma herida. Ninguna facción es completamente buena ni completamente malvada: elige las ideas que quieras defender.")}
+      ${data.factions.map(f => pickCard(f.id === creation.faction_id,
+        `pickFaction('${f.id}')`, `
+        <h2>${f.icon} ${esc(f.name)}</h2>
+        <p><i>«${esc(f.motto)}»</i></p>
+        <p>${esc(f.description)}</p>
+        <p>${esc(f.story || "")}</p>
+        <p class="small"><span class="chip gold">${esc(f.path || "")}</span></p>
+        <p class="small muted">Razas: ${(data.races[f.id] || []).map(r =>
+          `${r.icon} ${esc(r.name)}`).join(" · ")}</p>`)).join("")}
+      <div class="btnrow">
+        <button onclick="go('inicio')">← Volver</button>
+        <button class="primary" ${faction ? "" : "disabled"}
+          onclick="go('crear/raza')">Continuar: elegir raza →</button>
+      </div>
+      ${faction ? "" : `<p class="small muted center">Toca una facción para elegirla.</p>`}`;
+    return;
+  }
+
+  if (step === 2) {
+    const className = id => {
+      const found = data.classes.find(c => c.id === id);
+      return found ? `${found.icon} ${esc(found.name)}` : id;
+    };
+    view.innerHTML = `
+      ${creationHead(2, `Elige tu raza · ${faction.icon} ${esc(faction.name)}`,
+        "Cada raza tiene su historia, su talento y las clases que puede usar. Toca una para leerla y elegirla.")}
+      ${(data.races[faction.id] || []).map(r => pickCard(
+        r.id === creation.race_id, `pickRace('${r.id}')`, `
+        <h2>${r.icon} ${esc(r.name)}</h2>
+        <p>${esc(r.description)}</p>
+        <p>${esc(r.history || "")}</p>
+        <p><span class="chip gold">✨ Talento: ${esc(r.talent)}</span></p>
+        <p class="small muted">Clases que puede usar:<br>
+          ${r.compatible_classes.map(className).join(" · ")}</p>`)).join("")}
+      <div class="btnrow">
+        <button onclick="go('crear')">← Facción</button>
+        <button class="primary" ${race ? "" : "disabled"}
+          onclick="go('crear/clase')">Continuar: elegir clase →</button>
+      </div>
+      ${race ? "" : `<p class="small muted center">Toca una raza para elegirla.</p>`}`;
+    return;
+  }
+
+  if (step === 3) {
+    const classes = data.classes.filter(c =>
+      race.compatible_classes.includes(c.id));
+    view.innerHTML = `
+      ${creationHead(3, `Elige tu clase · ${race.icon} ${esc(race.name)}`,
+        "Estas son las clases que tu raza puede usar. Cada una se juega distinto: lee su explicación y elige la tuya.")}
+      ${classes.map(c => pickCard(c.id === creation.class_id,
+        `pickClass('${c.id}')`, `
+        <h2>${c.icon} ${esc(c.name)}</h2>
+        <p><span class="chip gold">${esc(c.role)}</span></p>
+        <p>${esc(c.description)}</p>
+        <p>${esc(c.explanation || "")}</p>
+        <p class="small">🎮 <b>Cómo se juega:</b> ${esc(c.playstyle || "")}</p>
+        <p class="small">👥 <b>En grupo:</b> ${esc(c.group_role || "")}</p>`)).join("")}
+      <div class="btnrow">
+        <button onclick="go('crear/raza')">← Raza</button>
+        <button class="primary" ${cls ? "" : "disabled"}
+          onclick="go('crear/nombre')">Continuar: nombre →</button>
+      </div>
+      ${cls ? "" : `<p class="small muted center">Toca una clase para elegirla.</p>`}`;
+    return;
+  }
+
   view.innerHTML = `
-    <h1>Crear personaje</h1>
+    ${creationHead(4, "Nombre y resumen",
+      "Así empezará tu historia. Revisa tu elección y ponle nombre a tu héroe.")}
     <div class="card">
-      <label>Facción</label>
-      <select id="faction">${catalog.factions.map(f =>
-        `<option value="${f.id}">${f.icon} ${esc(f.name)} — ${esc(f.motto)}</option>`).join("")}</select>
-      <label>Raza</label><select id="race"></select>
-      <p id="race-desc" class="small muted"></p>
-      <label>Clase</label><select id="cls"></select>
-      <p id="cls-desc" class="small muted"></p>
-      <label>Nombre</label>
-      <input id="name" maxlength="20" placeholder="Nombre de tu héroe">
-      <div class="btnrow"><button class="primary" id="create">Crear personaje</button>
-      <button onclick="go('inicio')">Volver</button></div>
+      <div class="slot"><span class="muted">Facción</span>
+        <b>${faction.icon} ${esc(faction.name)}</b></div>
+      <div class="slot"><span class="muted">Raza</span>
+        <b>${race.icon} ${esc(race.name)}</b></div>
+      <div class="slot"><span class="muted">Talento racial</span>
+        <span>${esc(race.talent)}</span></div>
+      <div class="slot"><span class="muted">Clase</span>
+        <b>${cls.icon} ${esc(cls.name)}</b></div>
+      <div class="slot"><span class="muted">Rol</span>
+        <span>${esc(cls.role)}</span></div>
+      <p class="small muted">${esc(cls.playstyle || "")}</p>
+    </div>
+    <div class="card">
+      <div id="create-msg"></div>
+      <label>Nombre de tu héroe</label>
+      <input id="name" maxlength="20" autocomplete="off"
+        placeholder="Nombre de tu héroe" value="${esc(creation.name || "")}">
+      <p class="small muted">Entre 3 y 20 caracteres: letras, números,
+      espacios, guiones o guiones bajos. La palabra ANK es un nombre
+      reservado del propietario.</p>
+      <div class="btnrow">
+        <button onclick="go('crear/clase')">← Clase</button>
+        <button class="primary" id="create">🎉 Crear personaje</button>
+      </div>
     </div>`;
-  const factionEl = document.getElementById("faction");
-  const raceEl = document.getElementById("race");
-  const clsEl = document.getElementById("cls");
-  const fillClasses = () => {
-    const race = catalog.races[factionEl.value].find(r => r.id === raceEl.value);
-    document.getElementById("race-desc").textContent =
-      race ? `${race.description} ${race.talent}` : "";
-    const classes = catalog.classes.filter(c => race && race.compatible_classes.includes(c.id));
-    clsEl.innerHTML = classes.map(c =>
-      `<option value="${c.id}">${c.icon} ${esc(c.name)} — ${esc(c.role)}</option>`).join("");
-    fillClassDesc();
-  };
-  const fillClassDesc = () => {
-    const cls = catalog.classes.find(c => c.id === clsEl.value);
-    document.getElementById("cls-desc").textContent = cls ? cls.description : "";
-  };
-  const fillRaces = () => {
-    raceEl.innerHTML = catalog.races[factionEl.value].map(r =>
-      `<option value="${r.id}">${r.icon} ${esc(r.name)}</option>`).join("");
-    fillClasses();
-  };
-  factionEl.onchange = fillRaces;
-  raceEl.onchange = fillClasses;
-  clsEl.onchange = fillClassDesc;
-  fillRaces();
+  const nameEl = document.getElementById("name");
+  nameEl.oninput = () => { creation.name = nameEl.value; saveCreation(); };
   document.getElementById("create").onclick = async () => {
+    const btn = document.getElementById("create");
+    const name = nameEl.value.trim();
+    const showMsg = msg => {
+      document.getElementById("create-msg").innerHTML =
+        `<div class="alert" role="alert">${esc(msg)}</div>`;
+      toast(msg);
+      window.scrollTo(0, 0);
+    };
+    if (name.length < 3) { showMsg("El nombre debe tener al menos 3 caracteres."); return; }
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spin"></span> Creando tu héroe…`;
     try {
       const created = await api("/api/characters", { method: "POST", body: {
-        name: document.getElementById("name").value,
-        faction_id: factionEl.value, race_id: raceEl.value, class_id: clsEl.value
+        name, faction_id: faction.id, race_id: race.id, class_id: cls.id
       } }, 0);
+      clearCreation();
       setCharacter(created.id);
+      await loadAccount();
       toast(`🎉 ${created.name} ha llegado a Alderyn.`);
       go("inicio");
-    } catch (err) { toast(err.message); }
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = "🎉 Crear personaje";
+      showMsg(err.message);
+    }
   };
 }
 
@@ -1167,29 +1384,44 @@ async function pageMas() {
 window.logout = async () => {
   try { await api("/api/auth/logout", { method: "POST", body: {} }, 0); } catch (e) {}
   account = null;
-  renderLogin();
+  location.hash = "#/bienvenida";
+  route();
 };
 
 /* ---------- Router ---------- */
 const PAGES = {
-  "": pageInicio, "inicio": pageInicio, "crear": pageCrear,
+  "": pageInicio, "inicio": pageInicio,
   "mochila": pageMochila, "explorar": pageExplorar,
   "misiones": pageMisiones, "mercado": pageMercado, "mas": pageMas,
   "mazmorra": pageMazmorra, "grupo": pageGrupo, "gremio": pageGremio,
   "amigos": pageAmigos, "eventos": pageEventos, "admin": pageAdmin,
   "configuracion": pageConfiguracion
 };
+const PUBLIC_PAGES = {
+  "bienvenida": pageBienvenida, "entrar": pageEntrar,
+  "registro": pageRegistro,
+  "verificar": () => pageCodigo("verify"),
+  "recuperar": () => pageCodigo("reset")
+};
+const CREATION_STEPS = { "crear": 1, "crear/raza": 2, "crear/clase": 3,
+                         "crear/nombre": 4 };
 window.route = async function route() {
   const name = (location.hash.replace(/^#\//, "") || "inicio").split("?")[0];
-  try {
-    if (!account) await loadAccount();
-  } catch (err) {
+  if (!account) {
+    try { await loadAccount(); } catch (err) { account = null; }
+  }
+  if (!account) {
     try { authStatus = await api("/api/auth/status", {}, 0); } catch (e) {}
-    renderLogin("login");
+    const page = PUBLIC_PAGES[name] || pageBienvenida;
+    try { page(); } catch (err) { fail(err); }
+    window.scrollTo(0, 0);
     return;
   }
-  const page = PAGES[name] || pageInicio;
-  try { await page(); } catch (err) { fail(err); }
+  if (PUBLIC_PAGES[name]) { location.hash = "#/inicio"; return; }
+  try {
+    if (CREATION_STEPS[name]) await pageCrear(CREATION_STEPS[name]);
+    else await (PAGES[name] || pageInicio)();
+  } catch (err) { fail(err); }
   window.scrollTo(0, 0);
 };
 window.addEventListener("hashchange", route);
