@@ -22,6 +22,7 @@ antes/después y fecha. Repetir la misma clave no reaplica el efecto.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import re
@@ -123,34 +124,94 @@ def _state_row(conn: sqlite3.Connection, telegram_id: int) -> dict[str, Any] | N
     return dict(row) if row else None
 
 
-def _canonical_gmail(raw: str) -> str:
+def _canonical_email(raw: str) -> str:
+    """Forma canónica de un correo, igual que en ``email_auth``."""
     email = str(raw or "").strip().lower()
     if "@" not in email:
         return ""
     local, domain = email.rsplit("@", 1)
-    if domain not in ("gmail.com", "googlemail.com"):
+    local = local.split("+", 1)[0]
+    if domain in ("gmail.com", "googlemail.com"):
+        local = local.replace(".", "")
+        domain = "gmail.com"
+    if not local or not domain:
         return ""
-    return local.split("+", 1)[0].replace(".", "") + "@gmail.com"
+    return f"{local}@{domain}"
+
+
+def _canonical_gmail(raw: str) -> str:
+    return _canonical_email(raw)
 
 
 def is_owner_email_account(db: Any, telegram_id: int | None) -> bool:
-    """Owner por Gmail verificado (variable privada OWNER_EMAIL).
+    """Owner por correo del propietario (variable privada OWNER_EMAIL).
 
-    Es la vía del propietario cuando Telegram desaparezca: solo la cuenta
-    cuyo Gmail verificado coincide con OWNER_EMAIL actúa como owner.
+    En la beta el correo no se verifica, así que esta vía solo actúa si
+    el propietario puso OWNER_EMAIL en el entorno privado; la vía
+    recomendada es reclamar el rango con OWNER_CLAIM_CODE (ver
+    ``claim_owner``), que además lo deja persistido y auditado.
     """
-    owner_email = _canonical_gmail(os.getenv("OWNER_EMAIL", ""))
+    owner_email = _canonical_email(os.getenv("OWNER_EMAIL", ""))
     if not owner_email or telegram_id is None:
         return False
     try:
         with db.connection() as conn:
             row = conn.execute(
-                "SELECT email_normalized, email_verified_at "
-                "FROM account_credentials WHERE account_id=?",
-                (int(telegram_id),)).fetchone()
+                "SELECT email_normalized FROM account_credentials "
+                "WHERE account_id=?", (int(telegram_id),)).fetchone()
     except (sqlite3.OperationalError, AttributeError):
         return False
-    return bool(row and row[1] and row[0] == owner_email)
+    return bool(row and row[0] == owner_email)
+
+
+def claim_owner(db: Any, account_id: int, raw_code: str) -> dict[str, Any]:
+    """Reclama el rango owner con el código privado OWNER_CLAIM_CODE.
+
+    El código vive solo en el entorno privado de Render, nunca en el
+    repo. Si además está OWNER_EMAIL, la cuenta debe tener ese correo.
+    El rango queda persistido y auditado; el código puede retirarse del
+    entorno tras reclamar.
+    """
+    expected = os.getenv("OWNER_CLAIM_CODE", "").strip()
+    code = str(raw_code or "").strip()
+    if not expected or not code or not hmac.compare_digest(code, expected):
+        return _error("invalid_claim_code")
+    owner_email = _canonical_email(os.getenv("OWNER_EMAIL", ""))
+    with db.connection() as conn:
+        initialize_admin_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
+        if owner_email:
+            try:
+                row = conn.execute(
+                    "SELECT email_normalized FROM account_credentials "
+                    "WHERE account_id=?", (int(account_id),)).fetchone()
+            except sqlite3.OperationalError:
+                row = None
+            if not row or row[0] != owner_email:
+                return _error("owner_email_mismatch")
+        duplicate = _duplicate(
+            conn, f"owner-claim-{int(account_id)}", int(account_id),
+            "set_rank", int(account_id), None, {"rank": "owner"},
+            "Reclamación de propietario con código privado")
+        if duplicate:
+            return duplicate
+        before_row = _state_row(conn, int(account_id)) or {}
+        before = {"rank": before_row.get("rank")}
+        conn.execute(
+            """INSERT INTO account_admin_state(telegram_id,rank,updated_by)
+               VALUES(?,?,?)
+               ON CONFLICT(telegram_id) DO UPDATE SET
+                   rank=excluded.rank, updated_by=excluded.updated_by,
+                   updated_at=CURRENT_TIMESTAMP""",
+            (int(account_id), "owner", int(account_id)),
+        )
+        return _audit(
+            conn, key=f"owner-claim-{int(account_id)}",
+            actor_id=int(account_id), action="set_rank",
+            target_telegram_id=int(account_id), target_character_id=None,
+            reason="Reclamación de propietario con código privado",
+            before=before, after={"rank": "owner"},
+        )
 
 
 def effective_rank(db: Any, telegram_id: int | None) -> str | None:

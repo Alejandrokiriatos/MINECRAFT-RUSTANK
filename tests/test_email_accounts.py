@@ -1,4 +1,4 @@
-"""Registro por Gmail verificado, Configuración y preparación del reinicio."""
+"""Registro abierto beta, Configuración y preparación del reinicio."""
 import asyncio
 import re
 import time
@@ -42,76 +42,75 @@ def mailer():
     return FakeMailer()
 
 
-def register_verified(db, mailer, email="jugador@gmail.com",
+def register_verified(db, mailer=None, email="jugador@gmail.com",
                       password=PASSWORD):
-    email_auth.register(db, email, password, mailer)
-    return email_auth.verify_registration(db, email, mailer.last_code())
+    # Beta: el registro ya devuelve sesión, sin código.
+    return email_auth.register(db, email, password, mailer)
 
 
-def test_register_verify_and_play_without_telegram(db, mailer):
-    result = email_auth.register(db, "Nuevo.Jugador+ank@gmail.com",
-                                 PASSWORD, mailer)
-    assert result["ok"]
-    # Sin verificar no puede entrar.
-    with pytest.raises(email_auth.AuthError):
-        email_auth.login(db, "nuevojugador@gmail.com", PASSWORD)
-    session = email_auth.verify_registration(
-        db, "nuevojugador@gmail.com", mailer.last_code())
+def test_register_any_email_and_play_without_telegram(db, mailer):
+    # Cualquier correo vale y entra al momento, sin código ni Google.
+    session = email_auth.register(
+        db, "Nuevo.Jugador+ank@correo-raro.example", PASSWORD, None)
+    assert session["ok"] and mailer.sent == []
     account_id = session_account(db, session["token"])
     assert account_id is not None and account_id < 0
-    # Código reusado: rechazado.
-    with pytest.raises(email_auth.AuthError):
-        email_auth.verify_registration(
-            db, "nuevojugador@gmail.com", mailer.last_code())
-    # Puede crear personaje y jugar en la app sin Telegram.
     import game_service as svc
-    created = svc.create_character(db, account_id, "HeroeGmail", "pacto",
+    created = svc.create_character(db, account_id, "HeroeBeta", "pacto",
                                    "auralis", "bastion")
-    assert created["name"] == "HeroeGmail"
-    # Login con la variante con puntos también funciona.
-    again = email_auth.login(db, "nuevo.jugador@gmail.com", PASSWORD)
+    assert created["name"] == "HeroeBeta"
+    again = email_auth.login(
+        db, "nuevo.jugador@correo-raro.example", PASSWORD)
     assert session_account(db, again["token"]) == account_id
 
 
-def test_duplicate_gmail_variants_and_disposable_rejected(db, mailer):
+def test_duplicate_variants_rejected_any_domain_allowed(db, mailer):
     register_verified(db, mailer, "dueno@gmail.com")
     for variant in ("dueno@gmail.com", "d.u.e.n.o@gmail.com",
                     "dueno+otro@gmail.com", "dueno@googlemail.com"):
         with pytest.raises(email_auth.AuthError):
             email_auth.register(db, variant, PASSWORD, mailer)
+    # Beta: cualquier dominio vale, también temporal o Yahoo.
+    assert email_auth.register(db, "alguien@mailinator.com", PASSWORD,
+                               None)["ok"]
+    assert email_auth.register(db, "alguien@yahoo.com", PASSWORD,
+                               None)["ok"]
     with pytest.raises(email_auth.AuthError):
-        email_auth.register(db, "alguien@mailinator.com", PASSWORD, mailer)
-    with pytest.raises(email_auth.AuthError):
-        email_auth.register(db, "alguien@yahoo.com", PASSWORD, mailer)
+        email_auth.register(db, "no-es-un-correo", PASSWORD, None)
 
 
-def test_code_expires_and_attempts_limited(db, mailer):
+def test_pending_legacy_account_activates_on_login(db, mailer):
+    # Cuenta que quedó pendiente de verificar con el sistema anterior:
+    # entra con su contraseña y queda activa, sin código.
     now = time.time()
-    email_auth.register(db, "caduca@gmail.com", PASSWORD, mailer, now=now)
-    code = mailer.last_code()
-    with pytest.raises(email_auth.AuthError):
-        email_auth.verify_registration(
-            db, "caduca@gmail.com", code, now=now + 16 * 60)
-    email_auth.register(db, "intentos@gmail.com", PASSWORD, mailer)
-    good = mailer.last_code()
-    wrong = "000000" if good != "000000" else "111111"
-    for _ in range(5):
-        with pytest.raises(email_auth.AuthError):
-            email_auth.verify_registration(db, "intentos@gmail.com", wrong)
-    with pytest.raises(email_auth.AuthError):
-        email_auth.verify_registration(db, "intentos@gmail.com", good)
-
-
-def test_smtp_not_configured_degrades_clearly(db):
-    with pytest.raises(email_auth.AuthError) as exc:
-        email_auth.register(db, "sin.smtp@gmail.com", PASSWORD, None)
-    assert exc.value.status == 503
-    assert "se está activando" in exc.value.message
-    # No queda cuenta pendiente ocupando el correo.
     with db.connection() as conn:
-        count = conn.execute(
-            "SELECT COUNT(*) AS n FROM account_credentials").fetchone()["n"]
-    assert count == 0
+        email_auth.initialize_email_schema(conn)
+        conn.execute(
+            "INSERT INTO users(telegram_id, username, first_name) "
+            "VALUES(-7,NULL,NULL)")
+        conn.execute(
+            "INSERT INTO account_credentials(account_id, password_hash, "
+            "pending_email, pending_normalized, created_at, updated_at) "
+            "VALUES(-7,?,?,?,?,?)",
+            (email_auth.hash_password(PASSWORD), "pendiente@gmail.com",
+             "pendiente@gmail.com", now, now))
+    with pytest.raises(email_auth.AuthError):
+        email_auth.login(db, "pendiente@gmail.com", "incorrecta-1")
+    session = email_auth.login(db, "pendiente@gmail.com", PASSWORD)
+    assert session_account(db, session["token"]) == -7
+    view = email_auth.settings_view(db, -7)
+    assert view["email"] == "pendiente@gmail.com"
+    assert view["pending_email"] is None
+
+
+def test_register_without_smtp_or_google_works(db):
+    session = email_auth.register(db, "sin.smtp@ejemplo.com", PASSWORD, None)
+    assert session_account(db, session["token"]) is not None
+    # La recuperación por correo sí avisa que no está en la beta.
+    with pytest.raises(email_auth.AuthError) as exc:
+        email_auth.request_password_reset(db, "sin.smtp@ejemplo.com", None)
+    assert exc.value.status == 503
+    assert "beta" in exc.value.message
 
 
 def test_login_lockout_and_suspended_blocked(db, mailer, monkeypatch):
@@ -155,18 +154,19 @@ def test_link_gmail_to_telegram_account_without_duplicating(db, mailer):
     db.upsert_user(PLAYER_TG, "jugador", "Jugador")
     hero = db.create_character(PLAYER_TG, "HeroeTelegram", "pacto",
                                "auralis", "bastion")
-    email_auth.link_email_start(db, PLAYER_TG, "enlazado@gmail.com",
-                                PASSWORD, mailer)
-    email_auth.verify_link_email(db, PLAYER_TG, mailer.last_code())
-    session = email_auth.login(db, "enlazado@gmail.com", PASSWORD)
+    email_auth.link_email_start(db, PLAYER_TG, "enlazado@ejemplo.com",
+                                PASSWORD, None)
+    session = email_auth.login(db, "enlazado@ejemplo.com", PASSWORD)
     assert session_account(db, session["token"]) == PLAYER_TG
     import game_service as svc
     state = svc.account_state(db, PLAYER_TG)
     assert [c["id"] for c in state["characters"]] == [hero]
-    # Cambiar correo con verificación del nuevo.
+    # Cambiar correo confirmando la contraseña, sin código.
+    with pytest.raises(email_auth.AuthError):
+        email_auth.change_email_start(db, PLAYER_TG, "nuevo@ejemplo.com",
+                                      "incorrecta-1", None)
     email_auth.change_email_start(db, PLAYER_TG, "nuevo.correo@gmail.com",
-                                  PASSWORD, mailer)
-    email_auth.verify_change_email(db, PLAYER_TG, mailer.last_code())
+                                  PASSWORD, None)
     assert email_auth.settings_view(db, PLAYER_TG)["email"] == \
         "nuevo.correo@gmail.com"
     # Desvincular Gmail deja la cuenta de Telegram intacta.
@@ -252,18 +252,15 @@ def test_http_register_login_settings(db, mailer):
         status = await client.get("/api/auth/status")
         assert (await status.json())["email_registration"] is True
         registered = await client.post("/api/auth/register", json={
-            "email": "http@gmail.com", "password": PASSWORD})
+            "email": "http@ejemplo.com", "password": PASSWORD})
         assert registered.status == 200
-        verified = await client.post("/api/auth/verify", json={
-            "email": "http@gmail.com", "code": mailer.last_code()})
-        assert verified.status == 200
         client.session.cookie_jar.update_cookies(
-            {"game_ank_session": verified.cookies["game_ank_session"].value})
+            {"game_ank_session": registered.cookies["game_ank_session"].value})
         me = await client.get("/api/me")
         assert me.status == 200 and (await me.json())["characters"] == []
         settings = await client.get("/api/settings")
         body = await settings.json()
-        assert body["email"] == "http@gmail.com"
+        assert body["email"] == "http@ejemplo.com"
         assert body["telegram_linked"] is False
         assert len(body["sessions"]) == 1
         # Sin cabecera CSRF no se cambia la contraseña.
@@ -285,18 +282,24 @@ def test_http_register_login_settings(db, mailer):
     asyncio.run(main())
 
 
-def test_http_email_registration_not_configured(db, monkeypatch):
+def test_http_open_beta_registration_without_smtp(db, monkeypatch):
     monkeypatch.delenv("SMTP_HOST", raising=False)
     monkeypatch.delenv("SMTP_USER", raising=False)
     monkeypatch.delenv("SMTP_PASSWORD", raising=False)
 
     async def scenario(client):
         status = await client.get("/api/auth/status")
-        assert (await status.json())["email_registration"] is False
+        body = await status.json()
+        assert body["email_registration"] is True
+        assert body["beta_open_registration"] is True
+        assert body["google_login"] is False
         registered = await client.post("/api/auth/register", json={
-            "email": "http2@gmail.com", "password": PASSWORD})
-        assert registered.status == 503
-        assert "se está activando" in (await registered.json())["error"]
+            "email": "http2@correo-inventado.example", "password": PASSWORD})
+        assert registered.status == 200
+        client.session.cookie_jar.update_cookies(
+            {"game_ank_session": registered.cookies["game_ank_session"].value})
+        me = await client.get("/api/me")
+        assert me.status == 200
 
     async def main():
         app = web.Application()
@@ -334,30 +337,64 @@ def test_reregister_existing_account_never_overwrites_it(db, mailer):
 
 
 def test_reregister_pending_or_linked_account_never_overwrites(db, mailer):
-    # Registro pendiente: no se sobrescribe la contraseña al reintentar.
-    email_auth.register(db, "pendiente@gmail.com", PASSWORD, mailer)
-    code = mailer.last_code()
+    # Cuenta pendiente antigua: crearla de nuevo no sobrescribe nada y
+    # entra con su contraseña original.
+    now = time.time()
+    with db.connection() as conn:
+        email_auth.initialize_email_schema(conn)
+        conn.execute(
+            "INSERT INTO users(telegram_id, username, first_name) "
+            "VALUES(-9,NULL,NULL)")
+        conn.execute(
+            "INSERT INTO account_credentials(account_id, password_hash, "
+            "pending_email, pending_normalized, created_at, updated_at) "
+            "VALUES(-9,?,?,?,?,?)",
+            (email_auth.hash_password(PASSWORD), "pendiente@gmail.com",
+             "pendiente@gmail.com", now, now))
     with pytest.raises(email_auth.AuthError) as exc:
         email_auth.register(db, "pendiente@gmail.com",
-                            "clave-del-atacante-9", mailer)
+                            "clave-del-atacante-9", None)
     assert exc.value.status == 409
-    session = email_auth.verify_registration(db, "pendiente@gmail.com", code)
-    account_id = session_account(db, session["token"])
-    ok = email_auth.login(db, "pendiente@gmail.com", PASSWORD)
-    assert session_account(db, ok["token"]) == account_id
-    # Cuenta de Telegram con Gmail enlazado: crear cuenta con ese Gmail
+    session = email_auth.login(db, "pendiente@gmail.com", PASSWORD)
+    assert session_account(db, session["token"]) == -9
+    # Cuenta de Telegram con correo enlazado: crear cuenta con ese correo
     # no duplica ni borra personajes ni cambia la contraseña.
     db.upsert_user(PLAYER_TG, "jugador", "Jugador")
     hero = db.create_character(PLAYER_TG, "HeroeTelegram2", "pacto",
                                "auralis", "bastion")
     email_auth.link_email_start(db, PLAYER_TG, "enlazado2@gmail.com",
-                                PASSWORD, mailer)
-    email_auth.verify_link_email(db, PLAYER_TG, mailer.last_code())
+                                PASSWORD, None)
     with pytest.raises(email_auth.AuthError) as exc:
         email_auth.register(db, "enlazado2@gmail.com",
-                            "clave-del-atacante-9", mailer)
+                            "clave-del-atacante-9", None)
     assert exc.value.status == 409
     session = email_auth.login(db, "enlazado2@gmail.com", PASSWORD)
     assert session_account(db, session["token"]) == PLAYER_TG
     import game_service as svc
     assert svc.account_state(db, PLAYER_TG)["characters"][0]["id"] == hero
+
+
+def test_owner_claim_code_grants_persisted_owner(db, monkeypatch):
+    from admin_system import claim_owner
+    monkeypatch.setenv("OWNER_CLAIM_CODE", "codigo-privado-de-prueba")
+    monkeypatch.setenv("OWNER_EMAIL", "dueno@ejemplo.com")
+    session = email_auth.register(db, "dueno@ejemplo.com", PASSWORD, None)
+    account_id = session_account(db, session["token"])
+    assert claim_owner(db, account_id, "mal")["status"] == "error"
+    assert claim_owner(db, account_id,
+                       "codigo-privado-de-prueba")["status"] == "ok"
+    # Idempotente y persistido sin depender de OWNER_EMAIL.
+    assert claim_owner(db, account_id,
+                       "codigo-privado-de-prueba")["status"] == "duplicate"
+    monkeypatch.delenv("OWNER_EMAIL")
+    monkeypatch.delenv("OWNER_CLAIM_CODE")
+    assert effective_rank(db, account_id) == "owner"
+    # Otra cuenta con el código pero correo distinto no reclama si
+    # OWNER_EMAIL está puesto.
+    monkeypatch.setenv("OWNER_CLAIM_CODE", "codigo-privado-de-prueba")
+    monkeypatch.setenv("OWNER_EMAIL", "dueno@ejemplo.com")
+    other = email_auth.register(db, "otro@ejemplo.com", PASSWORD, None)
+    other_id = session_account(db, other["token"])
+    assert claim_owner(db, other_id,
+                       "codigo-privado-de-prueba")["status"] == "error"
+    assert effective_rank(db, other_id) is None
