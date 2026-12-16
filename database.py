@@ -10,9 +10,10 @@ from item_data import get_item, get_starter_items_for_class
 from talent_data import get_talent_definition, talent_points_for_level, get_class_talents
 from progression import apply_experience, growth_for_levels
 from community_systems import initialize_community_schema, apply_referral_milestone
+from admin_system import initialize_admin_schema
 from typing import Any, Iterator
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 HEALTH_REGEN_INTERVAL_SECONDS = 60
 HEALTH_REGEN_PERCENT_PER_INTERVAL = 5
 
@@ -365,6 +366,8 @@ class GameDatabase:
 
             # Tablas nuevas de comunidad, grupos, mazmorras y mercado; migración aditiva.
             initialize_community_schema(conn)
+            # v6: administración de cuentas/rangos y auditoría; solo tablas nuevas.
+            initialize_admin_schema(conn)
 
             # Marca el esquema después de aplicar todas las tablas y migraciones.
             # Las bases antiguas sin este marcador se migran una sola vez.

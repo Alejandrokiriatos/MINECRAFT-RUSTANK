@@ -19,7 +19,7 @@ Cubre, solo con datos ficticios:
 
 - Bases sintéticas con el contrato de esquema v1, v2, v3, v4 y v5.
 - Validación previa de cada respaldo (`is_valid_sqlite_database`).
-- Snapshot consistente, restauración y migración aditiva a v5 conservando
+- Snapshot consistente, restauración y migración aditiva a la versión actual conservando
   personaje, nivel, XP, oro, inventario, banco y misión; migración idempotente
   al inicializar dos veces; `integrity_check` y claves foráneas en verde.
 - Sincronización simulada con publicación condicionada a la versión esperada:
@@ -58,7 +58,12 @@ chat ni en el repositorio:
    manualmente solo el archivo `sync-probes/probe-*.sqlite3` indicado.
 
 Hasta completar esto, ninguna migración de esquema debe darse por validada
-para producción.
+en staging. Excepción por orden expresa del propietario (2026-12-16): la
+PR #46 administrativa con esquema v6 aditivo se fusiona y despliega en
+producción ya, con su cuenta Nando como superadmin, asumiendo que Render
+despliega `main` automáticamente y migra la base real a v6. El staging
+privado real y la matriz Telegram siguen pendientes como validación, y el
+runbook de vuelta atrás de la sección 6 sigue vigente si hiciera falta.
 
 ## 3. Matriz de pruebas reales en Telegram
 
@@ -108,3 +113,16 @@ No usar personajes reales de la comunidad para pruebas destructivas.
 Distinguir siempre: **implementado**, **probado automáticamente**,
 **integrado en `main`**, **desplegado en Render** y **validado con cuentas
 reales en Telegram**. Un estado no implica el siguiente.
+
+## 6. Vuelta atrás v6 → v5
+
+Probado en local con bases sintéticas: el código v5 rechaza un respaldo v6
+(falla cerrado, sin crear base vacía). El downgrade manual consiste en bajar
+el marcador `schema_version` de `6` a `5` en una copia: las tablas admin
+extra se ignoran en v5, rangos/suspensiones quedan inactivos y se reactivan
+al volver a v6. Restaurar el backup pre-v6 es la alternativa, pero pierde el
+progreso posterior. Antes de fusionar la PR administrativa debe ensayarse en
+staging privado: copia v5 → migrar a v6 → push/pull del respaldo v6 →
+downgrade de marcador → arranque con código v5 → re-subida a v6, con backup
+pre-v6 verificado. Fusionar la PR administrativa equivale a migrar
+producción a v6 si Render despliega `main` automáticamente.
