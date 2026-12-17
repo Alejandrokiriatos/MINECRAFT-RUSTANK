@@ -986,3 +986,11 @@ Secuencia reconciliada el 2026-12-16:
 
 - El propietario no podía usar ANK en su nombre: la reserva funcionaba pero su cuenta no constaba como Owner y no puede poner variables en Render. Ahora el código guarda solo la huella SHA-256 con sal de su correo canónico (`OWNER_EMAIL_HASH`), sin el correo en claro en el repo; al entrar o cargar la cuenta, `ensure_owner_grant` persiste `owner` una vez, auditado e idempotente. Correo distinto no recibe nada; variantes del mismo buzón son la misma cuenta protegida por registro único.
 - Pruebas: 3 nuevas en `tests/test_owner_email_grant.py`; suite completa **473 en verde**. Sin esquema nuevo ni datos borrados; se materializa cuando vuelva a entrar.
+
+## 2026-12-16 — Mejoras visuales prioridad alta, bloque 1
+
+- Barra inferior alineada y oculta sin personaje; iconos SVG propios consistentes; retratos con degradado oscuro y hueco reservado; cabecera sincronizada por una sola fuente de estado; portada con arte y colores de facción; creación compacta (facción con «Leer su historia», razas comparables, clases con barras de perfil, Continuar fijo). Caché v6. Sin esquema ni valores tocados; pruebas en `tests/test_visual_high_priority.py`.
+
+## 2026-12-16 — Mejoras visuales prioridad alta, bloque 2
+
+- Inicio con retrato, XP visible y rejilla sin huecos; mochila con iconos por objeto, filtros, contador y banco explicado; explorar con zona, nivel y recompensas; combate con retratos enfrentados, daño flotante, rejilla de habilidades e historial; cabecera sincronizada con el combate. Caché v7, sin esquema ni valores tocados.

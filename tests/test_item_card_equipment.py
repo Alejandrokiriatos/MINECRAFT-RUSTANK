@@ -64,6 +64,6 @@ def test_app_shell_has_item_sheet_and_equipment_page():
     assert "openItemSheet" in js and "Nivel requerido" in js
     assert "pageEquipo" in js and '"equipo": pageEquipo' in js
     assert "LEFT_SLOTS" in js and "RIGHT_SLOTS" in js
-    assert "equip-portrait" in js and ".equip-stage" in css
+    assert "portrait(detail.class_art" in js and ".equip-stage" in css
     # La ficha se usa en mochila, banco, mercado y equipo puesto.
     assert js.count("itemRow(") >= 3

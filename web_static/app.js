@@ -6,7 +6,9 @@ const nav = document.getElementById("bottomnav");
 const toastEl = document.getElementById("toast");
 let account = null;
 let characterId = Number(localStorage.getItem("game_ank_character") || 0) || null;
-let battleLog = "";
+let battleHistory = [];
+let lastFloat = null;
+let lastEnemyHp = null;
 
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({
@@ -60,6 +62,105 @@ function bar(value, max, cls = "") {
   const pct = max > 0 ? Math.max(0, Math.min(100, value * 100 / max)) : 0;
   return `<div class="bar ${cls}"><i style="width:${pct}%"></i></div>`;
 }
+
+/* ---------- Iconos propios: un solo estilo SVG ligero ----------
+   Antes cada pantalla mezclaba emojis de colores y algunos salían como
+   cuadritos vacíos según el teléfono. Ahora todo concepto usa el mismo
+   icono de trazo, sin descargar nada extra. */
+const ICON_PATHS = {
+  home: '<path d="M4 11l8-7 8 7v9h-6v-6H10v6H4z"/>',
+  bag: '<path d="M6 8h12l-1 12H7z"/><path d="M9 8a3 3 0 0 1 6 0"/>',
+  swords: '<path d="M5 4l11 11M19 4L8 15"/><path d="M4 16l4 4M20 16l-4 4M14 5l5-1-1 5M10 5L5 4l1 5"/>',
+  sword: '<path d="M5 19L16 8M14 4l6 6-9 3-3-9z"/><path d="M4 16l4 4"/>',
+  scroll: '<path d="M7 4h11v13a3 3 0 0 1-3 3H7z"/><path d="M7 4a3 3 0 0 0 0 6h11M10 9h5M10 13h5"/>',
+  menu: '<path d="M5 7h14M5 12h14M5 17h14"/>',
+  heart: '<path d="M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/>',
+  coin: '<circle cx="12" cy="12" r="8"/><path d="M12 7v10M15 9.5c-.6-1-5.4-1-5.4 1.2 0 2.6 5.8 1.3 5.8 3.8 0 2.2-4.8 2.2-5.4 1"/>',
+  shield: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>',
+  spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
+  check: '<path d="M5 13l4 4L19 7"/>',
+  lock: '<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/>',
+  crown: '<path d="M4 18h16M5 18l-1-9 5 4 3-7 3 7 5-4-1 9z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.5 5.5l1.5 1.5M17 17l1.5 1.5M18.5 5.5L17 7M7 17l-1.5 1.5"/>',
+  wind: '<path d="M4 9h10a3 3 0 1 0-3-3M3 13h14a3 3 0 1 1-3 3M5 17h6"/>',
+  mountain: '<path d="M3 19l6-11 4 6 3-4 5 9z"/>',
+  music: '<path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/>',
+  target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
+  leaf: '<path d="M5 19C5 11 10 5 20 4c0 10-5 15-13 15"/><path d="M5 19c2-6 6-10 11-12"/>',
+  wave: '<path d="M3 10c3-3 6-3 9 0s6 3 9 0M3 16c3-3 6-3 9 0s6 3 9 0"/>',
+  paw: '<circle cx="7" cy="9" r="2"/><circle cx="12" cy="6.5" r="2"/><circle cx="17" cy="9" r="2"/><path d="M12 12c3.5 0 6 2.5 6 5 0 1.8-1.4 3-3.2 3-1 0-1.7-.4-2.8-.4s-1.8.4-2.8.4C7.4 20 6 18.8 6 17c0-2.5 2.5-5 6-5z"/>',
+  flame: '<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 1 1.5 2 2 3 2-.5-2 0-4 0-6z"/>',
+  moon: '<path d="M20 15A8.5 8.5 0 1 1 9 4a7 7 0 0 0 11 11z"/>',
+  hammer: '<path d="M13 5l6 6M10 3l7 7-3 3-7-7z"/><path d="M11 10L4 17l3 3 7-7"/>',
+  bolt: '<path d="M13 3L5 13h5l-1 8 8-10h-5z"/>',
+  orb: '<circle cx="12" cy="11" r="6"/><path d="M8 20h8M10 17l-1 3M14 17l1 3"/>',
+  candle: '<path d="M12 3c1.2 1.6 1.2 3 0 4.5C10.8 6 10.8 4.6 12 3z"/><path d="M9 11h6v9H9zM12 7.5V11"/>',
+  skull: '<path d="M6 16v-4a6 6 0 1 1 12 0v4l-2 1v3h-8v-3z"/><circle cx="9.5" cy="13" r="1.3"/><circle cx="14.5" cy="13" r="1.3"/>',
+  gem: '<path d="M7 4h10l3 5-8 11L4 9z"/><path d="M4 9h16M12 20L9 9l2-5M12 20l3-11-2-5"/>',
+  compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5L13 13l-4.5 2.5L11 11z"/>',
+  castle: '<path d="M5 21V9h3V5h3v4h2V5h3v4h3v12z"/><path d="M10 21v-5a2 2 0 0 1 4 0v5"/>',
+  people: '<circle cx="9" cy="9" r="3.5"/><path d="M3.5 20c.5-3.5 2.7-5 5.5-5s5 1.5 5.5 5M16 6a3.5 3.5 0 0 1 0 6.5M17.5 15.3c1.8.6 2.7 2 3 4.7"/>',
+  market: '<path d="M4 9l1.5-5h13L20 9a3.5 3.5 0 0 1-7 0 3.5 3.5 0 0 1-7 0 3.5 3.5 0 0 1-2 0z"/><path d="M6 12v8h12v-8M10 20v-5h4v5"/>',
+  bank: '<path d="M4 9l8-5 8 5M5 9v9M10 9v9M14 9v9M19 9v9M3 20h18"/>',
+  star: '<path d="M12 4l2.3 4.9 5.2.7-3.8 3.6 1 5.2-4.7-2.6-4.7 2.6 1-5.2L4.5 9.6l5.2-.7z"/>',
+  warn: '<path d="M12 4L3 20h18z"/><path d="M12 10v5M12 17.8v.2"/>',
+  run: '<circle cx="14" cy="5" r="2"/><path d="M13 8l-3 4 3 3-1 6M10 12l-4 2M13 15l4 2 1 4M13 9l4 2 3-1"/>',
+  potion: '<path d="M10 3h4M11 3v5l-4.5 7A4 4 0 0 0 10 21h4a4 4 0 0 0 3.5-6L13 8V3"/><path d="M8.5 15h7"/>',
+  helm: '<path d="M5 18v-5a7 7 0 0 1 14 0v5M5 18h14M12 6v12M5 14h14"/>',
+  amulet: '<path d="M6 4a7 7 0 0 0 12 0"/><path d="M12 12l3 4-3 4-3-4z"/>',
+  cloak: '<path d="M9 4h6l2 16-5-3-5 3z"/><path d="M9 4a3 3 0 0 0 6 0"/>',
+  chest: '<path d="M8 5l4 3 4-3 3 3-2 3v9H7v-9L5 8z"/>',
+  gloves: '<path d="M8 12V6a2 2 0 0 1 4 0V5a2 2 0 0 1 4 0v7c0 5-2 8-5 8s-5-2-5-6v-1a2 2 0 0 1 2-1z"/>',
+  legs: '<path d="M8 4h8l1 16h-4l-1-10-1 10H7z"/>',
+  boots: '<path d="M8 4v10l-3 3v3h8v-4l-2-2V4zM15 4v8l4 3v5h-5"/>',
+  ring: '<circle cx="12" cy="15" r="5.5"/><path d="M9 7l3-3 3 3-3 3z"/>',
+  book: '<path d="M6 4h13v16H6z"/><path d="M6 4v16M10 9h5M10 13h5"/>',
+  calendar: '<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M4 10h16M8 4v4M16 4v4"/>',
+  gear: '<circle cx="12" cy="12" r="3.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  eye: '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="3"/>'
+};
+function icon(name, cls = "") {
+  const path = ICON_PATHS[name] || ICON_PATHS.spark;
+  return `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" ` +
+    `stroke="currentColor" stroke-width="1.8" stroke-linecap="round" ` +
+    `stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+}
+const FACTION_ICONS = { pacto: "shield", legion: "swords" };
+const RACE_ICONS = {
+  auralis: "sun", brumarios: "wind", keldran: "mountain", nymari: "music",
+  odrakai: "target", silvar: "leaf", thaleri: "wave", varkh: "paw",
+  dravari: "flame", umbrios: "moon", xelkar: "hammer", morvani: "wave",
+  zhurai: "wind", kharvek: "shield"
+};
+const CLASS_ICONS = {
+  bastion: "shield", juramentado: "spark", rastreador: "target",
+  duelista: "sword", luminar: "sun", tempestario: "bolt",
+  arcanista: "orb", vinculador: "candle", guardaverde: "leaf",
+  sepulcral: "skull"
+};
+const SLOT_ICON_NAMES = {
+  head: "helm", amulet: "amulet", cloak: "cloak", chest: "chest",
+  hands: "gloves", weapon: "sword", offhand: "shield", legs: "legs",
+  feet: "boots", ring: "ring"
+};
+function factionIcon(id) { return icon(FACTION_ICONS[id] || "shield"); }
+function raceIcon(id) { return icon(RACE_ICONS[id] || "compass"); }
+function classIcon(id) { return icon(CLASS_ICONS[id] || "sword"); }
+function slotIcon(slot) { return icon(SLOT_ICON_NAMES[slot] || "bag"); }
+function itemIcon(item) { return slotIcon(item && item.slot); }
+/* Retrato con hueco reservado: degradado oscuro detrás, sin fondo blanco
+   pelado y sin saltos mientras la imagen carga. */
+function portrait(src, alt, cls = "") {
+  if (!src) return `<div class="portrait portrait-empty ${cls}">${icon("shield", "ic-big")}</div>`;
+  return `<div class="portrait ${cls}"><img src="${src}" alt="${esc(alt || "")}" ` +
+    `loading="lazy" onload="this.classList.add('ready')"></div>`;
+}
+document.querySelectorAll("[data-icon]").forEach(el => {
+  el.innerHTML = icon(el.dataset.icon);
+});
+
 function character() {
   if (!account) return null;
   return account.characters.find(c => c.id === characterId) || account.characters[0] || null;
@@ -68,13 +169,31 @@ function setCharacter(id) {
   characterId = id;
   localStorage.setItem("game_ank_character", String(id));
 }
+const NO_NAV_ROUTES = ["bienvenida", "entrar", "registro", "verificar",
+  "recuperar", "crear", "crear/raza", "crear/clase", "crear/nombre"];
 function syncChrome(routeName) {
   const c = character();
   document.getElementById("top-character").innerHTML = c
-    ? `${esc(c.display_name)} · Nv ${c.level}<br>🪙 ${c.gold} · ❤️ ${c.hp}/${c.max_hp}` : "";
-  nav.hidden = !account;
+    ? `${esc(c.display_name)} · Nv ${c.level}<br>${icon("coin")} ${c.gold} · ${icon("heart")} ${c.hp}/${c.max_hp}` : "";
+  /* La barra inferior solo existe cuando ya hay personaje y se está
+     jugando: nada de Mochila/Explorar en la portada ni creando. */
+  nav.hidden = !c || NO_NAV_ROUTES.includes(routeName);
+  document.body.classList.toggle("no-nav", nav.hidden);
+  const active = routeName === "equipo" ? "mochila" : routeName;
   nav.querySelectorAll("button").forEach(b =>
-    b.classList.toggle("active", b.dataset.route === routeName));
+    b.classList.toggle("active", b.dataset.route === active));
+}
+/* Una sola fuente de estado: cualquier página que reciba datos frescos
+   del personaje (combate, mochila, detalle) actualiza la cabecera con
+   los mismos números que muestra ella. */
+function updateCharacterState(patch, routeName) {
+  const c = character();
+  if (c && patch) {
+    ["hp", "max_hp", "gold", "level", "xp", "xp_next"].forEach(k => {
+      if (patch[k] !== undefined && patch[k] !== null) c[k] = patch[k];
+    });
+  }
+  syncChrome(routeName || (location.hash.replace(/^#\//, "") || "inicio"));
 }
 nav.addEventListener("click", e => {
   const btn = e.target.closest("button[data-route]");
@@ -107,7 +226,7 @@ async function enterApp() {
 
 function authShell(title, body) {
   account = null;
-  syncChrome("");
+  syncChrome("entrar");
   view.innerHTML = `
     <div class="card">
       <p class="small"><a href="#/bienvenida">← Volver al inicio</a></p>
@@ -139,7 +258,7 @@ function authHelpers() {
 }
 function activatingNotice() {
   return `
-    <div class="alert" role="alert">🧪 <b>Versión beta:</b> crea tu cuenta
+    <div class="alert" role="alert"><b>Versión beta:</b> crea tu cuenta
     con cualquier correo y contraseña y entra a jugar al momento, sin
     códigos ni verificación. Guarda bien tu contraseña.</div>`;
 }
@@ -148,10 +267,10 @@ function wireGooglePending(showMsg) {}
 
 function pageBienvenida() {
   account = null;
-  syncChrome("");
+  syncChrome("bienvenida");
   view.innerHTML = `
     <div class="card center hero">
-      <div class="hero-icon">⚔️</div>
+      <div class="hero-gem">${icon("gem", "ic-big")}</div>
       <h1>GAME ANK</h1>
       <p class="hero-sub">La Gema que no debía despertar</p>
       <p>Un MMORPG de texto en el mundo de <b>Alderyn</b>: dos facciones,
@@ -162,32 +281,41 @@ function pageBienvenida() {
         <button class="primary" onclick="go('registro')">Crear cuenta</button>
         <button onclick="go('entrar')">Entrar</button>
       </div>
-      ${googleButton()}
-      <p class="small muted">Tu cuenta vive en la app: una cuenta por correo, sin pasar por Telegram. 🧪 Versión beta.</p>
+      <p class="small muted">Tu cuenta vive en la app: una cuenta por correo, sin pasar por Telegram. Versión beta.</p>
     </div>
     <div class="card">
-      <h2>🌌 La historia</h2>
+      <h2>${icon("book")} La historia</h2>
       <p>La Hermandad del Umbral encontró <b>Ankara, la Gema Primordial</b>,
       bajo una ciudad que no aparecía en ningún mapa. La gema respondía a la
       voluntad de quien la tocaba. La discusión sobre qué hacer con ella se
       volvió ruptura, la ruptura guerra, y en la <b>Noche de las Dos
       Auroras</b> Ankara se partió en dos.</p>
-      <p>De las cenizas nacieron dos caminos: <b>🛡️ el Pacto</b>, que quiere
-      contener su poder, y <b>⚔️ la Legión</b>, que quiere dominarlo para
-      proteger a los suyos. Ninguna bandera decide por sí sola quién tiene
-      razón. Tu historia comienza ahora.</p>
+      <p>De las cenizas nacieron dos caminos. Ninguna bandera decide por sí
+      sola quién tiene razón. Tu historia comienza ahora.</p>
+    </div>
+    <div class="faction-grid">
+      <div class="faction-card faction-pacto">
+        <h3>${factionIcon("pacto")} El Pacto</h3>
+        <p class="small">Quiere contener el poder de Ankara antes de que
+        vuelva a romper el mundo.</p>
+      </div>
+      <div class="faction-card faction-legion">
+        <h3>${factionIcon("legion")} La Legión</h3>
+        <p class="small">Quiere dominar ese poder para proteger a los
+        suyos de quien venga a tomarlo.</p>
+      </div>
     </div>
     <div class="grid">
-      <div class="card"><h3>🧭 Crea tu héroe</h3>
+      <div class="card"><h3>${icon("compass")} Crea tu héroe</h3>
         <p class="muted small">Elige facción, raza con su historia y clase
         con su explicación, paso a paso.</p></div>
-      <div class="card"><h3>📜 Vive la campaña</h3>
+      <div class="card"><h3>${icon("scroll")} Vive la campaña</h3>
         <p class="muted small">Misiones, contrato diario y regiones hasta
         el nivel 40.</p></div>
-      <div class="card"><h3>🏰 Entra en la mazmorra</h3>
+      <div class="card"><h3>${icon("castle")} Entra en la mazmorra</h3>
         <p class="muted small">Expediciones con jefe, informe y
         recompensas.</p></div>
-      <div class="card"><h3>👥 Juega acompañado</h3>
+      <div class="card"><h3>${icon("people")} Juega acompañado</h3>
         <p class="muted small">Grupos, gremios, amigos, mercado y
         eventos.</p></div>
     </div>
@@ -341,58 +469,75 @@ function pageCodigo(mode) {
 async function pageInicio() {
   loading();
   await loadAccount();
-  syncChrome("inicio");
   const c = character();
   if (!c) {
+    syncChrome("inicio");
     view.innerHTML = `<div class="card center"><h1>Bienvenido a Alderyn</h1>
       <p>Todavía no tienes personaje en esta cuenta.</p>
       <div class="btnrow"><button class="primary" onclick="go('crear')">Crear personaje</button></div></div>`;
     return;
   }
   const detail = await api(`/api/characters/${c.id}`);
-  const xpPct = detail.xp_next ? detail.xp : 0;
+  updateCharacterState(detail, "inicio");
+  const abilities = detail.abilities.filter(a =>
+    !detail.skill || a.id !== detail.skill.id);
+  const access = [
+    ["explorar", "swords", "Explorar", "Combate por turnos en tu región."],
+    ["misiones", "scroll", "Misiones", "Campaña y contrato diario."],
+    ["mochila", "bag", "Mochila", "Inventario y banco."],
+    ["equipo", "shield", "Mi equipo", "Tus piezas puestas y tu retrato."]
+  ];
   view.innerHTML = `
-    <div class="card">
-      <div class="row"><div class="grow">
-        <h1>${esc(detail.display_name)}</h1>
-        <p class="muted">${detail.race_icon} ${esc(detail.race_name)} ·
-          ${detail.class_icon} ${esc(detail.class_name)} · ${esc(detail.faction_name)}</p>
-      </div><span class="chip gold">Nivel ${detail.level}</span></div>
-      <p>❤️ ${detail.hp}/${detail.max_hp} <span class="muted small">(+${detail.regen_per_minute}/min fuera de combate)</span></p>
-      ${bar(detail.hp, detail.max_hp)}
-      <p>✨ XP ${detail.xp}/${detail.xp_next}</p>${bar(xpPct, detail.xp_next, "xp")}
-      <p><span class="chip gold">🪙 ${detail.gold} oro</span>
-         <span class="chip">⚔️ Ataque ${detail.attack}</span>
-         <span class="chip">🛡️ Defensa ${detail.defense}</span></p>
-      ${detail.battle ? `<div class="btnrow"><button class="primary" onclick="go('explorar')">
-        ⚔️ Tienes un combate activo contra ${esc(detail.battle.enemy.name)}</button></div>` : ""}
+    <div class="card hero-card">
+      ${portrait(detail.class_art, detail.class_name)}
+      <div>
+        <div class="row"><h1 class="grow">${esc(detail.display_name)}</h1>
+          <span class="chip gold">Nivel ${detail.level}</span></div>
+        <p class="muted">${raceIcon(detail.race_id)} ${esc(detail.race_name)} ·
+          ${classIcon(detail.class_id)} ${esc(detail.class_name)} ·
+          ${esc(detail.faction_name)}</p>
+        <p>${icon("heart")} ${detail.hp}/${detail.max_hp}
+          <span class="muted small">(+${detail.regen_per_minute}/min fuera de combate)</span></p>
+        ${bar(detail.hp, detail.max_hp)}
+        <p>${icon("star")} XP <b>${detail.xp}/${detail.xp_next}</b>
+          <span class="muted small">para el nivel ${detail.level + 1}</span></p>
+        ${bar(detail.xp, detail.xp_next, "xp")}
+        <p><span class="chip gold">${icon("coin")} ${detail.gold} oro</span>
+           <span class="chip">${icon("sword")} Ataque ${detail.attack}</span>
+           <span class="chip">${icon("shield")} Defensa ${detail.defense}</span></p>
+      </div>
     </div>
-    <div class="grid">
-      <div class="card tap" onclick="go('explorar')"><h3>⚔️ Explorar</h3><p class="muted small">Combate por turnos en tu región.</p></div>
-      <div class="card tap" onclick="go('misiones')"><h3>📜 Misiones</h3><p class="muted small">Campaña y contrato diario.</p></div>
-      <div class="card tap" onclick="go('mochila')"><h3>🎒 Mochila</h3><p class="muted small">Inventario y banco.</p></div>
-      <div class="card tap" onclick="go('equipo')"><h3>🛡️ Mi equipo</h3><p class="muted small">Tus piezas puestas y tu retrato.</p></div>
-      <div class="card tap" onclick="go('mercado')"><h3>🏪 Mercado</h3><p class="muted small">Compra y vende con otros jugadores.</p></div>
+    ${detail.battle ? `<div class="btnrow"><button class="primary" onclick="go('explorar')">
+      ${icon("swords")} Tienes un combate activo contra ${esc(detail.battle.enemy.name)}</button></div>` : ""}
+    <div class="access-grid">
+      ${access.map(([route, ic, title, sub]) => `
+        <div class="card tap access-card" onclick="go('${route}')">
+          <h3>${icon(ic)} ${title}</h3><p class="muted small">${sub}</p></div>`).join("")}
+      <div class="card tap access-card wide" onclick="go('mercado')">
+        <h3>${icon("market")} Mercado</h3>
+        <p class="muted small">Compra y vende con otros jugadores.</p></div>
     </div>
-    ${account.characters.length > 1 || true ? `
     <h2>Tus personajes</h2>
     ${account.characters.map(ch => `
       <div class="card ${ch.id === c.id ? "" : "tap"}" ${ch.id === c.id ? "" : `onclick="pickCharacter(${ch.id})"`}>
         <div class="row"><div class="grow"><b>${esc(ch.display_name)}</b>
-          <div class="muted small">${ch.race_icon} ${esc(ch.race_name)} · ${ch.class_icon} ${esc(ch.class_name)}</div></div>
+          <div class="muted small">${raceIcon(ch.race_id)} ${esc(ch.race_name)} ·
+            ${classIcon(ch.class_id)} ${esc(ch.class_name)}</div></div>
         <span class="chip">${ch.id === c.id ? "En juego" : "Nivel " + ch.level}</span></div>
       </div>`).join("")}
-    <div class="btnrow"><button onclick="go('crear')">➕ Crear otro personaje</button></div>` : ""}
+    <div class="btnrow"><button onclick="go('crear')">${icon("plus")} Crear otro personaje</button></div>
     <h2>Habilidades</h2>
     <div class="card">
-      <p>✨ <b>${esc(detail.skill.name)}</b> <span class="muted small">(técnica básica)</span></p>
-      ${detail.abilities.map(a => `<p>✨ <b>${esc(a.name)}</b>
-        <span class="muted small">recarga ${a.cooldown} rondas${a.heal ? ` · ❤️ +${a.heal}` : ""}</span><br>
+      ${detail.skill ? `<p>${icon("sword")} <b>${esc(detail.skill.name)}</b>
+        <span class="muted small">(técnica básica)</span></p>` : ""}
+      ${abilities.map(a => `<p>${icon("spark")} <b>${esc(a.name)}</b>
+        <span class="muted small">recarga ${a.cooldown} rondas${a.heal ? ` · ${icon("heart")} +${a.heal}` : ""}</span><br>
         <span class="small">${esc(a.description || "")}</span></p>`).join("")}
-      ${detail.locked_abilities.map(a => `<p class="muted">🔒 ${esc(a.name)}
+      ${detail.locked_abilities.map(a => `<p class="muted">${icon("lock")} ${esc(a.name)}
         <span class="small">· nivel ${a.unlock_level}</span></p>`).join("")}
     </div>`;
 }
+
 window.pickCharacter = id => { setCharacter(id); route(); };
 
 /* ---------- Crear personaje, página a página ----------
@@ -429,10 +574,23 @@ function creationHead(step, title, subtitle) {
     <h1>${title}</h1>
     <p class="muted">${subtitle}</p>`;
 }
-function pickCard(selected, onclick, inner) {
-  return `<div class="card pick ${selected ? "selected" : ""}" onclick="${onclick}"
+function pickCard(selected, onclick, inner, extraCls = "") {
+  return `<div class="card pick ${extraCls} ${selected ? "selected" : ""}" onclick="${onclick}"
     role="button" aria-pressed="${selected ? "true" : "false"}">${inner}
-    ${selected ? `<p class="picked">✅ Elegido</p>` : ""}</div>`;
+    ${selected ? `<p class="picked">${icon("check")} Elegido</p>` : ""}</div>`;
+}
+/* Perfil cualitativo de clase para comparar de un vistazo. No son
+   valores de juego: salen del rol declarado de cada clase. */
+function classProfile(cls) {
+  const role = (cls.role || "").toLowerCase();
+  const has = word => role.includes(word);
+  const bars = [
+    ["Defensa", has("defensa") ? 90 : has("híbrido") ? 55 : 35],
+    ["Daño", has("daño") ? 90 : has("híbrido") ? 60 : 45],
+    ["Apoyo", (has("apoyo") || has("sanación")) ? 90 : has("control") ? 60 : 30]
+  ];
+  return bars.map(([label, value]) =>
+    `<div class="statbar"><span>${label}</span>${bar(value, 100, "profile")}</div>`).join("");
 }
 window.pickFaction = id => {
   if (creation.faction_id !== id) {
@@ -458,7 +616,7 @@ window.pickClass = id => {
 async function pageCrear(step = 1) {
   loading();
   const data = await catalog();
-  syncChrome("inicio");
+  syncChrome("crear");
   const faction = data.factions.find(f => f.id === creation.faction_id);
   const race = faction
     ? (data.races[faction.id] || []).find(r => r.id === creation.race_id) : null;
@@ -475,17 +633,21 @@ async function pageCrear(step = 1) {
         "Dos caminos, una misma herida. Ninguna facción es completamente buena ni completamente malvada: elige las ideas que quieras defender.")}
       ${data.factions.map(f => pickCard(f.id === creation.faction_id,
         `pickFaction('${f.id}')`, `
-        <h2>${f.icon} ${esc(f.name)}</h2>
+        <h2>${factionIcon(f.id)} ${esc(f.name)}</h2>
         <p><i>«${esc(f.motto)}»</i></p>
         <p>${esc(f.description)}</p>
-        <p>${esc(f.story || "")}</p>
-        <p class="small"><span class="chip gold">${esc(f.path || "")}</span></p>
-        <p class="small muted">Razas: ${(data.races[f.id] || []).map(r =>
-          `${r.icon} ${esc(r.name)}`).join(" · ")}</p>`)).join("")}
-      <div class="btnrow">
-        <button onclick="go('inicio')">← Volver</button>
+        <details class="more" onclick="event.stopPropagation()">
+          <summary>Leer su historia</summary>
+          <p>${esc(f.story || "")}</p>
+          <p class="small"><span class="chip gold">${esc(f.path || "")}</span></p>
+        </details>
+        <div class="race-chips">${(data.races[f.id] || []).map(r =>
+          `<span class="race-chip">${raceIcon(r.id)} ${esc(r.name)}</span>`).join("")}</div>`,
+        "faction-" + f.id)).join("")}
+      <div class="sticky-actions">
+        <button onclick="go('inicio')">${icon("back")} Volver</button>
         <button class="primary" ${faction ? "" : "disabled"}
-          onclick="go('crear/raza')">Continuar: elegir raza →</button>
+          onclick="go('crear/raza')">Continuar: elegir raza</button>
       </div>
       ${faction ? "" : `<p class="small muted center">Toca una facción para elegirla.</p>`}`;
     return;
@@ -494,23 +656,28 @@ async function pageCrear(step = 1) {
   if (step === 2) {
     const className = id => {
       const found = data.classes.find(c => c.id === id);
-      return found ? `${found.icon} ${esc(found.name)}` : id;
+      return found ? `<span class="race-chip">${classIcon(found.id)} ${esc(found.name)}</span>` : id;
     };
     view.innerHTML = `
-      ${creationHead(2, `Elige tu raza · ${faction.icon} ${esc(faction.name)}`,
-        "Cada raza tiene su historia, su talento y las clases que puede usar. Toca una para leerla y elegirla.")}
+      ${creationHead(2, `Elige tu raza · ${esc(faction.name)}`,
+        "Compara talento y clases de un vistazo; toca una raza para elegirla y abre su historia si quieres leerla.")}
+      <div class="race-grid">
       ${(data.races[faction.id] || []).map(r => pickCard(
         r.id === creation.race_id, `pickRace('${r.id}')`, `
-        <h2>${r.icon} ${esc(r.name)}</h2>
-        <p>${esc(r.description)}</p>
-        <p>${esc(r.history || "")}</p>
-        <p><span class="chip gold">✨ Talento: ${esc(r.talent)}</span></p>
-        <p class="small muted">Clases que puede usar:<br>
-          ${r.compatible_classes.map(className).join(" · ")}</p>`)).join("")}
-      <div class="btnrow">
-        <button onclick="go('crear')">← Facción</button>
+        <div class="race-head"><span class="race-emblem">${raceIcon(r.id)}</span>
+          <h2>${esc(r.name)}</h2></div>
+        <p class="talent">${icon("spark")} ${esc(r.talent)}</p>
+        <div class="race-chips">${r.compatible_classes.map(className).join("")}</div>
+        <details class="more" onclick="event.stopPropagation()">
+          <summary>Historia y descripción</summary>
+          <p class="small">${esc(r.description)}</p>
+          <p class="small">${esc(r.history || "")}</p>
+        </details>`, "race-card")).join("")}
+      </div>
+      <div class="sticky-actions">
+        <button onclick="go('crear')">${icon("back")} Facción</button>
         <button class="primary" ${race ? "" : "disabled"}
-          onclick="go('crear/clase')">Continuar: elegir clase →</button>
+          onclick="go('crear/clase')">Continuar: elegir clase</button>
       </div>
       ${race ? "" : `<p class="small muted center">Toca una raza para elegirla.</p>`}`;
     return;
@@ -520,21 +687,29 @@ async function pageCrear(step = 1) {
     const classes = data.classes.filter(c =>
       race.compatible_classes.includes(c.id));
     view.innerHTML = `
-      ${creationHead(3, `Elige tu clase · ${race.icon} ${esc(race.name)}`,
-        "Estas son las clases que tu raza puede usar. Cada una se juega distinto: lee su explicación y elige la tuya.")}
+      ${creationHead(3, `Elige tu clase · ${esc(race.name)}`,
+        "Estas son las clases que tu raza puede usar. Compara su perfil y toca la tuya.")}
       ${classes.map(c => pickCard(c.id === creation.class_id,
         `pickClass('${c.id}')`, `
-        <h2>${c.icon} ${esc(c.name)}</h2>
-        ${c.art ? `<img class="class-art" src="${c.art}" alt="${esc(c.name)}" loading="lazy">` : ""}
-        <p><span class="chip gold">${esc(c.role)}</span></p>
-        <p>${esc(c.description)}</p>
-        <p>${esc(c.explanation || "")}</p>
-        <p class="small">🎮 <b>Cómo se juega:</b> ${esc(c.playstyle || "")}</p>
-        <p class="small">👥 <b>En grupo:</b> ${esc(c.group_role || "")}</p>`)).join("")}
-      <div class="btnrow">
-        <button onclick="go('crear/raza')">← Raza</button>
+        <div class="class-card">
+          ${portrait(c.art, c.name)}
+          <div>
+            <h2>${classIcon(c.id)} ${esc(c.name)}</h2>
+            <p><span class="chip gold">${esc(c.role)}</span></p>
+            ${classProfile(c)}
+            <p class="small">${esc(c.description)}</p>
+          </div>
+        </div>
+        <details class="more" onclick="event.stopPropagation()">
+          <summary>Cómo se juega y en grupo</summary>
+          <p class="small">${esc(c.explanation || "")}</p>
+          <p class="small"><b>Cómo se juega:</b> ${esc(c.playstyle || "")}</p>
+          <p class="small"><b>En grupo:</b> ${esc(c.group_role || "")}</p>
+        </details>`)).join("")}
+      <div class="sticky-actions">
+        <button onclick="go('crear/raza')">${icon("back")} Raza</button>
         <button class="primary" ${cls ? "" : "disabled"}
-          onclick="go('crear/nombre')">Continuar: nombre →</button>
+          onclick="go('crear/nombre')">Continuar: nombre</button>
       </div>
       ${cls ? "" : `<p class="small muted center">Toca una clase para elegirla.</p>`}`;
     return;
@@ -545,13 +720,13 @@ async function pageCrear(step = 1) {
       "Así empezará tu historia. Revisa tu elección y ponle nombre a tu héroe.")}
     <div class="card">
       <div class="slot"><span class="muted">Facción</span>
-        <b>${faction.icon} ${esc(faction.name)}</b></div>
+        <b>${factionIcon(faction.id)} ${esc(faction.name)}</b></div>
       <div class="slot"><span class="muted">Raza</span>
-        <b>${race.icon} ${esc(race.name)}</b></div>
+        <b>${raceIcon(race.id)} ${esc(race.name)}</b></div>
       <div class="slot"><span class="muted">Talento racial</span>
         <span>${esc(race.talent)}</span></div>
       <div class="slot"><span class="muted">Clase</span>
-        <b>${cls.icon} ${esc(cls.name)}</b></div>
+        <b>${classIcon(cls.id)} ${esc(cls.name)}</b></div>
       <div class="slot"><span class="muted">Rol</span>
         <span>${esc(cls.role)}</span></div>
       <p class="small muted">${esc(cls.playstyle || "")}</p>
@@ -566,7 +741,7 @@ async function pageCrear(step = 1) {
       reservado del propietario.</p>
       <div class="btnrow">
         <button onclick="go('crear/clase')">← Clase</button>
-        <button class="primary" id="create">🎉 Crear personaje</button>
+        <button class="primary" id="create">Crear personaje</button>
       </div>
     </div>`;
   const nameEl = document.getElementById("name");
@@ -590,11 +765,11 @@ async function pageCrear(step = 1) {
       clearCreation();
       setCharacter(created.id);
       await loadAccount();
-      toast(`🎉 ${created.name} ha llegado a Alderyn.`);
+      toast(`${created.name} ha llegado a Alderyn.`);
       go("inicio");
     } catch (err) {
       btn.disabled = false;
-      btn.textContent = "🎉 Crear personaje";
+      btn.textContent = "Crear personaje";
       showMsg(friendlyError(err));
     }
   };
@@ -628,9 +803,9 @@ window.openItemSheet = key => {
       <p class="small muted">Frente a lo que llevas puesto
         (<b>${esc(item.equipped_name)}</b>):</p>
       <p><span class="stat ${item.attack_change >= 0 ? "up" : "down"}">
-        ⚔️ Ataque ${item.attack_change >= 0 ? "+" : ""}${item.attack_change}</span>
+        ${icon("sword")} Ataque ${item.attack_change >= 0 ? "+" : ""}${item.attack_change}</span>
       <span class="stat ${item.defense_change >= 0 ? "up" : "down"}">
-        🛡️ Defensa ${item.defense_change >= 0 ? "+" : ""}${item.defense_change}</span></p>
+        ${icon("shield")} Defensa ${item.defense_change >= 0 ? "+" : ""}${item.defense_change}</span></p>
     </div>` : "";
   const sheet = document.getElementById("sheet");
   sheet.innerHTML = `
@@ -638,16 +813,16 @@ window.openItemSheet = key => {
     <button class="sheet-close" onclick="closeSheet()" aria-label="Cerrar">✕</button>
     <div class="sheet-head">
       ${item.art ? `<img class="sheet-art" src="${item.art}" alt="">`
-        : `<div class="sheet-icon rarity-border-${item.rarity}">${item.rarity_icon || "🎒"}</div>`}
+        : `<div class="sheet-icon rarity-border-${item.rarity}">${itemIcon(item)}</div>`}
       <div class="grow">
         <h2 class="sheet-name rarity-${item.rarity}">${esc(item.name)}${item.quantity > 1 ? ` <span class="muted">×${item.quantity}</span>` : ""}</h2>
-        <p class="small muted">${item.rarity_icon || ""} ${esc(item.rarity_name || "")} · ${esc(item.kind_name || "Objeto")}</p>
+        <p class="small muted">${esc(item.rarity_name || "")} · ${esc(item.kind_name || "Objeto")}</p>
         <p class="small"><span class="chip">${esc(item.slot_name || "")}</span></p>
       </div>
     </div>
     <div class="sheet-stats">
-      ${item.attack ? `<p class="sheet-big">⚔️ +${item.attack} <span class="muted small">de ataque</span></p>` : ""}
-      ${item.defense ? `<p class="sheet-big">🛡️ +${item.defense} <span class="muted small">de defensa</span></p>` : ""}
+      ${item.attack ? `<p class="sheet-big">${icon("sword")} +${item.attack} <span class="muted small">de ataque</span></p>` : ""}
+      ${item.defense ? `<p class="sheet-big">${icon("shield")} +${item.defense} <span class="muted small">de defensa</span></p>` : ""}
       ${item.attack ? `<p class="stat up">+${item.attack} Ataque</p>` : ""}
       ${item.defense ? `<p class="stat up">+${item.defense} Defensa</p>` : ""}
       <p class="${levelOk ? "muted" : "req-bad"} small">Nivel requerido: ${item.level}${levelOk ? "" : " (todavía no llegas)"}</p>
@@ -655,7 +830,7 @@ window.openItemSheet = key => {
     ${change}
     ${extra}
     ${item.description ? `<p class="sheet-flavor">«${esc(item.description)}»</p>` : ""}
-    <p class="small muted">Valor: <span class="gold-text">🪙 ${item.price} de oro</span></p>
+    <p class="small muted">Valor: <span class="gold-text">${icon("coin")} ${item.price} de oro</span></p>
     <div class="btnrow">${actions}</div>`;
   document.getElementById("sheet-backdrop").hidden = false;
   sheet.hidden = false;
@@ -664,39 +839,58 @@ window.openItemSheet = key => {
 function itemRow(item, actions, extra = "") {
   const key = registerSheetItem(item, actions, extra);
   return `<button class="item-row" onclick="openItemSheet('${key}')">
-    <span class="item-row-icon rarity-border-${item.rarity}">${item.rarity_icon || "🎒"}</span>
+    <span class="item-row-icon rarity-border-${item.rarity}">${itemIcon(item)}</span>
     <span class="grow item-row-main">
       <b class="rarity-${item.rarity}">${esc(item.name)}</b>${item.quantity > 1 ? ` <span class="muted">×${item.quantity}</span>` : ""}
-      <span class="small muted item-row-sub">${esc(item.slot_name || "")} · Nivel ${item.level} · ⚔️+${item.attack} 🛡️+${item.defense}</span>
+      <span class="small muted item-row-sub">${esc(item.slot_name || "")} · Nivel ${item.level} · ${icon("sword")}+${item.attack} ${icon("shield")}+${item.defense}</span>
     </span>
     <span class="muted">›</span>
   </button>`;
 }
 function itemCard(item, actions) { return itemRow(item, actions); }
 
+let mochilaFilter = "todo";
+window.setMochilaFilter = filter => { mochilaFilter = filter; route(); };
 async function pageMochila() {
   const c = character();
   if (!c) { go("inicio"); return; }
   loading();
   const data = await api(`/api/characters/${c.id}/inventory`);
-  syncChrome("mochila");
+  updateCharacterState(data.character, "mochila");
+  const filters = [["todo", "Todo"], ["weapon", "Armas"],
+    ["armor", "Armadura"], ["accessory", "Accesorios"]];
+  const shown = mochilaFilter === "todo" ? data.items
+    : data.items.filter(item => item.kind === mochilaFilter);
+  const pieces = data.items.reduce((n, item) => n + item.quantity, 0);
   view.innerHTML = `
-    <h1>🎒 Mochila</h1>
-    <p class="muted">${esc(data.character.display_name)} · 🪙 ${data.character.gold} oro.
+    <h1>${icon("bag")} Mochila</h1>
+    <p class="muted">${esc(data.character.display_name)} ·
+    ${icon("coin")} ${data.character.gold} oro ·
+    <b>${data.items.length} objetos</b> (${pieces} piezas).
     Toca un objeto para ver su ficha y compararlo con lo equipado.</p>
-    ${data.items.length ? data.items.map(item => itemCard(item, `
+    <div class="filter-row">${filters.map(([id, label]) =>
+      `<button class="${mochilaFilter === id ? "on" : ""}"
+        onclick="setMochilaFilter('${id}')">${label}</button>`).join("")}</div>
+    ${shown.length ? shown.map(item => itemCard(item, `
       <div class="btnrow">
         <button class="primary" onclick="equipItem('${item.item_id}')">Equipar</button>
         <button onclick="sellItem('${item.item_id}', ${item.quantity}, ${item.price})">Vender</button>
         <button onclick="moveItem('${item.item_id}', true)">Al banco</button>
-      </div>`)).join("") : `<div class="card center muted">Tu mochila está vacía.</div>`}
+      </div>`)).join("")
+      : `<div class="card center muted">${data.items.length
+          ? "No tienes objetos de este tipo en la mochila."
+          : "Tu mochila está vacía. Explora y completa misiones para conseguir equipo."}</div>`}
     <div class="btnrow"><button class="primary" onclick="go('equipo')">
-      🛡️ Ver mi equipo puesto</button></div>
-    <h2>🏦 Banco</h2>
+      ${icon("shield")} Ver mi equipo puesto</button></div>
+    <h2>${icon("bank")} Banco</h2>
+    <p class="muted small">El banco guarda objetos a salvo fuera de tu
+    mochila: lo que dejes aquí no se pierde y puedes recogerlo cuando
+    quieras. Tienes <b>${data.bank.length} objetos</b> guardados.</p>
     ${data.bank.length ? data.bank.map(item => itemCard(item, `
       <div class="btnrow"><button class="primary" onclick="moveItem('${item.item_id}', false)">A la mochila</button></div>`)).join("")
-      : `<div class="card center muted">El banco está vacío.</div>`}`;
+      : `<div class="card center muted">El banco está vacío. Desde la ficha de un objeto puedes enviarlo aquí con «Al banco».</div>`}`;
 }
+
 window.equipItem = async itemId => {
   closeSheet();
   try {
@@ -738,16 +932,13 @@ window.sellItem = async (itemId, owned, suggested) => {
 
 
 /* ---------- Mi equipo: ranuras a los lados, retrato en el centro ---------- */
-const SLOT_ICONS = { head: "🪖", amulet: "📿", cloak: "🧥", chest: "🦺",
-  hands: "🧤", weapon: "⚔️", offhand: "🛡️", legs: "👖", feet: "🥾",
-  ring: "💍" };
 const LEFT_SLOTS = ["head", "amulet", "cloak", "chest", "hands"];
 const RIGHT_SLOTS = ["weapon", "offhand", "legs", "feet", "ring"];
 function equipSlot(slot) {
   if (!slot.item) {
     return `<button class="equip-slot empty" onclick="go('mochila')"
       aria-label="${esc(slot.slot_name)} vacío, ir a la mochila">
-      <span class="equip-icon">${SLOT_ICONS[slot.slot] || "⬜"}</span>
+      <span class="equip-icon">${slotIcon(slot.slot)}</span>
       <span class="equip-slot-name">${esc(slot.slot_name)}</span>
     </button>`;
   }
@@ -758,7 +949,7 @@ function equipSlot(slot) {
   return `<button class="equip-slot rarity-border-${slot.item.rarity}"
     onclick="openItemSheet('${key}')"
     aria-label="${esc(slot.slot_name)}: ${esc(slot.item.name)}">
-    <span class="equip-icon">${SLOT_ICONS[slot.slot] || "🎒"}</span>
+    <span class="equip-icon">${slotIcon(slot.slot)}</span>
     <span class="equip-slot-name rarity-${slot.item.rarity}">${esc(slot.item.name)}</span>
   </button>`;
 }
@@ -770,124 +961,176 @@ async function pageEquipo() {
     api(`/api/characters/${c.id}`),
     api(`/api/characters/${c.id}/inventory`),
   ]);
-  syncChrome("mochila");
+  updateCharacterState(detail, "equipo");
   const bySlot = {};
   data.equipment.forEach(slot => { bySlot[slot.slot] = slot; });
   const column = ids => `<div class="equip-col">${ids.map(id =>
     bySlot[id] ? equipSlot(bySlot[id]) : "").join("")}</div>`;
   view.innerHTML = `
-    <h1>🛡️ Mi equipo</h1>
+    <h1>${icon("shield")} Mi equipo</h1>
     <p class="muted small">Toca una pieza para ver su ficha completa.
     Toca un hueco vacío para buscar en tu mochila.</p>
     <div class="card equip-stage">
       ${column(LEFT_SLOTS)}
       <div class="equip-center">
-        ${detail.class_art
-          ? `<img class="equip-portrait" src="${detail.class_art}"
-               alt="${esc(detail.class_name)}">`
-          : `<div class="equip-portrait equip-portrait-empty">${detail.class_icon}</div>`}
+        ${portrait(detail.class_art, detail.class_name)}
         <p class="equip-name">${esc(detail.display_name)}</p>
-        <p class="small muted">${detail.race_icon} ${esc(detail.race_name)} ·
-          ${detail.class_icon} ${esc(detail.class_name)}<br>
+        <p class="small muted">${raceIcon(detail.race_id)} ${esc(detail.race_name)} ·
+          ${classIcon(detail.class_id)} ${esc(detail.class_name)}<br>
           ${esc(detail.faction_name)} · Nivel ${detail.level}</p>
       </div>
       ${column(RIGHT_SLOTS)}
     </div>
     <div class="card">
-      <h3>📊 Tus atributos</h3>
-      <div class="slot"><span class="muted">❤️ Salud</span>
+      <h3>Tus atributos</h3>
+      <div class="slot"><span class="muted">${icon("heart")} Salud</span>
         <b>${detail.hp}/${detail.max_hp}</b></div>
-      <div class="slot"><span class="muted">⚔️ Ataque</span>
+      <div class="slot"><span class="muted">${icon("sword")} Ataque</span>
         <b>${detail.attack}</b><span class="small muted">base ${detail.base_attack}
         + equipo ${detail.equipment_attack_bonus}</span></div>
-      <div class="slot"><span class="muted">🛡️ Defensa</span>
+      <div class="slot"><span class="muted">${icon("shield")} Defensa</span>
         <b>${detail.defense}</b><span class="small muted">base ${detail.base_defense}
         + equipo ${detail.equipment_defense_bonus}</span></div>
       <div class="slot"><span class="muted">Piezas puestas</span>
         <b>${detail.equipment_piece_count} de ${data.equipment.length}</b></div>
-      <div class="slot"><span class="muted">🪙 Oro</span><b>${detail.gold}</b></div>
+      <div class="slot"><span class="muted">${icon("coin")} Oro</span><b>${detail.gold}</b></div>
     </div>
     <div class="btnrow">
-      <button onclick="go('mochila')">🎒 Ir a la mochila</button>
-      <button onclick="go('mercado')">🏪 Mercado</button>
+      <button onclick="go('mochila')">${icon("bag")} Ir a la mochila</button>
+      <button onclick="go('mercado')">${icon("market")} Mercado</button>
     </div>`;
 }
 
 /* ---------- Explorar / combate ---------- */
+function enemyThumb(e) {
+  if (e.art) return `<div class="enemy-thumb"><img src="${e.art}" alt="" loading="lazy"></div>`;
+  const name = e.rank === "boss" ? "crown" : e.rank === "elite" ? "warn" : "paw";
+  return `<div class="enemy-thumb">${icon(name)}</div>`;
+}
+function rankLabel(e) {
+  return e.rank === "boss" ? `${icon("crown")} Jefe`
+    : e.rank === "elite" ? `${icon("warn")} Élite` : "Normal";
+}
 async function pageExplorar() {
   const c = character();
   if (!c) { go("inicio"); return; }
   loading();
   const data = await api(`/api/characters/${c.id}/explore`);
-  syncChrome("explorar");
+  updateCharacterState(data.character || data, "explorar");
   if (data.battle) { renderBattle(data.battle); return; }
   view.innerHTML = `
-    <h1>⚔️ Explorar</h1>
-    <div class="card"><p>❤️ ${data.hp}/${data.max_hp}
+    <h1>${icon("swords")} Explorar</h1>
+    <div class="zone-head">
+      <span class="zone-ic">${icon("compass")}</span>
+      <p>${icon("heart")} <b>${data.hp}/${data.max_hp}</b>
       <span class="muted small">· recuperas +${data.regen_per_minute} por minuto fuera de combate</span></p>
-      ${bar(data.hp, data.max_hp)}</div>
-    ${battleLog ? `<div class="log">${esc(battleLog)}</div>` : ""}
+      ${bar(data.hp, data.max_hp)}
+      <p class="small muted">Enemigos de tu región y tu rango de nivel.
+      Nivel recomendado: el de cada enemigo; si te supera, pega más fuerte.</p>
+    </div>
+    ${battleHistory.length ? `<div class="log battle-history">${battleHistory.map(
+      line => `<p>${esc(line)}</p>`).join("")}</div>` : ""}
     ${data.enemies.map(e => `
-      <div class="card">
-        ${e.art ? `<img class="art" src="${e.art}" alt="${esc(e.name)}" loading="lazy">` : ""}
-        <div class="row"><div class="grow"><b>${e.icon} ${esc(e.name)}</b>
-          <div class="muted small">${esc(e.description)}</div></div>
-          <span class="chip">${e.rank === "boss" ? "👑 Jefe" : e.rank === "elite" ? "⚠️ Élite" : "Normal"} · Nv ${e.level}</span></div>
-        <div class="btnrow"><button class="primary" onclick="startFight('${e.enemy_id}')">Combatir</button></div>
+      <div class="card enemy-card">
+        ${enemyThumb(e)}
+        <div>
+          <div class="row"><b class="grow">${esc(e.name)}</b>
+            <span class="chip">${rankLabel(e)} · Nv ${e.level}</span></div>
+          <p class="muted small">${esc(e.description)}</p>
+          <p><span class="chip">${icon("star")} +${e.xp_reward || 0} XP</span>
+             <span class="chip gold">${icon("coin")} +${e.gold_reward || 0} oro</span>
+             <span class="chip">${icon("heart")} ${e.hp} salud</span></p>
+          <div class="btnrow"><button class="primary" onclick="startFight('${e.enemy_id}')">Combatir</button></div>
+        </div>
       </div>`).join("")}`;
 }
 function renderBattle(battle) {
-  syncChrome("explorar");
+  const c = character();
+  updateCharacterState({ hp: battle.player_hp, max_hp: battle.player_max_hp },
+    "explorar");
   const e = battle.enemy;
+  const abilities = battle.abilities.filter(a =>
+    !battle.skill || a.id !== battle.skill.id);
+  const floatFor = who => lastFloat && lastFloat[who]
+    ? `<span class="float-dmg ${lastFloat[who] > 0 ? "heal" : ""}">${
+        lastFloat[who] > 0 ? "+" : ""}${lastFloat[who]}</span>` : "";
   view.innerHTML = `
-    <h1>${e.icon || "⚔️"} ${esc(e.name)}</h1>
-    ${e.art ? `<img class="art" src="${e.art}" alt="${esc(e.name)}">` : ""}
+    <h1>${icon("swords")} Combate · Ronda ${battle.round}</h1>
     <div class="card">
-      <p>❤️ Enemigo: <b>${battle.enemy_hp}/${battle.enemy_max_hp}</b></p>
-      ${bar(battle.enemy_hp, battle.enemy_max_hp, "enemy")}
-      <p>❤️ Tú: <b>${battle.player_hp}/${battle.player_max_hp}</b> · Ronda ${battle.round}</p>
-      ${bar(battle.player_hp, battle.player_max_hp)}
-      ${battleLog ? `<div class="log">${esc(battleLog)}</div>` : ""}
+      <div class="versus">
+        <div class="fighter ${lastFloat && lastFloat.player < 0 ? "shake" : ""}">
+          ${floatFor("player")}
+          ${portrait(c && c.class_art, c ? c.class_name : "")}
+          <p class="fighter-name">${c ? esc(c.display_name) : "Tú"}</p>
+          <p class="small">${icon("heart")} <b>${battle.player_hp}/${battle.player_max_hp}</b></p>
+          ${bar(battle.player_hp, battle.player_max_hp)}
+        </div>
+        <span class="vs">VS</span>
+        <div class="fighter ${lastFloat && lastFloat.enemy < 0 ? "shake" : ""}">
+          ${floatFor("enemy")}
+          ${e.art ? portrait(e.art, e.name)
+            : `<div class="portrait portrait-empty">${icon(
+                e.rank === "boss" ? "crown" : e.rank === "elite" ? "warn" : "paw",
+                "ic-big")}</div>`}
+          <p class="fighter-name">${esc(e.name)}</p>
+          <p class="small">${rankLabel(e)} · Nv ${e.level || "?"} ·
+            ${icon("heart")} <b>${battle.enemy_hp}/${battle.enemy_max_hp}</b></p>
+          ${bar(battle.enemy_hp, battle.enemy_max_hp, "enemy")}
+        </div>
+      </div>
+      ${battleHistory.length ? `<div class="log battle-history" id="battle-history">${
+        battleHistory.map(line => `<p>${esc(line)}</p>`).join("")}</div>` : ""}
       ${battle.enemy_gone
         ? `<p class="muted">Este enemigo ya no existe en el catálogo.</p>
            <div class="btnrow"><button class="danger" onclick="fleeFight()">Cerrar encuentro</button></div>`
-        : `<div class="btnrow">
-             <button class="primary" onclick="fightAction('attack')">⚔️ Atacar</button>
-             <button onclick="fightAction('skill')">✨ ${esc(battle.skill.name)}</button>
-           </div>
-           ${battle.abilities.map(a => `
-             <div class="btnrow"><button onclick="fightAction('${a.id}')">
-               ✨ ${esc(a.name)} <span class="small muted">cada ${a.cooldown} rondas${a.heal ? ` · ❤️+${a.heal}` : ""}</span>
-             </button></div>`).join("")}
-           <div class="btnrow"><button class="ghost" onclick="fleeFight()">🏃 Huir</button></div>`}
+        : `<div class="ability-grid">
+             <button class="primary" onclick="fightAction('attack')">${icon("sword")} Atacar</button>
+             ${battle.skill ? `<button onclick="fightAction('skill')">${icon("spark")} ${esc(battle.skill.name)}</button>` : ""}
+             ${abilities.map(a => `
+               <button onclick="fightAction('${a.id}')">${icon("spark")} ${esc(a.name)}
+                 <span class="small muted">cada ${a.cooldown} rondas${a.heal ? ` · ${icon("heart")}+${a.heal}` : ""}</span>
+               </button>`).join("")}
+             <button class="ghost" onclick="fleeFight()">${icon("run")} Huir</button>
+           </div>`}
     </div>`;
+  const historyEl = document.getElementById("battle-history");
+  if (historyEl) historyEl.scrollTop = historyEl.scrollHeight;
+  lastFloat = null;
+  lastEnemyHp = battle.enemy_hp;
 }
 window.startFight = async enemyId => {
   try {
-    battleLog = "";
+    battleHistory = [];
     const res = await api(`/api/characters/${character().id}/fight/start`,
       { method: "POST", body: { enemy_id: enemyId } }, 0);
-    battleLog = res.message;
+    if (res.message) battleHistory.push(res.message.replace(/^[^A-Za-zÁÉÍÓÚ¡]+/, ""));
     renderBattle(res.battle);
   } catch (err) { toast(friendlyError(err)); route(); }
 };
 window.fightAction = async action => {
+  const before = character();
+  const prevPlayerHp = before ? before.hp : null;
   try {
     const res = await api(`/api/characters/${character().id}/fight/action`,
       { method: "POST", body: { action } }, 0);
-    battleLog = res.log;
+    if (res.log) battleHistory.push(res.log);
+    if (res.character) updateCharacterState(res.character, "explorar");
     if (res.outcome === "active" && res.battle) {
+      lastFloat = {
+        player: prevPlayerHp === null ? 0 : res.battle.player_hp - prevPlayerHp,
+        enemy: lastEnemyHp === null ? 0 : res.battle.enemy_hp - lastEnemyHp
+      };
       renderBattle(res.battle);
     } else if (res.outcome === "won") {
-      battleLog += `\n\n🏆 Victoria · +${res.xp_reward} XP · +${res.gold_reward} monedas`
-        + (res.level_up ? `\n🎉 ¡Nivel ${res.character.level}!` : "")
-        + (res.drop ? `\n🎁 Botín: ${res.drop.name} (míralo en tu mochila)` : "")
-        + (res.quest_updates || []).map(q =>
-            `\n📜 ${q.title}: ${q.progress}/${q.count}`).join("");
+      battleHistory.push(`Victoria · +${res.xp_reward} XP · +${res.gold_reward} monedas`
+        + (res.level_up ? ` · ¡Nivel ${res.character.level}!` : "")
+        + (res.drop ? ` · Botín: ${res.drop.name} (míralo en tu mochila)` : ""));
+      (res.quest_updates || []).forEach(q =>
+        battleHistory.push(`${q.title}: ${q.progress}/${q.count}`));
       await loadAccount();
       route();
     } else {
-      battleLog += "\n\nTe han llevado de vuelta al Refugio. Tu salud quedó en 0 y se regenera fuera de combate.";
+      battleHistory.push("Te han llevado de vuelta al Refugio. Tu salud quedó en 0 y se regenera fuera de combate.");
       await loadAccount();
       route();
     }
@@ -897,7 +1140,8 @@ window.fleeFight = async () => {
   try {
     const res = await api(`/api/characters/${character().id}/fight/flee`,
       { method: "POST", body: {} }, 0);
-    battleLog = res.message;
+    if (res.character) updateCharacterState(res.character, "explorar");
+    if (res.message) battleHistory.push(res.message);
     route();
   } catch (err) { toast(friendlyError(err)); route(); }
 };
