@@ -56,7 +56,7 @@ def test_all_enemy_drop_tables_leave_a_no_drop_window_and_stay_in_rank_ranges():
         seen[rank].append(total)
 
     assert {rank: len(values) for rank, values in seen.items()} == {
-        "normal": 25,
+        "normal": 41,  # 25 + 16 bestias despellejables (2026-12-17)
         "elite": 12,
         "boss": 5,
     }

@@ -316,6 +316,15 @@ def create_character(db: Any, telegram_id: int, name: str, faction_id: str,
 # --- Combate --------------------------------------------------------------
 
 def enemy_view(enemy_id: str, enemy: dict) -> dict[str, Any]:
+    from profession_data import SKINNING_YIELDS, skinning_required
+    spec = SKINNING_YIELDS.get(enemy_id)
+    skinning = None
+    if spec:
+        from item_data import get_item
+        primary = get_item(spec["primary"])
+        skinning = {"resource": primary["name"], "rarity": primary["rarity"],
+                    "skill_required": skinning_required(
+                        int(enemy["level"]), spec["tier"])}
     return {
         "enemy_id": enemy_id,
         "name": enemy["name"],
@@ -327,6 +336,7 @@ def enemy_view(enemy_id: str, enemy: dict) -> dict[str, Any]:
         "xp_reward": int(enemy.get("xp", 0)),
         "gold_reward": int(enemy.get("gold", 0)),
         "art": enemy_art(enemy_id),
+        "skinning": skinning,
     }
 
 

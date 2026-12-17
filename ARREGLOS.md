@@ -1006,3 +1006,10 @@ Secuencia reconciliada el 2026-12-16:
 - Fase B fabricación: Herrería, Peletería, Alquimia y Joyería, 16 recetas por profesión en 4 tramos con colores de habilidad, equipo por debajo del épico de mazmorra, consumibles (pociones/elixires/afilar/parches/gemas) con beneficio temporal aplicado en combate y mazmorra, pieza ligada al fabricante en Maestro no vendible en mercado.
 - Fase C Cocina gratuita (no ocupa hueco), herramientas mejores como sumidero de oro, página de Profesiones en la app (Más → Profesiones), recolección y Despellejar en Explorar, filtros Materiales/Consumibles y botón Usar en Mochila, `/profesiones` en Telegram. Caché v12.
 - Esquema 10 aditivo (`character_professions`, `profession_node_state`, `character_buffs`, `character_skinning`), respaldo v10 validado y v9 migrable. Simulación de curva: ~645 acciones, ~9 h activas 1–300. Suite completa en verde con 10 pruebas nuevas de profesiones.
+
+## 2026-12-17 — Profesiones desde nivel 1 y más bestias para Desuello
+
+- Orden del propietario: profesión a aprender desde nivel 1 (las dos, gratis; Cocina sigue gratis) y más enemigos tipo lobo para Desuello, con qué animal da qué recurso.
+- 16 bestias normales nuevas (4 por región, niveles 1–39 repartidos) con recurso propio de Desuello; en total 31 bestias despellejables con recurso principal, común y raro regionales y carne según el animal. Solo bestias: humanoides y jefes ya no se despellejan.
+- Guía de Desuello en la página de Profesiones, chip de recurso en Explorar y cadáver con animal/recurso. Receta extra por tramo en Peletería y Cocina usando recursos de bestia.
+- Sin migración (esquema 10), caché v13, suite completa en verde.
