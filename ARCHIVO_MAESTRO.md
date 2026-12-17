@@ -360,7 +360,7 @@ Se estudiará una división de habilidad en cuatro rangos: 1–75, 76–150, 151
 
 La experiencia profesional se calculará según la dificultad y adecuación del recurso a la habilidad actual, y será distinta de la experiencia del personaje. Se estudiará una escala de ganancias por acción y requisitos crecientes para cada punto de habilidad. Los valores exactos, probabilidades, cantidades por nodo y tiempos de reaparición no están aprobados y deberán calibrarse con simulaciones.
 
-**Estado:** arquitectura y principios en estudio; todavía no se han aprobado profesiones definitivas, cifras de XP, tablas por zona, recursos, densidad de nodos ni tiempos de reaparición.
+**Estado (2026-12-17):** diseño aprobado por el propietario e implementado por fases (recolección, fabricación, Cocina y pulido): 7 profesiones (Minería, Herboristería, Desuello, Herrería, Peletería, Alquimia, Joyería) + Cocina secundaria gratuita, máximo 2 por personaje, habilidad 1–300 en rangos 75/150/225/300 con instructor, nodos por región con cargas compartidas y reaparición 8–15 min, tirada con manos vacías y raro ~4,5 %, enfriamiento 25 s, recetas por colores que dejan de dar puntos, consumibles con beneficio temporal, pieza ligada al fabricante en tramo Maestro y venta en mercado (ligadas no vendibles). Esquema 10 aditivo. Curva simulada (`profession_simulation.py`): ~645 acciones, ~9 h activas hasta Maestro. Encantamiento y Sastrería quedan para una fase posterior si la población lo sostiene.
 
 ## 9. Interfaz de Telegram
 

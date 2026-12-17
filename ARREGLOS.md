@@ -999,3 +999,10 @@ Secuencia reconciliada el 2026-12-16:
 
 - Barra inferior por frecuencia con Explorar en el centro e insignias (misiones listas; en Más, amigos/eventos/grupo/gremio pendientes). Inicio con panel «Hoy», 4 atajos y accesos agrupados Jugar/Tu héroe/Comunidad. Más agrupado Aventura/Comunidad/Tu cuenta con iconos propios y salir discreto.
 - Prioridad media que encajó: esqueleto de carga, estados vacíos diseñados, ojo de contraseña y validación en vivo, aviso beta pequeño, referido con Copiar, Propietario plegado/oculto con rango, contraste y espacio inferior. Caché v8, sin esquema ni valores tocados; reinicio cancelado por el propietario, sin datos borrados.
+
+## 2026-12-17 — Profesiones por fases (diseño aprobado por el propietario)
+
+- Fase A recolección: Minería/Herboristería con 32 nodos (4 por profesión y región), cargas compartidas, reaparición 8–15 min, tirada con manos vacías/poco común/raro, enfriamiento 25 s; Desuello tras victoria (un cadáver, 10 min). Sin XP de personaje.
+- Fase B fabricación: Herrería, Peletería, Alquimia y Joyería, 16 recetas por profesión en 4 tramos con colores de habilidad, equipo por debajo del épico de mazmorra, consumibles (pociones/elixires/afilar/parches/gemas) con beneficio temporal aplicado en combate y mazmorra, pieza ligada al fabricante en Maestro no vendible en mercado.
+- Fase C Cocina gratuita (no ocupa hueco), herramientas mejores como sumidero de oro, página de Profesiones en la app (Más → Profesiones), recolección y Despellejar en Explorar, filtros Materiales/Consumibles y botón Usar en Mochila, `/profesiones` en Telegram. Caché v12.
+- Esquema 10 aditivo (`character_professions`, `profession_node_state`, `character_buffs`, `character_skinning`), respaldo v10 validado y v9 migrable. Simulación de curva: ~645 acciones, ~9 h activas 1–300. Suite completa en verde con 10 pruebas nuevas de profesiones.
