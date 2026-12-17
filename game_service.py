@@ -315,6 +315,8 @@ def enemy_view(enemy_id: str, enemy: dict) -> dict[str, Any]:
         "rank": enemy.get("rank", "normal"),
         "description": enemy.get("description", ""),
         "hp": int(enemy["hp"]),
+        "xp_reward": int(enemy.get("xp", 0)),
+        "gold_reward": int(enemy.get("gold", 0)),
         "art": enemy_art(enemy_id),
     }
 
