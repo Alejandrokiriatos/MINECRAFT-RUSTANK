@@ -51,7 +51,16 @@ async function api(path, options = {}, retries = 2) {
   throw new Error("Sin conexión. Revisa tus datos y vuelve a intentarlo.");
 }
 function loading(text = "Cargando…") {
-  view.innerHTML = `<div class="card center"><span class="spin"></span> <span class="muted">${esc(text)}</span></div>`;
+  /* Esqueleto con forma de tarjetas: la página no salta ni se ve vacía
+     mientras llega la respuesta con conexión mala. */
+  view.innerHTML = `<div class="skeleton" aria-label="${esc(text)}">
+    <div class="sk sk-title"></div><div class="sk sk-card"></div>
+    <div class="sk sk-card short"></div><div class="sk sk-card"></div></div>`;
+}
+function emptyState(ic, title, text, route, btn) {
+  return `<div class="card center empty-state">${icon(ic, "ic-big")}
+    <h3>${esc(title)}</h3><p class="muted">${esc(text)}</p>
+    ${route ? `<div class="btnrow"><button class="primary" onclick="go('${route}')">${esc(btn)}</button></div>` : ""}</div>`;
 }
 function fail(err) {
   if (err.status === 401) { account = null; location.hash = "#/bienvenida"; route(); return; }
@@ -169,6 +178,29 @@ function setCharacter(id) {
   characterId = id;
   localStorage.setItem("game_ank_character", String(id));
 }
+/* Insignias: lo pendiente se ve sin entrar en cada página, como en los
+   juegos de texto que viven de la rutina diaria. Se guardan en el
+   teléfono y se refrescan cuando una página carga sus datos. */
+let badges = {};
+try { badges = JSON.parse(localStorage.getItem("game_ank_badges") || "{}"); } catch (e) { badges = {}; }
+function setBadge(key, n) {
+  badges[key] = Math.max(0, Number(n) || 0);
+  try { localStorage.setItem("game_ank_badges", JSON.stringify(badges)); } catch (e) {}
+  renderBadges();
+}
+function renderBadges() {
+  const totals = { misiones: badges.misiones || 0,
+    mas: (badges.amigos || 0) + (badges.eventos || 0) +
+         (badges.grupo || 0) + (badges.gremio || 0) };
+  nav.querySelectorAll("[data-badge]").forEach(el => {
+    const n = totals[el.dataset.badge] || 0;
+    el.hidden = !n;
+    el.textContent = n > 9 ? "9+" : String(n);
+  });
+}
+function badgePill(n) {
+  return n ? `<span class="pill-badge">${n > 9 ? "9+" : n}</span>` : "";
+}
 const NO_NAV_ROUTES = ["bienvenida", "entrar", "registro", "verificar",
   "recuperar", "crear", "crear/raza", "crear/clase", "crear/nombre"];
 function syncChrome(routeName) {
@@ -179,7 +211,11 @@ function syncChrome(routeName) {
      jugando: nada de Mochila/Explorar en la portada ni creando. */
   nav.hidden = !c || NO_NAV_ROUTES.includes(routeName);
   document.body.classList.toggle("no-nav", nav.hidden);
-  const active = routeName === "equipo" ? "mochila" : routeName;
+  const MAS_ROUTES = ["mercado", "mazmorra", "grupo", "gremio", "amigos",
+    "eventos", "configuracion", "admin"];
+  const active = routeName === "equipo" ? "mochila"
+    : MAS_ROUTES.includes(routeName) ? "mas" : routeName;
+  renderBadges();
   nav.querySelectorAll("button").forEach(b =>
     b.classList.toggle("active", b.dataset.route === active));
 }
@@ -262,6 +298,30 @@ function activatingNotice() {
     con cualquier correo y contraseña y entra a jugar al momento, sin
     códigos ni verificación. Guarda bien tu contraseña.</div>`;
 }
+function passwordField(id, autocomplete, hintId) {
+  return `<div class="pass-wrap"><input id="${id}" type="password"
+    autocomplete="${autocomplete}" placeholder="Tu contraseña">
+    <button type="button" class="pass-eye" aria-label="Mostrar contraseña"
+      onclick="togglePassword('${id}', this)">${icon("eye")}</button></div>
+    ${hintId ? `<p class="small muted" id="${hintId}">Mínimo 8 caracteres.</p>` : ""}`;
+}
+window.togglePassword = (id, btn) => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.type = el.type === "password" ? "text" : "password";
+  btn.classList.toggle("on", el.type === "text");
+};
+function wirePasswordHint() {
+  const el = document.getElementById("password");
+  const hint = document.getElementById("password-hint");
+  if (!el || !hint) return;
+  el.addEventListener("input", () => {
+    const ok = el.value.length >= 8;
+    hint.innerHTML = ok ? `${icon("check")} Contraseña válida.`
+      : `Mínimo 8 caracteres · llevas ${el.value.length}.`;
+    hint.classList.toggle("ok-text", ok);
+  });
+}
 function googleButton() { return ""; }
 function wireGooglePending(showMsg) {}
 
@@ -332,15 +392,16 @@ function pageEntrar() {
   const savedEmail = esc(window._pendingEmail || "");
   authShell("Entrar", `
     ${googleButton()}
-    ${activatingNotice()}
     <label>Correo</label>
     <input id="email" type="email" autocomplete="email" value="${savedEmail}" placeholder="tu.correo@ejemplo.com">
     <label>Contraseña</label>
-    <input id="password" type="password" autocomplete="current-password">
+    ${passwordField("password", "current-password")}
     <div class="btnrow"><button class="primary" id="login">Entrar al mundo</button></div>
     <p class="small muted"><a href="#" id="forgot">Olvidé mi contraseña</a></p>
     <p class="small muted">¿Todavía no tienes cuenta?
-      <a href="#/registro">Crea tu cuenta</a>.</p>`);
+      <a href="#/registro">Crea tu cuenta</a>.</p>
+    <p class="small muted">🧪 Versión beta: entras con tu correo y tu
+    contraseña, sin códigos.</p>`);
   const { val, wire, showMsg, busy, checkEmailPass } = authHelpers();
   wireGooglePending(showMsg);
   wire("login", async () => {
@@ -377,20 +438,21 @@ function pageRegistro() {
   const savedEmail = esc(window._pendingEmail || "");
   authShell("Crear cuenta", `
     <p class="muted">Crea tu cuenta con <b>cualquier correo</b> y una
-    contraseña, y entra a jugar al momento. 🧪 Versión beta, sin códigos
-    ni verificación. <b>Una cuenta por correo.</b></p>
+    contraseña, y entra a jugar al momento. <b>Una cuenta por correo.</b></p>
     ${googleButton()}
-    ${activatingNotice()}
     <label>Correo</label>
     <input id="email" type="email" autocomplete="email" value="${savedEmail}" placeholder="tu.correo@ejemplo.com">
-    <label>Contraseña (mínimo 8 caracteres)</label>
-    <input id="password" type="password" autocomplete="new-password">
+    <label>Contraseña</label>
+    ${passwordField("password", "new-password", "password-hint")}
+    <p class="small muted">🧪 Versión beta, sin códigos ni verificación.
+    Guarda bien tu contraseña.</p>
     <div class="btnrow"><button class="primary" id="register">Crear mi cuenta</button></div>
     <p class="small muted">¿Ya tienes cuenta? <a href="#/entrar">Entra
     aquí</a>: crearla otra vez no borra ni cambia tu cuenta ni tus
     personajes.</p>`);
   const { val, wire, showMsg, busy, checkEmailPass } = authHelpers();
   wireGooglePending(showMsg);
+  wirePasswordHint();
   wire("register", async () => {
     if (!checkEmailPass()) return;
     if (val("password").length < 8) {
@@ -473,19 +535,69 @@ async function pageInicio() {
   if (!c) {
     syncChrome("inicio");
     view.innerHTML = `<div class="card center"><h1>Bienvenido a Alderyn</h1>
-      <p>Todavía no tienes personaje en esta cuenta.</p>
+      <p>Todavía no tienes personaje en esta cuenta. Crearlo es rápido:</p>
+      <div class="steps"><span>1 · Facción</span><span>2 · Raza</span>
+        <span>3 · Clase</span><span>4 · Nombre</span></div>
       <div class="btnrow"><button class="primary" onclick="go('crear')">Crear personaje</button></div></div>`;
     return;
   }
-  const detail = await api(`/api/characters/${c.id}`);
+  const [detail, questData] = await Promise.all([
+    api(`/api/characters/${c.id}`),
+    api(`/api/characters/${c.id}/quests`).catch(() => null)
+  ]);
   updateCharacterState(detail, "inicio");
   const abilities = detail.abilities.filter(a =>
     !detail.skill || a.id !== detail.skill.id);
-  const access = [
-    ["explorar", "swords", "Explorar", "Combate por turnos en tu región."],
-    ["misiones", "scroll", "Misiones", "Campaña y contrato diario."],
-    ["mochila", "bag", "Mochila", "Inventario y banco."],
-    ["equipo", "shield", "Mi equipo", "Tus piezas puestas y tu retrato."]
+  const daily = questData && questData.daily;
+  const readyQuests = questData
+    ? questData.quests.filter(q => q.ready).length : 0;
+  const pending = readyQuests + (daily && daily.ready ? 1 : 0);
+  if (questData) setBadge("misiones", pending);
+  const todayRows = [];
+  if (detail.battle) todayRows.push(
+    `<button class="today-row primary-row" onclick="go('explorar')">
+      ${icon("swords")}<span class="grow">Combate activo contra
+      <b>${esc(detail.battle.enemy.name)}</b></span><span>Seguir ›</span></button>`);
+  if (daily) todayRows.push(
+    `<button class="today-row" onclick="go('misiones')">${icon("sun")}
+      <span class="grow">Contrato diario
+      <b>${daily.progress}/${daily.target_count}</b>
+      ${daily.status === "completed" ? "· hecho hoy"
+        : daily.ready ? "· recompensa lista" : ""}</span>
+      ${daily.ready ? badgePill(1) : "<span>›</span>"}</button>`);
+  if (readyQuests) todayRows.push(
+    `<button class="today-row" onclick="go('misiones')">${icon("scroll")}
+      <span class="grow"><b>${readyQuests}</b> misión${readyQuests > 1 ? "es" : ""}
+      lista${readyQuests > 1 ? "s" : ""} para entregar</span>${badgePill(readyQuests)}</button>`);
+  if (!todayRows.length) todayRows.push(
+    `<button class="today-row" onclick="go('explorar')">${icon("compass")}
+      <span class="grow">Nada pendiente: sal a explorar y sube de nivel.</span>
+      <span>›</span></button>`);
+  const shortcuts = [
+    ["explorar", "swords", "Combatir"],
+    ["misiones", "sun", "Diario"],
+    ["mazmorra", "castle", "Mazmorra"],
+    ["mercado", "market", "Mercado"]
+  ];
+  const groups = [
+    ["Jugar", [
+      ["explorar", "swords", "Explorar", "Combate por turnos."],
+      ["misiones", "scroll", "Misiones", "Campaña y contrato diario."],
+      ["mazmorra", "castle", "Mazmorra", "Expediciones y jefe."],
+      ["eventos", "calendar", "Eventos", "Agenda e inscripción."]
+    ]],
+    ["Tu héroe", [
+      ["equipo", "shield", "Mi equipo", "Piezas puestas y retrato."],
+      ["mochila", "bag", "Mochila", "Inventario y banco."],
+      ["mercado", "market", "Mercado", "Compra y vende objetos."],
+      ["configuracion", "gear", "Configuración", "Correo y contraseña."]
+    ]],
+    ["Comunidad", [
+      ["grupo", "people", "Grupo", "Equipo de hasta 5 y chat."],
+      ["gremio", "shield", "Gremio", "Hasta 30, rangos y chat."],
+      ["amigos", "people", "Amigos", "Solicitudes y referidos."],
+      ["mas", "menu", "Todo lo demás", "Atajos y tu cuenta."]
+    ]]
   ];
   view.innerHTML = `
     <div class="card hero-card">
@@ -507,16 +619,22 @@ async function pageInicio() {
            <span class="chip">${icon("shield")} Defensa ${detail.defense}</span></p>
       </div>
     </div>
-    ${detail.battle ? `<div class="btnrow"><button class="primary" onclick="go('explorar')">
-      ${icon("swords")} Tienes un combate activo contra ${esc(detail.battle.enemy.name)}</button></div>` : ""}
-    <div class="access-grid">
-      ${access.map(([route, ic, title, sub]) => `
-        <div class="card tap access-card" onclick="go('${route}')">
-          <h3>${icon(ic)} ${title}</h3><p class="muted small">${sub}</p></div>`).join("")}
-      <div class="card tap access-card wide" onclick="go('mercado')">
-        <h3>${icon("market")} Mercado</h3>
-        <p class="muted small">Compra y vende con otros jugadores.</p></div>
+    <div class="card today-card">
+      <h2>${icon("sun")} Hoy</h2>
+      ${todayRows.join("")}
     </div>
+    <div class="shortcut-row">
+      ${shortcuts.map(([route, ic, title]) => `
+        <button class="shortcut" onclick="go('${route}')">${icon(ic)}
+          <span>${title}</span>${route === "misiones" ? badgePill(pending) : ""}</button>`).join("")}
+    </div>
+    ${groups.map(([title, items]) => `
+      <h2>${title}</h2>
+      <div class="access-grid">
+        ${items.map(([route, ic, name, sub]) => `
+          <div class="card tap access-card" onclick="go('${route}')">
+            <h3>${icon(ic)} ${name}</h3><p class="muted small">${sub}</p></div>`).join("")}
+      </div>`).join("")}
     <h2>Tus personajes</h2>
     ${account.characters.map(ch => `
       <div class="card ${ch.id === c.id ? "" : "tap"}" ${ch.id === c.id ? "" : `onclick="pickCharacter(${ch.id})"`}>
@@ -1152,6 +1270,8 @@ async function pageMisiones() {
   if (!c) { go("inicio"); return; }
   loading();
   const data = await api(`/api/characters/${c.id}/quests`);
+  setBadge("misiones", data.quests.filter(q => q.ready).length +
+    (data.daily && data.daily.ready ? 1 : 0));
   syncChrome("misiones");
   const daily = data.daily;
   const visible = data.quests.filter(q =>
@@ -1163,6 +1283,7 @@ async function pageMisiones() {
     ${daily ? `<div class="card">
       <h3>🌞 Contrato diario</h3>
       ${daily.enemy ? `<p>${daily.enemy.icon} <b>${esc(daily.enemy.name)}</b> · Nivel ${daily.enemy.level}</p>` : ""}
+      ${bar(daily.progress, daily.target_count, "xp")}
       <p>Progreso: <b>${daily.progress}/${daily.target_count}</b> ·
          Recompensa: +${daily.xp_reward} XP · +${daily.gold_reward} oro
          ${daily.item_reward ? `· 🎁 ${esc(daily.item_reward.name)}` : ""}</p>
@@ -1247,8 +1368,10 @@ async function pageMercado() {
         : `<button class="primary" onclick="marketBuy(${l.listing_id}, ${l.price})">Comprar por 🪙 ${l.price}</button>`}`,
       `<p class="small muted">Vende: ${esc(l.seller_name)}${l.mine ? " (tú)" : ""} ·
         Precio de la oferta: <b class="gold-text">🪙 ${l.price}</b>${l.quantity > 1 ? ` · ×${l.quantity}` : ""}</p>`)).join("")
-      : `<div class="card center muted">No hay ofertas ahora mismo. Vende algo desde tu mochila.</div>`}
-    <div class="btnrow"><button onclick="go('mochila')">🎒 Vender desde la mochila</button></div>`;
+      : emptyState("market", "Todavía no hay ofertas",
+          "Sé el primero: vende un objeto de tu mochila y otros jugadores lo verán aquí.",
+          "mochila", "Vender desde la mochila")}
+    ${data.listings.length ? `<div class="btnrow"><button onclick="go('mochila')">${icon("bag")} Vender desde la mochila</button></div>` : ""}`;
 }
 window.marketBuy = async (listingId, price) => {
   if (!confirm(`¿Comprar por ${price} de oro?`)) return;
@@ -1353,6 +1476,7 @@ async function pageGrupo() {
   const c = character(); if (!c) { go("inicio"); return; }
   loading();
   const data = await api(`/api/characters/${c.id}/group`);
+  setBadge("grupo", data.invites.length);
   syncChrome("mas");
   const g = data.group;
   view.innerHTML = `<h1>👥 Grupo</h1>
@@ -1371,8 +1495,12 @@ async function pageGrupo() {
       ${chatCard(data.messages, "groupChat")}
       <div class="btnrow"><button onclick="go('mazmorra')">🏰 Ir a la mazmorra</button>
       <button class="danger" onclick="groupLeave()">Salir del grupo</button></div>`
-    : `<div class="card center"><p>No estás en ningún grupo. Crea uno e invita a tus amigos (máx. 5).</p>
-      <div class="btnrow"><button class="primary" onclick="groupCreate()">Crear grupo</button></div></div>`}`;
+    : `<div class="card center empty-state">${icon("people", "ic-big")}
+      <h3>Juega acompañado</h3>
+      <p class="muted">En grupo entráis juntos a la mazmorra y tenéis chat
+      propio. Crea uno e invita a tus amigos (máx. 5).</p>
+      <div class="btnrow"><button class="primary" onclick="groupCreate()">Crear grupo</button>
+      <button onclick="go('amigos')">Ver amigos</button></div></div>`}`;
 }
 window.groupCreate = () => act(`/api/characters/${character().id}/group/create`);
 window.groupInvite = username =>
@@ -1393,6 +1521,7 @@ async function pageGremio() {
   loading();
   const q = new URLSearchParams(location.hash.split("?")[1] || "").get("q") || "";
   const data = await api(`/api/characters/${c.id}/guild${q ? "?q=" + encodeURIComponent(q) : ""}`);
+  setBadge("gremio", data.invites.length);
   syncChrome("mas");
   const g = data.guild;
   view.innerHTML = `<h1>🛡️ Gremio</h1>
@@ -1457,6 +1586,7 @@ window.guildChat = () => {
 async function pageAmigos() {
   loading();
   const data = await api("/api/friends");
+  setBadge("amigos", data.requests.length);
   syncChrome("mas");
   const label = f => f.username ? "@" + esc(f.username) : esc(f.first_name || "Sin username");
   view.innerHTML = `<h1>🤝 Amigos</h1>
@@ -1470,13 +1600,19 @@ async function pageAmigos() {
       `<div class="card"><b>${label(f)}</b>${f.first_name && f.username
         ? ` <span class="muted small">${esc(f.first_name)}</span>` : ""}</div>`).join("")
       : `<div class="card center muted">Todavía no tienes amigos en el juego.</div>`}
-    <div class="card"><h3>🎁 Tu código de referido</h3>
-      <p class="center"><b>${esc(data.referral_code || "—")}</b></p>
+    <div class="card"><h3>${icon("gem")} Tu código de referido</h3>
+      <div class="code-box"><b>${esc(data.referral_code || "—")}</b>
+        <button onclick="copyReferral('${esc(data.referral_code || "")}')">Copiar</button></div>
       <p class="small muted">Quien se registre con tu código y llegue a nivel 5
       os da oro a los dos.</p>
       <input id="referral-code" maxlength="20" placeholder="¿Tienes un código? Escríbelo">
       <div class="btnrow"><button onclick="referralRegister()">Registrar código</button></div></div>`;
 }
+window.copyReferral = async code => {
+  if (!code) return;
+  try { await navigator.clipboard.writeText(code); toast("Código copiado."); }
+  catch (e) { toast("Tu código es " + code); }
+};
 window.friendRequest = () => {
   const username = document.getElementById("friend-name").value.trim();
   if (username) act("/api/friends/request", { username });
@@ -1491,6 +1627,7 @@ async function pageEventos() {
   const c = character(); if (!c) { go("inicio"); return; }
   loading();
   const data = await api(`/api/characters/${c.id}/events`);
+  setBadge("eventos", data.events.filter(e => !e.joined).length);
   syncChrome("mas");
   view.innerHTML = `<h1>🎉 Eventos</h1>
     ${data.events.length ? data.events.map(e => `<div class="card">
@@ -1503,7 +1640,9 @@ async function pageEventos() {
         : `<button class="primary" onclick="eventJoin(${e.id})">Apuntarme</button>`}
       ${e.mine ? `<button class="danger" onclick="eventClose(${e.id})">Cerrar inscripciones</button>` : ""}
       </div></div>`).join("")
-      : `<div class="card center muted">No hay eventos publicados por ahora.</div>`}
+      : emptyState("calendar", "Sin eventos por ahora",
+          "Cuando la administración publique uno, aparecerá aquí y verás el aviso en Más.",
+          "explorar", "Mientras tanto, a explorar")}
     ${data.can_manage ? `<div class="card"><h3>Publicar evento (administración)</h3>
       <input id="ev-title" maxlength="60" placeholder="Título">
       <input id="ev-desc" maxlength="500" placeholder="Descripción">
@@ -1675,14 +1814,14 @@ async function pageConfiguracion() {
         <div class="btnrow"><button class="danger" id="unlink-telegram">Desvincular Telegram</button></div>
       </details>
     </div>` : ""}
-    <div class="card">
-      <h3>👑 Propietario</h3>
+    ${account && account.rank ? "" : `<details class="card more">
+      <summary>${icon("crown")} Propietario</summary>
       <p class="small muted">Solo para el dueño del juego: escribe el código
       privado de propietario para reclamar el rango Owner en esta cuenta.</p>
       <label>Código de propietario</label>
       <input id="owner-claim-code" type="password" autocomplete="off">
       <div class="btnrow"><button id="claim-owner">Reclamar Owner</button></div>
-    </div>
+    </details>`}
     <div class="card">
       <h3>📱 Sesiones activas</h3>
       ${st.sessions.map(ses => `
@@ -1738,25 +1877,35 @@ window.closeSession = async id => {
 async function pageMas() {
   syncChrome("mas");
   const rank = account && account.rank;
+  const card = (route, ic, title, sub, badge) => `
+    <div class="card tap access-card" onclick="go('${route}')">
+      <h3>${icon(ic)} ${title} ${badgePill(badge || 0)}</h3>
+      <p class="muted small">${sub}</p></div>`;
   view.innerHTML = `
     <h1>Más</h1>
-    <div class="grid">
-      <div class="card tap" onclick="go('mazmorra')"><h3>🏰 Mazmorra</h3><p class="muted small">Expediciones y jefe.</p></div>
-      <div class="card tap" onclick="go('mercado')"><h3>🏪 Mercado</h3><p class="muted small">Compra y vende objetos.</p></div>
-      <div class="card tap" onclick="go('grupo')"><h3>👥 Grupo</h3><p class="muted small">Equipo de hasta 5 y su chat.</p></div>
-      <div class="card tap" onclick="go('gremio')"><h3>🛡️ Gremio</h3><p class="muted small">Hasta 30, rangos y chat.</p></div>
-      <div class="card tap" onclick="go('amigos')"><h3>🤝 Amigos</h3><p class="muted small">Solicitudes y referidos.</p></div>
-      <div class="card tap" onclick="go('eventos')"><h3>🎉 Eventos</h3><p class="muted small">Agenda e inscripción.</p></div>
-      <div class="card tap" onclick="go('configuracion')"><h3>⚙️ Configuración</h3>
-        <p class="muted small">Tu cuenta: correo, contraseña y sesiones.</p></div>
-      ${rank ? `<div class="card tap" onclick="go('admin')"><h3>🛡️ Administración</h3>
-        <p class="muted small">Tu rango: ${esc(rank)}.</p></div>` : ""}
+    <h2>Aventura</h2>
+    <div class="access-grid">
+      ${card("mazmorra", "castle", "Mazmorra", "Expediciones y jefe.")}
+      ${card("eventos", "calendar", "Eventos", "Agenda e inscripción.", badges.eventos)}
+      ${card("mercado", "market", "Mercado", "Compra y vende objetos.")}
+      ${card("explorar", "swords", "Explorar", "Combate por turnos.")}
     </div>
-    <div class="card">
-      <p class="small muted">Tu cuenta y tus personajes viven en la app,
-      con tu correo.</p>
-      <div class="btnrow"><button class="danger" onclick="logout()">Cerrar sesión en este teléfono</button></div>
-    </div>`;
+    <h2>Comunidad</h2>
+    <div class="access-grid">
+      ${card("grupo", "people", "Grupo", "Equipo de hasta 5 y su chat.", badges.grupo)}
+      ${card("gremio", "shield", "Gremio", "Hasta 30, rangos y chat.", badges.gremio)}
+      ${card("amigos", "people", "Amigos", "Solicitudes y referidos.", badges.amigos)}
+      ${card("misiones", "scroll", "Misiones", "Campaña y contrato diario.", badges.misiones)}
+    </div>
+    <h2>Tu cuenta</h2>
+    <div class="access-grid">
+      ${card("configuracion", "gear", "Configuración", "Correo, contraseña y sesiones.")}
+      ${rank ? card("admin", "crown", "Administración", "Tu rango: " + esc(rank) + ".")
+        : card("inicio", "home", "Inicio", "Tu héroe y lo de hoy.")}
+    </div>
+    <p class="center small muted">Tu cuenta y tus personajes viven en la app,
+    con tu correo.</p>
+    <div class="btnrow"><button class="ghost danger-text" onclick="logout()">Cerrar sesión en este teléfono</button></div>`;
 }
 window.logout = async () => {
   try { await api("/api/auth/logout", { method: "POST", body: {} }, 0); } catch (e) {}

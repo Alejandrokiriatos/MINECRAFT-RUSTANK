@@ -297,3 +297,57 @@ details.more>summary::-webkit-details-marker{display:none}
 @media (prefers-reduced-motion:reduce){
   .float-dmg,.shake{animation:none}
 }
+
+/* --- Navegación y atajos (2026-12-16, orden del propietario) ---
+   Patrón de los juegos de texto: pocas acciones frecuentes siempre a
+   mano, panel de lo diario en Inicio e insignias de aviso. */
+:root{--muted:#c9b896}
+main{padding-bottom:112px}
+.small{font-size:.88rem}
+.chip{font-size:.82rem}
+#bottomnav button{position:relative;font-size:.82rem}
+#bottomnav button.nav-main{color:var(--gold2);font-weight:700}
+#bottomnav button.nav-main .ic{width:1.8rem;height:1.8rem}
+.nav-badge{position:absolute;top:4px;right:calc(50% - 22px);min-width:19px;
+  height:19px;padding:0 5px;border-radius:99px;background:var(--red);
+  color:#fff;font-size:.72rem;font-weight:800;line-height:19px;text-align:center}
+.pill-badge{display:inline-block;min-width:20px;height:20px;padding:0 6px;
+  border-radius:99px;background:var(--red);color:#fff;font-size:.75rem;
+  font-weight:800;line-height:20px;text-align:center;vertical-align:2px}
+.today-card h2{margin-top:0}
+.today-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+  margin:8px 0;padding:12px;border-radius:12px;background:#171310;
+  border:1px solid var(--line)}
+.today-row .ic{color:var(--gold2);width:1.4rem;height:1.4rem}
+.today-row.primary-row{border-color:var(--gold);
+  background:linear-gradient(180deg,#3d2c14,#2c2113)}
+.shortcut-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.shortcut{position:relative;display:flex;flex-direction:column;align-items:center;
+  gap:5px;padding:13px 4px;border-radius:14px;font-size:.85rem;font-weight:600;
+  background:linear-gradient(180deg,var(--card2),var(--card));
+  border:1px solid #57432c}
+.shortcut .ic{width:1.6rem;height:1.6rem;color:var(--gold2)}
+.shortcut .pill-badge{position:absolute;top:6px;right:6px}
+.skeleton .sk{border-radius:var(--radius);margin:10px 0;
+  background:linear-gradient(100deg,#241c15 40%,#322619 50%,#241c15 60%);
+  background-size:200% 100%;animation:sk 1.2s ease-in-out infinite}
+.sk-title{height:34px;width:55%}
+.sk-card{height:118px}
+.sk-card.short{height:74px}
+@keyframes sk{from{background-position:120% 0}to{background-position:-80% 0}}
+@media (prefers-reduced-motion:reduce){.skeleton .sk{animation:none}}
+.empty-state .ic-big{color:var(--gold);margin-top:6px}
+.empty-state h3{margin:.4em 0 .2em}
+.pass-wrap{position:relative}
+.pass-wrap input{padding-right:52px}
+.pass-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);
+  min-height:40px;padding:6px 10px;border:none;background:none;color:var(--muted)}
+.pass-eye.on{color:var(--gold2)}
+.ok-text{color:#7ed491!important}
+.code-box{display:flex;align-items:center;gap:10px;background:#171310;
+  border:1px dashed #57432c;border-radius:12px;padding:10px 12px;margin:8px 0}
+.code-box b{flex:1;font-size:1.15rem;letter-spacing:.08em;text-align:center}
+button.ghost.danger-text{color:#e08a7d;border-color:transparent}
+details.card.more>summary{cursor:pointer;font-weight:700;color:var(--gold2);
+  list-style:none;padding:4px 0}
+details.card.more>summary::-webkit-details-marker{display:none}
