@@ -73,7 +73,7 @@ def test_cache_renewed():
 def test_character_home_portrait_xp_and_grid():
     assert "hero-card" in APP_JS
     assert "portrait(detail.class_art" in APP_JS
-    assert "access-grid" in APP_JS and "wide" in APP_JS
+    assert "access-grid" in APP_JS  # accesos agrupados sin huecos
     # Habilidades sin duplicar la técnica básica.
     assert "a.id !== detail.skill.id" in APP_JS
     assert "a.id !== battle.skill.id" in APP_JS

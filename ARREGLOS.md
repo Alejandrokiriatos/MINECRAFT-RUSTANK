@@ -994,3 +994,8 @@ Secuencia reconciliada el 2026-12-16:
 ## 2026-12-16 — Mejoras visuales prioridad alta, bloque 2
 
 - Inicio con retrato, XP visible y rejilla sin huecos; mochila con iconos por objeto, filtros, contador y banco explicado; explorar con zona, nivel y recompensas; combate con retratos enfrentados, daño flotante, rejilla de habilidades e historial; cabecera sincronizada con el combate. Caché v7, sin esquema ni valores tocados.
+
+## 2026-12-16 — Navegación, atajos e insignias
+
+- Barra inferior por frecuencia con Explorar en el centro e insignias (misiones listas; en Más, amigos/eventos/grupo/gremio pendientes). Inicio con panel «Hoy», 4 atajos y accesos agrupados Jugar/Tu héroe/Comunidad. Más agrupado Aventura/Comunidad/Tu cuenta con iconos propios y salir discreto.
+- Prioridad media que encajó: esqueleto de carga, estados vacíos diseñados, ojo de contraseña y validación en vivo, aviso beta pequeño, referido con Copiar, Propietario plegado/oculto con rango, contraste y espacio inferior. Caché v8, sin esquema ni valores tocados; reinicio cancelado por el propietario, sin datos borrados.
