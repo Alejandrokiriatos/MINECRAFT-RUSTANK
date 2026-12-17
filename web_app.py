@@ -581,6 +581,47 @@ async def dungeon_claim(request: web.Request) -> web.Response:
                        _int(data, "run_id"))
 
 
+async def professions(request: web.Request) -> web.Response:
+    return await _call(request, svc.professions, _character_id(request))
+
+async def profession_learn(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.profession_learn, _character_id(request),
+                       str(data.get("profession_id", "")))
+
+async def profession_forget(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.profession_forget, _character_id(request),
+                       str(data.get("profession_id", "")))
+
+async def profession_rank(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.profession_rank, _character_id(request),
+                       str(data.get("profession_id", "")))
+
+async def profession_tool(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.profession_tool, _character_id(request),
+                       str(data.get("profession_id", "")))
+
+async def profession_gather(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.profession_gather, _character_id(request),
+                       str(data.get("node_id", "")))
+
+async def profession_skin(request: web.Request) -> web.Response:
+    return await _call(request, svc.profession_skin, _character_id(request))
+
+async def profession_craft(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.profession_craft, _character_id(request),
+                       str(data.get("recipe_id", "")), _int(data, "quantity", 1))
+
+async def use_item(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.use_item, _character_id(request),
+                       str(data.get("item_id", "")))
+
 async def group(request: web.Request) -> web.Response:
     return await _call(request, svc.group_view, _character_id(request))
 
@@ -880,6 +921,15 @@ def register_web_routes(app: web.Application) -> None:
     router.add_get(base + "/dungeon", dungeon)
     router.add_post(base + "/dungeon/run", dungeon_run)
     router.add_post(base + "/dungeon/claim", dungeon_claim)
+    router.add_get(base + "/professions", professions)
+    router.add_post(base + "/professions/learn", profession_learn)
+    router.add_post(base + "/professions/forget", profession_forget)
+    router.add_post(base + "/professions/rank", profession_rank)
+    router.add_post(base + "/professions/tool", profession_tool)
+    router.add_post(base + "/professions/gather", profession_gather)
+    router.add_post(base + "/professions/skin", profession_skin)
+    router.add_post(base + "/professions/craft", profession_craft)
+    router.add_post(base + "/use-item", use_item)
     router.add_get(base + "/group", group)
     router.add_post(base + "/group/create", group_create)
     router.add_post(base + "/group/invite", group_invite)

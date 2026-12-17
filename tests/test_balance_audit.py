@@ -2,6 +2,7 @@
 from combat_data import ENEMIES
 from item_data import ITEMS, STARTER_ITEMS
 from quest_data import QUESTS
+from profession_data import PROFESSION_ITEMS, RECIPES
 
 
 # Los doce objetos que estaban sin fuente se repartieron entre criaturas de Aster
@@ -29,11 +30,14 @@ def test_catalog_has_no_unknown_item_references_and_tracks_exact_orphans():
     all_sources = combat_sources | quest_sources | starter_sources
 
     assert all_sources <= set(ITEMS)
-    assert len(ITEMS) == 107
+    # Los objetos de profesiones tienen fuente propia: farmeo y recetas.
+    profession_sources = set(PROFESSION_ITEMS)
+    assert {r["product_id"] for r in RECIPES.values()} <= profession_sources
+    assert len(ITEMS) == 107 + len(profession_sources)
     assert len(combat_sources) == 99
     assert len(quest_sources) == 45
     assert len(all_sources) == 107
-    assert set(ITEMS) - all_sources == EXPECTED_UNSOURCED_ITEMS
+    assert set(ITEMS) - all_sources - profession_sources == EXPECTED_UNSOURCED_ITEMS
 
 
 def test_all_enemy_drop_tables_leave_a_no_drop_window_and_stay_in_rank_ranges():

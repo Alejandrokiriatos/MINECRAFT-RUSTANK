@@ -225,9 +225,12 @@ def test_bank_moves_are_atomic_under_repeated_concurrent_callbacks(tmp_path):
 def test_every_catalog_item_has_valid_equipment_data_and_reference_price():
     from item_data import SLOTS
 
-    assert len(ITEMS) == 107
+    from profession_data import PROFESSION_ITEMS
+    assert len(ITEMS) == 107 + len(PROFESSION_ITEMS)
     assert all(int(item.get("price", 0)) > 0 for item in ITEMS.values())
-    assert all(item.get("slot") in SLOTS for item in ITEMS.values())
+    # Equipo con ranura; materiales y consumibles de profesiones sin ranura.
+    assert all(item.get("slot") in SLOTS or item.get("kind") in
+               ("material", "consumable") for item in ITEMS.values())
     assert all(int(item.get("level", 0)) >= 1 for item in ITEMS.values())
     assert all(
         int(item.get("attack", -1)) >= 0 and int(item.get("defense", -1)) >= 0

@@ -103,7 +103,7 @@ class DatabaseTests(unittest.TestCase):
                     )
                 }
 
-            self.assertEqual(version[0], "9")
+            self.assertEqual(version[0], "10")
             self.assertTrue({
                 "users", "characters", "character_stats", "quest_progress",
                 "inventory", "bank_storage", "equipment", "active_battles",
@@ -162,7 +162,7 @@ class DatabaseTests(unittest.TestCase):
                 {"item_id": "rusty_sword", "quantity": 1},
                 migrated.get_items(character_id),
             )
-            self.assertEqual(version[0], "9")
+            self.assertEqual(version[0], "10")
             self.assertIn("daily_quest_progress", tables)
             self.assertIn("character_talents", tables)
 
