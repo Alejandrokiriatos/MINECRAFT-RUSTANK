@@ -202,7 +202,8 @@ function badgePill(n) {
   return n ? `<span class="pill-badge">${n > 9 ? "9+" : n}</span>` : "";
 }
 const NO_NAV_ROUTES = ["bienvenida", "entrar", "registro", "verificar",
-  "recuperar", "crear", "crear/raza", "crear/clase", "crear/nombre"];
+  "recuperar", "crear", "crear/raza", "crear/clase", "crear/nombre",
+  "personajes"];
 function syncChrome(routeName) {
   const c = character();
   document.getElementById("top-character").innerHTML = c
@@ -635,15 +636,7 @@ async function pageInicio() {
           <div class="card tap access-card" onclick="go('${route}')">
             <h3>${icon(ic)} ${name}</h3><p class="muted small">${sub}</p></div>`).join("")}
       </div>`).join("")}
-    <h2>Tus personajes</h2>
-    ${account.characters.map(ch => `
-      <div class="card ${ch.id === c.id ? "" : "tap"}" ${ch.id === c.id ? "" : `onclick="pickCharacter(${ch.id})"`}>
-        <div class="row"><div class="grow"><b>${esc(ch.display_name)}</b>
-          <div class="muted small">${raceIcon(ch.race_id)} ${esc(ch.race_name)} ·
-            ${classIcon(ch.class_id)} ${esc(ch.class_name)}</div></div>
-        <span class="chip">${ch.id === c.id ? "En juego" : "Nivel " + ch.level}</span></div>
-      </div>`).join("")}
-    <div class="btnrow"><button onclick="go('crear')">${icon("plus")} Crear otro personaje</button></div>
+    <div class="btnrow"><button onclick="go('personajes')">${icon("users")} Tus personajes (${account.characters.length})</button></div>
     <h2>Habilidades</h2>
     <div class="card">
       ${detail.skill ? `<p>${icon("sword")} <b>${esc(detail.skill.name)}</b>
@@ -656,7 +649,25 @@ async function pageInicio() {
     </div>`;
 }
 
-window.pickCharacter = id => { setCharacter(id); route(); };
+window.pickCharacter = id => { setCharacter(id); go("inicio"); };
+
+/* Selección de personajes: página propia, sin barra inferior. */
+async function pagePersonajes() {
+  await loadAccount();
+  const c = character();
+  syncChrome("personajes");
+  view.innerHTML = `
+    <p><a href="#/inicio">← Volver al inicio</a></p>
+    <h1>Tus personajes</h1>
+    ${account.characters.map(ch => `
+      <div class="card ${ch.id === c.id ? "" : "tap"}" ${ch.id === c.id ? "" : `onclick="pickCharacter(${ch.id})"`}>
+        <div class="row"><div class="grow"><b>${esc(ch.display_name)}</b>
+          <div class="muted small">${raceIcon(ch.race_id)} ${esc(ch.race_name)} ·
+            ${classIcon(ch.class_id)} ${esc(ch.class_name)}</div></div>
+        <span class="chip">${ch.id === c.id ? "En juego" : "Nivel " + ch.level}</span></div>
+      </div>`).join("")}
+    <div class="btnrow"><button class="primary" onclick="go('crear')">${icon("plus")} Crear otro personaje</button></div>`;
+}
 
 /* ---------- Crear personaje, página a página ----------
    1 facción → 2 raza (con su historia) → 3 clase (con su explicación)
@@ -1921,7 +1932,7 @@ const PAGES = {
   "misiones": pageMisiones, "mercado": pageMercado, "mas": pageMas,
   "mazmorra": pageMazmorra, "grupo": pageGrupo, "gremio": pageGremio,
   "amigos": pageAmigos, "eventos": pageEventos, "admin": pageAdmin,
-  "configuracion": pageConfiguracion
+  "configuracion": pageConfiguracion, "personajes": pagePersonajes
 };
 const PUBLIC_PAGES = {
   "bienvenida": pageBienvenida, "entrar": pageEntrar,

@@ -53,4 +53,12 @@ def test_medium_polish_fitting_reorganization():
     assert "copyReferral" in APP_JS
     # El bloque Propietario no se muestra a cuentas con rango.
     assert "account.rank ? \"\"" in APP_JS
-    assert "game-ank-shell-v8" in SW
+    assert "game-ank-shell-v9" in SW
+
+
+def test_bottom_nav_hidden_in_creation_and_character_selection():
+    # La barra inferior no aparece creando personaje ni en la
+    # selección de personajes (orden del propietario, 2026-12-17).
+    assert "#bottomnav[hidden]{display:none!important}" in APP_CSS
+    assert '"personajes"]' in APP_JS
+    assert "pagePersonajes" in APP_JS
