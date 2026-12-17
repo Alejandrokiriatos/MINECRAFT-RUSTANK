@@ -4665,8 +4665,8 @@ async def dungeon_start_callback(callback: CallbackQuery, db: GameDatabase) -> N
         lines.append(line)
     if not result["success"]:
         lines.append("\nEl grupo no superó todos los encuentros. No se entregó botín ni experiencia.")
-    elif claimed and all(int(row["xp"]) == 0 and int(row["gold"]) == 0 for row in claimed):
-        lines.append("\nSe alcanzó el límite diario de dos recompensas de progreso de mazmorra. Puedes repetirla por el botín.")
+    elif claimed:
+        lines.append("\nLas primeras cuatro victorias del día dan recompensa completa; después, la mitad de experiencia y oro.")
     await _edit_screen(
         callback.message, "\n".join(lines),
         InlineKeyboardMarkup(inline_keyboard=[

@@ -1,6 +1,6 @@
 /* Service worker: guarda la cáscara de la app para abrir rápido y con
    conexión mala. La API nunca se cachea: el juego siempre va al servidor. */
-const CACHE = "game-ank-shell-v10";
+const CACHE = "game-ank-shell-v11";
 const SHELL = ["/app", "/app/app.css", "/app/app.js", "/app/icon.svg",
                "/app/manifest.webmanifest"];
 

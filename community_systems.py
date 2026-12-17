@@ -21,7 +21,7 @@ MARKET_LISTING_HOURS = 72
 REFERRAL_LEVEL_MILESTONE = 5
 REFERRAL_GOLD_REWARD = 100
 MAX_GROUP_MEMBERS = 5
-DAILY_DUNGEON_REWARD_LIMIT = 2
+DAILY_DUNGEON_REWARD_LIMIT = 4
 
 
 def initialize_community_schema(conn: sqlite3.Connection) -> None:
@@ -985,7 +985,14 @@ def save_dungeon_run(
                      AND date(r.started_at)=date('now')""",
                 (int(row["character_id"]),),
             ).fetchone()["n"])
-            progress_reward_allowed = bool(result.get("success")) and daily_rewards < DAILY_DUNGEON_REWARD_LIMIT
+            # Primeras 4 victorias del día: recompensa completa.
+            # Después: mitad de experiencia y oro (orden del propietario).
+            if not result.get("success"):
+                reward_multiplier = 0.0
+            elif daily_rewards < DAILY_DUNGEON_REWARD_LIMIT:
+                reward_multiplier = 1.0
+            else:
+                reward_multiplier = 0.5
             conn.execute(
                 """INSERT INTO dungeon_run_members(
                     run_id,character_id,role,result_hp,xp_reward,gold_reward,item_reward
@@ -993,8 +1000,10 @@ def save_dungeon_run(
                 (
                     run_id, int(row["character_id"]), str(row.get("role", "damage")),
                     int(row.get("hp_remaining", 0)),
-                    int(row.get("xp", 0)) if progress_reward_allowed else 0,
-                    int(row.get("gold", 0)) if progress_reward_allowed else 0,
+                    max(1, int(int(row.get("xp", 0)) * reward_multiplier))
+                    if reward_multiplier else 0,
+                    max(1, int(int(row.get("gold", 0)) * reward_multiplier))
+                    if reward_multiplier else 0,
                     row.get("item_id") if result.get("success") else None,
                 ),
             )

@@ -764,7 +764,7 @@ def dungeon_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]
         "group": _group_view(group, character["id"]) if group else None,
         "pending_rewards": pending,
         "rewards_today": dungeon_rewards_today(db, character["id"]),
-        "rewards_limit": 2,
+        "rewards_limit": 4,
     }
 
 
