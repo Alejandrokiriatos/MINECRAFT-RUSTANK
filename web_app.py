@@ -46,6 +46,19 @@ _LINK_WINDOW_SECONDS = 10 * 60
 _RATE_ATTEMPTS: dict[str, list[float]] = {}
 
 
+def _client_ip(request: web.Request) -> str:
+    """IP real del jugador tras el proxy de Render.
+
+    Sin esto, muchas peticiones se ven con la IP del proxy y comparten
+    el mismo cupo antiabuso: un jugador real puede quedar bloqueado
+    por registros de otros (pasó el 2026-12-17 tras una prueba de carga).
+    """
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip() or (request.remote or "?")
+    return request.remote or "?"
+
+
 def _rate_limited(bucket: str, ip: str, limit: int, window: int) -> bool:
     now = time.time()
     key = f"{bucket}:{ip}"
@@ -137,7 +150,7 @@ async def auth_link(request: web.Request) -> web.Response:
     if not _telegram_enabled():
         return _error("La entrada por Telegram ya no está disponible. "
                       "Entra con tu Gmail.", 410)
-    if _link_rate_limited(request.remote or "?"):
+    if _link_rate_limited(_client_ip(request)):
         return _error("Demasiados intentos. Espera unos minutos y pide un "
                       "código nuevo con /app en el bot.", 429)
     data = await _body(request)
@@ -192,7 +205,7 @@ def _notice_redirect(code: str) -> web.Response:
 async def auth_google_start(request: web.Request) -> web.Response:
     if not google_auth.configured():
         return _notice_redirect("google-pendiente")
-    if _rate_limited("google", request.remote or "?", 20, 600):
+    if _rate_limited("google", _client_ip(request), 20, 600):
         return _notice_redirect("demasiados-intentos")
     state = google_auth.new_state()
     verifier = google_auth.new_verifier()
@@ -246,7 +259,7 @@ async def _auth_call(request: web.Request, func, *args) -> web.Response:
 
 async def auth_register(request: web.Request) -> web.Response:
     # Límite generoso: en Cuba muchas personas comparten IP.
-    if _rate_limited("register", request.remote or "?", 30, 3600):
+    if _rate_limited("register", _client_ip(request), 300, 3600):
         return _error("Demasiados registros desde esta conexión. "
                       "Espera un rato.", 429)
     data = await _body(request)
@@ -258,7 +271,7 @@ async def auth_register(request: web.Request) -> web.Response:
 
 
 async def auth_verify(request: web.Request) -> web.Response:
-    if _rate_limited("verify", request.remote or "?", 15, 600):
+    if _rate_limited("verify", _client_ip(request), 15, 600):
         return _error("Demasiados intentos. Espera unos minutos.", 429)
     data = await _body(request)
     result = await asyncio.to_thread(
@@ -269,7 +282,7 @@ async def auth_verify(request: web.Request) -> web.Response:
 
 
 async def auth_resend(request: web.Request) -> web.Response:
-    if _rate_limited("resend", request.remote or "?", 5, 3600):
+    if _rate_limited("resend", _client_ip(request), 5, 3600):
         return _error("Demasiados códigos pedidos. Espera un rato.", 429)
     data = await _body(request)
     return await _auth_call(
@@ -278,7 +291,7 @@ async def auth_resend(request: web.Request) -> web.Response:
 
 
 async def auth_login(request: web.Request) -> web.Response:
-    if _rate_limited("login", request.remote or "?", 60, 600):
+    if _rate_limited("login", _client_ip(request), 300, 600):
         return _error("Demasiados intentos. Espera unos minutos.", 429)
     data = await _body(request)
     result = await asyncio.to_thread(
@@ -289,7 +302,7 @@ async def auth_login(request: web.Request) -> web.Response:
 
 
 async def auth_reset_request(request: web.Request) -> web.Response:
-    if _rate_limited("reset", request.remote or "?", 5, 3600):
+    if _rate_limited("reset", _client_ip(request), 5, 3600):
         return _error("Demasiados intentos. Espera un rato.", 429)
     data = await _body(request)
     return await _auth_call(
@@ -298,7 +311,7 @@ async def auth_reset_request(request: web.Request) -> web.Response:
 
 
 async def auth_reset_confirm(request: web.Request) -> web.Response:
-    if _rate_limited("verify", request.remote or "?", 15, 600):
+    if _rate_limited("verify", _client_ip(request), 15, 600):
         return _error("Demasiados intentos. Espera unos minutos.", 429)
     data = await _body(request)
     return await _auth_call(
@@ -381,7 +394,7 @@ async def settings_telegram_unlink(request: web.Request) -> web.Response:
 
 
 async def settings_claim_owner(request: web.Request) -> web.Response:
-    if _rate_limited("owner-claim", request.remote or "?", 10, 3600):
+    if _rate_limited("owner-claim", _client_ip(request), 10, 3600):
         return _error("Demasiados intentos. Espera un rato.", 429)
     data = await _body(request)
     import admin_system
