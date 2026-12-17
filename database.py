@@ -13,9 +13,10 @@ from community_systems import initialize_community_schema, apply_referral_milest
 from admin_system import can_use_reserved_name, initialize_admin_schema
 from web_auth import initialize_web_schema
 from email_auth import initialize_email_schema
+from profession_system import initialize_profession_schema
 from typing import Any, Iterator
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 HEALTH_REGEN_INTERVAL_SECONDS = 60
 HEALTH_REGEN_PERCENT_PER_INTERVAL = 5
 
@@ -374,6 +375,8 @@ class GameDatabase:
             initialize_web_schema(conn)
             # v9: cuentas con Gmail verificado y gestión de cuenta.
             initialize_email_schema(conn)
+            # v10: profesiones (aditivo; personajes existentes sin profesiones).
+            initialize_profession_schema(conn)
 
             # Marca el esquema después de aplicar todas las tablas y migraciones.
             # Las bases antiguas sin este marcador se migran una sola vez.

@@ -146,7 +146,8 @@ def _ability_view(ability: dict) -> dict[str, Any]:
     }
 
 
-KIND_NAMES = {"weapon": "Arma", "armor": "Armadura", "accessory": "Accesorio"}
+KIND_NAMES = {"weapon": "Arma", "armor": "Armadura", "accessory": "Accesorio",
+              "material": "Material", "consumable": "Consumible"}
 
 _FLAVOR = {
     "weapon": "Forjada para las rutas de Alderyn; su filo guarda el eco de "
@@ -174,7 +175,7 @@ def item_view(item_id: str, quantity: int = 1,
         "name": item["name"],
         "quantity": int(quantity),
         "slot": item["slot"],
-        "slot_name": SLOTS[item["slot"]],
+        "slot_name": SLOTS.get(item["slot"], KIND_NAMES.get(item.get("kind"), "Objeto")),
         "rarity": item["rarity"],
         "rarity_name": rarity_name,
         "rarity_icon": rarity_icon,
@@ -186,8 +187,10 @@ def item_view(item_id: str, quantity: int = 1,
         "kind_name": KIND_NAMES.get(item.get("kind"), "Objeto"),
         "description": item.get("description") or _item_flavor(item),
         "art": item_art(item_id),
+        "bound_to_crafter": bool(item.get("bound_to_crafter")),
+        "effect": item.get("effect"),
     }
-    current_id = (equipped_by_slot or {}).get(item["slot"])
+    current_id = (equipped_by_slot or {}).get(item["slot"]) if item["slot"] else None
     current = get_item(current_id) if current_id else None
     if current:
         view["equipped_name"] = current["name"]
@@ -227,8 +230,14 @@ def equip(db: Any, telegram_id: int, character_id: int, item_id: str) -> dict[st
     item = get_item(item_id)
     if not item:
         raise ServiceError("Ese objeto no existe.")
+    if not item["slot"]:
+        raise ServiceError("Ese objeto no se equipa: es material o consumible.")
     if int(character["level"]) < int(item["level"]):
         raise ServiceError(f"Necesitas nivel {item['level']} para equipar {item['name']}.")
+    if item.get("bound_to_crafter"):
+        from profession_system import has_crafter_skill_for_item
+        if not has_crafter_skill_for_item(db, character["id"], item_id):
+            raise ServiceError("Esa pieza solo la puede usar quien la fabricó.")
     if not db.equip_item(character["id"], item_id, item["slot"], int(item["level"])):
         raise ServiceError("No tienes ese objeto en la mochila.")
     return inventory_view(db, telegram_id, character_id)
@@ -417,6 +426,8 @@ def battle_action(db: Any, telegram_id: int, character_id: int,
     drop = None
     quest_updates: list[tuple[str, int]] = []
     if turn["outcome"] == "won":
+        from profession_system import register_skinning
+        register_skinning(db, character["id"], {**enemy, "id": battle["enemy_id"]})
         xp_reward, gold_reward = scaled_rewards(character["level"], enemy)
         drop = roll_drop(enemy)
         for quest_id, quest in QUESTS.items():
@@ -1315,3 +1326,72 @@ def admin_grant_xp(db: Any, telegram_id: int, character_id: int,
     _require_permission(db, telegram_id, "economy")
     return _admin_result(grant_xp(db, telegram_id, int(character_id),
                                   int(amount), reason, key))
+
+
+# --- Profesiones ------------------------------------------------------------
+def _profession_call(func, *args):
+    from profession_system import ProfessionError
+    try:
+        return func(*args)
+    except ProfessionError as exc:
+        raise ServiceError(str(exc), exc.status)
+
+def professions(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
+    from profession_system import professions_view
+    character = owned_character(db, telegram_id, character_id)
+    view = professions_view(db, character)
+    view["character"] = character_summary(db, character, telegram_id)
+    return view
+
+def profession_learn(db: Any, telegram_id: int, character_id: int,
+                     profession_id: str) -> dict[str, Any]:
+    from profession_system import learn_profession
+    character = owned_character(db, telegram_id, character_id)
+    result = _profession_call(learn_profession, db, character, profession_id)
+    result["character"] = character_summary(
+        db, owned_character(db, telegram_id, character_id), telegram_id)
+    return result
+
+def profession_forget(db: Any, telegram_id: int, character_id: int,
+                      profession_id: str) -> dict[str, Any]:
+    from profession_system import forget_profession
+    character = owned_character(db, telegram_id, character_id)
+    return _profession_call(forget_profession, db, character["id"], profession_id)
+
+def profession_rank(db: Any, telegram_id: int, character_id: int,
+                    profession_id: str) -> dict[str, Any]:
+    from profession_system import unlock_rank
+    character = owned_character(db, telegram_id, character_id)
+    return _profession_call(unlock_rank, db, character["id"], profession_id)
+
+def profession_tool(db: Any, telegram_id: int, character_id: int,
+                    profession_id: str) -> dict[str, Any]:
+    from profession_system import buy_tool
+    character = owned_character(db, telegram_id, character_id)
+    return _profession_call(buy_tool, db, character["id"], profession_id)
+
+def profession_gather(db: Any, telegram_id: int, character_id: int,
+                      node_id: str) -> dict[str, Any]:
+    from profession_system import gather
+    character = owned_character(db, telegram_id, character_id)
+    return _profession_call(gather, db, character, node_id)
+
+def profession_skin(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
+    from profession_system import skin
+    character = owned_character(db, telegram_id, character_id)
+    return _profession_call(skin, db, character)
+
+def profession_craft(db: Any, telegram_id: int, character_id: int,
+                     recipe_id: str, quantity: int = 1) -> dict[str, Any]:
+    from profession_system import craft
+    character = owned_character(db, telegram_id, character_id)
+    return _profession_call(craft, db, character, recipe_id, quantity)
+
+def use_item(db: Any, telegram_id: int, character_id: int,
+             item_id: str) -> dict[str, Any]:
+    from profession_system import use_consumable
+    character = owned_character(db, telegram_id, character_id)
+    result = _profession_call(use_consumable, db, character, item_id)
+    result["character"] = character_summary(
+        db, owned_character(db, telegram_id, character_id), telegram_id)
+    return result

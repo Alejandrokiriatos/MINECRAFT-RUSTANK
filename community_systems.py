@@ -583,7 +583,8 @@ def create_market_listing(
     quantity, total_price = int(quantity), int(total_price)
     if quantity <= 0 or quantity > 10000 or total_price <= 0 or total_price > 1_000_000_000:
         return None
-    if not get_item(item_id):
+    item = get_item(item_id)
+    if not item or item.get("bound_to_crafter"):
         return None
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")

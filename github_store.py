@@ -45,7 +45,7 @@ REQUIRED_DB_TABLES = {
     "daily_quest_progress",
 }
 SCHEMA_META_TABLE = "schema_meta"
-CURRENT_DB_SCHEMA_VERSION = 9
+CURRENT_DB_SCHEMA_VERSION = 10
 
 # Columnas mínimas del esquema histórico que GameDatabase puede migrar.
 LEGACY_REQUIRED_COLUMNS = {
@@ -193,6 +193,26 @@ SCHEMA_V9_REQUIRED_COLUMNS.update({
     },
 })
 
+# v10 añade profesiones, nodos, beneficios temporales y desuello pendiente.
+SCHEMA_V10_REQUIRED_COLUMNS = {
+    table: set(columns)
+    for table, columns in SCHEMA_V9_REQUIRED_COLUMNS.items()
+}
+SCHEMA_V10_REQUIRED_COLUMNS.update({
+    "character_professions": {
+        "character_id", "profession_id", "skill", "cap", "tool_tier",
+        "last_gather_at", "learned_at",
+    },
+    "profession_node_state": {"node_id", "charges", "respawn_at"},
+    "character_buffs": {
+        "character_id", "buff_key", "attack_bonus", "defense_bonus",
+        "expires_at",
+    },
+    "character_skinning": {
+        "character_id", "enemy_id", "region", "tier", "expires_at",
+    },
+})
+
 SCHEMA_REQUIRED_COLUMNS_BY_VERSION = {
     1: SCHEMA_V1_REQUIRED_COLUMNS,
     2: SCHEMA_V2_REQUIRED_COLUMNS,
@@ -202,7 +222,8 @@ SCHEMA_REQUIRED_COLUMNS_BY_VERSION = {
     6: SCHEMA_V6_REQUIRED_COLUMNS,
     7: SCHEMA_V7_REQUIRED_COLUMNS,
     8: SCHEMA_V8_REQUIRED_COLUMNS,
-    CURRENT_DB_SCHEMA_VERSION: SCHEMA_V9_REQUIRED_COLUMNS,
+    9: SCHEMA_V9_REQUIRED_COLUMNS,
+    CURRENT_DB_SCHEMA_VERSION: SCHEMA_V10_REQUIRED_COLUMNS,
 }
 
 def _is_valid_sqlite(path: Path) -> bool:

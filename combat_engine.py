@@ -45,9 +45,11 @@ def player_profile(
     talent_ranks = {row["talent_id"]: int(row["rank"])
                     for row in db.get_character_talents(character["id"], "combat")}
     talent_effects = calculate_talent_effects(class_id, talent_ranks)
+    from profession_system import active_buffs
+    buff_attack, buff_defense = active_buffs(db, character["id"])
     return {"hp":int(stats["hp"]),"max_hp":int(stats["max_hp"]),
-            "attack":int(stats["attack"])+bonus_attack,
-            "defense":int(stats["defense"])+bonus_defense+int(talent_effects["defense_bonus"]),
+            "attack":int(stats["attack"])+bonus_attack+buff_attack,
+            "defense":int(stats["defense"])+bonus_defense+buff_defense+int(talent_effects["defense_bonus"]),
             "base_attack":int(stats["attack"]),
             "base_defense":int(stats["defense"]),
             "equipment_attack_bonus":bonus_attack,
