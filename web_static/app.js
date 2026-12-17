@@ -213,7 +213,7 @@ function syncChrome(routeName) {
   nav.hidden = !c || NO_NAV_ROUTES.includes(routeName);
   document.body.classList.toggle("no-nav", nav.hidden);
   const MAS_ROUTES = ["mercado", "mazmorra", "grupo", "gremio", "amigos",
-    "eventos", "configuracion", "admin"];
+    "eventos", "configuracion", "admin", "profesiones"];
   const active = routeName === "equipo" ? "mochila"
     : MAS_ROUTES.includes(routeName) ? "mas" : routeName;
   renderBadges();
@@ -987,7 +987,8 @@ async function pageMochila() {
   const data = await api(`/api/characters/${c.id}/inventory`);
   updateCharacterState(data.character, "mochila");
   const filters = [["todo", "Todo"], ["weapon", "Armas"],
-    ["armor", "Armadura"], ["accessory", "Accesorios"]];
+    ["armor", "Armadura"], ["accessory", "Accesorios"],
+    ["material", "Materiales"], ["consumable", "Consumibles"]];
   const shown = mochilaFilter === "todo" ? data.items
     : data.items.filter(item => item.kind === mochilaFilter);
   const pieces = data.items.reduce((n, item) => n + item.quantity, 0);
@@ -1002,7 +1003,10 @@ async function pageMochila() {
         onclick="setMochilaFilter('${id}')">${label}</button>`).join("")}</div>
     ${shown.length ? shown.map(item => itemCard(item, `
       <div class="btnrow">
-        <button class="primary" onclick="equipItem('${item.item_id}')">Equipar</button>
+        ${item.kind === "consumable"
+          ? `<button class="primary" onclick="useItem('${item.item_id}')">Usar</button>`
+          : item.slot
+            ? `<button class="primary" onclick="equipItem('${item.item_id}')">Equipar</button>` : ""}
         <button onclick="sellItem('${item.item_id}', ${item.quantity}, ${item.price})">Vender</button>
         <button onclick="moveItem('${item.item_id}', true)">Al banco</button>
       </div>`)).join("")
@@ -1020,6 +1024,15 @@ async function pageMochila() {
       : `<div class="card center muted">El banco está vacío. Desde la ficha de un objeto puedes enviarlo aquí con «Al banco».</div>`}`;
 }
 
+window.useItem = async itemId => {
+  closeSheet();
+  try {
+    const res = await api(`/api/characters/${character().id}/use-item`,
+      { method: "POST", body: { item_id: itemId } }, 0);
+    toast(res.message);
+    route();
+  } catch (err) { toast(friendlyError(err)); }
+};
 window.equipItem = async itemId => {
   closeSheet();
   try {
@@ -1145,6 +1158,7 @@ async function pageExplorar() {
   if (!c) { go("inicio"); return; }
   loading();
   const data = await api(`/api/characters/${c.id}/explore`);
+  const prof = await api(`/api/characters/${c.id}/professions`).catch(() => null);
   updateCharacterState(data.character || data, "explorar");
   if (data.battle) { renderBattle(data.battle); return; }
   view.innerHTML = `
@@ -1157,6 +1171,10 @@ async function pageExplorar() {
       <p class="small muted">Enemigos de tu región y tu rango de nivel.
       Nivel recomendado: el de cada enemigo; si te supera, pega más fuerte.</p>
     </div>
+    ${prof && prof.can_skin ? `<div class="card"><p>🐾 Hay un cadáver reciente.</p>
+      <div class="btnrow"><button class="primary" onclick="skinCorpse()">Despellejar</button></div></div>` : ""}
+    ${prof && prof.nodes.length ? `<div class="btnrow">
+      <button onclick="go('profesiones')">⛏️ Recolección: ${prof.nodes.filter(n => n.available).length} puntos disponibles</button></div>` : ""}
     ${battleHistory.length ? `<div class="log battle-history">${battleHistory.map(
       line => `<p>${esc(line)}</p>`).join("")}</div>` : ""}
     ${data.enemies.map(e => `
@@ -1173,6 +1191,14 @@ async function pageExplorar() {
         </div>
       </div>`).join("")}`;
 }
+window.skinCorpse = async () => {
+  try {
+    const res = await api(`/api/characters/${character().id}/professions/skin`,
+      { method: "POST", body: {} }, 0);
+    toast(res.message + (res.skill_up ? ` Desuello ${res.skill}.` : ""));
+    route();
+  } catch (err) { toast(friendlyError(err)); }
+};
 function renderBattle(battle) {
   const c = character();
   updateCharacterState({ hp: battle.player_hp, max_hp: battle.player_max_hp },
@@ -1891,6 +1917,93 @@ window.closeSession = async id => {
 };
 
 /* ---------- Más ---------- */
+async function pageProfesiones() {
+  const c = character(); if (!c) { go("inicio"); return; }
+  loading();
+  const data = await api(`/api/characters/${c.id}/professions`);
+  updateCharacterState(data.character, "mas");
+  const profCard = p => {
+    if (!p.learned) return `<div class="card">
+      <h3>${p.icon} ${esc(p.name)}</h3>
+      <p class="small">${esc(p.description)}</p>
+      <p class="muted small">${esc(p.feeds)}${p.kind === "secondary"
+        ? " · Secundaria gratuita, no ocupa hueco."
+        : " · Ocupa uno de tus dos huecos."}</p>
+      <div class="btnrow"><button class="primary"
+        onclick="profAction('learn','${p.id}')">Aprender · ${data.learn_cost} oro</button></div></div>`;
+    return `<div class="card">
+      <div class="row"><h3 class="grow">${p.icon} ${esc(p.name)}</h3>
+        <span class="chip">${esc(p.rank)} · ${p.skill}/${p.cap}</span></div>
+      ${bar(p.skill, p.cap, "xp")}
+      <div class="btnrow">
+        ${p.next_rank_cost && p.skill >= p.cap
+          ? `<button class="primary" onclick="profAction('rank','${p.id}')">Subir de rango · ${p.next_rank_cost} oro</button>` : ""}
+        ${p.tool_cost && p.kind === "gathering"
+          ? `<button onclick="profAction('tool','${p.id}')">Mejor herramienta · ${p.tool_cost} oro</button>` : ""}
+        <button class="ghost danger-text" onclick="forgetProfession('${p.id}','${esc(p.name)}')">Olvidar</button>
+      </div>
+      ${(p.recipes || []).length ? `<h4>Recetas</h4>
+        <p class="muted small">🟠 sube casi siempre · 🟡 a veces · 🟢 rara vez · ⚪ ya no sube.</p>
+        ${p.recipes.filter(r => r.color !== "bloqueado").map(r => `
+          <div class="row"><div class="grow"><b>${r.color_icon} ${esc(r.name)}</b>
+            <div class="muted small">${r.materials.map(m =>
+              `${esc(m.name)} ${m.owned}/${m.needed}`).join(" · ")}</div></div>
+            <button ${r.can_craft ? "" : "disabled"}
+              onclick="craftRecipe('${r.id}',1)">Fabricar</button>
+            <button ${r.can_craft ? "" : "disabled"}
+              onclick="craftRecipe('${r.id}',5)">×5</button></div>`).join("")}
+        ${p.recipes.some(r => r.color === "bloqueado")
+          ? `<p class="muted small">🔒 ${p.recipes.filter(r => r.color === "bloqueado").length} recetas por desbloquear subiendo habilidad.</p>` : ""}` : ""}
+    </div>`;
+  };
+  view.innerHTML = `<h1>🛠️ Profesiones</h1>
+    <p class="muted">Máximo dos profesiones por personaje y Cocina gratis.
+    Subir cuesta esfuerzo: farmea, fabrica y busca recetas nuevas.
+    Los materiales y productos se venden en el Mercado.</p>
+    ${data.can_skin ? `<div class="card"><p>🐾 Hay un cadáver reciente.</p>
+      <div class="btnrow"><button class="primary" onclick="skinCorpse()">Despellejar</button></div></div>` : ""}
+    ${data.professions.map(profCard).join("")}
+    ${data.nodes.length ? `<h2>⛏️ Puntos de recolección</h2>
+      <p class="muted small">Cargas compartidas con otros jugadores. No siempre
+      sale material: a veces solo polvo. Espera unos segundos entre intentos.</p>
+      ${data.nodes.map(n => `<div class="card">
+        <div class="row"><b class="grow">${esc(n.name)}</b>
+          <span class="chip">${esc(n.region_name)}</span></div>
+        <p class="muted small">${esc(n.profession_name)} ${n.skill_required}
+          · cargas ${n.charges_left}/${n.charges}${n.danger ? " · ⚠️ zona con enemigos" : ""}</p>
+        <div class="btnrow"><button class="${n.available ? "primary" : ""}"
+          ${n.available ? "" : "disabled"} onclick="gatherNode('${n.id}')">
+          ${n.locked ? `🔒 Necesitas ${n.skill_required}` : n.available ? "Recolectar" : "Agotado, vuelve en unos minutos"}
+        </button></div></div>`).join("")}` : ""}`;
+}
+window.profAction = async (kind, professionId) => {
+  try {
+    const res = await api(`/api/characters/${character().id}/professions/${kind}`,
+      { method: "POST", body: { profession_id: professionId } }, 0);
+    toast(res.message); route();
+  } catch (err) { toast(friendlyError(err)); }
+};
+window.forgetProfession = async (professionId, name) => {
+  if (!confirm(`¿Olvidar ${name}? Pierdes toda la habilidad subida.`)) return;
+  window.profAction("forget", professionId);
+};
+window.gatherNode = async nodeId => {
+  try {
+    const res = await api(`/api/characters/${character().id}/professions/gather`,
+      { method: "POST", body: { node_id: nodeId } }, 0);
+    toast(res.message + (res.skill_up ? ` Habilidad ${res.skill}.` : ""));
+    route();
+  } catch (err) { toast(friendlyError(err)); }
+};
+window.craftRecipe = async (recipeId, quantity) => {
+  try {
+    const res = await api(`/api/characters/${character().id}/professions/craft`,
+      { method: "POST", body: { recipe_id: recipeId, quantity } }, 0);
+    toast(res.message + (res.skill_up ? ` Habilidad ${res.skill}.` : ""));
+    route();
+  } catch (err) { toast(friendlyError(err)); }
+};
+
 async function pageMas() {
   syncChrome("mas");
   const rank = account && account.rank;
@@ -1906,6 +2019,8 @@ async function pageMas() {
       ${card("eventos", "calendar", "Eventos", "Agenda e inscripción.", badges.eventos)}
       ${card("mercado", "market", "Mercado", "Compra y vende objetos.")}
       ${card("explorar", "swords", "Explorar", "Combate por turnos.")}
+      ${card("profesiones", "gear", "Profesiones", "Farmea, fabrica y vende.")}
+      ${card("mochila", "bag", "Mochila", "Equipo, materiales y pociones.")}
     </div>
     <h2>Comunidad</h2>
     <div class="access-grid">
@@ -1938,7 +2053,8 @@ const PAGES = {
   "misiones": pageMisiones, "mercado": pageMercado, "mas": pageMas,
   "mazmorra": pageMazmorra, "grupo": pageGrupo, "gremio": pageGremio,
   "amigos": pageAmigos, "eventos": pageEventos, "admin": pageAdmin,
-  "configuracion": pageConfiguracion, "personajes": pagePersonajes
+  "configuracion": pageConfiguracion, "personajes": pagePersonajes,
+  "profesiones": pageProfesiones
 };
 const PUBLIC_PAGES = {
   "bienvenida": pageBienvenida, "entrar": pageEntrar,

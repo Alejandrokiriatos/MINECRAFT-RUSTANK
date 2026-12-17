@@ -510,6 +510,35 @@ async def help_command(message: Message) -> None:
     await message.answer(HELP_TEXT)
 
 
+@router.message(Command("profesiones"))
+async def professions_command(message: Message, db: GameDatabase) -> None:
+    """Resumen de profesiones; aprender/farmear/fabricar vive en la app."""
+    if not message.from_user:
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    if not character:
+        await message.answer("Primero crea un personaje con /start.")
+        return
+    from profession_system import professions_view
+    view = professions_view(db, character)
+    lines = ["🛠️ <b>Profesiones</b> (máximo dos + Cocina gratis)"]
+    for prof in view["professions"]:
+        if prof["learned"]:
+            lines.append(
+                f"{prof['icon']} {prof['name']}: {prof['skill']}/{prof['cap']} "
+                f"({prof['rank']})")
+        else:
+            lines.append(f"{prof['icon']} {prof['name']}: sin aprender")
+    available = [n for n in view["nodes"] if n["available"]]
+    if available:
+        lines.append("\n⛏️ Puntos disponibles ahora: " +
+                     ", ".join(n["name"] for n in available[:6]))
+    if view["can_skin"]:
+        lines.append("\n🐾 Tienes un cadáver reciente para despellejar en la app.")
+    lines.append("\nAprende, farmea y fabrica desde la app: Más → Profesiones.")
+    await message.answer("\n".join(lines))
+
+
 @router.message(Command("app"))
 async def app_command(message: Message, db: GameDatabase) -> None:
     """Código de un solo uso para entrar en la app web con esta cuenta."""
