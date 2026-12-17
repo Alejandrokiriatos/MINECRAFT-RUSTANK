@@ -1005,6 +1005,20 @@ def save_dungeon_run(
         return run_id
 
 
+def dungeon_rewards_today(db: Any, character_id: int) -> int:
+    """Victorias de mazmorra de hoy que ya consumieron recompensa de progreso."""
+    with db.connection() as conn:
+        return int(conn.execute(
+            """SELECT COUNT(*) AS n
+               FROM dungeon_run_members m
+               JOIN dungeon_runs r ON r.id=m.run_id
+               WHERE m.character_id=? AND r.status='completed'
+                 AND date(r.started_at)=date('now')
+                 AND (m.xp_reward>0 OR m.gold_reward>0)""",
+            (character_id,),
+        ).fetchone()["n"])
+
+
 def unclaimed_dungeon_rewards(db: Any, character_id: int) -> list[dict[str, Any]]:
     with db.connection() as conn:
         rows = conn.execute(

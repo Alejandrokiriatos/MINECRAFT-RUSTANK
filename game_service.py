@@ -40,7 +40,7 @@ from community_systems import (
     list_public_guilds, post_group_message, post_guild_message,
     recent_group_messages, recent_guild_messages, register_referral,
     request_friend, save_dungeon_run, set_group_role,
-    set_guild_member_role, unclaimed_dungeon_rewards,
+    set_guild_member_role, dungeon_rewards_today, unclaimed_dungeon_rewards,
 )
 from dungeon_data import DUNGEONS, DUNGEON_DIFFICULTIES
 from daily_quest_data import build_daily_contract
@@ -763,6 +763,8 @@ def dungeon_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]
         "dungeons": dungeons,
         "group": _group_view(group, character["id"]) if group else None,
         "pending_rewards": pending,
+        "rewards_today": dungeon_rewards_today(db, character["id"]),
+        "rewards_limit": 2,
     }
 
 
