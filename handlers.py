@@ -521,7 +521,7 @@ async def professions_command(message: Message, db: GameDatabase) -> None:
         return
     from profession_system import professions_view
     view = professions_view(db, character)
-    lines = ["🛠️ <b>Profesiones</b> (máximo dos + Cocina gratis)"]
+    lines = ["🛠️ <b>Profesiones</b> (máximo dos + Cocina gratis, desde nivel 1)"]
     for prof in view["professions"]:
         if prof["learned"]:
             lines.append(
@@ -535,7 +535,8 @@ async def professions_command(message: Message, db: GameDatabase) -> None:
                      ", ".join(n["name"] for n in available[:6]))
     if view["can_skin"]:
         lines.append("\n🐾 Tienes un cadáver reciente para despellejar en la app.")
-    lines.append("\nAprende, farmea y fabrica desde la app: Más → Profesiones.")
+    lines.append("\nAprende, farmea y fabrica desde la app: Más → Profesiones. "
+                     "Allí está la guía de Desuello: qué animal da qué recurso.")
     await message.answer("\n".join(lines))
 
 

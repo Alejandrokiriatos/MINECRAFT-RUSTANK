@@ -30,12 +30,14 @@ def test_learn_max_two_and_cooking_free(tmp_path):
     forget_profession(db, hero["id"], "herreria")
     learn_profession(db, hero, "alquimia")
 
-def test_learn_level_requirements(tmp_path):
+def test_learn_from_level_one(tmp_path):
+    # Orden del propietario: las dos profesiones desde nivel 1, sin oro.
     from database import GameDatabase
     db = GameDatabase(tmp_path / "p.sqlite3"); db.initialize()
-    hero = make_hero(db, 9102, level=3)
-    with pytest.raises(ProfessionError):
-        learn_profession(db, hero, "mineria")
+    hero = make_hero(db, 9102, level=1, gold=0)
+    learn_profession(db, hero, "desuello")
+    learn_profession(db, hero, "peleteria")
+    learn_profession(db, hero, "cocina")
 
 def test_gather_yield_cooldown_and_charges(tmp_path):
     from database import GameDatabase
@@ -94,7 +96,7 @@ def test_skinning_after_victory(tmp_path):
     hero = make_hero(db, 9107)
     learn_profession(db, hero, "desuello")
     register_skinning(db, hero["id"],
-                      {"id": "wolf", "zone": "aster", "rank": "normal"})
+                      {"id": "road_wolf", "zone": "aster", "rank": "normal"})
     result = skin(db, hero, rng=random.Random(11))
     assert "message" in result
     with pytest.raises(ProfessionError):  # un cadáver, una vez
@@ -139,6 +141,66 @@ def test_rank_unlock_costs_and_caps(tmp_path):
 def test_catalog_complete():
     assert len(PROFESSIONS) == 8
     assert len(NODES) == 32
-    for profession in ("herreria", "peleteria", "alquimia", "joyeria", "cocina"):
+    for profession in ("herreria", "alquimia", "joyeria"):
         recipes = [r for r in RECIPES.values() if r["profession"] == profession]
         assert len(recipes) == 16
+    # Peletería y Cocina tienen una receta extra por tramo con recurso de bestia.
+    for profession in ("peleteria", "cocina"):
+        recipes = [r for r in RECIPES.values() if r["profession"] == profession]
+        assert len(recipes) == 20
+
+
+def test_skinning_guide_and_beasts_per_region():
+    from combat_data import ENEMIES, available_enemies
+    from profession_data import SKINNING_YIELDS, beast_item_id
+    from item_data import get_item
+    # Toda bestia de la guía existe y su recurso también.
+    for enemy_id, spec in SKINNING_YIELDS.items():
+        assert enemy_id in ENEMIES, enemy_id
+        assert get_item(spec["primary"]), enemy_id
+    # Bestias nuevas: 4 por región, repartidas por nivel.
+    new_beasts = [e for e in SKINNING_YIELDS
+                  if get_item(beast_item_id(e))]
+    assert len(new_beasts) == 16
+    for tier in range(4):
+        in_tier = [e for e in new_beasts
+                   if SKINNING_YIELDS[e]["tier"] == tier]
+        assert len(in_tier) == 4
+    # Desde nivel 1 ya hay bestia despellejable en Explorar.
+    level_one = dict(available_enemies(1))
+    assert any(e in SKINNING_YIELDS for e in level_one)
+
+def test_skinning_gives_beast_resource_and_rejects_humanoids(tmp_path):
+    from database import GameDatabase
+    from profession_data import beast_item_id
+    db = GameDatabase(tmp_path / "p.sqlite3"); db.initialize()
+    hero = make_hero(db, 9110, level=1, gold=0)
+    learn_profession(db, hero, "desuello")
+    # Un humanoide no se despelleja.
+    register_skinning(db, hero["id"],
+                      {"id": "caravan_thief", "zone": "aster", "rank": "normal"})
+    view = professions_view(db, hero)
+    assert not view["can_skin"] and view["skinning_pending"] is None
+    assert len(view["skinning_guide"]) == 4
+    assert all(g["beasts"] for g in view["skinning_guide"])
+    # El zorro de ribera da su piel propia (con semilla que no sale vacía).
+    register_skinning(db, hero["id"],
+                      {"id": "river_fox", "zone": "aster", "rank": "normal"})
+    view = professions_view(db, hero)
+    assert view["can_skin"]
+    assert view["skinning_pending"]["resource"] == "Piel de zorro de ribera"
+    result = skin(db, hero, rng=random.Random(5))
+    assert "Zorro de ribera" in result["message"]
+    items = {r["item_id"]: r["quantity"]
+             for r in db.get_items(hero["id"], "inventory")}
+    assert items.get(beast_item_id("river_fox"), 0) >= 1
+
+def test_skinning_skill_required_grows_with_beast(tmp_path):
+    from database import GameDatabase
+    db = GameDatabase(tmp_path / "p.sqlite3"); db.initialize()
+    hero = make_hero(db, 9111, level=9, gold=0)
+    learn_profession(db, hero, "desuello")
+    register_skinning(db, hero["id"],
+                      {"id": "quarry_bear", "zone": "aster", "rank": "normal"})
+    with pytest.raises(ProfessionError):  # oso de fin de región: pide 57
+        skin(db, hero, rng=random.Random(5))

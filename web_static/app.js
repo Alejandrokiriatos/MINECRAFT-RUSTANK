@@ -1186,7 +1186,8 @@ async function pageExplorar() {
           <p class="muted small">${esc(e.description)}</p>
           <p><span class="chip">${icon("star")} +${e.xp_reward || 0} XP</span>
              <span class="chip gold">${icon("coin")} +${e.gold_reward || 0} oro</span>
-             <span class="chip">${icon("heart")} ${e.hp} salud</span></p>
+             <span class="chip">${icon("heart")} ${e.hp} salud</span>
+             ${e.skinning ? `<span class="chip">🐾 Desuello ${e.skinning.skill_required}: ${esc(e.skinning.resource)}</span>` : ""}</p>
           <div class="btnrow"><button class="primary" onclick="startFight('${e.enemy_id}')">Combatir</button></div>
         </div>
       </div>`).join("")}`;
@@ -1930,7 +1931,7 @@ async function pageProfesiones() {
         ? " · Secundaria gratuita, no ocupa hueco."
         : " · Ocupa uno de tus dos huecos."}</p>
       <div class="btnrow"><button class="primary"
-        onclick="profAction('learn','${p.id}')">Aprender · ${data.learn_cost} oro</button></div></div>`;
+        onclick="profAction('learn','${p.id}')">Aprender${data.learn_cost ? ` · ${data.learn_cost} oro` : " gratis"}</button></div></div>`;
     return `<div class="card">
       <div class="row"><h3 class="grow">${p.icon} ${esc(p.name)}</h3>
         <span class="chip">${esc(p.rank)} · ${p.skill}/${p.cap}</span></div>
@@ -1957,12 +1958,26 @@ async function pageProfesiones() {
     </div>`;
   };
   view.innerHTML = `<h1>🛠️ Profesiones</h1>
-    <p class="muted">Máximo dos profesiones por personaje y Cocina gratis.
-    Subir cuesta esfuerzo: farmea, fabrica y busca recetas nuevas.
-    Los materiales y productos se venden en el Mercado.</p>
-    ${data.can_skin ? `<div class="card"><p>🐾 Hay un cadáver reciente.</p>
+    <p class="muted">Máximo dos profesiones por personaje y Cocina gratis,
+    <b>desde nivel 1</b>. Subir cuesta esfuerzo: farmea, fabrica y busca
+    recetas nuevas. Los materiales y productos se venden en el Mercado.</p>
+    ${data.can_skin ? `<div class="card"><p>🐾 Cadáver reciente${data.skinning_pending
+      ? `: <b>${esc(data.skinning_pending.enemy_name)}</b> · da ${esc(data.skinning_pending.resource)} (Desuello ${data.skinning_pending.skill_required})` : ""}.</p>
       <div class="btnrow"><button class="primary" onclick="skinCorpse()">Despellejar</button></div></div>` : ""}
     ${data.professions.map(profCard).join("")}
+    ${(data.skinning_guide || []).length ? `<h2>🐾 Guía de Desuello</h2>
+      <p class="muted small">Qué animal da qué recurso. Al derrotar una bestia
+      aparece Despellejar en Explorar; las de fin de región piden más habilidad.
+      Además del recurso propio sale el material común de la región, a veces
+      el raro y carne para Cocina si el animal es comestible.</p>
+      ${data.skinning_guide.map(g => `<div class="card">
+        <h3>${esc(g.region_name)}</h3>
+        ${g.beasts.map(b => `<div class="row"><div class="grow">
+          <b>${b.icon} ${esc(b.name)}</b> <span class="muted small">Nv ${b.level}</span>
+          <div class="muted small">Da <b>${esc(b.resource)}</b> + ${esc(b.common)}
+          · raro: ${esc(b.rare)}${b.meat ? " · carne 🍖" : ""}</div></div>
+          <span class="chip">Desuello ${b.skill_required}</span></div>`).join("")}
+      </div>`).join("")}` : ""}
     ${data.nodes.length ? `<h2>⛏️ Puntos de recolección</h2>
       <p class="muted small">Cargas compartidas con otros jugadores. No siempre
       sale material: a veces solo polvo. Espera unos segundos entre intentos.</p>

@@ -36,7 +36,7 @@ GATHERING = ["mineria", "herboristeria", "desuello"]
 CRAFTING = ["herreria", "peleteria", "alquimia", "joyeria"]
 RANKS = [(75, "Aprendiz"), (150, "Oficial"), (225, "Experto"), (300, "Maestro")]
 RANK_UNLOCK_COST = {75: 50, 150: 200, 225: 800}  # oro para subir de rango
-LEARN_COST = 10
+LEARN_COST = 0  # desde nivel 1, sin oro (orden del propietario)
 TOOL_COST = {1: 100, 2: 500, 3: 2000}
 GATHER_COOLDOWN_SECONDS = 25
 
@@ -86,6 +86,73 @@ for _tier, _name in enumerate(_MEAT_NAMES):
         "level": 1 + _tier * 10, "attack": 0, "defense": 0,
         "price": 4 + _tier * 12, "kind": "material",
         "description": "Ingrediente de Cocina de las criaturas de la región."}
+
+# --- Desuello: qué animal da qué recurso -----------------------------------
+# Cada bestia despellejable da su recurso principal claro, el material común
+# de su región, a veces el raro de la región y carne para Cocina si es
+# comestible. Las bestias nuevas tienen recurso propio; las de siempre dan
+# el poco común de su región como recurso principal.
+def beast_item_id(enemy_id: str) -> str:
+    return f"mat_bestia_{enemy_id}"
+
+# enemy_id: (tier, nombre del recurso propio o None, probabilidad de carne)
+_SKINNING_SPEC = {
+    # Aster
+    "river_fox": (0, "Piel de zorro de ribera", 0.5),
+    "road_wolf": (0, None, 0.5),
+    "caravan_boar": (0, "Cuero de jabalí de caravana", 0.7),
+    "ruin_beetle": (0, None, 0.0),
+    "cinder_hound": (0, None, 0.4),
+    "ruin_hawk": (0, "Plumas de halcón de ruina", 0.25),
+    "shard_burrower": (0, None, 0.0),
+    "amber_wyvern": (0, None, 0.3),
+    "quarry_bear": (0, "Piel de oso de cantera", 0.6),
+    "storm_howler": (0, None, 0.4),
+    # Cuenca de Nhalor
+    "dust_hare": (1, "Piel de liebre de polvo", 0.6),
+    "obsidian_spider": (1, None, 0.0),
+    "echo_bat": (1, "Alas de murciélago del eco", 0.2),
+    "crystal_wolf": (1, None, 0.5),
+    "terrace_puma": (1, "Piel de puma de terraza", 0.6),
+    "signal_crocodile": (1, "Escamas de cocodrilo de señales", 0.5),
+    "glass_serpent": (1, None, 0.3),
+    # Salinas de Orveth
+    "salt_fox": (2, "Piel de zorro de sal", 0.5),
+    "saltcrawler": (2, None, 0.4),
+    "mirror_jackal": (2, None, 0.5),
+    "brine_turtle": (2, "Caparazón salobre", 0.5),
+    "glass_scorpion": (2, None, 0.0),
+    "mirror_vulture": (2, "Plumas espejo", 0.25),
+    "tide_serpent": (2, "Escamas de marea", 0.4),
+    # Bosque de Vaelora
+    "thorn_rabbit": (3, "Piel de conejo de zarza", 0.6),
+    "runehart_stag": (3, None, 0.6),
+    "sap_owl": (3, "Plumas de búho de savia", 0.25),
+    "morrow_leaf_eater": (3, None, 0.2),
+    "moss_boar": (3, "Cuero de jabalí de musgo", 0.7),
+    "sap_centipede": (3, None, 0.0),
+    "veil_panther": (3, "Piel de pantera del velo", 0.6),
+}
+SKINNING_YIELDS: dict[str, dict] = {}
+for _eid, (_tier, _own, _meat_chance) in _SKINNING_SPEC.items():
+    if _own:
+        PROFESSION_ITEMS[beast_item_id(_eid)] = {
+            "name": _own, "slot": None, "rarity": "uncommon",
+            "level": 1 + _tier * 10, "attack": 0, "defense": 0,
+            "price": _PRICE[_tier * 3 + 1], "kind": "material",
+            "description": f"Recurso de Desuello de {REGION_NAMES[REGIONS[_tier]]}. "
+                           "Se usa en Peletería y se vende en el Mercado."}
+    SKINNING_YIELDS[_eid] = {
+        "tier": _tier,
+        "primary": beast_item_id(_eid) if _own else material_id("desuello", _tier, 1),
+        "common": material_id("desuello", _tier, 0),
+        "rare": material_id("desuello", _tier, 2),
+        "meat_chance": _meat_chance,
+    }
+
+def skinning_required(enemy_level: int, tier: int) -> int:
+    """Habilidad de Desuello según la bestia: las de fin de región piden más."""
+    return tier * 75 + ((enemy_level - 1) % 10) * 7 + 1
 
 # Nodos de recolección: 4 por profesión y región, habilidad creciente.
 _NODE_NAMES = {
@@ -297,6 +364,33 @@ for tier in range(4):
                 {meat_id(tier): 1 + idx,
                  material_id("herboristeria", tier, 0): 1},
                 (1, 20, 40, 60)[idx])
+
+# Recetas que aprovechan los recursos de bestia (una por tramo y profesión).
+_BEAST_RECIPE = [
+    ("Manto de pieles de Aster", "Asado de jabalí de caravana",
+     "river_fox", "quarry_bear", "caravan_boar"),
+    ("Capa de alas de Nhalor", "Asado de puma de terraza",
+     "echo_bat", "signal_crocodile", "terrace_puma"),
+    ("Manto de escamas de Orveth", "Asado de zorro de sal",
+     "brine_turtle", "tide_serpent", "salt_fox"),
+    ("Manto de pantera del velo", "Asado de jabalí de musgo",
+     "sap_owl", "veil_panther", "moss_boar"),
+]
+for tier, (manto, asado, beast_a, beast_b, beast_meat) in enumerate(_BEAST_RECIPE):
+    pieza = f"craft_manto_bestia_{tier}"
+    _add_item(pieza, manto, "cloak", "armor", tier,
+              3 + tier * 3, [5, 14, 26, 39][tier])
+    _recipe("peleteria", tier, 4, manto, pieza,
+            {beast_item_id(beast_a): 2, beast_item_id(beast_b): 1,
+             f"craft_cuero_{tier}": 2}, 65)
+    comida = f"craft_asado_bestia_{tier}"
+    _add_item(comida, asado, None, "consumable", tier, 0, 0,
+              rarity="uncommon",
+              effect={"buff_attack": 3 + tier * 2,
+                      "buff_defense": 2 + tier * 2,
+                      "heal": 40 + tier * 60, "minutes": 30, "food": True})
+    _recipe("cocina", tier, 4, asado, comida,
+            {meat_id(tier): 2, beast_item_id(beast_meat): 1}, 65)
 
 def recipes_for(profession: str) -> list[dict]:
     return sorted((r for r in RECIPES.values() if r["profession"] == profession),

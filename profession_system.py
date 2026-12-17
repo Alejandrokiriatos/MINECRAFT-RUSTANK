@@ -10,11 +10,13 @@ import time
 from typing import Any
 
 from item_data import get_item
+from combat_data import ENEMIES
 from profession_data import (
     COLOR_LABELS, GATHER_COOLDOWN_SECONDS, LEARN_COST, MAIN_PROFESSIONS,
     NODES, PROFESSIONS, RANKS, RANK_UNLOCK_COST, RECIPES, REGIONS,
-    REGION_NAMES, SKILL_GAIN_CHANCE, TOOL_COST, material_id, meat_id,
-    rank_for_cap, recipes_for, skill_color,
+    REGION_NAMES, SKILL_GAIN_CHANCE, SKINNING_YIELDS, TOOL_COST,
+    material_id, meat_id, rank_for_cap, recipes_for, skill_color,
+    skinning_required,
 )
 
 def initialize_profession_schema(conn) -> None:
@@ -94,10 +96,7 @@ def learn_profession(db: Any, character: dict, profession_id: str) -> dict:
             if len(main) >= 2:
                 raise ProfessionError(
                     "Ya tienes dos profesiones. Olvida una para aprender otra.")
-            needed_level = 5 if not main else 10
-            if int(character["level"]) < needed_level:
-                raise ProfessionError(
-                    f"Necesitas nivel {needed_level} para esta profesión.")
+            # Desde nivel 1, las dos (orden del propietario 2026-12-17).
         gold = conn.execute("SELECT gold FROM characters WHERE id=?",
                             (character["id"],)).fetchone()["gold"]
         if int(gold) < LEARN_COST:
@@ -263,11 +262,26 @@ def gather(db: Any, character: dict, node_id: str,
                         "Has recolectado: " + ", ".join(
                             f"{i['name']} ×{i['quantity']}" for i in items) + ".")}
 
+def _skin_yield(spec: dict, skill: int, required: int,
+                tool_tier: int, rng: random.Random) -> list[tuple[str, int]]:
+    """Tirada de Desuello: recurso propio del animal, común y raro regional."""
+    advantage = max(0, skill - required)
+    empty = max(0.05, 0.28 - advantage * 0.006 - tool_tier * 0.04)
+    roll = rng.random()
+    if roll < empty:
+        return []
+    loot = [(spec["primary"], rng.randint(1, 2)), (spec["common"], 1)]
+    if roll < empty + 0.045:
+        loot.append((spec["rare"], 1))
+    return loot
+
 def register_skinning(db: Any, character_id: int, enemy: dict) -> None:
-    region = enemy.get("zone", "aster")
-    if region not in REGIONS or enemy.get("rank") == "boss":
+    # Solo bestias despellejables: cada una da su recurso (guía de Desuello).
+    spec = SKINNING_YIELDS.get(enemy.get("id", ""))
+    if not spec or enemy.get("rank") == "boss":
         return
-    tier = REGIONS.index(region)
+    region = REGIONS[spec["tier"]]
+    tier = spec["tier"]
     with db.connection() as conn:
         conn.execute(
             """INSERT INTO character_skinning(character_id,enemy_id,region,tier,expires_at)
@@ -290,7 +304,11 @@ def skin(db: Any, character: dict, rng: random.Random | None = None) -> dict:
         if not pending or float(pending["expires_at"]) < now:
             raise ProfessionError("No hay cadáver reciente que despellejar.")
         tier = int(pending["tier"])
-        required = tier * 75 + 1
+        enemy_id = str(pending["enemy_id"])
+        spec = SKINNING_YIELDS.get(enemy_id)
+        enemy = ENEMIES.get(enemy_id, {})
+        required = (skinning_required(int(enemy.get("level", tier * 10 + 1)), tier)
+                    if spec else tier * 75 + 1)
         skill = int(row["skill"])
         if skill < required:
             raise ProfessionError(
@@ -304,18 +322,26 @@ def skin(db: Any, character: dict, rng: random.Random | None = None) -> dict:
             "UPDATE character_professions SET last_gather_at=? "
             "WHERE character_id=? AND profession_id='desuello'",
             (now, character["id"]))
-        loot = _yield_roll("desuello", tier, skill, required,
-                           int(row["tool_tier"]), rng)
-        if rng.random() < 0.5:
-            loot.append((meat_id(tier), 1))
+        if spec:
+            loot = _skin_yield(spec, skill, required,
+                               int(row["tool_tier"]), rng)
+            if rng.random() < spec["meat_chance"]:
+                loot.append((meat_id(tier), 1))
+        else:  # cadáver antiguo de antes de la guía por animal
+            loot = _yield_roll("desuello", tier, skill, required,
+                               int(row["tool_tier"]), rng)
+            if rng.random() < 0.5:
+                loot.append((meat_id(tier), 1))
         for item_id, qty in loot:
             _add_item(conn, character["id"], item_id, qty)
         new_skill = _gain_skill(conn, character["id"], "desuello", required, rng)
     items = [{"item_id": i, "name": get_item(i)["name"], "quantity": q}
              for i, q in loot]
+    enemy_name = enemy.get("name", "la criatura")
     return {"items": items, "skill": new_skill, "skill_up": new_skill > skill,
-            "message": ("No salió nada útil del cadáver." if not items else
-                        "Has despellejado: " + ", ".join(
+            "enemy_name": enemy_name,
+            "message": (f"No salió nada útil de {enemy_name}." if not items else
+                        f"Has despellejado a {enemy_name}: " + ", ".join(
                             f"{i['name']} ×{i['quantity']}" for i in items) + ".")}
 
 def craft(db: Any, character: dict, recipe_id: str, quantity: int = 1,
@@ -486,6 +512,38 @@ def professions_view(db: Any, character: dict) -> dict:
                       "available": charges > 0 and skill >= node["skill_required"],
                       "locked": skill < node["skill_required"],
                       "profession_name": PROFESSIONS[node["profession"]]["name"]})
+    guide = []
+    for tier, region in enumerate(REGIONS):
+        beasts = []
+        for enemy_id, spec in SKINNING_YIELDS.items():
+            if spec["tier"] != tier or enemy_id not in ENEMIES:
+                continue
+            enemy = ENEMIES[enemy_id]
+            primary = get_item(spec["primary"])
+            beasts.append({
+                "enemy_id": enemy_id, "name": enemy["name"],
+                "icon": enemy.get("icon", ""), "level": int(enemy["level"]),
+                "skill_required": skinning_required(int(enemy["level"]), tier),
+                "resource": primary["name"], "rarity": primary["rarity"],
+                "common": get_item(spec["common"])["name"],
+                "rare": get_item(spec["rare"])["name"],
+                "meat": spec["meat_chance"] > 0,
+            })
+        guide.append({"region": region, "region_name": REGION_NAMES[region],
+                      "beasts": sorted(beasts, key=lambda b: b["level"])})
+    pending_info = None
+    if pending_skin:
+        spec = SKINNING_YIELDS.get(str(pending_skin["enemy_id"]))
+        enemy = ENEMIES.get(str(pending_skin["enemy_id"]), {})
+        if spec and enemy:
+            pending_info = {
+                "enemy_name": enemy["name"],
+                "resource": get_item(spec["primary"])["name"],
+                "skill_required": skinning_required(
+                    int(enemy["level"]), spec["tier"]),
+            }
     return {"professions": professions, "nodes": nodes,
             "can_skin": bool(pending_skin and "desuello" in mine),
+            "skinning_pending": pending_info,
+            "skinning_guide": guide,
             "learn_cost": LEARN_COST}

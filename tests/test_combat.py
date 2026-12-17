@@ -180,7 +180,7 @@ def test_second_region_has_three_elites_and_one_new_boss():
     from combat_data import ENEMIES
     second_region = {enemy_id: enemy for enemy_id, enemy in ENEMIES.items()
                      if enemy.get("zone") == "cuenca_nhalor"}
-    assert len(second_region) == 10
+    assert len(second_region) == 14
     assert sum(enemy["rank"] == "elite" for enemy in second_region.values()) == 3
     assert sum(enemy["rank"] == "boss" for enemy in second_region.values()) == 1
     for enemy_id, enemy in second_region.items():
@@ -202,11 +202,11 @@ def test_three_regions_are_separated_and_orveth_opens_at_level_21():
     assert "inverse_archivist" in level_30
     assert "briarling" in dict(available_enemies(31))
 
-def test_orveth_has_ten_creatures_three_elites_one_boss_and_valid_drops():
+def test_orveth_has_fourteen_creatures_three_elites_one_boss_and_valid_drops():
     from combat_data import ENEMIES
     zone = {enemy_id: enemy for enemy_id, enemy in ENEMIES.items()
             if enemy.get("zone") == "salinas_orveth"}
-    assert len(zone) == 10
+    assert len(zone) == 14
     assert sum(enemy["rank"] == "elite" for enemy in zone.values()) == 3
     assert sum(enemy["rank"] == "boss" for enemy in zone.values()) == 1
     for enemy_id, enemy in zone.items():
@@ -261,11 +261,11 @@ def test_four_regions_are_separated_and_vaelora_opens_at_level_31():
     assert available_enemies(41) == []
 
 
-def test_vaelora_has_ten_creatures_three_elites_one_boss_and_valid_drops():
+def test_vaelora_has_fourteen_creatures_three_elites_one_boss_and_valid_drops():
     from combat_data import ENEMIES
     zone = {enemy_id: enemy for enemy_id, enemy in ENEMIES.items()
             if enemy.get("zone") == "bosque_vaelora"}
-    assert len(zone) == 10
+    assert len(zone) == 14
     assert sum(enemy["rank"] == "elite" for enemy in zone.values()) == 3
     assert sum(enemy["rank"] == "boss" for enemy in zone.values()) == 1
     for enemy_id, enemy in zone.items():
