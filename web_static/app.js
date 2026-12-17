@@ -1444,10 +1444,10 @@ async function pageMazmorra() {
       ${data.group.is_leader ? "(tú lideras)" : "(solo el líder inicia)"}</p>`
       : `<p class="small muted">Sin grupo: entrarás en solitario. Invita amigos desde Grupo.</p>`}
     <div class="card"><p>🎁 Recompensas de mazmorra de hoy:
-      <b>${data.rewards_today ?? 0}/${data.rewards_limit ?? 2}</b>
-      ${(data.rewards_today ?? 0) >= (data.rewards_limit ?? 2)
-        ? "· Ya cobraste las de hoy: si repites, solo puedes ganar botín, sin experiencia ni oro hasta mañana."
-        : "· Cada victoria da experiencia y oro hasta llegar al límite."}</p></div>
+      <b>${Math.min(data.rewards_today ?? 0, data.rewards_limit ?? 4)}/${data.rewards_limit ?? 4}</b>
+      ${(data.rewards_today ?? 0) >= (data.rewards_limit ?? 4)
+        ? "· Ya cobraste las completas de hoy: si repites, la mazmorra da la mitad de experiencia y oro."
+        : "· Cada victoria da experiencia y oro completos hasta llegar al límite; después, la mitad."}</p></div>
     ${data.pending_rewards.map(r => `<div class="card">
       <p>🎁 <b>${esc(r.dungeon_name)}</b> · +${r.xp} XP · +${r.gold} oro
       ${r.item ? `· ${esc(r.item.name)}` : ""}</p>
@@ -1459,7 +1459,7 @@ async function pageMazmorra() {
       <p>${esc(d.description)}</p>
       <p class="small muted">Jefe: <b>${esc(d.boss_name)}</b> · desde nivel ${d.min_level} ·
       grupo recomendado ${d.recommended_party}. La expedición se resuelve sola y consume salud;
-      máximo dos recompensas de progreso al día.</p>
+      cuatro recompensas completas al día; después, la mitad.</p>
       <div class="btnrow">${d.difficulties.map(m => `
         <button class="${m.unlocked ? "primary" : ""}" ${m.unlocked ? "" : "disabled"}
           onclick="dungeonRun('${d.id}','${m.id}','${esc(m.name)}')">
@@ -1480,8 +1480,7 @@ window.dungeonRun = async (dungeonId, difficulty, modeName) => {
     ${res.rewards.map(r => `<p class="small">• <b>${esc(r.name)}</b>${r.mine ? " (tú)" : ""} ·
       ❤️ ${r.hp_remaining} · +${r.xp} XP · +${r.gold} oro${r.item ? ` · 🎁 ${esc(r.item.name)}` : ""}</p>`).join("")}
     ${res.success ? "" : `<p class="muted small">Sin botín ni experiencia en derrota.</p>`}
-    ${res.success && res.rewards.some(r => r.mine && r.xp === 0 && r.gold === 0)
-      ? `<p class="muted small">Ya alcanzaste el límite diario de dos recompensas de mazmorra: esta victoria no da experiencia ni oro, solo botín. Mañana vuelven.</p>` : ""}
+    ${res.success ? `<p class="muted small">Las primeras cuatro victorias del día dan recompensa completa; después, la mitad de experiencia y oro.</p>` : ""}
     <div class="btnrow"><button onclick="route()">Volver a mazmorras</button>
     <button onclick="go('inicio')">Inicio</button></div></div>`;
   document.getElementById("dungeon-result").scrollIntoView();

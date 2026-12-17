@@ -335,7 +335,7 @@ def test_disbanding_a_group_releases_every_member_for_new_groups(tmp_path):
     assert get_group_for_character(db, member)["id"] == new_group_id
 
 
-def test_dungeon_progress_rewards_are_limited_to_two_successful_runs_per_day(tmp_path):
+def test_dungeon_progress_rewards_full_four_then_half_per_day(tmp_path):
     from database import GameDatabase
 
     db = GameDatabase(tmp_path / "dungeon-daily-limit.sqlite3")
@@ -362,7 +362,7 @@ def test_dungeon_progress_rewards_are_limited_to_two_successful_runs_per_day(tmp
         ],
     }
     run_ids = []
-    for _ in range(3):
+    for _ in range(6):
         run_id = save_dungeon_run(
             db, group_id, "camera_cartografica", "normal", 991, result
         )
@@ -375,8 +375,8 @@ def test_dungeon_progress_rewards_are_limited_to_two_successful_runs_per_day(tmp
             )
     for character_id in characters:
         pending = unclaimed_dungeon_rewards(db, character_id)
-        assert [row["xp_reward"] for row in pending] == [0, 100, 100]
-        assert [row["gold_reward"] for row in pending] == [0, 50, 50]
+        assert [row["xp_reward"] for row in pending] == [50, 50, 100, 100, 100, 100]
+        assert [row["gold_reward"] for row in pending] == [25, 25, 50, 50, 50, 50]
 
 
 def test_guild_invitation_requires_friendship_and_character_owner(tmp_path):
