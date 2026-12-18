@@ -973,3 +973,10 @@ El bot valida los permisos de administración por el ID numérico de Telegram me
 - Visible en el juego: **guía de Desuello** en Más → Profesiones (animal, nivel, recurso, común, raro, carne y habilidad pedida), chip «🐾 Desuello» en cada bestia de Explorar y tarjeta de cadáver con animal y recurso.
 - Peletería y Cocina aprovechan los recursos de bestia: una receta extra por tramo en cada una (manto de pieles/plumas/escamas y asado de bestia), sin cambiar las recetas existentes.
 - Sin cambio de esquema (sigue el 10); caché `game-ank-shell-v13`. Suite completa en verde con pruebas nuevas de nivel 1, guía, recurso por animal y habilidad por bestia.
+
+## 2026-12-18 - Mercado NPC y gremios con niveles, banco y eventos (orden del propietario)
+
+- **Mercado NPC:** comerciantes que compran cualquier objeto vendible de la mochila al instante, con tasa base, bonus por rareza favorita y pedidos diarios especiales que pagan más; límite de 100 unidades por personaje y día UTC. En la app (Mercado) y en Telegram (`/npc`, `/vender_npc`).
+- **Gremios ampliados:** nivel y XP de gremio por donaciones de oro y objetos, bonos por nivel (plazas 30 + 5/nivel hasta 60, +5% oro de eventos por nivel desde nivel 2, +5% ventas NPC desde nivel 4), aviso, banco de oro e ítems con historial y retiro para líder/oficial, aportes por miembro y ranking de gremios.
+- **Eventos de gremio:** eventos de donación o de mazmorras creados por líder/oficial (hasta 3 activos, 1-168 h), inscripción de miembros, progreso por donaciones o mazmorras completadas y reparto automático de recompensas (oro con bonus de nivel + XP de gremio). En la app y en Telegram (`/eventos_gremio`, `/evento_gremio`, `/apuntar_evento`, etc.).
+- **Esquema v11 aditivo** (columnas nuevas en `game_guilds` y tablas de mercado NPC, banco, contribuciones y eventos de gremio), respaldos v10 aceptados y v1-v10 migrables. Caché `game-ank-shell-v15`. Commit `51dff11`; CI y despliegue en Render pendientes de confirmar al redactar esta entrada.
