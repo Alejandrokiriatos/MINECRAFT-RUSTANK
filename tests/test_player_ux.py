@@ -148,7 +148,8 @@ def test_dungeon_list_and_confirmation_do_not_start_run(tmp_path):
     callback = fake_callback(confirm[0], 401, message)
     asyncio.run(handlers.dungeon_confirm_callback(callback, db))
     callbacks = callbacks_of(message.edit_text.await_args.kwargs["reply_markup"])
-    assert any(c.startswith(f"dungeon:start:{cid}:") for c in callbacks)
+    assert not any(c.startswith(f"dungeon:start:{cid}:") for c in callbacks)
+    assert any(c.startswith(f"dungeon:list:{cid}") for c in callbacks)
     assert get_group_for_character(db, cid) is None  # aún no entró
 
 
