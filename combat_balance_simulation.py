@@ -629,7 +629,7 @@ def main() -> None:
     parser.add_argument(
         "--levels",
         default=",".join(map(str, LEVEL_CHECKPOINTS)),
-        help="Niveles separados por comas; por defecto 1,5,10,...,40.",
+        help="Niveles separados por comas; por defecto 1,5,10,...,60.",
     )
     args = parser.parse_args()
     levels = tuple(int(value) for value in args.levels.split(",") if value)
