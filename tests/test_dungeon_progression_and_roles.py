@@ -17,7 +17,7 @@ def test_dungeon_catalog_covers_every_level_from_five_to_forty():
         for dungeon in DUNGEONS.values()
         for enemy_id in dungeon["encounters"]
     }
-    assert set(range(5, 41)).issubset(covered_levels)
+    assert set(range(1, 41)).issubset(covered_levels)
     assert len(DUNGEONS) == 24
     assert all(1 <= entry["min_level"] <= entry["max_level"] <= 40
                for entry in DUNGEONS.values())
@@ -29,7 +29,7 @@ def test_dungeon_catalog_covers_every_level_from_five_to_forty():
 
 
 def test_every_dungeon_has_five_player_requirement_and_valid_encounters():
-    assert len(DUNGEONS) == 20
+    assert len(DUNGEONS) == 24
     assert len({dungeon["boss_id"] for dungeon in DUNGEONS.values()}) == 24
     for dungeon in DUNGEONS.values():
         assert dungeon["recommended_party"] == DUNGEON_PARTY_SIZE == 5
