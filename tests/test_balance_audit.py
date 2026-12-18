@@ -33,10 +33,10 @@ def test_catalog_has_no_unknown_item_references_and_tracks_exact_orphans():
     # Los objetos de profesiones tienen fuente propia: farmeo y recetas.
     profession_sources = set(PROFESSION_ITEMS)
     assert {r["product_id"] for r in RECIPES.values()} <= profession_sources
-    assert len(ITEMS) == 107 + len(profession_sources)
-    assert len(combat_sources) == 99
-    assert len(quest_sources) == 45
-    assert len(all_sources) == 107
+    assert len(ITEMS) == 127 + len(profession_sources)
+    assert len(combat_sources) == 119
+    assert len(quest_sources) == 65
+    assert len(all_sources) == 127
     assert set(ITEMS) - all_sources - profession_sources == EXPECTED_UNSOURCED_ITEMS
 
 
@@ -56,9 +56,9 @@ def test_all_enemy_drop_tables_leave_a_no_drop_window_and_stay_in_rank_ranges():
         seen[rank].append(total)
 
     assert {rank: len(values) for rank, values in seen.items()} == {
-        "normal": 41,  # 25 + 16 bestias despellejables (2026-12-17)
-        "elite": 12,
-        "boss": 5,
+        "normal": 53,  # 41 originales + 12 de las regiones 5 y 6.
+        "elite": 16,
+        "boss": 12,
     }
     for rank, values in seen.items():
         minimum, maximum = expected_ranges[rank]
@@ -95,7 +95,7 @@ def test_equipment_defense_audit_proves_full_gear_reduces_but_does_not_nullify_h
     from combat_engine import mitigate_incoming_damage
     from item_data import SLOTS
 
-    checkpoints = (1, 5, 10, 15, 20, 25, 30, 35, 40)
+    checkpoints = (1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60)
 
     for level in checkpoints:
         reachable_item_ids = set(STARTER_ITEMS)
