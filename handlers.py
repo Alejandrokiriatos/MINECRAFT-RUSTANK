@@ -5337,12 +5337,16 @@ async def dungeon_start_callback(callback: CallbackQuery, db: GameDatabase) -> N
     else:
         await callback.answer("Solicitud inválida.", show_alert=True)
         return
+    from dungeon_data import DUNGEON_PARTY_SIZE
     group = get_group_for_character(db, character["id"])
     if not group:
-        group_id = create_group(db, character["id"])
-        group = get_group_for_character(db, character["id"]) if group_id else None
-    if not group:
-        await callback.answer("No se pudo preparar el grupo.", show_alert=True)
+        await callback.answer("Debes formar un grupo de cinco jugadores antes de entrar.", show_alert=True)
+        return
+    if len(group["members"]) != DUNGEON_PARTY_SIZE:
+        await callback.answer(
+            f"El grupo está incompleto: {len(group['members'])}/{DUNGEON_PARTY_SIZE}. Necesitas cinco jugadores.",
+            show_alert=True,
+        )
         return
     if int(group["leader_character_id"]) != int(character["id"]):
         await callback.answer("Solo el líder del grupo puede iniciar la expedición.", show_alert=True)
@@ -5376,7 +5380,7 @@ async def dungeon_start_callback(callback: CallbackQuery, db: GameDatabase) -> N
         f"Informe #{run_id} · {'Victoria' if result['success'] else 'Derrota'}",
     ]
     for encounter in result["encounters"]:
-        icon = "👑" if encounter.get("rank") == "boss" else "⚔️"
+        icon = "👑" if encounter.get("rank") == "boss" or encounter.get("enemy_id") == DUNGEONS[dungeon_id]["boss_id"] else "⚔️"
         lines.append(
             f"{icon} {html.escape(encounter['enemy_name'])}: "
             f"{'superado' if encounter['outcome'] == 'won' else 'no superado'} "
