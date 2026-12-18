@@ -8,7 +8,7 @@ Esta sección resume el estado vigente y prevalece sobre cualquier referencia hi
 
 - **Referencia revisada:** `main` en el commit `2204de6` (PR #41).
 - **Pruebas automáticas:** 354 pruebas superadas localmente (340 hasta la PR #41, CI verde en #39–#41) (2026-12-16).
-- **Integrado en `main`:** núcleo jugable 1–40, 46 misiones, contratos diarios, combate, equipo, talentos de combate y expedición, curva XP centralizada en `progression.py`, primera mazmorra con simulador, mercado por lotes, amigos, referidos, grupos, gremios, chats privados de grupo/gremio y agenda de eventos. El código actual usa SQLite v5.
+- **`main` actual:** núcleo jugable 1–40 con el rediseño visual ya integrado. **PR #77 (rama aislada):** propuesta de progresión 1–60, 66 misiones, seis regiones, 60 mazmorras de cinco jugadores y dos jefes de mundo; no está en producción hasta superar CI y revisión.
 - **No confirmado todavía:** que Render esté ejecutando exactamente este `main`, qué esquema tiene hoy la base de producción, que `ADMIN_TELEGRAM_IDS` esté configurado en producción y el comportamiento completo con cuentas reales en Telegram.
 - **Pendiente crítico antes de ampliar sistemas:** verificar producción sin tocar datos, ejecutar sincronización/migración en un staging privado con credenciales separadas y hacer una ronda formal de pruebas reales en Telegram.
 - **PR #39, #40 y #41 fusionadas** el 2026-12-16; las antiguas #17 y #22 quedaron cerradas como sustituidas tras rescatar lo que faltaba. Sin PR abiertas al cerrar esa fase.
@@ -28,7 +28,7 @@ Esta sección resume el estado vigente y prevalece sobre cualquier referencia hi
 - **Arreglos de fiabilidad (2026-12-16):** el nombre de un personaje en creación ya no lo captura una entrada social pendiente; `/evento` sin argumentos muestra la agenda a cualquier jugador (crear/cerrar sigue siendo de administración); handler global de errores que registra el fallo y responde al jugador en vez de dejar silencio. 361 pruebas locales superadas.
 - **Staging privado real:** intento de crear `GAME-ANK-STAGING-DATA` privado con el conector rechazado por GitHub con 403 (la App no puede crear repositorios); no existe aún y `GAME-ANK-DATA` no se tocó. La ruta del bot seguirá exigiendo `GH_STAGING_TOKEN` separado creado por el propietario por flujo seguro.
 - **Balance medido (simulación, sin cambiar valores):** 28.800 combates, victoria global sin equipo 43,46%, kit inicial 48,90%, recompensas de misión 100%, 3 mejores piezas 92,25%. XP a nivel 40: 202.919; las 46 misiones aportan 60.455 XP (29,79%). Nivel 10 sin enemigos normales disponibles. Sin datos reales no se ajustan valores provisionales.
-- **Provisional, aunque esté implementado:** nombres y catálogo de razas/clases, matriz raza-clase, técnicas, talentos, curva XP, valores de combate, recompensas y balance. El límite jugable sigue en nivel 40 hasta que exista contenido 41–60.
+- **Provisional, aunque esté implementado:** nombres y catálogo de razas/clases, matriz raza-clase, técnicas, talentos, curva XP, valores de combate, recompensas y balance. El límite jugable ya se amplía a nivel 60; la nueva progresión y el balance de mazmorras siguen pendientes de CI y prueba real.
 
 Estados que deben distinguirse siempre: **implementado**, **probado automáticamente**, **integrado en `main`**, **desplegado en Render** y **validado con cuentas reales en Telegram**.
 
@@ -980,3 +980,16 @@ El bot valida los permisos de administración por el ID numérico de Telegram me
 - **Gremios ampliados:** nivel y XP de gremio por donaciones de oro y objetos, bonos por nivel (plazas 30 + 5/nivel hasta 60, +5% oro de eventos por nivel desde nivel 2, +5% ventas NPC desde nivel 4), aviso, banco de oro e ítems con historial y retiro para líder/oficial, aportes por miembro y ranking de gremios.
 - **Eventos de gremio:** eventos de donación o de mazmorras creados por líder/oficial (hasta 3 activos, 1-168 h), inscripción de miembros, progreso por donaciones o mazmorras completadas y reparto automático de recompensas (oro con bonus de nivel + XP de gremio). En la app y en Telegram (`/eventos_gremio`, `/evento_gremio`, `/apuntar_evento`, etc.).
 - **Esquema v11 aditivo** (columnas nuevas en `game_guilds` y tablas de mercado NPC, banco, contribuciones y eventos de gremio), respaldos v10 aceptados y v1-v10 migrables. Caché `game-ank-shell-v15`. Commit `51dff11`; CI «Tests» en verde y `/health` de Render confirmado con `schema_version: 11`.
+
+
+## Estado vigente — ampliación de progresión 1–60 (2026-12-18)
+
+- Se amplía el límite real a nivel 60; la base de datos ya tenía el rango 1–60, por lo que no se requiere migración del esquema ni modificación de cuentas.
+- Se incorporan dos regiones: Cumbres de Ceniza (41–50) y Trono del Eclipse (51–60), con 20 enemigos normales, cuatro élites, 20 piezas de equipo y 20 misiones encadenadas.
+- La campaña pasa de 46 a 66 misiones.
+- Se genera un catálogo de 60 mazmorras: una por nivel, tres encuentros cada una y la Cámara Cartográfica conserva su identificador.
+- Se añaden dos jefes de mundo de nivel 50 y 60.
+- Las mazmorras y jefes de mundo requieren exactamente cinco personajes; tanque y sanador son obligatorios, al menos un DPS es necesario y tres DPS son la composición recomendada. Los grupos con menos DPS reciben una penalización de daño.
+- El simulador dirige los ataques al tanque, aplica mitigación de tanque y permite al sanador curar al aliado más herido.
+- La pantalla de amigos consulta de nuevo la lista cada 15 segundos mientras está visible, además de ofrecer actualización manual; las lecturas API usan `cache: no-store`.
+- Esta ampliación se desarrolla en la rama `game/level-60-five-player-dungeons`; no se ha fusionado ni desplegado en producción. La CI y el balance deben aprobarse antes de publicar.

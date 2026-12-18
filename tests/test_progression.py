@@ -53,8 +53,7 @@ def test_total_experience_milestones_use_current_curve():
     assert total_xp_to_reach_level(20) == 39989
     assert total_xp_to_reach_level(30) == 96404
     assert total_xp_to_reach_level(40) == 202919
-    # El dominio público se recorta al límite jugable actual.
-    assert total_xp_to_reach_level(60) == total_xp_to_reach_level(40)
+    assert total_xp_to_reach_level(60) == 630249
 
 
 def test_level_growth_is_centralized():
@@ -67,7 +66,15 @@ def test_level_growth_is_centralized():
         "defense": 3,
     }
     assert base_stats_for_level(40)["max_hp"] == 802
+    assert base_stats_for_level(60)["max_hp"] == 1162
+
+
+def test_level_sixty_is_the_real_playable_cap():
+    level, xp = apply_experience(59, 0, xp_to_next_level(59) + 10)
+    assert (level, xp) == (60, 10)
+    level, xp = apply_experience(60, 123, 999999)
+    assert (level, xp) == (60, 1000122)
 
 
 def test_legacy_level_above_cap_is_never_reduced_by_experience():
-    assert apply_experience(45, 10, 500) == (45, 510)
+    assert apply_experience(65, 10, 500) == (65, 510)

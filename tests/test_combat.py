@@ -1,7 +1,7 @@
 import pytest
 from concurrent.futures import ThreadPoolExecutor
 from database import GameDatabase
-from combat_data import CLASS_SKILLS, ENEMIES, available_enemies
+from combat_data import CLASS_SKILLS, ENEMIES, ZONE_NAMES, available_enemies, zone_for_level
 from combat_engine import player_profile, resolve_turn, scaled_rewards, roll_drop
 from item_data import ITEMS, RARITIES, get_item
 from ability_data import CLASS_ABILITIES
@@ -247,7 +247,7 @@ def test_old_character_stats_are_migrated_to_current_level(tmp_path):
     assert stats["attack"] == 18 and stats["defense"] == 7
 
 
-def test_four_regions_are_separated_and_vaelora_opens_at_level_31():
+def test_six_regions_are_separated_through_level_sixty():
     level_30 = dict(available_enemies(30))
     level_31 = dict(available_enemies(31))
     level_40 = dict(available_enemies(40))
@@ -258,7 +258,18 @@ def test_four_regions_are_separated_and_vaelora_opens_at_level_31():
     assert all(enemy.get("zone") == "bosque_vaelora" for enemy in level_31.values())
     assert "heart_of_names" in level_40
     assert all(enemy.get("zone") == "bosque_vaelora" for enemy in level_40.values())
-    assert available_enemies(41) == []
+    level_41 = dict(available_enemies(41))
+    level_50 = dict(available_enemies(50))
+    level_51 = dict(available_enemies(51))
+    level_60 = dict(available_enemies(60))
+    assert "ash_wanderer" in level_41
+    assert all(enemy.get("zone") == "cumbres_ceniza" for enemy in level_41.values())
+    assert "crucible_herald" in level_50
+    assert all(enemy.get("zone") == "cumbres_ceniza" for enemy in level_50.values())
+    assert "eclipse_wraith" in level_51
+    assert all(enemy.get("zone") == "trono_eclipse" for enemy in level_51.values())
+    assert "eclipse_sovereign" in level_60
+    assert all(enemy.get("zone") == "trono_eclipse" for enemy in level_60.values())
 
 
 def test_vaelora_has_fourteen_creatures_three_elites_one_boss_and_valid_drops():
@@ -590,3 +601,42 @@ def test_equipment_replacement_and_unequip_never_stack_old_stats(tmp_path):
     assert unequipped["equipment_defense_bonus"] == 0
     assert unequipped["attack"] == base["attack"]
     assert unequipped["defense"] == base["defense"]
+
+
+def test_all_six_region_names_cover_the_level_brackets():
+    assert zone_for_level(1) == "aster"
+    assert zone_for_level(10) == "aster"
+    assert zone_for_level(11) == "cuenca_nhalor"
+    assert zone_for_level(21) == "salinas_orveth"
+    assert zone_for_level(31) == "bosque_vaelora"
+    assert zone_for_level(41) == "cumbres_ceniza"
+    assert zone_for_level(50) == "cumbres_ceniza"
+    assert zone_for_level(51) == "trono_eclipse"
+    assert zone_for_level(60) == "trono_eclipse"
+    assert ZONE_NAMES["cumbres_ceniza"] == "Cumbres de Ceniza"
+    assert ZONE_NAMES["trono_eclipse"] == "Trono del Eclipse"
+
+
+def test_late_game_regions_have_valid_enemy_drops_and_world_bosses():
+    from combat_data import ENEMIES
+    from dungeon_data import WORLD_BOSSES, activity_enemy
+
+    for zone_id, expected_count in (("cumbres_ceniza", 12), ("trono_eclipse", 12)):
+        enemies = {enemy_id: enemy for enemy_id, enemy in ENEMIES.items()
+                   if enemy.get("zone") == zone_id}
+        assert len(enemies) == expected_count
+        assert sum(enemy.get("rank") == "elite" for enemy in enemies.values()) == 2
+        for enemy_id, enemy in enemies.items():
+            assert 0 < sum(chance for _, chance in enemy["drops"]) <= 1
+            for item_id, chance in enemy["drops"]:
+                assert get_item(item_id), (enemy_id, item_id)
+                assert 0 < chance <= 1
+    assert len(WORLD_BOSSES) == 2
+    crucible = activity_enemy("world_boss_crucible")
+    eclipse = activity_enemy("world_boss_eclipse")
+    assert crucible["level"] == 50
+    assert eclipse["level"] == 60
+    assert crucible["drops"] == [("heart_of_the_crucible", 0.18)]
+    assert eclipse["drops"] == [("crown_of_the_last_eclipse", 0.18)]
+    assert get_item("heart_of_the_crucible")["price"] > 0
+    assert get_item("crown_of_the_last_eclipse")["price"] > 0

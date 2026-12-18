@@ -2,6 +2,7 @@
 from combat_data import ENEMIES
 from item_data import ITEMS, STARTER_ITEMS
 from quest_data import QUESTS
+from late_game_content import WORLD_BOSS_ENEMIES
 from profession_data import PROFESSION_ITEMS, RECIPES
 
 
@@ -13,7 +14,7 @@ EXPECTED_UNSOURCED_ITEMS = set()
 def _current_item_sources():
     combat_sources = {
         item_id
-        for enemy in ENEMIES.values()
+        for enemy in [*ENEMIES.values(), *WORLD_BOSS_ENEMIES.values()]
         for item_id, _chance in enemy.get("drops", [])
     }
     quest_sources = {
@@ -33,10 +34,10 @@ def test_catalog_has_no_unknown_item_references_and_tracks_exact_orphans():
     # Los objetos de profesiones tienen fuente propia: farmeo y recetas.
     profession_sources = set(PROFESSION_ITEMS)
     assert {r["product_id"] for r in RECIPES.values()} <= profession_sources
-    assert len(ITEMS) == 107 + len(profession_sources)
-    assert len(combat_sources) == 99
-    assert len(quest_sources) == 45
-    assert len(all_sources) == 107
+    assert len(ITEMS) == 129 + len(profession_sources)
+    assert len(combat_sources) == 121
+    assert len(quest_sources) == 65
+    assert len(all_sources) == 129
     assert set(ITEMS) - all_sources - profession_sources == EXPECTED_UNSOURCED_ITEMS
 
 
@@ -56,8 +57,8 @@ def test_all_enemy_drop_tables_leave_a_no_drop_window_and_stay_in_rank_ranges():
         seen[rank].append(total)
 
     assert {rank: len(values) for rank, values in seen.items()} == {
-        "normal": 41,  # 25 + 16 bestias despellejables (2026-12-17)
-        "elite": 12,
+        "normal": 61,  # 41 previos + 20 criaturas de niveles 41–60
+        "elite": 16,
         "boss": 5,
     }
     for rank, values in seen.items():
@@ -66,7 +67,7 @@ def test_all_enemy_drop_tables_leave_a_no_drop_window_and_stay_in_rank_ranges():
         assert max(values) <= maximum + 1e-9
 
 
-def test_current_regions_keep_documented_equipment_slot_gaps_visible():
+def test_six_regions_keep_documented_equipment_slot_gaps_visible():
     combat_sources, quest_sources, starter_sources = _current_item_sources()
     sourced = combat_sources | quest_sources | starter_sources
     regions = (
@@ -74,8 +75,13 @@ def test_current_regions_keep_documented_equipment_slot_gaps_visible():
         ("nhalor", 11, 20, {"feet"}),
         ("orveth", 21, 30, {"feet", "offhand"}),
         ("vaelora", 31, 40, set()),
+        ("cumbres", 41, 50, set()),
+        ("trono", 51, 60, set()),
     )
-    expected_counts = {"aster": 58, "nhalor": 16, "orveth": 16, "vaelora": 17}
+    expected_counts = {
+        "aster": 58, "nhalor": 16, "orveth": 16, "vaelora": 17,
+        "cumbres": 11, "trono": 11,
+    }
 
     for zone, minimum, maximum, missing_slots in regions:
         region_items = {
@@ -95,7 +101,7 @@ def test_equipment_defense_audit_proves_full_gear_reduces_but_does_not_nullify_h
     from combat_engine import mitigate_incoming_damage
     from item_data import SLOTS
 
-    checkpoints = (1, 5, 10, 15, 20, 25, 30, 35, 40)
+    checkpoints = (1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60)
 
     for level in checkpoints:
         reachable_item_ids = set(STARTER_ITEMS)

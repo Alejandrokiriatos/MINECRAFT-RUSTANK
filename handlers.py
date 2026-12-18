@@ -500,7 +500,7 @@ HELP_TEXT = (
     "❓ <b>Ayuda de GAME ANK</b>\n\n"
     "<b>Tu personaje</b>\n"
     "/menu — tus personajes · /mochila — inventario · /talentos — árbol de talentos\n"
-    "/combatir — explorar y combatir · /mazmorras — expediciones (nivel 5+)\n"
+    "/combatir — explorar y combatir · /mazmorras — expediciones de cinco jugadores (nivel 1+)\n"
     "/profesiones — tus oficios (recolectar, despellejar y fabricar en la app)\n\n"
     "<b>Comunidad</b>\n"
     "/mercado — comprar y vender · /npc — mercado NPC de venta directa\n"
@@ -2780,7 +2780,7 @@ async def _show_talent_board(
         f"Puntos de esta rama: <b>{spent_points}/{available_points}</b> invertidos · <b>{remaining_points}</b> disponibles",
         "Se obtiene 1 punto al nivel 10 y otro cada dos niveles.",
         ("Estas mejoras se aplican al combate normal." if branch_id == "combat"
-         else "Rama provisional: los puntos quedan guardados, pero sus efectos aún no alteran resultados porque falta el simulador de mazmorras."),
+         else "Estas mejoras afectan el daño, la supervivencia, la sanación y el botín de las expediciones."),
     ]
     actions: list[tuple[str, str]] = []
     for tier in (1, 2, 3):
@@ -3478,7 +3478,7 @@ async def market_callback(callback: CallbackQuery, db: GameDatabase) -> None:
     await callback.answer("Acción de mercado inválida.", show_alert=True)
 
 
-ROLE_LABELS = {"tank": "tanque", "healer": "sanador", "damage": "daño", "support": "apoyo"}
+from party_roles import ROLE_NAMES as ROLE_LABELS, role_for_class
 
 
 async def _show_group(message: Message, db: GameDatabase, character: dict, telegram_id: int, *, edit: bool = False) -> None:
@@ -3519,10 +3519,10 @@ async def _show_group(message: Message, db: GameDatabase, character: dict, teleg
         lines.append(
             f"• {html.escape(member['name'])} · Nv. {member['level']} · "
             f"{html.escape(class_info.get('name', member['class_id']))} · "
-            f"{ROLE_LABELS.get(member['role'], member['role'])}"
+            f"{ROLE_LABELS.get(role_for_class(member['class_id']), 'DPS')}"
         )
     lines.append("Invita a un amigo con <code>/invitar @usuario</code> (solo el líder).")
-    lines.append("Rol: <code>/rolgrupo tanque|sanador|daño|apoyo</code>")
+    lines.append("El rol de mazmorra lo determina la clase: tanque, sanador, DPS o apoyo.")
     rows = [
         [InlineKeyboardButton(text="💬 Chat del grupo", callback_data=f"group:chatinfo:{character['id']}"),
          InlineKeyboardButton(text="📜 Historial", callback_data=f"group:history:{character['id']}")],
@@ -3704,15 +3704,15 @@ async def group_role_command(message: Message, db: GameDatabase) -> None:
     if not message.from_user or message.chat.type != "private":
         return
     character = _first_character_for_user(db, message.from_user.id)
-    role = (message.text or "").partition(" ")[2].strip().casefold()
-    labels = {"tanque": "tank", "sanador": "healer", "daño": "damage", "apoyo": "support"}
-    normalized = labels.get(role, role)
     if not character:
         await message.answer("No tienes personajes.")
-    elif set_group_role(db, character["id"], normalized):
-        await message.answer(f"Tu función de grupo ahora es <b>{html.escape(role)}</b>.")
-    else:
-        await message.answer("Rol inválido o no perteneces a un grupo. Usa tanque, sanador, daño o apoyo.")
+        return
+    from party_roles import ROLE_NAMES, role_for_class
+    role = role_for_class(character["class_id"])
+    await message.answer(
+        f"El rol de mazmorra de tu clase es <b>{html.escape(ROLE_NAMES[role])}</b>. "
+        "No se puede cambiar manualmente: para cubrir Tanque o Sanador necesitas una clase de ese rol."
+    )
 
 
 @router.message(Command("chatgrupo"))
@@ -5180,48 +5180,68 @@ async def community_guild_menu_callback(
 
 
 async def _show_dungeons(message: Message, db: GameDatabase, character: dict, *, edit: bool = False) -> None:
-    from dungeon_data import DUNGEON_DIFFICULTIES, available_dungeons
+    from dungeon_data import (
+        DUNGEON_DIFFICULTIES, available_dungeons, available_world_bosses,
+    )
+    from party_roles import analyze_party
 
     back = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character['id']}")
     ]])
-    available = available_dungeons(int(character["level"]))
-    if not available:
-        await _render_screen(
-            message,
-            "🏰 <b>Mazmorras</b>\n"
-            f"Personaje: <b>{html.escape(character['name'])}</b> · Nivel {character['level']}\n\n"
-            "Las mazmorras se desbloquean al alcanzar el nivel 5. "
-            "Sigue con misiones y combate para subir de nivel.",
-            back, edit=edit,
-        )
-        return
-    lines = [
-        "🏰 <b>Mazmorras disponibles</b>",
-        f"Personaje: <b>{html.escape(character['name'])}</b> · Nivel {character['level']}",
+    level = int(character["level"])
+    # En Telegram se muestran las cinco expediciones más recientes para no
+    # superar el límite de botones; la web conserva el catálogo completo.
+    available = [
+        row for row in available_dungeons(level)
+        if int(row["min_level"]) >= max(1, level - 4)
     ]
-    buttons = []
-    for dungeon in available:
+    bosses = available_world_bosses(level)
+    group = get_group_for_character(db, int(character["id"]))
+    composition = analyze_party(group["members"] if group else [])
+    lines = [
+        "🏰 <b>Mazmorras y jefes de mundo</b>",
+        f"Personaje: <b>{html.escape(character['name'])}</b> · Nivel {level}",
+        "",
+        "<b>Grupo obligatorio de cinco:</b> 1 Tanque + 1 Sanador + 3 DPS recomendados.",
+        f"Grupo actual: {len(group['members']) if group else 0}/5",
+    ]
+    if composition["issues"]:
+        lines.extend("⚠️ " + html.escape(issue) for issue in composition["issues"])
+    elif not composition["ideal"]:
         lines.append(
-            f"\n<b>{html.escape(dungeon['name'])}</b> · Nivel mínimo {dungeon['min_level']}"
-            f"\n{html.escape(dungeon['description'])}"
+            f"⚠️ Daño del grupo reducido a {round(composition['damage_multiplier'] * 100)}% por falta de DPS."
         )
+    else:
+        lines.append("✅ Composición equilibrada.")
+    buttons = []
+
+    for activity in available + bosses:
+        title = activity["name"]
+        if activity.get("world_boss"):
+            lines.append(f"\n🌋 <b>Jefe de mundo: {html.escape(title)}</b> · Nivel {activity['min_level']}")
+        else:
+            lines.append(f"\n🏰 <b>{html.escape(title)}</b> · Nivel {activity['min_level']}")
+        lines.append(html.escape(activity["description"]))
         for difficulty_id, mode in DUNGEON_DIFFICULTIES.items():
-            required = max(int(dungeon["min_level"]), int(mode["min_level"]))
-            if int(character["level"]) >= required:
+            required = max(int(activity["min_level"]), int(mode["min_level"]))
+            if level >= required:
                 buttons.append([InlineKeyboardButton(
-                    text=f"{dungeon['name']} · {mode['name']}",
-                    callback_data=f"dungeon:confirm:{character['id']}:{dungeon['id']}:{difficulty_id}",
+                    text=f"{'🌋' if activity.get('world_boss') else '⚔️'} {title} · {mode['name']}",
+                    callback_data=f"dungeon:confirm:{character['id']}:{activity['id']}:{difficulty_id}",
                 )])
             else:
                 lines.append(f"   • {mode['name']}: se desbloquea en nivel {required}.")
-    lines.append("\nPuedes entrar solo o con un grupo de hasta cinco personajes. "
-                 "Al pulsar una dificultad verás un resumen antes de entrar.")
+    lines.append(
+        "\nSin cinco miembros, un Tanque y un Sanador no se puede iniciar. "
+        "Si falta daño, la expedición se alarga y aumenta el riesgo de derrota."
+    )
     buttons.append([InlineKeyboardButton(
         text="↩️ Volver al personaje", callback_data=f"char:{character['id']}"
     )])
-    await _render_screen(message, "\n".join(lines),
-                         InlineKeyboardMarkup(inline_keyboard=buttons), edit=edit)
+    await _render_screen(
+        message, "\n".join(lines),
+        InlineKeyboardMarkup(inline_keyboard=buttons), edit=edit,
+    )
 
 
 @router.message(Command("mazmorras"))
@@ -5268,45 +5288,70 @@ async def dungeon_confirm_callback(callback: CallbackQuery, db: GameDatabase) ->
     except ValueError:
         await callback.answer("Personaje inválido.", show_alert=True)
         return
-    dungeon_id, difficulty = parts[3], parts[4]
+    activity_id, difficulty = parts[3], parts[4]
     character = db.get_character(character_id, callback.from_user.id)
     if not character:
         await callback.answer("Ese personaje no te pertenece.", show_alert=True)
         return
-    from dungeon_data import DUNGEONS, DUNGEON_DIFFICULTIES
+    from dungeon_data import ALL_DUNGEON_ACTIVITIES, DUNGEON_DIFFICULTIES
+    from party_roles import analyze_party, ROLE_NAMES, role_for_class
 
-    dungeon = DUNGEONS.get(dungeon_id)
+    activity = ALL_DUNGEON_ACTIVITIES.get(activity_id)
     mode = DUNGEON_DIFFICULTIES.get(difficulty)
-    if not dungeon or not mode:
-        await callback.answer("Mazmorra o dificultad inválida.", show_alert=True)
+    if not activity or not mode:
+        await callback.answer("Mazmorra, jefe de mundo o dificultad inválida.", show_alert=True)
         return
     group = get_group_for_character(db, character_id)
-    if group:
-        members = ", ".join(
-            f"{html.escape(m['name'])} (Nv. {m['level']})" for m in group["members"]
+    members = group["members"] if group else []
+    composition = analyze_party(members)
+    required_level = max(int(activity["min_level"]), int(mode["min_level"]))
+    lines = [
+        f"{'🌋' if activity.get('world_boss') else '🏰'} <b>{html.escape(activity['name'])} · {html.escape(mode['name'])}</b>",
+        f"Personaje: <b>{html.escape(character['name'])}</b> · Nivel {character['level']}",
+        f"Nivel requerido: {required_level}",
+        "",
+        f"Grupo: {len(members)}/5" if group else "No tienes grupo creado.",
+    ]
+    if members:
+        lines.extend(
+            f"• {html.escape(member['name'])} · {html.escape(ROLE_NAMES.get(role_for_class(member['class_id']), 'DPS'))}"
+            for member in members
         )
-        group_line = f"Grupo: {members}"
-        if int(group["leader_character_id"]) != character_id:
-            group_line += "\n⚠️ Solo el líder del grupo puede iniciar la expedición."
+    if composition["issues"]:
+        lines.extend("\n⚠️ " + html.escape(issue) for issue in composition["issues"])
+    elif not composition["ideal"]:
+        lines.append(
+            f"\n⚠️ Daño grupal reducido a {round(composition['damage_multiplier'] * 100)}% por falta de DPS."
+        )
     else:
-        group_line = "Entrarás en solitario; se creará un grupo solo para ti."
+        lines.append("\n✅ Composición equilibrada: tanque, sanador y tres DPS.")
+    if not group:
+        lines.append("\nCrea un grupo e invita a cuatro amigos.")
+    elif int(group["leader_character_id"]) != character_id:
+        lines.append("\nSolo el líder del grupo puede iniciar la expedición.")
+    elif int(character["level"]) < required_level:
+        lines.append("\nTodavía no alcanzas el nivel requerido.")
+    elif composition["ready"]:
+        lines.append("\nLa expedición se resuelve automáticamente; el sanador protege al aliado más herido.")
     await callback.answer()
+    buttons = []
+    can_start = bool(
+        group
+        and int(group["leader_character_id"]) == character_id
+        and int(character["level"]) >= required_level
+        and composition["ready"]
+    )
+    if can_start:
+        buttons.append([InlineKeyboardButton(
+            text="⚔️ Entrar con el grupo",
+            callback_data=f"dungeon:start:{character_id}:{activity_id}:{difficulty}",
+        )])
+    buttons.append([InlineKeyboardButton(
+        text="✖️ Cancelar", callback_data=f"dungeon:list:{character_id}"
+    )])
     await _edit_screen(
-        callback.message,
-        f"🏰 <b>{html.escape(dungeon['name'])} · {html.escape(mode['name'])}</b>\n\n"
-        f"Personaje: <b>{html.escape(character['name'])}</b> · Nivel {character['level']}\n"
-        f"{group_line}\n\n"
-        "La expedición se resuelve automáticamente y consume salud. "
-        "Máximo dos recompensas diarias de progreso por personaje; después puedes repetir por botín.",
-        InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(
-                text="⚔️ Entrar ahora",
-                callback_data=f"dungeon:start:{character_id}:{dungeon_id}:{difficulty}",
-            )],
-            [InlineKeyboardButton(
-                text="✖️ Cancelar", callback_data=f"dungeon:list:{character_id}"
-            )],
-        ]),
+        callback.message, "\n".join(lines),
+        InlineKeyboardMarkup(inline_keyboard=buttons),
     )
 
 
@@ -5337,17 +5382,30 @@ async def dungeon_start_callback(callback: CallbackQuery, db: GameDatabase) -> N
     else:
         await callback.answer("Solicitud inválida.", show_alert=True)
         return
+    from dungeon_data import ALL_DUNGEON_ACTIVITIES
+    from party_roles import analyze_party
+
+    if dungeon_id not in ALL_DUNGEON_ACTIVITIES:
+        await callback.answer("Mazmorra o jefe de mundo inexistente.", show_alert=True)
+        return
     group = get_group_for_character(db, character["id"])
     if not group:
-        group_id = create_group(db, character["id"])
-        group = get_group_for_character(db, character["id"]) if group_id else None
-    if not group:
-        await callback.answer("No se pudo preparar el grupo.", show_alert=True)
+        await callback.answer("No puedes entrar en solitario. Crea un grupo e invita a cuatro jugadores.", show_alert=True)
         return
     if int(group["leader_character_id"]) != int(character["id"]):
         await callback.answer("Solo el líder del grupo puede iniciar la expedición.", show_alert=True)
         return
     member_ids = [int(member["id"]) for member in group["members"]]
+    if len(member_ids) != 5:
+        await callback.answer(
+            f"El grupo debe tener exactamente cinco jugadores. Ahora tiene {len(member_ids)}.",
+            show_alert=True,
+        )
+        return
+    composition = analyze_party(group["members"])
+    if not composition["ready"]:
+        await callback.answer("Composición insuficiente: " + " ".join(composition["issues"]), show_alert=True)
+        return
     for member_id in member_ids:
         battle = db.get_battle(member_id)
         if battle and battle.get("status") == "active":

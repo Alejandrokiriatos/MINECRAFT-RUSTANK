@@ -301,12 +301,12 @@ def test_talent_invest_callback_saves_expedition_branch(monkeypatch):
 def test_character_screen_explains_the_current_level_cap():
     character = {
         "name": "CapHero", "faction_id": "pacto", "race_id": "auralis",
-        "class_id": "bastion", "level": 40, "xp": 12500,
+        "class_id": "bastion", "level": 60, "xp": 12500,
     }
 
     rendered = _character_text(character)
 
-    assert "Límite actual alcanzado (40)" in rendered
+    assert "Límite actual alcanzado (60)" in rendered
     assert "12500 XP acumulada para futuras expansiones" in rendered
 
 

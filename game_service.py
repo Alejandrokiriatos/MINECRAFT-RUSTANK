@@ -26,7 +26,7 @@ from admin_system import (
 )
 from art_data import class_art, dungeon_art, enemy_art, item_art
 from creation_content import CLASS_EXPLANATIONS, FACTION_STORIES, RACE_HISTORIES
-from combat_data import ENEMIES, available_enemies
+from combat_data import ENEMIES, ZONE_NAMES, available_enemies, zone_for_level
 from combat_engine import player_profile, resolve_turn, roll_drop, scaled_rewards
 from community_systems import (
     accept_friend, accept_group_invite, accept_guild_invite,
@@ -51,7 +51,11 @@ from community_systems import (
     list_guild_events, npc_base_quote,
     npc_sales_today, npc_unit_price, sell_to_npc, set_guild_notice,
 )
-from dungeon_data import DUNGEONS, DUNGEON_DIFFICULTIES
+from dungeon_data import (
+    ALL_DUNGEON_ACTIVITIES, DUNGEONS, DUNGEON_DIFFICULTIES,
+    WORLD_BOSSES, activity_enemy, available_world_bosses,
+)
+from party_roles import ROLE_NAMES as PARTY_ROLE_NAMES, analyze_party, role_for_class
 from daily_quest_data import build_daily_contract
 from database import health_regeneration_amount
 from game_data import CLASSES, FACTIONS, RACES, get_class, get_race
@@ -339,6 +343,8 @@ def enemy_view(enemy_id: str, enemy: dict) -> dict[str, Any]:
         "name": enemy["name"],
         "icon": enemy.get("icon", ""),
         "level": int(enemy["level"]),
+        "zone": enemy.get("zone", ""),
+        "zone_name": ZONE_NAMES.get(enemy.get("zone", ""), enemy.get("zone", "")),
         "rank": enemy.get("rank", "normal"),
         "description": enemy.get("description", ""),
         "hp": int(enemy["hp"]),
@@ -359,6 +365,8 @@ def explore_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]
         "character": character_summary(db, character, telegram_id),
         "hp": int(stats.get("hp", 0)),
         "max_hp": int(stats.get("max_hp", 0)),
+        "zone": zone_for_level(int(character["level"])),
+        "zone_name": ZONE_NAMES.get(zone_for_level(int(character["level"])), "Aster"),
         "regen_per_minute": health_regeneration_amount(int(stats.get("max_hp", 1))),
         "active_buffs": active_buff_summary(db, character["id"]),
         "enemies": [enemy_view(eid, e)
@@ -803,7 +811,7 @@ def market_cancel(db: Any, telegram_id: int, character_id: int,
 
 # --- Mazmorra ---------------------------------------------------------------
 
-ROLE_NAMES = {"tank": "Tanque", "healer": "Sanador", "damage": "Daño",
+ROLE_NAMES = {"tank": "Tanque", "healer": "Sanador", "damage": "DPS",
               "support": "Apoyo"}
 GUILD_ROLE_NAMES = {"leader": "Líder", "officer": "Oficial", "member": "Miembro"}
 
@@ -814,38 +822,60 @@ def _member_view(member: dict) -> dict[str, Any]:
         "id": int(member["id"]), "name": member["name"],
         "level": int(member["level"]),
         "class_name": cls.get("name", member.get("class_id", "")),
-        "role": member.get("role"),
-        "role_name": ROLE_NAMES.get(member.get("role"), member.get("role")),
+        "role": role_for_class(member.get("class_id", "")),
+        "role_name": PARTY_ROLE_NAMES.get(
+            role_for_class(member.get("class_id", "")),
+            role_for_class(member.get("class_id", "")),
+        ),
+    }
+
+
+def _expedition_card(activity_id: str, activity: dict, character_level: int) -> dict[str, Any]:
+    boss = activity_enemy(activity.get("boss_id", "")) or {}
+    return {
+        "id": activity_id,
+        "name": activity["name"],
+        "icon": activity.get("icon", "🏰"),
+        "description": activity.get("description", ""),
+        "min_level": int(activity["min_level"]),
+        "recommended_party": int(activity.get("recommended_party", 5)),
+        "boss_name": boss.get("name", ""),
+        "world_boss": bool(activity.get("world_boss")),
+        "art": dungeon_art(activity_id) or enemy_art(activity.get("boss_id", "")),
+        "difficulties": [
+            {
+                "id": mode_id,
+                "name": mode["name"],
+                "min_level": int(mode["min_level"]),
+                "unlocked": character_level >= max(
+                    int(activity["min_level"]), int(mode["min_level"])
+                ),
+            }
+            for mode_id, mode in DUNGEON_DIFFICULTIES.items()
+        ],
     }
 
 
 def dungeon_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
     character = owned_character(db, telegram_id, character_id)
     group = get_group_for_character(db, character["id"])
-    dungeons = []
-    for dungeon_id, dungeon in DUNGEONS.items():
-        boss = ENEMIES.get(dungeon.get("boss_id", ""), {})
-        dungeons.append({
-            "id": dungeon_id, "name": dungeon["name"],
-            "icon": dungeon.get("icon", "🏰"),
-            "description": dungeon.get("description", ""),
-            "min_level": int(dungeon["min_level"]),
-            "recommended_party": int(dungeon.get("recommended_party", 1)),
-            "boss_name": boss.get("name", ""),
-            "art": dungeon_art(dungeon_id) or enemy_art(dungeon.get("boss_id", "")),
-            "difficulties": [
-                {"id": mode_id, "name": mode["name"],
-                 "min_level": int(mode["min_level"]),
-                 "unlocked": int(character["level"]) >= max(
-                     int(dungeon["min_level"]), int(mode["min_level"]))}
-                for mode_id, mode in DUNGEON_DIFFICULTIES.items()
-            ],
-        })
+    party_members = group["members"] if group else []
+    composition = analyze_party(party_members)
+    level = int(character["level"])
+    dungeons = [
+        _expedition_card(dungeon_id, dungeon, level)
+        for dungeon_id, dungeon in DUNGEONS.items()
+    ]
+    world_bosses = [
+        _expedition_card(boss_id, boss, level)
+        for boss_id, boss in WORLD_BOSSES.items()
+    ]
     pending = []
     for row in unclaimed_dungeon_rewards(db, character["id"]):
+        activity = ALL_DUNGEON_ACTIVITIES.get(row["dungeon_id"], {})
         pending.append({
             "run_id": int(row["run_id"]), "dungeon_id": row["dungeon_id"],
-            "dungeon_name": DUNGEONS.get(row["dungeon_id"], {}).get("name", row["dungeon_id"]),
+            "dungeon_name": activity.get("name", row["dungeon_id"]),
             "difficulty": row["difficulty"], "status": row["status"],
             "xp": int(row["xp_reward"]), "gold": int(row["gold_reward"]),
             "item": item_view(row["item_reward"]) if row.get("item_reward") else None,
@@ -853,7 +883,10 @@ def dungeon_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]
     return {
         "character": character_summary(db, character, telegram_id),
         "dungeons": dungeons,
+        "world_bosses": world_bosses,
         "group": _group_view(group, character["id"]) if group else None,
+        "party_composition": composition,
+        "party_ready": composition["ready"],
         "pending_rewards": pending,
         "rewards_today": dungeon_rewards_today(db, character["id"]),
         "rewards_limit": 4,
@@ -862,24 +895,31 @@ def dungeon_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]
 
 def run_dungeon(db: Any, telegram_id: int, character_id: int,
                 dungeon_id: str, difficulty: str) -> dict[str, Any]:
-    """Expedición igual que en el bot: grupo (o solo), líder, informe y botín."""
+    """Inicia una mazmorra o jefe de mundo con grupo completo y composición válida."""
     character = owned_character(db, telegram_id, character_id)
-    if dungeon_id not in DUNGEONS or difficulty not in DUNGEON_DIFFICULTIES:
-        raise ServiceError("Esa mazmorra o dificultad no existe.")
+    if dungeon_id not in ALL_DUNGEON_ACTIVITIES or difficulty not in DUNGEON_DIFFICULTIES:
+        raise ServiceError("Esa mazmorra, jefe de mundo o dificultad no existe.")
     group = get_group_for_character(db, character["id"])
     if not group:
-        group_id = create_group(db, character["id"])
-        group = get_group_for_character(db, character["id"]) if group_id else None
-    if not group:
-        raise ServiceError("No se pudo preparar el grupo.")
+        raise ServiceError(
+            "No puedes entrar en solitario. Crea un grupo e invita a cuatro jugadores."
+        )
     if int(group["leader_character_id"]) != int(character["id"]):
         raise ServiceError("Solo el líder del grupo puede iniciar la expedición.")
-    member_ids = [int(m["id"]) for m in group["members"]]
+    member_ids = [int(member["id"]) for member in group["members"]]
+    if len(member_ids) != 5:
+        raise ServiceError(
+            f"El grupo debe tener exactamente cinco jugadores. Ahora tiene {len(member_ids)}."
+        )
+    composition = analyze_party(group["members"])
+    if not composition["ready"]:
+        raise ServiceError("Composición insuficiente: " + " ".join(composition["issues"]))
     for member_id in member_ids:
         battle = db.get_battle(member_id)
         if battle and battle.get("status") == "active":
             raise ServiceError(
-                "Todos los integrantes deben terminar sus combates antes de entrar.")
+                "Todos los integrantes deben terminar sus combates antes de entrar."
+            )
     from dungeon_engine import simulate_dungeon
 
     seed = int(datetime.now(timezone.utc).timestamp())
@@ -887,36 +927,49 @@ def run_dungeon(db: Any, telegram_id: int, character_id: int,
         result = simulate_dungeon(db, member_ids, dungeon_id, difficulty, seed=seed)
     except ValueError as exc:
         raise ServiceError(str(exc))
-    run_id = save_dungeon_run(db, int(group["id"]), dungeon_id, difficulty,
-                              seed, result)
+    run_id = save_dungeon_run(
+        db, int(group["id"]), dungeon_id, difficulty, seed, result
+    )
     if run_id is None:
         raise ServiceError(
-            "No se pudo registrar la expedición. Espera unos minutos antes de repetirla.")
-    names = {int(m["id"]): m["name"] for m in group["members"]}
+            "No se pudo registrar la expedición. Espera unos minutos antes de repetirla."
+        )
+    names = {int(member["id"]): member["name"] for member in group["members"]}
     claimed = []
     for member_id in member_ids:
         reward = claim_dungeon_rewards(db, run_id, member_id)
         if reward:
             claimed.append({
-                "character_id": member_id, "name": names.get(member_id, ""),
+                "character_id": member_id,
+                "name": names.get(member_id, ""),
                 "mine": member_id == int(character["id"]),
                 "hp_remaining": int(reward["hp_remaining"]),
-                "xp": int(reward["xp"]), "gold": int(reward["gold"]),
+                "xp": int(reward["xp"]),
+                "gold": int(reward["gold"]),
                 "item": item_view(reward["item_id"]) if reward.get("item_id") else None,
             })
     return {
-        "run_id": run_id, "success": bool(result.get("success")),
+        "run_id": run_id,
+        "success": bool(result.get("success")),
         "dungeon_name": result.get("dungeon_name"),
         "difficulty_name": result.get("difficulty_name"),
+        "world_boss": bool(result.get("world_boss")),
+        "party_composition": result.get("party_composition"),
+        "damage_multiplier": result.get("damage_multiplier"),
         "art": dungeon_art(dungeon_id),
         "encounters": [
-            {"enemy_name": e.get("enemy_name"), "rank": e.get("rank"),
-             "outcome": e.get("outcome"), "rounds": int(e.get("rounds", 0))}
-            for e in result.get("encounters", [])
+            {
+                "enemy_name": encounter.get("enemy_name"),
+                "rank": encounter.get("rank"),
+                "outcome": encounter.get("outcome"),
+                "rounds": int(encounter.get("rounds", 0)),
+            }
+            for encounter in result.get("encounters", [])
         ],
         "rewards": claimed,
         "character": character_summary(
-            db, owned_character(db, telegram_id, character_id), telegram_id),
+            db, owned_character(db, telegram_id, character_id), telegram_id
+        ),
     }
 
 
@@ -1008,7 +1061,7 @@ def group_invite(db: Any, telegram_id: int, character_id: int,
     character = owned_character(db, telegram_id, character_id)
     friend_id = _telegram_id_for_username(db, username)
     if friend_id is None:
-        raise ServiceError("Ese amigo no tiene username visible; invítalo desde el bot.")
+        raise ServiceError("No se encontró ese username o nombre de personaje entre tus amigos.")
     result = invite_group_friend(db, character["id"], friend_id)
     messages = {
         "sent": "Invitación enviada.", "not_leader": "Solo el líder puede invitar.",

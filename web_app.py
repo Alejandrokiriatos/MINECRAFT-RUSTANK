@@ -810,7 +810,7 @@ async def event_create(request: web.Request) -> web.Response:
                        str(data.get("title", "")),
                        str(data.get("description", "")),
                        str(data.get("starts_at", "")),
-                       _int(data, "min_level", 1), _int(data, "max_level", 40),
+                       _int(data, "min_level", 1), _int(data, "max_level", 60),
                        _int(data, "capacity", 100))
 
 

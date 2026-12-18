@@ -1,4 +1,4 @@
-"""Cadena principal de misiones de GAME ANK, niveles 1–40."""
+"""Cadena principal de misiones de GAME ANK, niveles 1–60."""
 QUESTS = {
     "caravana_01": {
         "title": "La caravana que no llegó", "level": 1, "type": "investigate",
@@ -693,3 +693,6 @@ QUESTS = {
         "xp": 6400, "gold": 1680, "items": ["name_without_shadow"],
     },
 }
+
+from late_game_content import LATE_GAME_QUESTS
+QUESTS.update(LATE_GAME_QUESTS)

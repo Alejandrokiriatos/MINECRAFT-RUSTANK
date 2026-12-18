@@ -50,7 +50,7 @@ def test_quest_report_awards_item_once(tmp_path):
 
 def test_every_current_level_has_a_mission_and_prerequisites_are_defined():
     from combat_data import ENEMIES
-    for level in range(1, 41):
+    for level in range(1, 61):
         assert any(quest["level"] == level for quest in QUESTS.values())
     for quest in QUESTS.values():
         assert quest["type"] in ("investigate", "hunt")
@@ -65,10 +65,10 @@ def test_level_cap_is_never_exceeded(tmp_path):
     db.initialize()
     character_id = make_character(db, 202)
     with db.connection() as conn:
-        conn.execute("UPDATE characters SET level=40, xp=0 WHERE id=?", (character_id,))
+        conn.execute("UPDATE characters SET level=60, xp=0 WHERE id=?", (character_id,))
     db.start_quest(character_id, "caravana_01")
     db.complete_quest(character_id, "caravana_01", 999999, 5)
-    assert db.get_character(character_id, 202)["level"] == 40
+    assert db.get_character(character_id, 202)["level"] == 60
 
 def test_late_campaign_unlocks_elite_and_boss_hunts():
     from combat_data import ENEMIES
@@ -184,9 +184,25 @@ def test_vaelora_quest_rewards_are_all_in_equipment_catalog():
 
 
 
-def test_campaign_has_46_quests_with_valid_acyclic_prerequisites():
-    assert len(QUESTS) == 46
-    assert {quest["level"] for quest in QUESTS.values()} >= set(range(1, 41))
+def test_late_campaign_connects_every_level_41_to_60_with_enemy_and_reward():
+    from combat_data import ENEMIES
+    from item_data import get_item
+
+    previous = "heart_of_names_46"
+    for level in range(41, 61):
+        quest_id = f"late_campaign_{level}"
+        quest = QUESTS[quest_id]
+        assert quest["level"] == level
+        assert quest["prerequisites"] == [previous]
+        assert quest["enemy_id"] in ENEMIES
+        assert ENEMIES[quest["enemy_id"]]["level"] == level
+        assert quest["items"] and all(get_item(item_id) for item_id in quest["items"])
+        previous = quest_id
+
+
+def test_campaign_has_66_quests_with_valid_acyclic_prerequisites():
+    assert len(QUESTS) == 66
+    assert {quest["level"] for quest in QUESTS.values()} >= set(range(1, 61))
 
     for quest_id, quest in QUESTS.items():
         for prerequisite in quest.get("prerequisites", []):
@@ -252,7 +268,9 @@ def test_every_campaign_hunt_target_and_item_reward_exists():
                 "aster" if quest["level"] <= 10 else
                 "cuenca_nhalor" if quest["level"] <= 20 else
                 "salinas_orveth" if quest["level"] <= 30 else
-                "bosque_vaelora"
+                "bosque_vaelora" if quest["level"] <= 40 else
+                "cumbres_ceniza" if quest["level"] <= 50 else
+                "trono_eclipse"
             )
             assert enemy.get("zone", "aster") == expected_zone, quest_id
         else:
