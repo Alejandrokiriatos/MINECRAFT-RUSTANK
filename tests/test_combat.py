@@ -247,7 +247,7 @@ def test_old_character_stats_are_migrated_to_current_level(tmp_path):
     assert stats["attack"] == 18 and stats["defense"] == 7
 
 
-def test_four_regions_are_separated_and_vaelora_opens_at_level_31():
+def test_six_regions_are_separated_through_level_sixty():
     level_30 = dict(available_enemies(30))
     level_31 = dict(available_enemies(31))
     level_40 = dict(available_enemies(40))
