@@ -1,3 +1,20 @@
+# ACTUALIZACIÓN DE DISEÑO — PROGRESIÓN DE MAZMORRAS NIVEL 5–40 (2026-12-18)
+
+**Rama:** `feat/dungeons-levels-1-40`  
+**Estado:** implementado en rama; pendiente CI, revisión visual/funcional y despliegue.  
+**Límite:** se conserva nivel 40. Los niveles 1–4 son la introducción por misiones; las mazmorras comienzan en nivel 5.
+
+- Ocho instancias nuevas/extendidas en niveles 5, 10, 15, 20, 25, 30, 35 y 40, con encuentros que cubren todos los niveles de enemigos del 5 al 40.
+- Grupo obligatorio de cinco personajes exactos. Tanque y Sanador obligatorios. Sin DPS dedicado se permite entrar con penalización (72% de daño del grupo y +15% de salud enemiga).
+- Los roles seleccionados en el grupo se validan contra las funciones que puede desempeñar cada clase. La curación de grupo del Sanador se aplica al aliado más herido y se registra en el informe.
+- No se cambia el esquema SQLite ni se toca el progreso de cuentas.
+- Se endurece la lectura fresca de la API web y se añade actualización manual en Amigos, junto a una prueba de aceptación/listado.
+- El repositorio aún no tiene un sistema independiente de jefes de mundo; queda pendiente como sistema distinto, no se confunde con los jefes finales de mazmorra.
+
+La implementación no se considera terminada hasta que pase CI, se revise la ejecución de los combates y se confirme el despliegue real.
+
+---
+
 # ARCHIVO MAESTRO — MMORPG DE TELEGRAM
 
 > Documento central del proyecto. Toda decisión, regla, contenido y avance aprobado del juego debe quedar registrado aquí. Antes de implementar una función, actualizar este archivo; después de implementarla, marcar su estado y anotar cómo se probó.
