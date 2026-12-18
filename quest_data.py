@@ -692,4 +692,104 @@ QUESTS = {
         ),
         "xp": 6400, "gold": 1680, "items": ["name_without_shadow"],
     },
+    "ash_hounds_47": {
+        "title":"Los colmillos de la fragua","level":41,"type":"hunt","prerequisites":["heart_of_names_46"],"enemy_id":"ash_hound","count":2,
+        "summary":"Los sabuesos de brasa han salido de las galerías y persiguen a los obreros que intentan reconstruir la ciudadela.","accept":"Los exploradores de la frontera te entregan un informe urgente. Los sabuesos de brasa han salido de las galerías y persiguen a los obreros que intentan reconstruir la ciudadela. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Mata a 2 sabuesos de brasa.","report":"La entrada a la fragua queda despejada. Una hoja ennegrecida conserva el calor del primer horno.",
+        "xp":5600,"gold":1500,"items":["ashfang_blade"],
+    },
+    "soot_wraith_48": {
+        "title":"Voces bajo el hollín","level":42,"type":"hunt","prerequisites":["ash_hounds_47"],"enemy_id":"soot_wraith","count":2,
+        "summary":"Los espectros repiten nombres de herreros desaparecidos y bloquean el camino al crisol.","accept":"Los exploradores de la frontera te entregan un informe urgente. Los espectros repiten nombres de herreros desaparecidos y bloquean el camino al crisol. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota a 2 espectros de hollín.","report":"Las voces se apagan y una capa de ceniza aparece entre los restos.",
+        "xp":6100,"gold":1620,"items":["cinderweave_cloak"],
+    },
+    "ember_knight_49": {
+        "title":"El juramento incandescente","level":43,"type":"hunt","prerequisites":["soot_wraith_48"],"enemy_id":"ember_knight","count":1,
+        "summary":"Un caballero de ceniza mantiene cerrada la puerta de los talleres reales.","accept":"Los exploradores de la frontera te entregan un informe urgente. Un caballero de ceniza mantiene cerrada la puerta de los talleres reales. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota al Caballero de ceniza.","report":"La puerta cede y se descubre una placa de la antigua guardia ígnea.",
+        "xp":6800,"gold":1800,"items":["emberguard_plate"],
+    },
+    "slag_golem_50": {
+        "title":"La marcha de la escoria","level":44,"type":"hunt","prerequisites":["ember_knight_49"],"enemy_id":"slag_golem","count":2,
+        "summary":"Los gólems bloquean los conductos que alimentan el corazón de la ciudad.","accept":"Los exploradores de la frontera te entregan un informe urgente. Los gólems bloquean los conductos que alimentan el corazón de la ciudad. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Destruye 2 gólems de escoria.","report":"Los conductos vuelven a respirar. Entre los fragmentos encuentras grebas templadas.",
+        "xp":7200,"gold":1920,"items":["slagforged_greaves"],
+    },
+    "cinder_colossus_51": {
+        "title":"El corazón del crisol","level":45,"type":"hunt","prerequisites":["slag_golem_50"],"enemy_id":"cinder_colossus","count":1,
+        "summary":"El Coloso del crisol ha despertado y amenaza con fundir los cimientos de la ciudadela.","accept":"Los exploradores de la frontera te entregan un informe urgente. El Coloso del crisol ha despertado y amenaza con fundir los cimientos de la ciudadela. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota al Coloso del crisol.","report":"La fragua se apaga por primera vez en siglos. El núcleo que lo mantenía vivo queda en tus manos.",
+        "xp":9800,"gold":2650,"items":["crucible_heart"],
+    },
+    "aurora_herald_52": {
+        "title":"La señal del alba","level":46,"type":"hunt","prerequisites":["cinder_colossus_51"],"enemy_id":"aurora_herald","count":2,
+        "summary":"Una señal de luz recorre las torres del norte y atrae criaturas que no deberían existir bajo tierra.","accept":"Los exploradores de la frontera te entregan un informe urgente. Una señal de luz recorre las torres del norte y atrae criaturas que no deberían existir bajo tierra. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota a 2 heraldos aurorales.","report":"La señal deja de atraer criaturas y un arco queda suspendido entre dos columnas.",
+        "xp":7800,"gold":2050,"items":["aurora_bow"],
+    },
+    "crystal_stag_53": {
+        "title":"Astas de cristal","level":47,"type":"hunt","prerequisites":["aurora_herald_52"],"enemy_id":"crystal_stag","count":2,
+        "summary":"Los ciervos de cristal están rompiendo los puentes elevados con sus embestidas.","accept":"Los exploradores de la frontera te entregan un informe urgente. Los ciervos de cristal están rompiendo los puentes elevados con sus embestidas. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota a 2 ciervos de cristal.","report":"Los puentes vuelven a ser transitables y recuperas un anillo de luz estelar.",
+        "xp":8200,"gold":2140,"items":["starlit_ring"],
+    },
+    "boreal_serpent_54": {
+        "title":"La corriente helada","level":48,"type":"hunt","prerequisites":["crystal_stag_53"],"enemy_id":"boreal_serpent","count":1,
+        "summary":"Una serpiente boreal ha anidado en la corriente que alimenta la bóveda.","accept":"Los exploradores de la frontera te entregan un informe urgente. Una serpiente boreal ha anidado en la corriente que alimenta la bóveda. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota a la Serpiente boreal.","report":"La corriente recupera su curso y aparece una túnica cubierta de escarcha.",
+        "xp":8900,"gold":2320,"items":["boreal_robe"],
+    },
+    "sky_watchman_55": {
+        "title":"El vigía sin rostro","level":49,"type":"hunt","prerequisites":["boreal_serpent_54"],"enemy_id":"sky_watchman","count":2,
+        "summary":"Los vigías celestes confunden a los viajeros con intrusos y los arrojan desde las alturas.","accept":"Los exploradores de la frontera te entregan un informe urgente. Los vigías celestes confunden a los viajeros con intrusos y los arrojan desde las alturas. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota a 2 vigías del firmamento.","report":"La ruta al cenit queda libre. Su yelmo conserva el mapa de las constelaciones.",
+        "xp":9300,"gold":2420,"items":["skywarden_helm"],
+    },
+    "zenith_guardian_56": {
+        "title":"La puerta del cenit","level":50,"type":"hunt","prerequisites":["sky_watchman_55"],"enemy_id":"zenith_guardian","count":1,
+        "summary":"El Guardián del cenit ha sellado el paso hacia el Firmamento de Ankara.","accept":"Los exploradores de la frontera te entregan un informe urgente. El Guardián del cenit ha sellado el paso hacia el Firmamento de Ankara. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota al Guardián del cenit.","report":"La bóveda se abre y una corona cae sobre el altar vacío.",
+        "xp":12500,"gold":3200,"items":["zenith_crown"],
+    },
+    "void_stalker_57": {
+        "title":"Huellas en el vacío","level":51,"type":"hunt","prerequisites":["zenith_guardian_56"],"enemy_id":"void_stalker","count":2,
+        "summary":"Los acechadores del vacío siguen a los exploradores a través de grietas que aparecen y desaparecen.","accept":"Los exploradores de la frontera te entregan un informe urgente. Los acechadores del vacío siguen a los exploradores a través de grietas que aparecen y desaparecen. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota a 2 acechadores del vacío.","report":"Las grietas se estabilizan y encuentras un arma capaz de atravesar su borde.",
+        "xp":10300,"gold":2600,"items":["voidpiercer"],
+    },
+    "star_weaver_58": {
+        "title":"La trama de las estrellas","level":52,"type":"hunt","prerequisites":["void_stalker_57"],"enemy_id":"star_weaver","count":2,
+        "summary":"Los tejedores de estrellas están deshaciendo las constelaciones que sirven de guía.","accept":"Los exploradores de la frontera te entregan un informe urgente. Los tejedores de estrellas están deshaciendo las constelaciones que sirven de guía. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota a 2 tejedores de estrellas.","report":"El mapa celeste recupera su forma y unos guantes brillan entre los hilos.",
+        "xp":10900,"gold":2760,"items":["starweave_gloves"],
+    },
+    "astral_devourer_59": {
+        "title":"El hambre del firmamento","level":53,"type":"hunt","prerequisites":["star_weaver_58"],"enemy_id":"astral_devourer","count":1,
+        "summary":"Un devorador astral consume la energía de las islas suspendidas.","accept":"Los exploradores de la frontera te entregan un informe urgente. Un devorador astral consume la energía de las islas suspendidas. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota al Devorador astral.","report":"La isla deja de hundirse y recuperas un amuleto todavía caliente.",
+        "xp":11800,"gold":3000,"items":["astral_amulet"],
+    },
+    "eclipse_knight_60": {
+        "title":"La espada que apaga el sol","level":54,"type":"hunt","prerequisites":["astral_devourer_59"],"enemy_id":"eclipse_knight","count":2,
+        "summary":"Los caballeros del eclipse preparan una noche permanente sobre el firmamento.","accept":"Los exploradores de la frontera te entregan un informe urgente. Los caballeros del eclipse preparan una noche permanente sobre el firmamento. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota a 2 caballeros del eclipse.","report":"La luz vuelve a las torres y unas botas quedan junto al altar.",
+        "xp":12400,"gold":3140,"items":["eclipse_boots"],
+    },
+    "eclipse_harbinger_61": {
+        "title":"La última noche","level":55,"type":"hunt","prerequisites":["eclipse_knight_60"],"enemy_id":"eclipse_harbinger","count":1,
+        "summary":"El Heraldo del eclipse ha comenzado el ritual que borrará las rutas del cielo.","accept":"Los exploradores de la frontera te entregan un informe urgente. El Heraldo del eclipse ha comenzado el ritual que borrará las rutas del cielo. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota al Heraldo del eclipse.","report":"El eclipse se rompe. En el centro del círculo queda un núcleo de oscuridad contenida.",
+        "xp":15500,"gold":3950,"items":["eclipse_core"],
+    },
+    "rift_reaver_62": {
+        "title":"Saqueadores de grietas","level":56,"type":"hunt","prerequisites":["eclipse_harbinger_61"],"enemy_id":"rift_reaver","count":2,
+        "summary":"Los saqueadores roban fragmentos de tiempo para abrir rutas prohibidas.","accept":"Los exploradores de la frontera te entregan un informe urgente. Los saqueadores roban fragmentos de tiempo para abrir rutas prohibidas. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota a 2 saqueadores de grietas.","report":"Las grietas se cierran y una hoja capaz de cortarlas queda a tu alcance.",
+        "xp":14500,"gold":3650,"items":["riftbreaker"],
+    },
+    "hour_warden_63": {
+        "title":"La campana de las horas","level":57,"type":"hunt","prerequisites":["rift_reaver_62"],"enemy_id":"hour_warden","count":2,
+        "summary":"Los guardianes de las horas han detenido el tiempo en los puentes del firmamento.","accept":"Los exploradores de la frontera te entregan un informe urgente. Los guardianes de las horas han detenido el tiempo en los puentes del firmamento. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota a 2 guardianes de las horas.","report":"El tiempo vuelve a fluir y recuperas un manto que conserva los segundos robados.",
+        "xp":15100,"gold":3820,"items":["chronal_mantle"],
+    },
+    "chronal_drake_64": {
+        "title":"El aliento de los siglos","level":58,"type":"hunt","prerequisites":["hour_warden_63"],"enemy_id":"chronal_drake","count":1,
+        "summary":"Un draco cronario guarda el paso hacia el último centinela.","accept":"Los exploradores de la frontera te entregan un informe urgente. Un draco cronario guarda el paso hacia el último centinela. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota al Draco cronario.","report":"El camino queda libre y una coraza de hueso azul cae de sus escamas.",
+        "xp":16200,"gold":4140,"items":["drakebone_plate"],
+    },
+    "end_sentinel_65": {
+        "title":"El último umbral","level":59,"type":"hunt","prerequisites":["chronal_drake_64"],"enemy_id":"end_sentinel","count":2,
+        "summary":"El Centinela del final protege la entrada al trono y no reconoce a ningún viajero.","accept":"Los exploradores de la frontera te entregan un informe urgente. El Centinela del final protege la entrada al trono y no reconoce a ningún viajero. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota a 2 centinelas del final.","report":"La puerta se abre. El silencio que sale de ella pronuncia tu nombre.",
+        "xp":17400,"gold":4400,"items":["endwatcher_shield"],
+    },
+    "ankara_avatar_66": {
+        "title":"El destino de Ankara","level":60,"type":"hunt","prerequisites":["end_sentinel_65"],"enemy_id":"ankara_avatar","count":1,
+        "summary":"El Avatar de Ankara ha despertado. Si alcanza el mundo exterior, todas las rutas quedarán sometidas a su voluntad.","accept":"Los exploradores de la frontera te entregan un informe urgente. El Avatar de Ankara ha despertado. Si alcanza el mundo exterior, todas las rutas quedarán sometidas a su voluntad. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota al Avatar de Ankara.","report":"El Avatar cae y la energía de Ankara se estabiliza. Su alma queda como prueba de que has alcanzado el límite de esta expansión.",
+        "xp":22000,"gold":5600,"items":["ankara_soul"],
+    },
 }
