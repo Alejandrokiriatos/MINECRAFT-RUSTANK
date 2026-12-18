@@ -5,6 +5,7 @@ enfriamiento/cargas. Sin XP de personaje por recolectar.
 """
 from __future__ import annotations
 
+import math
 import random
 import time
 from typing import Any
@@ -15,8 +16,8 @@ from profession_data import (
     COLOR_LABELS, GATHER_COOLDOWN_SECONDS, LEARN_COST, MAIN_PROFESSIONS,
     NODES, PROFESSIONS, RANKS, RANK_UNLOCK_COST, RECIPES, REGIONS,
     REGION_NAMES, SKILL_GAIN_CHANCE, SKINNING_YIELDS, TOOL_COST,
-    material_id, meat_id, rank_for_cap, recipes_for, skill_color,
-    skinning_required,
+    TOOL_TIER_NAMES, effect_summary, material_id, meat_id, rank_for_cap,
+    recipes_for, skill_color, skinning_required,
 )
 
 def initialize_profession_schema(conn) -> None:
@@ -458,6 +459,28 @@ def active_buffs(db: Any, character_id: int) -> tuple[int, int]:
     return (sum(int(r["attack_bonus"]) for r in rows),
             sum(int(r["defense_bonus"]) for r in rows))
 
+def active_buff_summary(db: Any, character_id: int) -> dict | None:
+    """Bonos temporales vigentes para mostrarlos donde el jugador decide."""
+    now = time.time()
+    try:
+        with db.connection() as conn:
+            rows = conn.execute(
+                "SELECT buff_key, attack_bonus, defense_bonus, expires_at "
+                "FROM character_buffs WHERE character_id=? AND expires_at>?",
+                (character_id, now)).fetchall()
+    except Exception:
+        return None
+    if not rows:
+        return None
+    return {
+        "attack_bonus": sum(int(r["attack_bonus"]) for r in rows),
+        "defense_bonus": sum(int(r["defense_bonus"]) for r in rows),
+        "minutes_left": max(1, math.ceil(
+            (max(float(r["expires_at"]) for r in rows) - now) / 60)),
+        "sources": sorted({str(r["buff_key"]) for r in rows}),
+    }
+
+
 def professions_view(db: Any, character: dict) -> dict:
     mine = {r["profession_id"]: r for r in get_professions(db, character["id"])}
     inventory = {r["item_id"]: int(r["quantity"])
@@ -474,19 +497,31 @@ def professions_view(db: Any, character: dict) -> dict:
         row = mine.get(pid)
         entry = {"id": pid, **data, "learned": bool(row)}
         if row:
+            tool_tier = int(row["tool_tier"])
             entry.update({"skill": int(row["skill"]), "cap": int(row["cap"]),
                           "rank": rank_for_cap(int(row["cap"])),
-                          "tool_tier": int(row["tool_tier"]),
+                          "tool_tier": tool_tier,
+                          "tool_name": TOOL_TIER_NAMES.get(tool_tier, ""),
+                          "tool_maxed": tool_tier >= 3 and data["kind"] == "gathering",
                           "next_rank_cost": RANK_UNLOCK_COST.get(int(row["cap"])),
-                          "tool_cost": TOOL_COST.get(int(row["tool_tier"]) + 1)})
+                          "tool_cost": TOOL_COST.get(tool_tier + 1)})
             entry["recipes"] = []
             for recipe in recipes_for(pid):
                 color = skill_color(int(row["skill"]), recipe["skill_required"])
+                product = get_item(recipe["product_id"])
                 entry["recipes"].append({
                     "id": recipe["id"], "name": recipe["name"],
                     "skill_required": recipe["skill_required"],
                     "color": color, "color_icon": COLOR_LABELS[color],
                     "product_id": recipe["product_id"],
+                    "product": {
+                        "name": product["name"], "kind": product.get("kind", ""),
+                        "slot": product.get("slot"),
+                        "attack": int(product.get("attack", 0)),
+                        "defense": int(product.get("defense", 0)),
+                        "description": product.get("description", ""),
+                        "effect": effect_summary(product.get("effect")),
+                    },
                     "materials": [{"item_id": mid,
                                    "name": get_item(mid)["name"],
                                    "needed": qty,
@@ -506,9 +541,19 @@ def professions_view(db: Any, character: dict) -> dict:
         respawn_at = 0.0 if not state else float(state["respawn_at"])
         if charges <= 0 and now >= respawn_at:
             charges = node["charges"]
+            respawn_at = 0.0
+        seconds_to_respawn = (
+            max(0, math.ceil(respawn_at - now))
+            if charges <= 0 and respawn_at > now else 0)
         skill = int(mine[node["profession"]]["skill"])
+        color = skill_color(skill, node["skill_required"])
         nodes.append({**node, "region_name": REGION_NAMES[node["region"]],
                       "charges_left": charges,
+                      "seconds_to_respawn": seconds_to_respawn,
+                      "respawn_minutes": (
+                          max(1, math.ceil(seconds_to_respawn / 60))
+                          if seconds_to_respawn else 0),
+                      "color": color, "color_icon": COLOR_LABELS[color],
                       "available": charges > 0 and skill >= node["skill_required"],
                       "locked": skill < node["skill_required"],
                       "profession_name": PROFESSIONS[node["profession"]]["name"]})
@@ -544,6 +589,8 @@ def professions_view(db: Any, character: dict) -> dict:
             }
     return {"professions": professions, "nodes": nodes,
             "can_skin": bool(pending_skin and "desuello" in mine),
+            "skinning_learned": "desuello" in mine,
             "skinning_pending": pending_info,
             "skinning_guide": guide,
+            "active_buffs": active_buff_summary(db, character["id"]),
             "learn_cost": LEARN_COST}

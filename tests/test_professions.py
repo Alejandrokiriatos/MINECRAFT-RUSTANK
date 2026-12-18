@@ -204,3 +204,71 @@ def test_skinning_skill_required_grows_with_beast(tmp_path):
                       {"id": "quarry_bear", "zone": "aster", "rank": "normal"})
     with pytest.raises(ProfessionError):  # oso de fin de región: pide 57
         skin(db, hero, rng=random.Random(5))
+
+
+def test_view_clara_para_jugador_con_recetas_nodos_y_bonos(tmp_path):
+    import time
+    from database import GameDatabase
+    from profession_data import effect_summary
+    from profession_system import active_buff_summary
+    db = GameDatabase(tmp_path / "view.sqlite3"); db.initialize()
+    hero = make_hero(db, 9111)
+    learn_profession(db, hero, "mineria")
+    learn_profession(db, hero, "herreria")
+    view = professions_view(db, hero)
+    mineria = next(p for p in view["professions"] if p["id"] == "mineria")
+    herreria = next(p for p in view["professions"] if p["id"] == "herreria")
+    assert mineria["tool_name"] == "Manos vacías" and mineria["tool_tier"] == 0
+    assert mineria["tool_cost"]
+    assert mineria["rank"] == "Aprendiz" and mineria["next_rank_cost"] == 50
+    recipe = next(r for r in herreria["recipes"] if r["name"] == "Lingote cobrizo")
+    assert recipe["product"]["name"] == "Lingote cobrizo"
+    assert recipe["product"]["kind"] == "material"
+    # Nodo disponible con color de subida y sin espera.
+    node = next(n for n in view["nodes"]
+                if n["profession"] == "mineria" and n["skill_required"] == 1)
+    assert node["available"] and node["color"] == "naranja"
+    assert node["color_icon"] == "🟠" and node["seconds_to_respawn"] == 0
+    # Nodo agotado: indica minutos restantes.
+    with db.connection() as conn:
+        conn.execute(
+            "INSERT INTO profession_node_state(node_id,charges,respawn_at) VALUES(?,?,?)",
+            (node["id"], 0, time.time() + 125))
+    view = professions_view(db, hero)
+    node = next(n for n in view["nodes"] if n["id"] == node["id"])
+    assert not node["available"]
+    assert 1 <= node["seconds_to_respawn"] <= 126
+    assert node["respawn_minutes"] == 3
+    # Sin Desuello, el cadáver se muestra igual para invitar a aprenderlo.
+    register_skinning(db, hero["id"],
+                      {"id": "river_fox", "zone": "aster", "rank": "normal"})
+    view = professions_view(db, hero)
+    assert view["skinning_learned"] is False and view["can_skin"] is False
+    assert view["skinning_pending"]["resource"] == "Piel de zorro de ribera"
+    # Textos de consumibles y bonos activos visibles.
+    assert effect_summary({"heal": 60}) == "cura 60 de salud"
+    assert "+5 ataque" in effect_summary(
+        {"buff_attack": 5, "buff_defense": 4, "minutes": 30})
+    with db.connection() as conn:
+        conn.execute(
+            "INSERT INTO character_buffs(character_id,buff_key,attack_bonus,"
+            "defense_bonus,expires_at) VALUES(?,?,?,?,?)",
+            (hero["id"], "elixir", 5, 4, time.time() + 600))
+    buffs = active_buff_summary(db, hero["id"])
+    assert buffs["attack_bonus"] == 5 and buffs["defense_bonus"] == 4
+    view = professions_view(db, hero)
+    assert view["active_buffs"]["attack_bonus"] == 5
+    assert view["active_buffs"]["defense_bonus"] == 4
+    assert view["active_buffs"]["minutes_left"] >= 1
+
+
+def test_resumen_telegram_de_profesiones_explica_donde_jugar(tmp_path):
+    import handlers
+    from database import GameDatabase
+    db = GameDatabase(tmp_path / "tg-prof.sqlite3"); db.initialize()
+    hero = make_hero(db, 9112)
+    learn_profession(db, hero, "alquimia")
+    text = handlers._professions_text(db, hero)
+    assert "Profesiones" in text and "Cocina" in text
+    assert "Alquimia" in text and "Aprendiz" in text
+    assert "Más → Profesiones" in text

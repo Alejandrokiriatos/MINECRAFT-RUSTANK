@@ -35,6 +35,7 @@ from keyboards import (
     GUILD_DIRECTORY_PAGE_SIZE, guild_friends_keyboard, guild_members_keyboard,
     guild_member_actions_keyboard, guild_confirmation_keyboard, guild_history_keyboard,
     quest_board_keyboard, daily_quest_keyboard, ability_keyboard, talent_board_keyboard,
+    professions_keyboard,
 )
 from story import FACTION_PROMPT, LORE_NOTE, PROLOGUE
 from web_auth import create_link_code
@@ -493,7 +494,8 @@ HELP_TEXT = (
     "❓ <b>Ayuda de GAME ANK</b>\n\n"
     "<b>Tu personaje</b>\n"
     "/menu — tus personajes · /mochila — inventario · /talentos — árbol de talentos\n"
-    "/combatir — explorar y combatir · /mazmorras — expediciones (nivel 5+)\n\n"
+    "/combatir — explorar y combatir · /mazmorras — expediciones (nivel 5+)\n"
+    "/profesiones — tus oficios (recolectar, despellejar y fabricar en la app)\n\n"
     "<b>Comunidad</b>\n"
     "/mercado — comprar y vender · /grupo — tu grupo · /amigos — amistades\n"
     "/gremio — tu gremio · /evento — agenda de eventos · /referido — tu código\n\n"
@@ -510,6 +512,58 @@ async def help_command(message: Message) -> None:
     await message.answer(HELP_TEXT)
 
 
+def _professions_text(db: GameDatabase, character: dict) -> str:
+    """Resumen y guía breve de profesiones para Telegram (jugar es en la app)."""
+    from profession_system import professions_view
+    view = professions_view(db, character)
+    lines = [
+        "🛠️ <b>Profesiones</b> — máximo dos + Cocina gratis, desde nivel 1",
+        "Cada héroe elige dos oficios; Cocina no ocupa hueco. Suben de "
+        "habilidad al recolectar y fabricar (1→75 Aprendiz, 150 Oficial, "
+        "225 Experto, 300 Maestro).",
+        "",
+    ]
+    for prof in view["professions"]:
+        if prof["learned"]:
+            extra = ""
+            if prof["skill"] >= prof["cap"] and prof["next_rank_cost"]:
+                extra = f" · subir de rango: {prof['next_rank_cost']} oro"
+            elif prof["skill"] < prof["cap"]:
+                extra = " · sigue subiendo habilidad"
+            lines.append(
+                f"{prof['icon']} <b>{prof['name']}</b>: {prof['skill']}/{prof['cap']} "
+                f"({prof['rank']}){extra}")
+        else:
+            lines.append(f"{prof['icon']} {prof['name']}: sin aprender")
+    available = [n for n in view["nodes"] if n["available"]]
+    if available:
+        lines.append("\n⛏️ Puntos de recolección disponibles ahora: " +
+                     ", ".join(n["name"] for n in available[:6]))
+    elif view["nodes"]:
+        lines.append("\n⛏️ Tus puntos de recolección están agotados o bloqueados; "
+                     "vuelven en unos minutos.")
+    pending = view.get("skinning_pending")
+    if view["can_skin"]:
+        lines.append(
+            f"\n🐾 Cadáver reciente: <b>{pending['enemy_name']}</b> da "
+            f"{pending['resource']}. Despelleja en la app (Explorar o Profesiones).")
+    elif pending:
+        lines.append(
+            f"\n🐾 Derrotaste a <b>{pending['enemy_name']}</b>: aprende Desuello "
+            "en la app para despellejarlo y aprovechar su recurso.")
+    if view.get("active_buffs"):
+        buffs = view["active_buffs"]
+        lines.append(
+            f"\n✨ Bonos activos: +{buffs['attack_bonus']} ataque, "
+            f"+{buffs['defense_bonus']} defensa (quedan {buffs['minutes_left']} min).")
+    lines.append(
+        "\n<b>Dónde jugar:</b> abre la app (botón /app o «Abrir en la app») y "
+        "entra en <b>Más → Profesiones</b>. Allí aprendes gratis, ves qué "
+        "materiales te faltan, recolectas, despellejas con la guía por bestia "
+        "y fabricas recetas. Los consumibles se usan desde la Mochila.")
+    return "\n".join(lines)
+
+
 @router.message(Command("profesiones"))
 async def professions_command(message: Message, db: GameDatabase) -> None:
     """Resumen de profesiones; aprender/farmear/fabricar vive en la app."""
@@ -519,25 +573,26 @@ async def professions_command(message: Message, db: GameDatabase) -> None:
     if not character:
         await message.answer("Primero crea un personaje con /start.")
         return
-    from profession_system import professions_view
-    view = professions_view(db, character)
-    lines = ["🛠️ <b>Profesiones</b> (máximo dos + Cocina gratis, desde nivel 1)"]
-    for prof in view["professions"]:
-        if prof["learned"]:
-            lines.append(
-                f"{prof['icon']} {prof['name']}: {prof['skill']}/{prof['cap']} "
-                f"({prof['rank']})")
-        else:
-            lines.append(f"{prof['icon']} {prof['name']}: sin aprender")
-    available = [n for n in view["nodes"] if n["available"]]
-    if available:
-        lines.append("\n⛏️ Puntos disponibles ahora: " +
-                     ", ".join(n["name"] for n in available[:6]))
-    if view["can_skin"]:
-        lines.append("\n🐾 Tienes un cadáver reciente para despellejar en la app.")
-    lines.append("\nAprende, farmea y fabrica desde la app: Más → Profesiones. "
-                     "Allí está la guía de Desuello: qué animal da qué recurso.")
-    await message.answer("\n".join(lines))
+    await message.answer(_professions_text(db, character))
+
+
+@router.callback_query(F.data.startswith("prof:open:"))
+async def professions_open(callback: CallbackQuery, db: GameDatabase) -> None:
+    if not callback.message:
+        await callback.answer()
+        return
+    try:
+        character_id = int(callback.data.split(":", 2)[2])
+    except (TypeError, ValueError):
+        await callback.answer("Personaje inválido.", show_alert=True)
+        return
+    character = db.get_character(character_id, callback.from_user.id)
+    if not character:
+        await callback.answer("No encontré ese personaje.", show_alert=True)
+        return
+    await callback.answer()
+    await _edit_screen(callback.message, _professions_text(db, character),
+                       reply_markup=professions_keyboard(character_id))
 
 
 @router.message(Command("app"))

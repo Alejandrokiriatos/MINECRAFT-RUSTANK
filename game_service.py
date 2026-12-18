@@ -345,11 +345,13 @@ def explore_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]
     db.regenerate_health(character["id"])
     character = owned_character(db, telegram_id, character_id)
     stats = db.get_character_stats(character["id"]) or {}
+    from profession_system import active_buff_summary
     return {
         "character": character_summary(db, character, telegram_id),
         "hp": int(stats.get("hp", 0)),
         "max_hp": int(stats.get("max_hp", 0)),
         "regen_per_minute": health_regeneration_amount(int(stats.get("max_hp", 1))),
+        "active_buffs": active_buff_summary(db, character["id"]),
         "enemies": [enemy_view(eid, e)
                     for eid, e in available_enemies(int(character["level"]))],
         "battle": battle_view(db, character),

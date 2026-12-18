@@ -1171,8 +1171,17 @@ async function pageExplorar() {
       <p class="small muted">Enemigos de tu región y tu rango de nivel.
       Nivel recomendado: el de cada enemigo; si te supera, pega más fuerte.</p>
     </div>
-    ${prof && prof.can_skin ? `<div class="card"><p>🐾 Hay un cadáver reciente.</p>
-      <div class="btnrow"><button class="primary" onclick="skinCorpse()">Despellejar</button></div></div>` : ""}
+    ${prof && prof.active_buffs ? `<div class="card"><p>✨ <b>Bonos activos</b> ·
+      +${prof.active_buffs.attack_bonus} ataque · +${prof.active_buffs.defense_bonus} defensa
+      <span class="muted small">· quedan ${prof.active_buffs.minutes_left} min</span></p></div>` : ""}
+    ${prof && prof.can_skin ? `<div class="card"><p>🐾 Cadáver reciente${prof.skinning_pending
+      ? `: <b>${esc(prof.skinning_pending.enemy_name)}</b> · da ${esc(prof.skinning_pending.resource)}
+      (Desuello ${prof.skinning_pending.skill_required})` : ""}.</p>
+      <div class="btnrow"><button class="primary" onclick="skinCorpse()">Despellejar</button></div></div>`
+    : prof && prof.skinning_pending ? `<div class="card"><p>🐾 Derrotaste a
+      <b>${esc(prof.skinning_pending.enemy_name)}</b>: con Desuello
+      ${prof.skinning_pending.skill_required} da ${esc(prof.skinning_pending.resource)}.</p>
+      <div class="btnrow"><button onclick="go('profesiones')">🛠️ Aprender Desuello</button></div></div>` : ""}
     ${prof && prof.nodes.length ? `<div class="btnrow">
       <button onclick="go('profesiones')">⛏️ Recolección: ${prof.nodes.filter(n => n.available).length} puntos disponibles</button></div>` : ""}
     ${battleHistory.length ? `<div class="log battle-history">${battleHistory.map(
@@ -1923,6 +1932,17 @@ async function pageProfesiones() {
   loading();
   const data = await api(`/api/characters/${c.id}/professions`);
   updateCharacterState(data.character, "mas");
+  const productLine = r => {
+    const pr = r.product || {};
+    const bits = [];
+    if (pr.kind === "weapon" || pr.kind === "armor" || pr.kind === "accessory") {
+      bits.push(`⚔️ +${pr.attack} ataque · 🛡️ +${pr.defense} defensa`);
+    }
+    if (pr.effect) bits.push(pr.effect);
+    return bits.join(" · ");
+  };
+  const gainText = { naranja: "sube casi siempre", amarillo: "sube a veces",
+    verde: "sube rara vez", gris: "ya no sube", bloqueado: "bloqueado" };
   const profCard = p => {
     if (!p.learned) return `<div class="card">
       <h3>${p.icon} ${esc(p.name)}</h3>
@@ -1931,24 +1951,33 @@ async function pageProfesiones() {
         ? " · Secundaria gratuita, no ocupa hueco."
         : " · Ocupa uno de tus dos huecos."}</p>
       <div class="btnrow"><button class="primary"
-        onclick="profAction('learn','${p.id}')">Aprender${data.learn_cost ? ` · ${data.learn_cost} oro` : " gratis"}</button></div></div>`;
+        onclick="profAction('learn','${p.id}')">Aprender gratis</button></div></div>`;
+    const canRank = p.next_rank_cost && p.skill >= p.cap;
+    const nextRankHint = !p.next_rank_cost
+      ? "Rango máximo alcanzado (Maestro)."
+      : canRank ? ""
+        : `Llega a ${p.cap} de habilidad para subir de rango (cuesta ${p.next_rank_cost} oro).`;
     return `<div class="card">
       <div class="row"><h3 class="grow">${p.icon} ${esc(p.name)}</h3>
         <span class="chip">${esc(p.rank)} · ${p.skill}/${p.cap}</span></div>
       ${bar(p.skill, p.cap, "xp")}
+      ${nextRankHint ? `<p class="muted small">${nextRankHint}</p>` : ""}
       <div class="btnrow">
-        ${p.next_rank_cost && p.skill >= p.cap
-          ? `<button class="primary" onclick="profAction('rank','${p.id}')">Subir de rango · ${p.next_rank_cost} oro</button>` : ""}
-        ${p.tool_cost && p.kind === "gathering"
-          ? `<button onclick="profAction('tool','${p.id}')">Mejor herramienta · ${p.tool_cost} oro</button>` : ""}
+        ${canRank ? `<button class="primary" onclick="profAction('rank','${p.id}')">Subir de rango · ${p.next_rank_cost} oro</button>` : ""}
+        ${p.kind === "gathering" && p.tool_cost
+          ? `<button onclick="profAction('tool','${p.id}')">Mejorar herramienta · ${p.tool_cost} oro</button>` : ""}
         <button class="ghost danger-text" onclick="forgetProfession('${p.id}','${esc(p.name)}')">Olvidar</button>
       </div>
+      ${p.kind === "gathering" ? `<p class="muted small">${esc(p.tool_name)} (nivel ${p.tool_tier}/3):
+        cada nivel reduce las manos vacías al recolectar${p.tool_maxed ? " · al máximo" : ""}.</p>` : ""}
       ${(p.recipes || []).length ? `<h4>Recetas</h4>
-        <p class="muted small">🟠 sube casi siempre · 🟡 a veces · 🟢 rara vez · ⚪ ya no sube.</p>
+        <p class="muted small">Fabricar con color cálido sube más la habilidad. 🟠 casi siempre · 🟡 a veces · 🟢 rara vez · ⚪ ya no sube.</p>
         ${p.recipes.filter(r => r.color !== "bloqueado").map(r => `
           <div class="row"><div class="grow"><b>${r.color_icon} ${esc(r.name)}</b>
+            <span class="muted small">· habilidad ${r.skill_required}</span>
+            ${productLine(r) ? `<div class="small">${esc(productLine(r))}</div>` : ""}
             <div class="muted small">${r.materials.map(m =>
-              `${esc(m.name)} ${m.owned}/${m.needed}`).join(" · ")}</div></div>
+              `${m.owned >= m.needed ? "" : "⚠️ "}${esc(m.name)} ${m.owned}/${m.needed}`).join(" · ")}</div></div>
             <button ${r.can_craft ? "" : "disabled"}
               onclick="craftRecipe('${r.id}',1)">Fabricar</button>
             <button ${r.can_craft ? "" : "disabled"}
@@ -1958,12 +1987,22 @@ async function pageProfesiones() {
     </div>`;
   };
   view.innerHTML = `<h1>🛠️ Profesiones</h1>
-    <p class="muted">Máximo dos profesiones por personaje y Cocina gratis,
-    <b>desde nivel 1</b>. Subir cuesta esfuerzo: farmea, fabrica y busca
-    recetas nuevas. Los materiales y productos se venden en el Mercado.</p>
+    <div class="card">
+      <h3>Cómo funciona</h3>
+      <p class="small"><b>1.</b> Aprende <b>hasta dos</b> profesiones gratis; Cocina no ocupa hueco.</p>
+      <p class="small"><b>2.</b> Recolecta en los puntos de tu profesión (cada intento puede dar material y subir habilidad). Con Desuello, derrota bestias en Explorar y pulsa <b>Despellejar</b>.</p>
+      <p class="small"><b>3.</b> Fabrica recetas: el equipo se equipa en la Mochila, los consumibles se usan desde la Mochila (curan o dan bonos) y los materiales se venden en el Mercado.</p>
+      <p class="muted small">Colores de habilidad: 🟠 sube casi siempre · 🟡 a veces · 🟢 rara vez · ⚪ ya no sube.</p>
+    </div>
+    ${data.active_buffs ? `<div class="card"><p>✨ <b>Bonos activos</b> · +${data.active_buffs.attack_bonus} ataque · +${data.active_buffs.defense_bonus} defensa
+      <span class="muted small">· quedan ${data.active_buffs.minutes_left} min</span></p></div>` : ""}
     ${data.can_skin ? `<div class="card"><p>🐾 Cadáver reciente${data.skinning_pending
       ? `: <b>${esc(data.skinning_pending.enemy_name)}</b> · da ${esc(data.skinning_pending.resource)} (Desuello ${data.skinning_pending.skill_required})` : ""}.</p>
-      <div class="btnrow"><button class="primary" onclick="skinCorpse()">Despellejar</button></div></div>` : ""}
+      <div class="btnrow"><button class="primary" onclick="skinCorpse()">Despellejar</button></div></div>`
+    : data.skinning_pending ? `<div class="card"><p>🐾 Derrotaste a
+      <b>${esc(data.skinning_pending.enemy_name)}</b> y su piel se pierde sin Desuello.
+      Aprende Desuello para despellejar bestias: da ${esc(data.skinning_pending.resource)} (habilidad ${data.skinning_pending.skill_required}).</p>
+      <div class="btnrow"><button class="primary" onclick="profAction('learn','desuello')">Aprender Desuello gratis</button></div></div>` : ""}
     ${data.professions.map(profCard).join("")}
     ${(data.skinning_guide || []).length ? `<h2>🐾 Guía de Desuello</h2>
       <p class="muted small">Qué animal da qué recurso. Al derrotar una bestia
@@ -1985,10 +2024,14 @@ async function pageProfesiones() {
         <div class="row"><b class="grow">${esc(n.name)}</b>
           <span class="chip">${esc(n.region_name)}</span></div>
         <p class="muted small">${esc(n.profession_name)} ${n.skill_required}
+          ${n.color_icon} ${gainText[n.color] || ""}
           · cargas ${n.charges_left}/${n.charges}${n.danger ? " · ⚠️ zona con enemigos" : ""}</p>
         <div class="btnrow"><button class="${n.available ? "primary" : ""}"
           ${n.available ? "" : "disabled"} onclick="gatherNode('${n.id}')">
-          ${n.locked ? `🔒 Necesitas ${n.skill_required}` : n.available ? "Recolectar" : "Agotado, vuelve en unos minutos"}
+          ${n.locked ? `🔒 Necesitas ${n.skill_required} de habilidad`
+            : n.available ? `Recolectar (${n.charges_left}/${n.charges})`
+            : n.seconds_to_respawn ? `Agotado · vuelve en ${n.respawn_minutes} min`
+            : "Agotado, vuelve en unos minutos"}
         </button></div></div>`).join("")}` : ""}`;
 }
 window.profAction = async (kind, professionId) => {
@@ -2034,7 +2077,7 @@ async function pageMas() {
       ${card("eventos", "calendar", "Eventos", "Agenda e inscripción.", badges.eventos)}
       ${card("mercado", "market", "Mercado", "Compra y vende objetos.")}
       ${card("explorar", "swords", "Explorar", "Combate por turnos.")}
-      ${card("profesiones", "gear", "Profesiones", "Farmea, fabrica y vende.")}
+      ${card("profesiones", "gear", "Profesiones", "2 oficios + Cocina: recolecta, despelleja y fabrica.")}
       ${card("mochila", "bag", "Mochila", "Equipo, materiales y pociones.")}
     </div>
     <h2>Comunidad</h2>

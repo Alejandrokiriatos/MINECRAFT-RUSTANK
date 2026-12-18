@@ -215,3 +215,27 @@ def test_evento_without_arguments_shows_agenda_to_players(tmp_path):
     text = message.answer.await_args.args[0]
     assert "Eventos de la comunidad" in text
     assert "reservada" not in text
+
+
+def test_help_and_character_menu_expose_professions():
+    message = fake_message()
+    asyncio.run(handlers.help_command(message))
+    assert "/profesiones" in message.answer.await_args.args[0]
+    assert "prof:open:7" in callbacks_of(character_actions_keyboard(7))
+
+
+def test_professions_screen_opens_from_button_and_returns(tmp_path):
+    from unittest.mock import AsyncMock
+    import keyboards
+    db = GameDatabase(tmp_path / "prof-ux.sqlite3"); db.initialize()
+    cid = make_hero(db, 202, "ProfUx")
+    message = fake_message()
+    message.edit_text = AsyncMock()
+    callback = fake_callback(f"prof:open:{cid}", 202, message)
+    asyncio.run(handlers.professions_open(callback, db))
+    text = message.edit_text.await_args.args[0]
+    markup = message.edit_text.await_args.kwargs["reply_markup"]
+    back = [b.callback_data for row in markup.inline_keyboard for b in row]
+    assert "Profesiones" in text and "Cocina" in text
+    assert f"char:{cid}" in back
+    assert f"char:{cid}" in callbacks_of(keyboards.professions_keyboard(cid))

@@ -197,6 +197,29 @@ SKILL_GAIN_CHANCE = {"naranja": 0.50, "amarillo": 0.30, "verde": 0.12,
 COLOR_LABELS = {"naranja": "🟠", "amarillo": "🟡", "verde": "🟢",
                 "gris": "⚪", "bloqueado": "🔒"}
 
+def effect_summary(effect: dict | None) -> str:
+    """Texto corto y claro de lo que hace un consumible."""
+    if not effect:
+        return ""
+    parts = []
+    if effect.get("heal"):
+        parts.append(f"cura {effect['heal']} de salud" +
+                     (" al grupo" if effect.get("group") else ""))
+    buff_atk = int(effect.get("buff_attack", 0))
+    buff_def = int(effect.get("buff_defense", 0))
+    if buff_atk and buff_def:
+        parts.append(f"+{buff_atk} ataque y +{buff_def} defensa")
+    elif buff_atk:
+        parts.append(f"+{buff_atk} ataque")
+    elif buff_def:
+        parts.append(f"+{buff_def} defensa")
+    if buff_atk or buff_def:
+        parts.append(f"durante {int(effect.get('minutes', 30))} min")
+    return ", ".join(parts)
+
+TOOL_TIER_NAMES = {0: "Manos vacías", 1: "Herramienta de aprendiz",
+                   2: "Herramienta de oficial", 3: "Herramienta de maestro"}
+
 def rank_for_cap(cap: int) -> str:
     for limit, name in RANKS:
         if cap <= limit:

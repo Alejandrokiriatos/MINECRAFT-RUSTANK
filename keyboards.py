@@ -84,7 +84,8 @@ def character_actions_keyboard(character_id: int) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="🌞 Encargo diario", callback_data=f"daily:board:{character_id}")],
         [InlineKeyboardButton(text="✨ Árbol de talentos", callback_data=f"talent:board:{character_id}")],
         [InlineKeyboardButton(text="⚔️ Explorar y combatir", callback_data=f"fight:list:{character_id}")],
-        [InlineKeyboardButton(text="🎒 Mochila", callback_data=f"item:bag:{character_id}")],
+        [InlineKeyboardButton(text="🛠️ Profesiones", callback_data=f"prof:open:{character_id}"),
+         InlineKeyboardButton(text="🎒 Mochila", callback_data=f"item:bag:{character_id}")],
         [InlineKeyboardButton(text="🧰 Equipo", callback_data=f"item:equipment:{character_id}")],
         [InlineKeyboardButton(text="📖 Historia del mundo", callback_data=f"lore:show:{character_id}")],
         [InlineKeyboardButton(text="👥 Mis personajes", callback_data="character:list")],
@@ -93,6 +94,12 @@ def character_actions_keyboard(character_id: int) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="👥 Grupo", callback_data=f"group:open:{character_id}"),
          InlineKeyboardButton(text="🤝 Comunidad", callback_data=f"community:open:{character_id}")],
         [InlineKeyboardButton(text="❓ Ayuda", callback_data=f"help:open:{character_id}")],
+    ])
+
+
+def professions_keyboard(character_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character_id}")],
     ])
 
 
