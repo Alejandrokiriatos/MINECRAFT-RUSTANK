@@ -787,9 +787,9 @@ QUESTS = {
         "summary":"El Centinela del final protege la entrada al trono y no reconoce a ningún viajero.","accept":"Los exploradores de la frontera te entregan un informe urgente. El Centinela del final protege la entrada al trono y no reconoce a ningún viajero. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota a 2 centinelas del final.","report":"La puerta se abre. El silencio que sale de ella pronuncia tu nombre.",
         "xp":17400,"gold":4400,"items":["endwatcher_shield"],
     },
-    "ankara_avatar_66": {
-        "title":"El destino de Ankara","level":60,"type":"hunt","prerequisites":["end_sentinel_65"],"enemy_id":"ankara_avatar","count":1,
-        "summary":"El Avatar de Ankara ha despertado. Si alcanza el mundo exterior, todas las rutas quedarán sometidas a su voluntad.","accept":"Los exploradores de la frontera te entregan un informe urgente. El Avatar de Ankara ha despertado. Si alcanza el mundo exterior, todas las rutas quedarán sometidas a su voluntad. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota al Avatar de Ankara.","report":"El Avatar cae y la energía de Ankara se estabiliza. Su alma queda como prueba de que has alcanzado el límite de esta expansión.",
-        "xp":22000,"gold":5600,"items":["ankara_soul"],
+    "fragment_echo_66": {
+        "title":"El destino del fragmento","level":60,"type":"hunt","prerequisites":["end_sentinel_65"],"enemy_id":"fragment_echo","count":1,
+        "summary":"El Eco del Fragmento ha despertado. Si alcanza las rutas exteriores, podría alterar caminos que la Hermandad selló hace siglos.","accept":"Los exploradores de la frontera te entregan un informe urgente. El Eco del Fragmento ha despertado. Si alcanza las rutas exteriores, podría alterar caminos que la Hermandad selló hace siglos. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota al Eco del Fragmento.","report":"El Eco se disipa y las rutas recuperan su estabilidad. Su núcleo queda como prueba de que has alcanzado el límite de esta expansión.",
+        "xp":22000,"gold":5600,"items":["fragment_echo_core"],
     },
 }
