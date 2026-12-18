@@ -803,6 +803,10 @@ def apply_referral_milestone(conn: sqlite3.Connection, character_id: int, new_le
         "UPDATE characters SET gold=gold+? WHERE id IN (?,?)",
         (REFERRAL_GOLD_REWARD, referrer_character["id"], referred_character["id"]),
     )
+    _record_gold_transaction(conn, int(referrer_character["id"]), REFERRAL_GOLD_REWARD,
+                             "referral_reward", "Recompensa por referido", str(referred["telegram_id"]))
+    _record_gold_transaction(conn, int(referred_character["id"]), REFERRAL_GOLD_REWARD,
+                             "referral_reward", "Bono por alcanzar nivel 5", str(referral["referrer_telegram_id"]))
     conn.execute(
         "INSERT INTO audit_log(event,details) VALUES('referral_rewarded',?)",
         (f"referrer={referral['referrer_telegram_id']};referred={referred['telegram_id']};gold={REFERRAL_GOLD_REWARD}",),
@@ -2460,6 +2464,8 @@ def _advance_guild_events(
                 "UPDATE characters SET gold=gold+? WHERE id=?",
                 (gold_each, int(participant["character_id"])),
             )
+            _record_gold_transaction(conn, int(participant["character_id"]), gold_each,
+                                     "guild_event_reward", "Recompensa de evento de gremio", str(event["id"]))
             conn.execute(
                 """UPDATE game_guild_event_participants SET rewarded=1
                    WHERE event_id=? AND character_id=?""",
@@ -3041,7 +3047,7 @@ def get_raid_group_for_character(db: Any, character_id: int) -> dict[str, Any] |
         if not group:
             return None
         members = conn.execute(
-            """SELECT c.id,c.name,c.level,c.class_id,c.telegram_id,m.role,
+            """SELECT c.id,c.name,c.level,c.class_id,m.role,
                       m.healing_assignment,m.tank_assignment
                FROM game_raid_members m JOIN characters c ON c.id=m.character_id
                WHERE m.raid_group_id=? ORDER BY m.joined_at,c.id""",
