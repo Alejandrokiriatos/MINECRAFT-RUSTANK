@@ -230,9 +230,47 @@ def make_level_five_hero(db, telegram_id, username, name):
     return character_id
 
 
-def test_first_dungeon_unlocks_at_level_five_and_not_before():
-    assert available_dungeons(4) == []
-    assert [row["id"] for row in available_dungeons(5)] == ["camera_cartografica"]
+
+def make_level_five_party(db, first_id, prefix, class_ids=None):
+    class_ids = class_ids or [
+        "bastion", "luminar", "rastreador", "duelista", "arcanista"
+    ]
+    character_ids = []
+    for index, class_id in enumerate(class_ids):
+        telegram_id = first_id + index
+        username = f"{prefix}_{index}"
+        name = f"{prefix.title()}Hero{index}"
+        db.upsert_user(telegram_id, username, name)
+        race_id = "brumarios" if class_id in {
+            "rastreador", "duelista", "vinculador", "sepulcral"
+        } else "auralis"
+        character_id = db.create_character(
+            telegram_id, name, "pacto", race_id, class_id
+        )
+        with db.connection() as conn:
+            conn.execute(
+                "UPDATE characters SET level=5,xp=0 WHERE id=?", (character_id,)
+            )
+            conn.execute(
+                """UPDATE character_stats
+                   SET hp=190,max_hp=190,attack=20,defense=8,growth_level=5
+                   WHERE character_id=?""",
+                (character_id,),
+            )
+        character_ids.append(character_id)
+    return character_ids
+
+
+def test_dungeon_catalog_has_one_instance_for_every_level_one_to_sixty():
+    from dungeon_data import DUNGEONS, WORLD_BOSSES
+
+    assert len(DUNGEONS) == 60
+    assert {row["min_level"] for row in DUNGEONS.values()} == set(range(1, 61))
+    assert len(available_dungeons(1)) == 1
+    assert len(available_dungeons(5)) == 5
+    assert any(row["id"] == "camera_cartografica" for row in available_dungeons(5))
+    assert len(available_dungeons(60)) == 60
+    assert {boss["min_level"] for boss in WORLD_BOSSES.values()} == {50, 60}
 
 
 def test_dungeon_simulation_is_reproducible_and_does_not_award_rewards_itself(tmp_path):
@@ -240,24 +278,24 @@ def test_dungeon_simulation_is_reproducible_and_does_not_award_rewards_itself(tm
 
     db = GameDatabase(tmp_path / "dungeon-simulation.sqlite3")
     db.initialize()
-    hero_a = make_level_five_hero(db, 6001, "dungeon_a", "DungeonHeroA")
-    hero_b = make_level_five_hero(db, 6002, "dungeon_b", "DungeonHeroB")
-    hero_c = make_level_five_hero(db, 6003, "dungeon_c", "DungeonHeroC")
-    before_a = db.get_character(hero_a, 6001)
-    before_b = db.get_character(hero_b, 6002)
-    before_c = db.get_character(hero_c, 6003)
+    party = make_level_five_party(db, 6001, "dungeon_party")
+    before = [db.get_character(character_id, 6001 + index)
+              for index, character_id in enumerate(party)]
 
-    first = simulate_dungeon(db, [hero_a, hero_b, hero_c], "camera_cartografica", "normal", seed=77)
-    second = simulate_dungeon(db, [hero_a, hero_b, hero_c], "camera_cartografica", "normal", seed=77)
+    first = simulate_dungeon(db, party, "camera_cartografica", "normal", seed=77)
+    second = simulate_dungeon(db, party, "camera_cartografica", "normal", seed=77)
 
     assert first == second
     assert first["success"] is True
     assert first["dungeon_id"] == "camera_cartografica"
     assert len(first["encounters"]) == 3
-    assert {row["character_id"] for row in first["rewards"]} == {hero_a, hero_b, hero_c}
-    assert db.get_character(hero_a, 6001)["gold"] == before_a["gold"]
-    assert db.get_character(hero_b, 6002)["xp"] == before_b["xp"]
-    assert db.get_character(hero_c, 6003)["xp"] == before_c["xp"]
+    assert first["party_size"] == 5
+    assert first["party_composition"]["ideal"] is True
+    assert {row["character_id"] for row in first["rewards"]} == set(party)
+    after = [db.get_character(character_id, 6001 + index)
+             for index, character_id in enumerate(party)]
+    assert [row["gold"] for row in after] == [row["gold"] for row in before]
+    assert [row["xp"] for row in after] == [row["xp"] for row in before]
 
 
 def test_dungeon_requires_level_and_rejects_duplicate_or_oversized_party(tmp_path):
@@ -266,18 +304,54 @@ def test_dungeon_requires_level_and_rejects_duplicate_or_oversized_party(tmp_pat
 
     db = GameDatabase(tmp_path / "dungeon-validation.sqlite3")
     db.initialize()
-    hero = make_hero(db, 6101, "dungeon_low", "DungeonLow")
+    low_party = make_level_five_party(db, 6101, "dungeon_low")
+    with db.connection() as conn:
+        for character_id in low_party:
+            conn.execute("UPDATE characters SET level=1 WHERE id=?", (character_id,))
     with pytest.raises(ValueError, match="requiere nivel"):
-        simulate_dungeon(db, [hero], "camera_cartografica", "normal", seed=1)
-    high = make_level_five_hero(db, 6102, "dungeon_high", "DungeonHigh")
-    with pytest.raises(ValueError, match="distintos"):
-        simulate_dungeon(db, [high, high], "camera_cartografica", "normal", seed=1)
+        simulate_dungeon(db, low_party, "camera_cartografica", "normal", seed=1)
+    with pytest.raises(ValueError, match="exactamente cinco"):
+        simulate_dungeon(
+            db, [low_party[0], low_party[0], *low_party[2:]],
+            "camera_cartografica", "normal", seed=1
+        )
     oversized = [
-        make_level_five_hero(db, 6110 + index, f"dungeon_party_{index}", f"DungeonParty{index}")
+        make_level_five_hero(db, 6120 + index, f"dungeon_party_{index}", f"DungeonParty{index}")
         for index in range(6)
     ]
-    with pytest.raises(ValueError, match="uno y cinco"):
+    with pytest.raises(ValueError, match="exactamente cinco"):
         simulate_dungeon(db, oversized, "camera_cartografica", "normal", seed=1)
+
+
+def test_dungeon_requires_tank_and_healer_but_missing_dps_is_a_penalty(tmp_path):
+    import pytest
+    from database import GameDatabase
+    from party_roles import analyze_party
+
+    db = GameDatabase(tmp_path / "dungeon-roles.sqlite3")
+    db.initialize()
+    no_tank = make_level_five_party(
+        db, 6150, "no_tank",
+        ["luminar", "rastreador", "duelista", "arcanista", "vinculador"],
+    )
+    with pytest.raises(ValueError, match="Falta un Tanque"):
+        simulate_dungeon(db, no_tank, "camera_cartografica", "normal", seed=2)
+
+    no_healer = make_level_five_party(
+        db, 6160, "no_healer",
+        ["bastion", "rastreador", "duelista", "arcanista", "vinculador"],
+    )
+    with pytest.raises(ValueError, match="Falta un Sanador"):
+        simulate_dungeon(db, no_healer, "camera_cartografica", "normal", seed=3)
+
+    short_dps = [
+        {"class_id": class_id}
+        for class_id in ["bastion", "luminar", "rastreador", "tempestario", "vinculador"]
+    ]
+    composition = analyze_party(short_dps)
+    assert composition["ready"] is True
+    assert composition["ideal"] is False
+    assert composition["damage_multiplier"] < 0.75
 
 
 def test_expedition_talents_change_the_simulation_profile(tmp_path):
@@ -306,17 +380,18 @@ def test_dungeon_run_rewards_are_persisted_and_claimed_once(tmp_path):
 
     db = GameDatabase(tmp_path / "dungeon-claim.sqlite3")
     db.initialize()
-    leader = make_level_five_hero(db, 6301, "dungeon_leader", "DungeonLeader")
-    member = make_level_five_hero(db, 6302, "dungeon_member", "DungeonMember")
+    party = make_level_five_party(db, 6301, "dungeon_claim")
+    leader, *members = party
     group_id = create_group(db, leader)
-    # Simula una invitación ya aceptada: el flujo social tiene sus propias pruebas.
+    # Simula cuatro invitaciones ya aceptadas: el flujo social tiene sus propias pruebas.
     with db.connection() as conn:
-        conn.execute(
-            "INSERT INTO game_group_members(group_id,character_id,role) VALUES(?,?,'healer')",
-            (group_id, member),
-        )
+        for member in members:
+            conn.execute(
+                "INSERT INTO game_group_members(group_id,character_id,role) VALUES(?,?,'damage')",
+                (group_id, member),
+            )
     result = simulate_dungeon(
-        db, [leader, member], "camera_cartografica", "normal", seed=123
+        db, party, "camera_cartografica", "normal", seed=123
     )
     run_id = save_dungeon_run(
         db, group_id, "camera_cartografica", "normal", 123, result
