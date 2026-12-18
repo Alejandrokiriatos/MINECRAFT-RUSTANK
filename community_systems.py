@@ -1667,8 +1667,24 @@ GUILD_CHAT_WINDOW_SECONDS = 60
 def set_group_role(db: Any, character_id: int, role: str) -> bool:
     if role not in ("tank", "healer", "damage", "support"):
         return False
+    allowed = {
+        "tank": {"bastion", "juramentado", "sepulcral"},
+        "healer": {"luminar", "guardaverde"},
+        "support": {"tempestario", "vinculador", "guardaverde", "juramentado"},
+        "damage": {"bastion", "juramentado", "rastreador", "duelista", "luminar",
+                   "tempestario", "arcanista", "vinculador", "guardaverde", "sepulcral"},
+    }
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        member = conn.execute(
+            """SELECT c.class_id FROM game_group_members gm
+               JOIN game_groups g ON g.id=gm.group_id
+               JOIN characters c ON c.id=gm.character_id
+               WHERE gm.character_id=? AND g.status='active'""",
+            (character_id,),
+        ).fetchone()
+        if not member or str(member["class_id"]) not in allowed[role]:
+            return False
         cursor = conn.execute(
             """UPDATE game_group_members SET role=?
                WHERE character_id=? AND group_id IN (
