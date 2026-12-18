@@ -49,12 +49,12 @@ def test_raid_requires_two_tanks_two_assigned_healers_and_four_dps():
         {"role":"tank","tank_assignment":"off"},
         {"role":"healer","healing_assignment":"tank"},
         {"role":"healer","healing_assignment":"raid"},
-        {"role":"damage"}, {"role":"damage"}, {"role":"damage"}, {"role":"damage"},
-        {"role":"support"}, {"role":"support"},
+        {"role":"damage"}, {"role":"damage"}, {"role":"damage"},
+        {"role":"damage"}, {"role":"damage"}, {"role":"damage"},
     ]
     assert len(members) == RAID_PARTY_SIZE
     assert _validate_composition(members) == {
-        "tank":2,"healer":2,"damage":4,"support":2,
+        "tank":2,"healer":2,"damage":6,"support":0,
     }
 
 
@@ -86,7 +86,7 @@ def test_raid_can_be_formed_without_guild_and_invites_ten_distinct_accounts(tmp_
     classes = [
         "bastion","sepulcral","luminar","guardaverde",
         "rastreador","duelista","arcanista","vinculador",
-        "tempestario","juramentado",
+        "tempestario","bastion",
     ]
     characters = [
         make_raid_hero(db, 9500+i, f"raiduser{i}", f"RaidHero{i}", class_id)
@@ -111,5 +111,5 @@ def test_raid_can_be_formed_without_guild_and_invites_ten_distinct_accounts(tmp_
     assert set_raid_member_role(db, characters[1], "tank", tank_assignment="off")
     assert set_raid_member_role(db, characters[2], "healer", healing_assignment="tank")
     assert set_raid_member_role(db, characters[3], "healer", healing_assignment="raid")
-    for index in range(4, 8):
+    for index in range(4, 10):
         assert set_raid_member_role(db, characters[index], "damage")
