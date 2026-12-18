@@ -1054,3 +1054,12 @@ Secuencia reconciliada el 2026-12-16:
 - Caché PWA elevada a v16.
 - **Pruebas:** GitHub Actions «Tests» en verde: compilación, 526 pruebas y simulación de balance superadas (run 50344871145).
 - **Render:** código integrado en `main` y listo para que el servicio vinculado a esa rama lo lea. Falta confirmar en Render que el despliegue terminó y que `/health` informa el commit nuevo. No se ha modificado manualmente la DB ni los datos de producción.
+
+## 2026-12-18 — Rediseño visual medieval, bloque 1 (rama de revisión)
+
+- Rama aislada: `ui/medieval-redesign`, creada desde `main` en `b8770c2`. No se modifica `main`, la base de datos ni los datos de jugadores.
+- Se establece el lenguaje visual inicial: noche/ hierro azulado, cuero y oro envejecido, texto claro tipo pergamino; tipografía serif para títulos y sans-serif legible para el contenido; superficies con profundidad, bordes metálicos y botones con jerarquía primaria/secundaria/destructiva.
+- Se refuerza la cabecera y la navegación inferior, el retrato del héroe, los paneles de Hoy, accesos, zona, enemigos, equipo, objetos, filtros, formularios, fichas emergentes y notificaciones.
+- El router añade únicamente `data-page` al documento para permitir acentos visuales específicos por módulo. No cambia rutas, peticiones API, reglas, precios, progresión ni permisos.
+- El tema del navegador acompaña la nueva paleta y la caché PWA pasa a `game-ank-shell-v17` para que el teléfono pueda obtener los nuevos estilos.
+- Estado: **primer bloque visual preparado en rama**, pendiente de CI y revisión visual real en tamaños de teléfono. No se ha fusionado ni desplegado en Render.
