@@ -128,6 +128,9 @@ const ICON_PATHS = {
   gear: '<circle cx="12" cy="12" r="3.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
+  search: '<circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 5 5"/>',
+  users: '<circle cx="8" cy="9" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M2.5 20c.4-3.5 2.2-5.3 5.5-5.3s5.1 1.8 5.5 5.3M14 15.1c2.6-.5 5.8.9 6.2 4.9"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/>',
   eye: '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="3"/>'
 };
 function icon(name, cls = "") {
@@ -1350,9 +1353,9 @@ async function pageMisiones() {
   const locked = data.quests.filter(q => !q.unlocked && q.status !== "completed");
   const done = data.quests.filter(q => q.status === "completed");
   view.innerHTML = `
-    <h1>📜 Misiones</h1>
-    ${daily ? `<div class="card">
-      <h3>🌞 Contrato diario</h3>
+    <h1 class="screen-title">${icon("scroll")} Misiones</h1>
+    ${daily ? `<div class="card daily-contract-card">
+      <h3>${icon("sun")} Contrato diario</h3>
       ${daily.enemy ? `<p>${daily.enemy.icon} <b>${esc(daily.enemy.name)}</b> · Nivel ${daily.enemy.level}</p>` : ""}
       ${bar(daily.progress, daily.target_count, "xp")}
       <p>Progreso: <b>${daily.progress}/${daily.target_count}</b> ·
@@ -1384,7 +1387,7 @@ function questCard(q) {
   } else if (q.type === "hunt" && q.enemy_id) {
     actions = `<div class="btnrow"><button onclick="startFight('${q.enemy_id}');go('explorar')">⚔️ Cazar</button></div>`;
   }
-  return `<div class="card">
+  return `<div class="card quest-card ${q.ready ? "quest-ready" : q.status === "active" ? "quest-active" : "quest-available"}">
     <div class="row"><b>${q.status === "active" ? "🟢" : "🆕"} ${esc(q.title)}</b>
       <span class="chip">Nv ${q.level}</span></div>
     <p class="small">${esc(q.summary)}</p>
@@ -1436,10 +1439,10 @@ async function pageMercado() {
     merchants.map(m => `<button onclick="marketNpcSell('${esc(i.item_id)}','${esc(m.id)}',${i.quantity},${i.npc_prices[m.id]})">${m.icon} 🪙 ${i.npc_prices[m.id]}</button>`).join(""),
     `<p class="small muted">Mejor precio NPC: ${i.npc_best ? `${i.npc_best.icon} ${esc(i.npc_best.npc_name)} a 🪙 ${i.npc_best.unit_price} c/u` : "—"}</p>`)).join("");
   view.innerHTML = `
-    <h1>🏪 Mercado</h1>
+    <h1 class="screen-title">${icon("market")} Mercado</h1>
     <p class="muted">Tu oro: <b>🪙 ${data.character.gold}</b> · Comisión de venta 5% ·
     las ofertas caducan a las 72 horas.</p>
-    <h2>🛒 Ofertas de jugadores</h2>
+    <h2 class="market-section-title">${icon("gem")} Ofertas de jugadores</h2>
     ${data.listings.length ? data.listings.map(l => itemRow(l.item, `
       ${l.mine
         ? `<button class="danger" onclick="marketCancel(${l.listing_id})">Retirar oferta</button>`
@@ -1450,11 +1453,11 @@ async function pageMercado() {
           "Sé el primero: vende un objeto de tu mochila y otros jugadores lo verán aquí.",
           "mochila", "Vender desde la mochila")}
     ${data.listings.length ? `<div class="btnrow"><button onclick="go('mochila')">${icon("bag")} Vender desde la mochila</button></div>` : ""}
-    <h2>🧙 Mercado NPC</h2>
+    <h2 class="market-section-title">${icon("market")} Mercado NPC</h2>
     <p class="muted small">Los comerciantes compran cualquier objeto vendible de tu mochila al instante.
       Hoy vendiste <b>${data.npc_sales_today}/${data.npc_daily_limit}</b> unidades por 🪙 ${data.npc_gold_today}.</p>
-    <div class="card">
-      <h3>📢 Pedidos del día</h3>
+    <div class="card npc-orders-card">
+      <h3>${icon("calendar")} Pedidos del día</h3>
       ${orders.length ? orders.map(o => {
         const have = inv.find(i => i.item_id === o.item_id);
         const qty = have ? Math.min(have.quantity, o.remaining) : 0;
@@ -1466,12 +1469,12 @@ async function pageMercado() {
                 : `<span class="chip">No tienes ese objeto</span>`}</div>`;
       }).join("") : `<p class="muted small">Hoy no hay pedidos especiales; los comerciantes siguen comprando tu mochila abajo.</p>`}
     </div>
-    <div class="card"><h3>🧾 Comerciantes</h3>
+    <div class="card npc-merchants-card"><h3>${icon("people")} Comerciantes</h3>
       ${merchants.map(m => `<p class="small"><b>${m.icon} ${esc(m.name)}</b> · ${esc(m.title)} —
         ${esc(m.greeting)} <span class="muted">Base ${m.rate_percent}% · +${m.bonus_percent}% en ${esc(m.specialty)}</span></p>`).join("")}
       <p class="small muted">Venta directa limitada a ${data.npc_daily_limit} objetos por personaje y día UTC.</p>
     </div>
-    <h2>🎒 Vender a NPC desde la mochila</h2>
+    <h2 class="market-section-title">${icon("bag")} Vender a NPC desde la mochila</h2>
     ${npcRows || `<div class="card center muted">No tienes objetos vendibles en la mochila.</div>`}`;
 }
 window.marketNpcSell = async (itemId, npcId, owned, unitPrice) => {
@@ -1528,7 +1531,7 @@ async function act(path, body, after) {
   } catch (err) { toast(friendlyError(err)); return null; }
 }
 function chatCard(messages, sendFn) {
-  return `<h2>💬 Chat</h2><div class="card">
+  return `<h2 class="chat-section-title">${icon("chat")} Chat</h2><div class="card chat-panel">
     ${messages.length ? messages.map(m =>
       `<p class="small"><b>${esc(m.sender_name)}:</b> ${esc(m.message)}</p>`).join("")
       : `<p class="muted small">Sin mensajes todavía.</p>`}
@@ -1549,7 +1552,7 @@ async function pageMazmorra() {
   loading();
   const data = await api(`/api/characters/${c.id}/dungeon`);
   syncChrome("mas");
-  view.innerHTML = `<h1>🏰 Mazmorras</h1>
+  view.innerHTML = `<h1 class="screen-title">${icon("castle")} Mazmorras</h1>
     <p class="muted">${esc(data.character.display_name)} · Nivel ${data.character.level} ·
     ❤️ ${data.character.hp}/${data.character.max_hp}</p>
     ${data.group ? `<p class="small">Grupo de ${data.group.members.length}:
@@ -1609,7 +1612,7 @@ async function pageGrupo() {
   setBadge("grupo", data.invites.length);
   syncChrome("mas");
   const g = data.group;
-  view.innerHTML = `<h1>👥 Grupo</h1>
+  view.innerHTML = `<h1 class="screen-title">${icon("people")} Grupo</h1>
     ${data.invites.map(i => `<div class="card"><p>📩 <b>${esc(i.leader_name)}</b> te invita a su grupo.</p>
       <div class="btnrow"><button class="primary" onclick="groupAccept(${i.group_id})">Unirme</button></div></div>`).join("")}
     ${g ? `${memberRows(g.members)}
@@ -1660,17 +1663,17 @@ async function pageGremio() {
   const events = data.events || [];
   const bankLog = data.bank_log || [];
   const leaderboard = data.leaderboard || [];
-  view.innerHTML = `<h1>🛡️ Gremio</h1>
+  view.innerHTML = `<h1 class="screen-title">${icon("shield")} Gremio</h1>
     ${data.invites.map(i => `<div class="card"><p>📩 Invitación al gremio <b>${esc(i.guild_name)}</b>.</p>
       <div class="btnrow"><button class="primary" onclick="guildAccept(${i.guild_id})">Unirme</button></div></div>`).join("")}
-    ${g ? `<div class="card"><h2>${esc(g.name)}</h2>
+    ${g ? `<div class="card guild-hall-card"><h2>${esc(g.name)}</h2>
         <p class="small">🏰 Nivel <b>${g.level}</b> · ${g.xp}${g.next_level_xp ? `/${g.next_level_xp}` : ""} XP
           ${g.next_level_xp ? "" : "· nivel máximo"}</p>
         ${bar(g.xp - g.current_level_xp, Math.max(1, (g.next_level_xp || g.xp) - g.current_level_xp), "xp")}
         <p class="muted small">${g.members.length}/${g.member_limit} miembros · tu rol: ${esc(g.my_role_name)} ·
           +${g.event_reward_bonus_percent}% oro en eventos de gremio</p>
         <p class="small">${g.perks.map(p => "• " + esc(p)).join("<br>")}</p></div>
-      <div class="card"><h3>📌 Aviso del gremio</h3>
+      <div class="card guild-notice-card"><h3>${icon("book")} Aviso del gremio</h3>
         <p>${g.notice ? esc(g.notice) : `<span class="muted small">Sin aviso.</span>`}</p>
         ${officer ? `<input id="guild-notice" maxlength="200" placeholder="Aviso para los miembros" value="${esc(g.notice)}">
         <div class="btnrow"><button onclick="guildSaveNotice()">Guardar aviso</button></div>` : ""}</div>
@@ -1699,7 +1702,7 @@ async function pageGremio() {
           <input id="gev-hours" type="number" min="1" max="168" value="72" placeholder="Horas"></div>
         <p class="small muted">Donación: 100-1.000.000 de oro. Mazmorras: 1-50 completadas. Hasta 3 eventos activos.</p>
         <div class="btnrow"><button class="primary" onclick="guildEventCreate()">Publicar evento</button></div></div>` : ""}
-      <div class="card"><h3>🏦 Banco del gremio</h3>
+      <div class="card guild-bank-card"><h3>${icon("bank")} Banco del gremio</h3>
         <p>Oro: <b class="gold-text">🪙 ${g.bank_gold}</b></p>
         <input id="guild-gold" type="number" min="10" placeholder="Oro a donar (mín. 10)">
         <div class="btnrow"><button class="primary" onclick="guildDonateGold()">💰 Donar oro</button>
@@ -1720,7 +1723,7 @@ async function pageGremio() {
           ${l.kind === "gold" ? `🪙 ${l.amount}` : `📦 ${esc(l.item_id || "objeto")} ×${l.amount}`}
           <span class="muted">${esc((l.created_at || "").slice(0, 16))}</span></p>`).join("")
           : `<p class="muted small">Sin movimientos.</p>`}</div>
-      <h2>👥 Miembros</h2>
+      <h2 class="guild-members-title">${icon("users")} Miembros</h2>
       ${memberRows(g.members, m => `<p class="small muted">Aportes: ${m.contribution_xp} XP · 🪙 ${m.donated_gold} · 📦 ${m.donated_items}
           ${(g.my_role === "leader" || g.my_role === "officer") && m.id !== c.id && m.guild_role !== "leader" ? `<span class="btnrow">
           ${g.my_role === "leader" ? (m.guild_role === "officer"
@@ -1835,20 +1838,20 @@ async function pageAmigos() {
   setBadge("amigos", data.requests.length);
   syncChrome("mas");
   const playerName = p => esc(p.character_name || p.display_name || p.first_name || p.username || "Jugador");
-  const tabButtons = `<div class="btnrow">
+  const tabButtons = `<div class="btnrow friends-tabs">
     <button class="${window.friendsTab === "list" ? "primary" : ""}" onclick="friendsTabSet('list')">👥 Mis amigos (${data.friends.length})</button>
     <button class="${window.friendsTab === "search" ? "primary" : ""}" onclick="friendsTabSet('search')">🔎 Buscar amigos</button>
   </div>`;
   const requests = data.requests.length ? `<h2>📩 Solicitudes recibidas</h2>
-    ${data.requests.map(r => `<div class="card row between">
+    ${data.requests.map(r => `<div class="card row between friend-request-card">
       <div><b>${playerName(r)}</b><p class="small muted">Quiere agregarte a sus amigos.</p></div>
       <button class="primary" onclick="friendAccept('${esc(r.identifier)}')">✓ Aceptar</button>
     </div>`).join("")}` : "";
-  const friends = data.friends.length ? data.friends.map(f => `<div class="card row between">
+  const friends = data.friends.length ? data.friends.map(f => `<div class="card row between friend-card">
       <div><b>${playerName(f)}</b><p class="small muted">Amigo</p></div>
       <span class="chip">✓ Conectados como amigos</span>
     </div>`).join("") : `<div class="card center muted">Todavía no tienes amigos. Entra en «Buscar amigos» para encontrar jugadores.</div>`;
-  const search = `<div class="card">
+  const search = `<div class="card friend-search-panel">
       <p class="small muted">Busca por nombre del personaje. También puedes buscar por username.</p>
       <div class="btnrow">
         <input id="friend-name" maxlength="40" placeholder="Nombre del jugador..." onkeydown="if(event.key==='Enter') friendSearch()">
@@ -1856,9 +1859,9 @@ async function pageAmigos() {
       </div>
       <div id="friend-search-results" class="stack"></div>
     </div>`;
-  view.innerHTML = `<h1>🤝 Amigos</h1>${tabButtons}
+  view.innerHTML = `<h1 class="screen-title">${icon("people")} Amigos</h1>${tabButtons}
     ${window.friendsTab === "list" ? requests + `<h2>👥 Mis amigos</h2>` + friends
-      + `<div class="card"><h3>${icon("gem")} Tu código de referido</h3>
+      + `<div class="card referral-card"><h3>${icon("gem")} Tu código de referido</h3>
         <div class="code-box"><b>${esc(data.referral_code || "—")}</b>
           <button onclick="copyReferral('${esc(data.referral_code || "")}')">Copiar</button></div>
         <p class="small muted">Comparte tu código. Si alguien se registra con él y llega al nivel 5, ambos reciben 100 monedas.</p></div>`
