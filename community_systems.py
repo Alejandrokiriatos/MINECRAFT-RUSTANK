@@ -544,7 +544,10 @@ def list_friends(db: Any, telegram_id: int) -> list[dict[str, Any]]:
                JOIN users u ON u.telegram_id=CASE
                    WHEN f.user_low=? THEN f.user_high ELSE f.user_low END
                WHERE (f.user_low=? OR f.user_high=?) AND f.status='accepted'
-               ORDER BY COALESCE(u.username,u.first_name,character_name),u.telegram_id""",
+               ORDER BY COALESCE(u.username,u.first_name,
+                        (SELECT c.name FROM characters c
+                         WHERE c.telegram_id=u.telegram_id ORDER BY c.id LIMIT 1)),
+                        u.telegram_id""",
             (telegram_id, telegram_id, telegram_id),
         ).fetchall()
         return [dict(row) for row in rows]
@@ -586,7 +589,9 @@ def search_players(db: Any, telegram_id: int, query: str,
                                  WHERE c.telegram_id=u.telegram_id
                                    AND instr(lower(c.name),?)>0))
                ORDER BY CASE WHEN lower(COALESCE(u.username,''))=? THEN 0 ELSE 1 END,
-                        COALESCE(u.username,u.first_name,character_name)
+                        COALESCE(u.username,u.first_name,
+                            (SELECT c.name FROM characters c
+                             WHERE c.telegram_id=u.telegram_id ORDER BY c.id LIMIT 1))
                LIMIT ?""",
             (int(telegram_id), needle, needle, needle,
              max(1, min(30, int(limit)))),
