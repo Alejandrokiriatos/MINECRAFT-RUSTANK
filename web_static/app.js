@@ -1677,7 +1677,7 @@ async function pageGremio() {
         <p>${g.notice ? esc(g.notice) : `<span class="muted small">Sin aviso.</span>`}</p>
         ${officer ? `<input id="guild-notice" maxlength="200" placeholder="Aviso para los miembros" value="${esc(g.notice)}">
         <div class="btnrow"><button onclick="guildSaveNotice()">Guardar aviso</button></div>` : ""}</div>
-      <h2>⚔️ Eventos de gremio</h2>
+      <h2>${icon("swords")} Eventos de gremio</h2>
       ${events.length ? events.map(e => `<div class="card">
         <h3>${e.status === "active" ? "⚔️" : e.status === "completed" ? "🏆" : "✖️"} ${esc(e.title)}</h3>
         ${e.description ? `<p class="small">${esc(e.description)}</p>` : ""}
@@ -1717,7 +1717,7 @@ async function pageGremio() {
           <button onclick="guildDonateItem('${esc(i.item_id)}',${i.quantity})">📦 Donar</button></div>`).join("")
           : `<p class="muted small">No tienes objetos donables.</p>`}
       </div>
-      <div class="card"><h3>📜 Movimientos del banco</h3>
+      <div class="card"><h3>${icon("scroll")} Movimientos del banco</h3>
         ${bankLog.length ? bankLog.map(l => `<p class="small">${l.action === "deposit" ? "⬆️" : "⬇️"}
           <b>${esc(l.character_name)}</b> ${l.action === "deposit" ? "donó" : "retiró"}
           ${l.kind === "gold" ? `🪙 ${l.amount}` : `📦 ${esc(l.item_id || "objeto")} ×${l.amount}`}
@@ -1737,7 +1737,7 @@ async function pageGremio() {
           || `<p class="muted small">Añade amigos primero (página Amigos).</p>`}</div>` : ""}
       ${chatCard(data.messages, "guildChat")}
       <div class="btnrow"><button class="danger" onclick="guildLeave()">Salir del gremio</button></div>
-      <div class="card"><h3>🏆 Ranking de gremios</h3>
+      <div class="card"><h3>${icon("crown")} Ranking de gremios</h3>
         ${leaderboard.map(l => `<p class="small">#${l.rank} <b>${esc(l.name)}</b> · Nv. ${l.level} ·
           ${l.member_count}/${l.member_limit} miembros · ${l.xp} XP</p>`).join("") || `<p class="muted small">Sin gremios.</p>`}</div>`
     : `<div class="card"><h3>Crear tu gremio</h3>
@@ -1751,7 +1751,7 @@ async function pageGremio() {
           <div class="muted small">Líder ${esc(pg.leader_name)} · Nv. ${pg.level} · ${pg.member_count}/${pg.member_limit}</div></div>
         <button class="primary" onclick="guildJoin(${pg.id})">Unirme</button></div></div>`).join("")
         || `<div class="card center muted">No hay gremios con plazas libres ahora.</div>`}
-      ${leaderboard.length ? `<div class="card"><h3>🏆 Ranking de gremios</h3>
+      ${leaderboard.length ? `<div class="card"><h3>${icon("crown")} Ranking de gremios</h3>
         ${leaderboard.map(l => `<p class="small">#${l.rank} <b>${esc(l.name)}</b> · Nv. ${l.level} ·
           ${l.member_count}/${l.member_limit} miembros · ${l.xp} XP</p>`).join("")}</div>` : ""}`}`;
 }
@@ -1842,7 +1842,7 @@ async function pageAmigos() {
     <button class="${window.friendsTab === "list" ? "primary" : ""}" onclick="friendsTabSet('list')">👥 Mis amigos (${data.friends.length})</button>
     <button class="${window.friendsTab === "search" ? "primary" : ""}" onclick="friendsTabSet('search')">🔎 Buscar amigos</button>
   </div>`;
-  const requests = data.requests.length ? `<h2>📩 Solicitudes recibidas</h2>
+  const requests = data.requests.length ? `<h2>${icon("book")} Solicitudes recibidas</h2>
     ${data.requests.map(r => `<div class="card row between friend-request-card">
       <div><b>${playerName(r)}</b><p class="small muted">Quiere agregarte a sus amigos.</p></div>
       <button class="primary" onclick="friendAccept('${esc(r.identifier)}')">✓ Aceptar</button>
@@ -1860,12 +1860,12 @@ async function pageAmigos() {
       <div id="friend-search-results" class="stack"></div>
     </div>`;
   view.innerHTML = `<h1 class="screen-title">${icon("people")} Amigos</h1>${tabButtons}
-    ${window.friendsTab === "list" ? requests + `<h2>👥 Mis amigos</h2>` + friends
+    ${window.friendsTab === "list" ? requests + `<h2>${icon("people")} Mis amigos</h2>` + friends
       + `<div class="card referral-card"><h3>${icon("gem")} Tu código de referido</h3>
         <div class="code-box"><b>${esc(data.referral_code || "—")}</b>
           <button onclick="copyReferral('${esc(data.referral_code || "")}')">Copiar</button></div>
         <p class="small muted">Comparte tu código. Si alguien se registra con él y llega al nivel 5, ambos reciben 100 monedas.</p></div>`
-      : `<h2>🔎 Encontrar jugadores</h2>` + search}`;
+      : `<h2>${icon("search")} Encontrar jugadores</h2>` + search}`;
 }
 window.copyReferral = async code => {
   if (!code) return;
@@ -1917,7 +1917,7 @@ async function pageEventos() {
   const data = await api(`/api/characters/${c.id}/events`);
   setBadge("eventos", data.events.filter(e => !e.joined).length);
   syncChrome("mas");
-  view.innerHTML = `<h1 class="screen-title">🎉 Eventos</h1>
+  view.innerHTML = `<h1 class="screen-title">${icon("calendar")} Eventos</h1>
     ${data.events.length ? data.events.map(e => `<div class="card">
       <h3>${esc(e.title)}</h3>
       ${e.description ? `<p>${esc(e.description)}</p>` : ""}
@@ -1962,7 +1962,7 @@ async function pageAdmin() {
   const data = await api("/api/admin");
   syncChrome("mas");
   const can = p => data.permissions.includes(p);
-  view.innerHTML = `<h1 class="screen-title">🛡️ Administración</h1>
+  view.innerHTML = `<h1 class="screen-title">${icon("shield")} Administración</h1>
     <p class="muted">Tu rango: <b>${esc(data.rank)}</b> · ${data.accounts.length} cuentas.
     Toda acción pide motivo y queda auditada, igual que en el bot.</p>
     ${data.accounts.map(a => `<details class="item">
@@ -2046,9 +2046,9 @@ async function pageConfiguracion() {
   const when = ts => new Date(ts * 1000).toLocaleString("es", {
     day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   view.innerHTML = `
-    <h1 class="screen-title">⚙️ Configuración</h1>
+    <h1 class="screen-title">${icon("gear")} Configuración</h1>
     <div class="card">
-      <h3>📧 Correo de la cuenta</h3>
+      <h3>${icon("book")} Correo de la cuenta</h3>
       ${st.email ? `<p><b>${esc(st.email)}</b>
         <span class="chip">🧪 Beta</span>
         ${st.google_linked ? `<span class="chip">G Google enlazado</span>` : ""}</p>`
@@ -2076,7 +2076,7 @@ async function pageConfiguracion() {
         </details>` : ""}
     </div>
     <div class="card">
-      <h3>🔑 Contraseña</h3>
+      <h3>${icon("lock")} Contraseña</h3>
       ${st.has_password ? `
         <label>Contraseña actual</label>
         <input id="current-password" type="password" autocomplete="current-password">
@@ -2221,7 +2221,7 @@ async function pageProfesiones() {
           ? `<p class="muted small">🔒 ${p.recipes.filter(r => r.color === "bloqueado").length} recetas por desbloquear subiendo habilidad.</p>` : ""}` : ""}
     </div>`;
   };
-  view.innerHTML = `<h1 class="screen-title">🛠️ Profesiones</h1>
+  view.innerHTML = `<h1 class="screen-title">${icon("hammer")} Profesiones</h1>
     <div class="card">
       <h3>Cómo funciona</h3>
       <p class="small"><b>1.</b> Aprende <b>hasta dos</b> profesiones gratis; Cocina no ocupa hueco.</p>
@@ -2239,7 +2239,7 @@ async function pageProfesiones() {
       Aprende Desuello para despellejar bestias: da ${esc(data.skinning_pending.resource)} (habilidad ${data.skinning_pending.skill_required}).</p>
       <div class="btnrow"><button class="primary" onclick="profAction('learn','desuello')">Aprender Desuello gratis</button></div></div>` : ""}
     ${data.professions.map(profCard).join("")}
-    ${(data.skinning_guide || []).length ? `<h2>🐾 Guía de Desuello</h2>
+    ${(data.skinning_guide || []).length ? `<h2>${icon("paw")} Guía de Desuello</h2>
       <p class="muted small">Qué animal da qué recurso. Al derrotar una bestia
       aparece Despellejar en Explorar; las de fin de región piden más habilidad.
       Además del recurso propio sale el material común de la región, a veces
@@ -2252,7 +2252,7 @@ async function pageProfesiones() {
           · raro: ${esc(b.rare)}${b.meat ? " · carne 🍖" : ""}</div></div>
           <span class="chip">Desuello ${b.skill_required}</span></div>`).join("")}
       </div>`).join("")}` : ""}
-    ${data.nodes.length ? `<h2>⛏️ Puntos de recolección</h2>
+    ${data.nodes.length ? `<h2>${icon("hammer")} Puntos de recolección</h2>
       <p class="muted small">Cada personaje tiene sus propias cargas. La recolección básica siempre entrega materiales; mejorar herramienta y habilidad aumenta la posibilidad de recursos raros.</p>
       ${data.nodes.map(n => `<div class="card">
         <div class="row"><b class="grow">${esc(n.name)}</b>
