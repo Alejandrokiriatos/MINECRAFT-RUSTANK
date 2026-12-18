@@ -467,10 +467,12 @@ function pageRegistro() {
     window._pendingEmail = val("email").trim();
     busy("register", "Creando tu cuenta…");
     try {
-      await api("/api/auth/register", { method: "POST",
+      const created = await api("/api/auth/register", { method: "POST",
         body: { email: val("email"), password: val("password"),
           referral_code: val("signup-referral").trim().toUpperCase() } }, 0);
-      toast("🎉 Cuenta creada. Bienvenido a Alderyn.");
+      toast(created.referral_registered
+        ? "🎉 Cuenta creada. ¡Tu referido quedó vinculado!"
+        : "🎉 Cuenta creada. Bienvenido a Alderyn.");
       await enterApp();
     } catch (err) {
       // Cuenta ya existente u otro aviso: se ve grande y claro, y la
