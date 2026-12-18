@@ -711,10 +711,35 @@ class GameDatabase:
                                (character_id, quest_id)).fetchone()
             return dict(row) if row else None
 
-    def start_quest(self, character_id: int, quest_id: str) -> bool:
+    def start_quest(self, character_id: int, quest_id: str, gold_cost: int = 0) -> bool:
+        """Inicia una misión y cobra su coste en una única transacción."""
+        try:
+            cost = int(gold_cost)
+        except (TypeError, ValueError):
+            return False
+        if cost < 0:
+            return False
         with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            exists = conn.execute(
+                "SELECT 1 FROM quest_progress WHERE character_id=? AND quest_id=?",
+                (character_id, quest_id),
+            ).fetchone()
+            if exists:
+                return False
+            if cost:
+                paid = conn.execute(
+                    "UPDATE characters SET gold=gold-? WHERE id=? AND gold>=?",
+                    (cost, character_id, cost),
+                )
+                if paid.rowcount != 1:
+                    return False
+                conn.execute(
+                    "INSERT INTO audit_log(event,details) VALUES('paid_quest_accepted',?)",
+                    (f"character_id={character_id};quest_id={quest_id};gold_spent={cost}",),
+                )
             cursor = conn.execute(
-                "INSERT OR IGNORE INTO quest_progress(character_id, quest_id, stage, status) VALUES(?, ?, 0, 'active')",
+                "INSERT INTO quest_progress(character_id, quest_id, stage, status) VALUES(?, ?, 0, 'active')",
                 (character_id, quest_id),
             )
             return cursor.rowcount == 1
