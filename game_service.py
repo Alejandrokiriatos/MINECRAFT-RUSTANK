@@ -964,8 +964,6 @@ def _friend_view(row: dict) -> dict[str, Any]:
     character_name = str(row.get("character_name") or "").strip()
     return {"username": row.get("username"),
             "character_name": character_name,
-            # Las acciones se resuelven por nombre de personaje primero;
-            # el username solo queda como alternativa para cuentas sin personaje.
             # El username es el identificador estable para aceptar/invitar.
             # El nombre del personaje es solo presentación y puede repetirse.
             "identifier": row.get("username") or character_name,
