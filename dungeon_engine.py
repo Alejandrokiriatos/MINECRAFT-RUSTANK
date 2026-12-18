@@ -243,6 +243,7 @@ def simulate_dungeon(
                     if member["character_id"] != target["character_id"]:
                         enemy_for_turn["attack"] = 0
                         enemy_for_turn["special_attack_bonus"] = 0
+                        enemy_for_turn["enrage_bonus"] = 0
                     elif member["role"] == "tank":
                         enemy_for_turn["attack"] = max(
                             1, int(enemy_for_turn["attack"] * TANK_DAMAGE_MULTIPLIER)
@@ -250,6 +251,11 @@ def simulate_dungeon(
                         if "special_attack_bonus" in enemy_for_turn:
                             enemy_for_turn["special_attack_bonus"] = int(
                                 enemy_for_turn["special_attack_bonus"]
+                                * TANK_DAMAGE_MULTIPLIER
+                            )
+                        if "enrage_bonus" in enemy_for_turn:
+                            enemy_for_turn["enrage_bonus"] = int(
+                                enemy_for_turn["enrage_bonus"]
                                 * TANK_DAMAGE_MULTIPLIER
                             )
 
