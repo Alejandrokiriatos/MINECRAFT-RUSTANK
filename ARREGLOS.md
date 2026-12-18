@@ -1,3 +1,13 @@
+## 18-12-2026 — Pase visual por pantalla (en validación)
+
+- Rama vigente: `feat/global-mmorpg-interface`; PR #83.
+- Inicio: panel principal del héroe, salud/experiencia y atajos reorganizados con mayor separación visual.
+- Explorar: región y recuperación destacadas; enemigos presentados en tarjetas comparables y adaptables a dos columnas en pantallas amplias.
+- Combate: escenario/versus y controles se separan visualmente; las cuatro ranuras de habilidades y las reglas de combate se conservan.
+- Ajustes de pruebas: caché PWA v20 y orden de la navegación lateral.
+- **No fusionado / Render no confirmado.** Falta resultado de CI posterior a los últimos commits y comprobar en dispositivos reales.
+- No se modifica la base de producción ni el progreso de jugadores.
+
 
 
 ## 18-12-2026 — Segunda fase de interfaz global
@@ -17,7 +27,7 @@
 - La barra muestra recargas y efectos curativos/escudos cuando el servidor los informa. Defender y huir quedan fuera de los cuatro espacios de poder.
 - Se conserva la validación del servidor: solo se pueden ejecutar habilidades que el personaje tenga desbloqueadas.
 - **Limitación pendiente:** el catálogo actual tiene cinco técnicas por clase (desbloqueos en niveles 1, 5, 10, 20 y 30). La expansión a un repertorio de aproximadamente 15–16 habilidades por clase, con sangrado/veneno/daño periódico, curación y mitigación según rol, requiere ampliar el motor de combate y balancear cada efecto. No se considera completada con esta primera barra.
-- No se cambia la base de datos ni los datos de producción. Caché PWA actualizada a v19.
+- No se cambia la base de datos ni los datos de producción. Caché PWA actualizada a v20.
 # ACTUALIZACIÓN 2026-12-18 — Reestructuración del combate e interfaz móvil (en desarrollo)
 
 - Rama: feat/combat-rework-landscape-ui, basada en main.
