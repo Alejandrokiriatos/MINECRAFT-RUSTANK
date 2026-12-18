@@ -1706,6 +1706,8 @@ def claim_dungeon_rewards(db: Any, run_id: int, character_id: int) -> dict[str, 
             "UPDATE characters SET level=?,xp=?,gold=gold+? WHERE id=?",
             (level, xp, gold_reward, character_id),
         )
+        _record_gold_transaction(conn, character_id, gold_reward,
+                                 "dungeon_reward", "Recompensa de mazmorra", str(run_id))
         db._apply_level_growth(conn, character_id, level)
         if xp_reward > 0:
             apply_referral_milestone(conn, character_id, level)
