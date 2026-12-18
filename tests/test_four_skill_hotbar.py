@@ -23,4 +23,4 @@ def test_skill_loadout_is_local_and_does_not_replace_server_validation():
     assert 'localStorage.setItem(window._battleLoadoutKey' in APP
     assert 'fightAction(\'attack\')' in APP
     assert 'fightAction(\'defend\')' in APP
-    assert 'game-ank-shell-v19' in SW
+    assert 'game-ank-shell-v20' in SW
