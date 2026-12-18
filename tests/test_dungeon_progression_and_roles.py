@@ -30,6 +30,7 @@ def test_dungeon_catalog_covers_every_level_from_five_to_forty():
 
 def test_every_dungeon_has_five_player_requirement_and_valid_encounters():
     assert len(DUNGEONS) == 20
+    assert len({dungeon["boss_id"] for dungeon in DUNGEONS.values()}) == 20
     for dungeon in DUNGEONS.values():
         assert dungeon["recommended_party"] == DUNGEON_PARTY_SIZE == 5
         assert dungeon["boss_id"] in dungeon["encounters"]
