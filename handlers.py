@@ -2917,9 +2917,9 @@ async def friends_command(message: Message, db: GameDatabase) -> None:
     lines = ["👥 <b>Comunidad</b>"]
     lines.append("\n<b>Amigos</b>")
     lines.extend(
-        f"• {html.escape(row.get('first_name') or row.get('username') or str(row['telegram_id']))}"
+        f"• {html.escape(row.get('character_name') or row.get('first_name') or row.get('username') or str(row['telegram_id']))}"
         f" · @{html.escape(row['username'])}" if row.get("username")
-        else f"• {html.escape(row.get('first_name') or str(row['telegram_id']))}"
+        else f"• {html.escape(row.get('character_name') or row.get('first_name') or str(row['telegram_id']))}"
         for row in friends
     )
     if not friends:
@@ -2927,7 +2927,7 @@ async def friends_command(message: Message, db: GameDatabase) -> None:
     lines.append("\n<b>Solicitudes recibidas</b>")
     if requests:
         lines.extend(
-            f"• {html.escape(row.get('first_name') or row.get('username') or str(row['telegram_id']))}"
+            f"• {html.escape(row.get('character_name') or row.get('first_name') or row.get('username') or str(row['telegram_id']))}"
             f" — acepta con <code>/aceptaramigo {row['telegram_id']}</code>"
             for row in requests
         )
@@ -2980,7 +2980,10 @@ async def accept_friend_command(message: Message, db: GameDatabase) -> None:
         await message.answer("Uso: <code>/aceptaramigo ID_TELEGRAM</code>. Consulta <code>/amigos</code>.")
         return
     if accept_friend(db, message.from_user.id, requester_id):
-        await message.answer("🤝 Solicitud aceptada.")
+        await message.answer("🤝 Solicitud aceptada. Ya aparece en tu lista de amigos; usa /amigos para actualizarla.")
+    elif any(int(friend["telegram_id"]) == requester_id
+             for friend in list_friends(db, message.from_user.id)):
+        await message.answer("🤝 Esa amistad ya estaba aceptada. Usa /amigos para ver la lista actualizada.")
     else:
         await message.answer("No existe una solicitud pendiente de esa cuenta.")
 
