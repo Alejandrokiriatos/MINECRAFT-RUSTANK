@@ -7,6 +7,7 @@ from late_game_content import (
     WORLD_BOSS_ACTIVITIES,
     WORLD_BOSS_ENEMIES,
 )
+from dungeon_level_content import DUNGEON_CONTENT_BY_LEVEL
 
 MAX_DUNGEON_LEVEL = 40
 RECOMMENDED_PARTY = 5
@@ -47,16 +48,32 @@ def _base_enemy_for_level(level: int) -> tuple[str, dict]:
     return max(candidates, key=lambda pair: int(pair[1].get("level", 1)))
 
 
-for level, dungeon_name in enumerate(LATE_GAME_DUNGEON_NAMES[:MAX_DUNGEON_LEVEL], start=1):
-    if level == 5:
-        continue
+for level, fallback_name in enumerate(LATE_GAME_DUNGEON_NAMES[:MAX_DUNGEON_LEVEL], start=1):
     base_id, base = _base_enemy_for_level(level)
+    dungeon_name, normal_name, elite_name, boss_name, boss_description = (
+        DUNGEON_CONTENT_BY_LEVEL[level]
+    )
+    description = (
+        f"{dungeon_name}: supera sus defensas, descubre el origen de la amenaza "
+        f"y abre el camino hacia el jefe final. {boss_description}"
+    )
+    normal_id = f"dungeon_guard_{level:02d}"
     elite_id = f"dungeon_elite_{level:02d}"
     boss_id = f"dungeon_boss_{level:02d}"
     base_drops = list(base.get("drops", []))
+    DUNGEON_ENEMIES[normal_id] = {
+        **base,
+        "name": normal_name,
+        "description": description,
+        "rank": "normal",
+        "dungeon_level": level,
+        "drops": base_drops,
+    }
     DUNGEON_ENEMIES[elite_id] = {
         **base,
-        "name": f"Élite de {dungeon_name}",
+        "name": elite_name,
+        "description": f"{elite_name} protege el acceso a {dungeon_name}. {description}",
+        "dungeon_level": level,
         "rank": "elite",
         "hp": max(1, int(base["hp"] * 1.5)),
         "attack": max(1, int(base["attack"] * 1.15)),
@@ -67,30 +84,30 @@ for level, dungeon_name in enumerate(LATE_GAME_DUNGEON_NAMES[:MAX_DUNGEON_LEVEL]
     }
     DUNGEON_ENEMIES[boss_id] = {
         **base,
-        "name": f"Guardián de {dungeon_name}",
+        "name": boss_name,
+        "description": boss_description,
+        "dungeon_level": level,
         "rank": "boss",
         "hp": max(1, int(base["hp"] * 2.0)),
         "attack": max(1, int(base["attack"] * 1.30)),
         "defense": max(0, int(base["defense"] * 1.15)),
         "xp": max(1, int(base.get("xp", 0) * 2.0)),
         "gold": max(1, int(base.get("gold", 0) * 2.0)),
-        "special_attack_every": 3,
-        "special_attack_bonus": max(4, int(base["attack"] * 0.45)),
+        "special_attack_every": 2 + (level % 3),
+        "special_attack_bonus": max(4, int(base["attack"] * (0.35 + (level % 4) * 0.05))),
         "enrage_below": 0.35,
-        "enrage_bonus": max(5, int(base["attack"] * 0.55)),
+        "enrage_bonus": max(5, int(base["attack"] * (0.40 + (level % 3) * 0.08))),
         "drops": base_drops,
     }
-    DUNGEONS[f"mazmorra_nivel_{level:02d}"] = {
+    dungeon_id = "camera_cartografica" if level == 5 else f"mazmorra_nivel_{level:02d}"
+    DUNGEONS[dungeon_id] = {
         "name": dungeon_name,
-        "icon": "🏰",
-        "description": (
-            f"Expedición de nivel {level}. Supera el destacamento de entrada, "
-            f"rompe la guardia de élite y derrota al Guardián de {dungeon_name}."
-        ),
+        "icon": "🗺️" if level == 5 else "🏰",
+        "description": description,
         "min_level": level,
         "zone": str(base.get("zone", "aster")),
         "recommended_party": RECOMMENDED_PARTY,
-        "encounters": [base_id, elite_id, boss_id],
+        "encounters": [normal_id, elite_id, boss_id],
         "boss_id": boss_id,
     }
 
