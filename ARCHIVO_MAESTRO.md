@@ -982,14 +982,14 @@ El bot valida los permisos de administración por el ID numérico de Telegram me
 - **Esquema v11 aditivo** (columnas nuevas en `game_guilds` y tablas de mercado NPC, banco, contribuciones y eventos de gremio), respaldos v10 aceptados y v1-v10 migrables. Caché `game-ank-shell-v15`. Commit `51dff11`; CI «Tests» en verde y `/health` de Render confirmado con `schema_version: 11`.
 
 
-## Estado vigente — ampliación de progresión 1–60 (2026-12-18)
+## Contenido 1–60 preparado; límite jugable activo 40 (2026-12-18)
 
-- Se amplía el límite real a nivel 60; la base de datos ya tenía el rango 1–60, por lo que no se requiere migración del esquema ni modificación de cuentas.
-- Se incorporan dos regiones: Cumbres de Ceniza (41–50) y Trono del Eclipse (51–60), con 20 enemigos normales, cuatro élites, 20 piezas de equipo y 20 misiones encadenadas.
-- La campaña pasa de 46 a 66 misiones.
-- Se genera un catálogo de 60 mazmorras: una por nivel, tres encuentros cada una y la Cámara Cartográfica conserva su identificador.
-- Se añaden dos jefes de mundo de nivel 50 y 60.
+- PR #77 preparó contenido 1–60, pero el propietario confirmó que el límite jugable debe permanecer en 40. `MAX_CHARACTER_LEVEL` y `MAX_DUNGEON_LEVEL` vuelven a 40; no se migra el esquema ni se rebaja ningún personaje.
+- Cumbres de Ceniza (41–50), Trono del Eclipse (51–60), sus enemigos, objetos y misiones quedan almacenados como expansión futura oculta.
+- El tablón muestra 40 misiones jugables; las 26 misiones 41–60 permanecen ocultas y no se pueden aceptar.
+- El catálogo activo genera 40 mazmorras, una por nivel, con tres encuentros; la Cámara Cartográfica conserva su identificador.
+- Los jefes de mundo actuales son Varkh (nivel 30) y Eldra (nivel 40); Azhur (50) y Nhar-Zul (60) quedan futuros y ocultos.
 - Las mazmorras y jefes de mundo requieren exactamente cinco personajes; tanque y sanador son obligatorios, al menos un DPS es necesario y tres DPS son la composición recomendada. Los grupos con menos DPS reciben una penalización de daño.
 - El simulador dirige los ataques al tanque, aplica mitigación de tanque y permite al sanador curar al aliado más herido.
 - La pantalla de amigos consulta de nuevo la lista cada 15 segundos mientras está visible, además de ofrecer actualización manual; las lecturas API usan `cache: no-store`.
-- Esta ampliación se desarrolla en la rama `game/level-60-five-player-dungeons`; no se ha fusionado ni desplegado en producción. La CI y el balance deben aprobarse antes de publicar.
+- La corrección del límite se desarrolla en `fix/keep-current-cap-40`; debe superar CI antes de integrarse y desplegarse.
