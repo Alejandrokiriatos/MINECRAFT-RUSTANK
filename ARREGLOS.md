@@ -1064,3 +1064,11 @@ Secuencia reconciliada el 2026-12-16:
 - El router añade únicamente `data-page` al documento para permitir acentos visuales específicos por módulo. No cambia rutas, peticiones API, reglas, precios, progresión ni permisos.
 - El tema del navegador acompaña la nueva paleta y la caché PWA pasa a `game-ank-shell-v17` para que el teléfono pueda obtener los nuevos estilos.
 - Estado: **primer bloque visual preparado en rama**, pendiente de CI y revisión visual real en tamaños de teléfono. La prueba de caché se actualizó para esperar v17. No se ha fusionado ni desplegado en Render.
+
+### Segundo pase visual — coherencia global y móvil
+
+- Se unifican los títulos principales de las pantallas para que compartan jerarquía, ornamento y escala.
+- Se refuerzan navegación inferior, estado activo, zonas seguras de Android, áreas táctiles, foco de teclado, estados vacíos y adaptación a pantallas estrechas y a orientación horizontal.
+- Se añaden acentos visuales específicos para personajes, creación, mochila, equipo, exploración, mazmorras, eventos, profesiones, administración y configuración.
+- Se conserva el contenido y las acciones existentes; estos cambios son de presentación y clases CSS.
+- La PR #74 sigue en borrador. No se fusiona ni se despliega hasta completar el inventario visual, revisar todos los módulos y validar el resultado en móvil.
