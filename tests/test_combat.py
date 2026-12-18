@@ -258,7 +258,18 @@ def test_four_regions_are_separated_and_vaelora_opens_at_level_31():
     assert all(enemy.get("zone") == "bosque_vaelora" for enemy in level_31.values())
     assert "heart_of_names" in level_40
     assert all(enemy.get("zone") == "bosque_vaelora" for enemy in level_40.values())
-    assert available_enemies(41) == []
+    level_41 = dict(available_enemies(41))
+    level_50 = dict(available_enemies(50))
+    level_51 = dict(available_enemies(51))
+    level_60 = dict(available_enemies(60))
+    assert "ash_wanderer" in level_41
+    assert all(enemy.get("zone") == "cumbres_ceniza" for enemy in level_41.values())
+    assert "crucible_herald" in level_50
+    assert all(enemy.get("zone") == "cumbres_ceniza" for enemy in level_50.values())
+    assert "eclipse_wraith" in level_51
+    assert all(enemy.get("zone") == "trono_eclipse" for enemy in level_51.values())
+    assert "eclipse_sovereign" in level_60
+    assert all(enemy.get("zone") == "trono_eclipse" for enemy in level_60.values())
 
 
 def test_vaelora_has_fourteen_creatures_three_elites_one_boss_and_valid_drops():
@@ -590,3 +601,22 @@ def test_equipment_replacement_and_unequip_never_stack_old_stats(tmp_path):
     assert unequipped["equipment_defense_bonus"] == 0
     assert unequipped["attack"] == base["attack"]
     assert unequipped["defense"] == base["defense"]
+
+
+def test_late_game_regions_have_valid_enemy_drops_and_world_bosses():
+    from combat_data import ENEMIES
+    from dungeon_data import WORLD_BOSSES, activity_enemy
+
+    for zone_id, expected_count in (("cumbres_ceniza", 14), ("trono_eclipse", 14)):
+        enemies = {enemy_id: enemy for enemy_id, enemy in ENEMIES.items()
+                   if enemy.get("zone") == zone_id}
+        assert len(enemies) == expected_count
+        assert sum(enemy.get("rank") == "elite" for enemy in enemies.values()) == 2
+        for enemy_id, enemy in enemies.items():
+            assert 0 < sum(chance for _, chance in enemy["drops"]) <= 1
+            for item_id, chance in enemy["drops"]:
+                assert get_item(item_id), (enemy_id, item_id)
+                assert 0 < chance <= 1
+    assert len(WORLD_BOSSES) == 2
+    assert activity_enemy("world_boss_crucible")["level"] == 50
+    assert activity_enemy("world_boss_eclipse")["level"] == 60
