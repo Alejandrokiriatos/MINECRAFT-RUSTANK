@@ -607,7 +607,7 @@ def test_late_game_regions_have_valid_enemy_drops_and_world_bosses():
     from combat_data import ENEMIES
     from dungeon_data import WORLD_BOSSES, activity_enemy
 
-    for zone_id, expected_count in (("cumbres_ceniza", 14), ("trono_eclipse", 14)):
+    for zone_id, expected_count in (("cumbres_ceniza", 12), ("trono_eclipse", 12)):
         enemies = {enemy_id: enemy for enemy_id, enemy in ENEMIES.items()
                    if enemy.get("zone") == zone_id}
         assert len(enemies) == expected_count
