@@ -37,7 +37,7 @@ from community_systems import (
     save_dungeon_run,
     unclaimed_dungeon_rewards,
 )
-from dungeon_data import available_dungeons
+from dungeon_data import available_dungeons, available_world_bosses
 from dungeon_engine import _profile_for_expedition, simulate_dungeon
 
 
@@ -279,16 +279,17 @@ def make_level_five_party(db, first_id, prefix, class_ids=None):
     return character_ids
 
 
-def test_dungeon_catalog_has_one_instance_for_every_level_one_to_sixty():
+def test_dungeon_catalog_has_one_instance_for_every_level_one_to_forty():
     from dungeon_data import DUNGEONS, WORLD_BOSSES
 
-    assert len(DUNGEONS) == 60
-    assert {row["min_level"] for row in DUNGEONS.values()} == set(range(1, 61))
+    assert len(DUNGEONS) == 40
+    assert {row["min_level"] for row in DUNGEONS.values()} == set(range(1, 41))
     assert len(available_dungeons(1)) == 1
     assert len(available_dungeons(5)) == 5
     assert any(row["id"] == "camera_cartografica" for row in available_dungeons(5))
-    assert len(available_dungeons(60)) == 60
-    assert {boss["min_level"] for boss in WORLD_BOSSES.values()} == {50, 60}
+    assert len(available_dungeons(60)) == 40
+    assert {boss["min_level"] for boss in WORLD_BOSSES.values()} == {30, 40, 50, 60}
+    assert {boss["min_level"] for boss in available_world_bosses(40)} == {30, 40}
 
 
 def test_dungeon_simulation_is_reproducible_and_does_not_award_rewards_itself(tmp_path):

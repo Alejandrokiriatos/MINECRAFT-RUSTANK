@@ -8,6 +8,7 @@ from combat_engine import player_profile, resolve_turn, roll_drop
 from dungeon_data import (
     ALL_DUNGEON_ACTIVITIES,
     DUNGEON_DIFFICULTIES,
+    MAX_DUNGEON_LEVEL,
     activity_enemy,
 )
 from party_roles import analyze_party, role_for_class
@@ -89,6 +90,8 @@ def simulate_dungeon(
         raise ValueError("La expedición requiere exactamente cinco personajes distintos.")
 
     activity = ALL_DUNGEON_ACTIVITIES[dungeon_id]
+    if int(activity.get("min_level", 1)) > MAX_DUNGEON_LEVEL:
+        raise ValueError("Esta expedición pertenece a una expansión futura.")
     mode = DUNGEON_DIFFICULTIES[difficulty]
     required_level = max(int(activity["min_level"]), int(mode["min_level"]))
     with db.connection() as conn:

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 # El contenido jugable se amplía de forma completa hasta el nivel 60.
-MAX_CHARACTER_LEVEL = 60
+MAX_CHARACTER_LEVEL = 40
 
 FACTIONS = {
     "pacto": {

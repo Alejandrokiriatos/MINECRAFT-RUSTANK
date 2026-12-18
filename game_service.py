@@ -58,7 +58,7 @@ from dungeon_data import (
 from party_roles import ROLE_NAMES as PARTY_ROLE_NAMES, analyze_party, role_for_class
 from daily_quest_data import build_daily_contract
 from database import health_regeneration_amount
-from game_data import CLASSES, FACTIONS, RACES, get_class, get_race
+from game_data import MAX_CHARACTER_LEVEL, CLASSES, FACTIONS, RACES, get_class, get_race
 from item_data import RARITIES, SLOTS, get_item
 from progression import xp_to_next_level
 from quest_data import QUESTS
@@ -561,7 +561,11 @@ def quest_view(db: Any, character: dict, quest_id: str, quest: dict) -> dict[str
 
 def quest_board(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
     character = owned_character(db, telegram_id, character_id)
-    quests = [quest_view(db, character, qid, q) for qid, q in QUESTS.items()]
+    quests = [
+        quest_view(db, character, qid, q)
+        for qid, q in QUESTS.items()
+        if int(q.get("level", 1)) <= MAX_CHARACTER_LEVEL
+    ]
     return {
         "character": character_summary(db, character, telegram_id),
         "quests": quests,
@@ -580,6 +584,8 @@ def accept_quest(db: Any, telegram_id: int, character_id: int,
                  quest_id: str) -> dict[str, Any]:
     character = owned_character(db, telegram_id, character_id)
     quest = _quest_or_error(quest_id)
+    if int(quest.get("level", 1)) > MAX_CHARACTER_LEVEL:
+        raise ServiceError("Esta misión pertenece a una expansión futura.")
     if not quest_is_unlocked(db, character, quest):
         raise ServiceError("Esta misión todavía está bloqueada.")
     if not db.start_quest(character["id"], quest_id):
@@ -865,10 +871,12 @@ def dungeon_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]
     dungeons = [
         _expedition_card(dungeon_id, dungeon, level)
         for dungeon_id, dungeon in DUNGEONS.items()
+        if int(dungeon.get("min_level", 1)) <= MAX_CHARACTER_LEVEL
     ]
     world_bosses = [
         _expedition_card(boss_id, boss, level)
         for boss_id, boss in WORLD_BOSSES.items()
+        if int(boss.get("min_level", 1)) <= MAX_CHARACTER_LEVEL
     ]
     pending = []
     for row in unclaimed_dungeon_rewards(db, character["id"]):
@@ -899,6 +907,9 @@ def run_dungeon(db: Any, telegram_id: int, character_id: int,
     character = owned_character(db, telegram_id, character_id)
     if dungeon_id not in ALL_DUNGEON_ACTIVITIES or difficulty not in DUNGEON_DIFFICULTIES:
         raise ServiceError("Esa mazmorra, jefe de mundo o dificultad no existe.")
+    activity = ALL_DUNGEON_ACTIVITIES[dungeon_id]
+    if int(activity.get("min_level", 1)) > MAX_CHARACTER_LEVEL:
+        raise ServiceError("Esta expedición pertenece a una expansión futura.")
     group = get_group_for_character(db, character["id"])
     if not group:
         raise ServiceError(

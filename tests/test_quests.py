@@ -1,5 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 
+import pytest
+
 from database import GameDatabase
 from quest_data import QUESTS
 
@@ -50,7 +52,7 @@ def test_quest_report_awards_item_once(tmp_path):
 
 def test_every_current_level_has_a_mission_and_prerequisites_are_defined():
     from combat_data import ENEMIES
-    for level in range(1, 61):
+    for level in range(1, 41):
         assert any(quest["level"] == level for quest in QUESTS.values())
     for quest in QUESTS.values():
         assert quest["type"] in ("investigate", "hunt")
@@ -65,10 +67,10 @@ def test_level_cap_is_never_exceeded(tmp_path):
     db.initialize()
     character_id = make_character(db, 202)
     with db.connection() as conn:
-        conn.execute("UPDATE characters SET level=60, xp=0 WHERE id=?", (character_id,))
+        conn.execute("UPDATE characters SET level=40, xp=0 WHERE id=?", (character_id,))
     db.start_quest(character_id, "caravana_01")
     db.complete_quest(character_id, "caravana_01", 999999, 5)
-    assert db.get_character(character_id, 202)["level"] == 60
+    assert db.get_character(character_id, 202)["level"] == 40
 
 def test_late_campaign_unlocks_elite_and_boss_hunts():
     from combat_data import ENEMIES
@@ -182,6 +184,22 @@ def test_vaelora_quest_rewards_are_all_in_equipment_catalog():
             for item_id in quest.get("items", []):
                 assert get_item(item_id), (quest_id, item_id)
 
+
+
+def test_future_campaign_is_hidden_and_cannot_be_accepted_at_level_forty(tmp_path):
+    import game_service as service
+
+    db = GameDatabase(tmp_path / "future-quests.sqlite3")
+    db.initialize()
+    character_id = make_character(db, 203)
+    with db.connection() as conn:
+        conn.execute("UPDATE characters SET level=40, xp=0 WHERE id=?", (character_id,))
+
+    board = service.quest_board(db, 203, character_id)
+    assert board["quests"]
+    assert all(quest["level"] <= 40 for quest in board["quests"])
+    with pytest.raises(service.ServiceError, match="expansión futura"):
+        service.accept_quest(db, 203, character_id, "late_campaign_41")
 
 
 def test_late_campaign_connects_every_level_41_to_60_with_enemy_and_reward():

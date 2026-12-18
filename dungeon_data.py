@@ -1,4 +1,4 @@
-"""Catálogo de 60 mazmorras de grupo y jefes de mundo de GAME ANK."""
+"""Catálogo activo de 40 mazmorras de grupo y jefes de mundo de GAME ANK."""
 from __future__ import annotations
 
 from combat_data import ENEMIES, available_enemies
@@ -8,7 +8,7 @@ from late_game_content import (
     WORLD_BOSS_ENEMIES,
 )
 
-MAX_DUNGEON_LEVEL = 60
+MAX_DUNGEON_LEVEL = 40
 RECOMMENDED_PARTY = 5
 DUNGEON_ENEMIES: dict[str, dict] = {}
 
@@ -47,7 +47,7 @@ def _base_enemy_for_level(level: int) -> tuple[str, dict]:
     return max(candidates, key=lambda pair: int(pair[1].get("level", 1)))
 
 
-for level, dungeon_name in enumerate(LATE_GAME_DUNGEON_NAMES, start=1):
+for level, dungeon_name in enumerate(LATE_GAME_DUNGEON_NAMES[:MAX_DUNGEON_LEVEL], start=1):
     if level == 5:
         continue
     base_id, base = _base_enemy_for_level(level)

@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from admin_system import can_use_reserved_name
+from game_data import MAX_CHARACTER_LEVEL
 from item_data import ITEMS, get_item
 from progression import apply_experience
 
@@ -767,22 +768,22 @@ def list_community_events(db: Any, limit: int = 10) -> list[dict[str, Any]]:
         rows = conn.execute(
             """SELECT e.*,COUNT(s.telegram_id) AS participant_count
                FROM community_events e LEFT JOIN community_event_signups s ON s.event_id=e.id
-               WHERE e.status='open' AND e.starts_at >= datetime('now','-1 day')
+               WHERE e.status='open' AND e.starts_at >= datetime('now','-1 day') AND e.min_level <= ?
                GROUP BY e.id ORDER BY e.starts_at,e.id LIMIT ?""",
-            (max(1, min(int(limit), 30)),),
+            (MAX_CHARACTER_LEVEL, max(1, min(int(limit), 30))),
         ).fetchall()
         return [dict(row) for row in rows]
 
 
 def create_community_event(
     db: Any, created_by: int, title: str, description: str, starts_at: str,
-    min_level: int = 1, max_level: int = 60, capacity: int = 100,
+    min_level: int = 1, max_level: int = MAX_CHARACTER_LEVEL, capacity: int = 100,
 ) -> int | None:
     title = " ".join(str(title or "").split())
     description = str(description or "").strip()[:500]
     if not 3 <= len(title) <= 60:
         return None
-    if not 1 <= int(min_level) <= int(max_level) <= 60:
+    if not 1 <= int(min_level) <= int(max_level) <= MAX_CHARACTER_LEVEL:
         return None
     if not 1 <= int(capacity) <= 500:
         return None
@@ -828,6 +829,8 @@ def join_community_event(db: Any, telegram_id: int, character_id: int, event_id:
         ).fetchone()
         if not event:
             return "not_available"
+        if int(event["min_level"]) > MAX_CHARACTER_LEVEL:
+            return "level"
         if not int(event["min_level"]) <= int(character["level"]) <= int(event["max_level"]):
             return "level"
         if conn.execute(

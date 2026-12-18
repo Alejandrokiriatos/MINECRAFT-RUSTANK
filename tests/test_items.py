@@ -226,7 +226,7 @@ def test_every_catalog_item_has_valid_equipment_data_and_reference_price():
     from item_data import SLOTS
 
     from profession_data import PROFESSION_ITEMS
-    assert len(ITEMS) == 129 + len(PROFESSION_ITEMS)
+    assert len(ITEMS) == 131 + len(PROFESSION_ITEMS)
     assert all(int(item.get("price", 0)) > 0 for item in ITEMS.values())
     # Equipo con ranura; materiales y consumibles de profesiones sin ranura.
     assert all(item.get("slot") in SLOTS or item.get("kind") in
