@@ -2,7 +2,7 @@
 
 **Rama:** `feat/dungeons-levels-1-40`  
 **Estado:** implementado en rama; pendiente CI, revisión visual/funcional y despliegue.  
-**Límite:** se conserva nivel 40. Los niveles 1–4 son la introducción por misiones; las mazmorras comienzan en nivel 5.
+**Límite:** se conserva nivel 40. Las mazmorras de iniciación empiezan en nivel 1; el límite del personaje sigue en 40.
 
 - Ocho instancias nuevas/extendidas en niveles 5, 10, 15, 20, 25, 30, 35 y 40, con encuentros que cubren todos los niveles de enemigos del 5 al 40.
 - Grupo obligatorio de cinco personajes exactos. Tanque y Sanador obligatorios. Sin DPS dedicado se permite entrar con penalización (72% de daño del grupo y +15% de salud enemiga).
