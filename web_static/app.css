@@ -381,6 +381,8 @@ html,body{
   color:var(--ink);
 }
 body{
+  position:relative;
+  isolation:isolate;
   background:
     radial-gradient(ellipse at 50% -14%,rgba(122,91,53,.23),transparent 48%),
     radial-gradient(ellipse at 100% 42%,rgba(62,84,101,.13),transparent 34%),
