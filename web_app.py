@@ -266,7 +266,8 @@ async def auth_register(request: web.Request) -> web.Response:
     result = await asyncio.to_thread(
         email_auth.register, request.app["db"], str(data.get("email", "")),
         str(data.get("password", "")), None, None,
-        request.headers.get("User-Agent"))
+        request.headers.get("User-Agent"),
+        str(data.get("referral_code", "")))
     return _session_response(result)
 
 
