@@ -42,6 +42,9 @@ from community_systems import (
     recent_group_messages, recent_guild_messages, register_referral,
     request_friend, search_players, save_dungeon_run, set_group_role,
     set_guild_member_role, dungeon_rewards_today, unclaimed_dungeon_rewards,
+    create_raid_group, invite_raid_member, accept_raid_invite,
+    get_raid_group_for_character, raid_invites_for_user,
+    set_raid_member_role, leave_raid_group, save_raid_run, claim_raid_rewards,
     GUILD_EVENT_GOAL_TYPES, GUILD_EVENT_MAX_ACTIVE, MARKET_NPC_MERCHANTS,
     NPC_DAILY_UNIT_LIMIT, cancel_guild_event, create_guild_event,
     get_guild_bank, get_npc_orders, guild_contribute_gold, guild_contribute_item,
@@ -60,6 +63,7 @@ from game_data import (CLASSES, FACTIONS, RACES, get_class, get_race,
 from item_data import RARITIES, SLOTS, get_item
 from progression import xp_to_next_level
 from quest_data import QUESTS
+from raid_data import RAIDS, RAID_PARTY_SIZE
 
 NAME_PATTERN = re.compile(r"^[\wÀ-ÿ -]{3,20}$", re.UNICODE)
 
@@ -1741,3 +1745,150 @@ def rest_at_inn(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
         conn.execute("UPDATE character_stats SET hp=?,health_regen_at=? WHERE character_id=?", (max_hp, time.time(), character["id"]))
     updated = owned_character(db, telegram_id, character_id)
     return {"message": f"Has descansado y recuperado toda la salud por {cost} de oro.", "cost": cost, "hp": max_hp, "max_hp": max_hp, "character": character_summary(db, updated, telegram_id)}
+
+
+# --- Bandas de diez jugadores ---------------------------------------------
+
+def raid_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    group = get_raid_group_for_character(db, character["id"])
+    raids = []
+    for raid_id, raid in RAIDS.items():
+        raids.append({
+            "id": raid_id, "name": raid["name"], "icon": raid["icon"],
+            "description": raid["description"],
+            "min_level": int(raid["min_level"]), "max_level": int(raid["max_level"]),
+            "minimum_gear_level": int(raid["minimum_gear_level"]),
+            "minimum_gear_pieces": int(raid["minimum_gear_pieces"]),
+            "tier": int(raid["tier"]),
+            "bosses": [{"id": b["id"], "name": b["name"],
+                        "mechanics": [p["name"] for p in b["phases"]]}
+                       for b in raid["bosses"]],
+            "unlocked": int(raid["min_level"]) <= int(character["level"]) <= int(raid["max_level"]),
+        })
+    if group:
+        for member in group["members"]:
+            member["available_roles"] = list(get_class_group_roles(member["class_id"]))
+            member["is_me"] = int(member["id"]) == int(character["id"])
+    return {
+        "character": character_summary(db, character, telegram_id),
+        "raids": raids,
+        "group": group,
+        "invites": raid_invites_for_user(db, telegram_id),
+        "party_size": RAID_PARTY_SIZE,
+    }
+
+
+def raid_create(db: Any, telegram_id: int, character_id: int, raid_id: str) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    raid = RAIDS.get(raid_id)
+    if not raid:
+        raise ServiceError("Esa banda no existe.")
+    if not int(raid["min_level"]) <= int(character["level"]) <= int(raid["max_level"]):
+        raise ServiceError(
+            f"Esta banda admite niveles {raid['min_level']}–{raid['max_level']}."
+        )
+    result = create_raid_group(db, character["id"], raid_id)
+    if not isinstance(result, int):
+        messages = {
+            "invalid_raid": "La banda seleccionada no existe.",
+            "already_in_raid": "Ya formas parte de una banda activa.",
+        }
+        raise ServiceError(messages.get(result, "No se pudo crear la banda."))
+    return raid_view(db, telegram_id, character_id)
+
+
+def raid_invite(db: Any, telegram_id: int, character_id: int,
+                username: str) -> dict[str, Any]:
+    owned_character(db, telegram_id, character_id)
+    result = invite_raid_member(db, character_id, username)
+    messages = {
+        "sent": "Invitación enviada.",
+        "not_leader": "Solo el líder puede invitar jugadores.",
+        "full": "La banda ya tiene diez integrantes.",
+        "not_found": "No se encontró esa cuenta o personaje.",
+        "self": "No puedes invitarte a ti mismo.",
+        "already_in_raid": "Ese jugador ya está en otra banda.",
+        "invalid": "Escribe un nombre de usuario.",
+    }
+    if result != "sent":
+        raise ServiceError(messages.get(result, "No se pudo enviar la invitación."))
+    return raid_view(db, telegram_id, character_id)
+
+
+def raid_accept(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
+    owned_character(db, telegram_id, character_id)
+    result = accept_raid_invite(db, telegram_id, character_id)
+    messages = {
+        "joined": "Te has unido a la banda.",
+        "not_owner": "Ese personaje no pertenece a tu cuenta.",
+        "already_in_raid": "Ese personaje ya está en una banda.",
+        "no_invite": "No tienes una invitación pendiente.",
+        "full": "La banda ya está completa.",
+    }
+    if result != "joined":
+        raise ServiceError(messages.get(result, "No se pudo aceptar la invitación."))
+    return raid_view(db, telegram_id, character_id)
+
+
+def raid_role(db: Any, telegram_id: int, character_id: int, role: str,
+              healing_assignment: str = "", tank_assignment: str = "") -> dict[str, Any]:
+    owned_character(db, telegram_id, character_id)
+    if not set_raid_member_role(db, character_id, role, healing_assignment, tank_assignment):
+        raise ServiceError("La clase no admite ese rol o falta elegir la asignación del sanador/tanque.")
+    return raid_view(db, telegram_id, character_id)
+
+
+def raid_leave(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
+    owned_character(db, telegram_id, character_id)
+    if not leave_raid_group(db, character_id):
+        raise ServiceError("No estás en una banda activa.")
+    return raid_view(db, telegram_id, character_id)
+
+
+def raid_run(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    group = get_raid_group_for_character(db, character["id"])
+    if not group:
+        raise ServiceError("Primero crea una banda e invita a nueve jugadores.")
+    if int(group["leader_character_id"]) != int(character["id"]):
+        raise ServiceError("Solo el líder puede iniciar la banda.")
+    if len(group["members"]) != RAID_PARTY_SIZE or group["status"] != "ready":
+        raise ServiceError(f"La banda está incompleta: {len(group['members'])}/10.")
+    member_ids = [int(m["id"]) for m in group["members"]]
+    for member_id in member_ids:
+        battle = db.get_battle(member_id)
+        if battle and battle.get("status") == "active":
+            raise ServiceError("Todos deben terminar sus combates antes de entrar.")
+    from raid_engine import simulate_raid
+    seed = int(datetime.now(timezone.utc).timestamp())
+    try:
+        result = simulate_raid(db, member_ids, str(group["raid_id"]), seed)
+    except ValueError as exc:
+        raise ServiceError(str(exc))
+    run_id = save_raid_run(db, int(group["id"]), str(group["raid_id"]), seed, result)
+    if run_id is None:
+        raise ServiceError("No se pudo registrar la banda. Espera unos minutos antes de repetirla.")
+    names = {int(m["id"]): m["name"] for m in group["members"]}
+    rewards = []
+    for member_id in member_ids:
+        reward = claim_raid_rewards(db, run_id, member_id)
+        if reward:
+            source = next((r for r in result["rewards"]
+                           if int(r["character_id"]) == member_id), {})
+            rewards.append({
+                "character_id": member_id, "name": names.get(member_id, ""),
+                "mine": member_id == int(character["id"]),
+                "role": source.get("role", "damage"),
+                "hp_remaining": int(reward["hp_remaining"]),
+                "damage_done": int(source.get("damage_done", 0)),
+                "healing_done": int(source.get("healing_done", 0)),
+                "xp": int(reward["xp"]), "gold": int(reward["gold"]),
+                "item": item_view(reward["item_id"]) if reward.get("item_id") else None,
+            })
+    return {
+        "run_id": run_id, "success": bool(result["success"]),
+        "raid_name": result["raid_name"], "encounters": result["encounters"],
+        "party_roles": result["party_roles"], "rewards": rewards,
+        "character": character_summary(db, owned_character(db, telegram_id, character_id), telegram_id),
+    }
