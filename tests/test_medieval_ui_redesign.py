@@ -24,7 +24,7 @@ def _icon_names():
 
 
 def test_all_direct_svg_icon_calls_have_a_path():
-    calls = set(re.findall(r"icon\((?:'|")([A-Za-z_]\w*)(?:'|")", APP_JS))
+    calls = set(re.findall(r"icon\((?:'|\x22)([A-Za-z_]\w*)(?:'|\x22)", APP_JS))
     missing = calls - _icon_names()
     assert not missing, f"Iconos SVG sin definir: {sorted(missing)}"
 
