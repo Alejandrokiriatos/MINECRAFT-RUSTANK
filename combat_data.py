@@ -258,6 +258,80 @@ ENEMIES = {
         "drops":[("veil_of_names",0.14),("vaelora_walker_cloak",0.22)]},
 }
 
+
+def _make_dungeon_boss(template_id, name, level, zone, description,
+                       hp, attack, defense, xp, gold):
+    """Crea un jefe de instancia con botín válido de su región."""
+    template = ENEMIES[template_id]
+    return {
+        **template,
+        "name": name,
+        "level": level,
+        "rank": "boss",
+        "zone": zone,
+        "description": description,
+        "hp": hp,
+        "attack": attack,
+        "defense": defense,
+        "xp": xp,
+        "gold": gold,
+    }
+
+
+# Jefes propios de las doce nuevas instancias. Cada uno conserva una tabla
+# de botín regional válida, pero tiene identidad, estadísticas y nivel propios.
+ENEMIES.update({
+    "stormbound_warden": _make_dungeon_boss(
+        "storm_howler", "Guardián de la Tormenta", 8, "aster",
+        "Un centinela encadenado al observatorio que descarga relámpagos sobre quien cruza sus dominios.",
+        410, 31, 12, 360, 92),
+    "ashforge_matriarch": _make_dungeon_boss(
+        "broken_herald", "Matriarca de la Forja de Ceniza", 10, "aster",
+        "La última maestra de los hornos de Aster funde el metal y la piedra para reconstruir su ejército.",
+        520, 36, 15, 470, 120),
+    "glasswing_colossus": _make_dungeon_boss(
+        "amber_wyvern", "Coloso de Alas Vítreas", 14, "cuenca_nhalor",
+        "Una criatura cristalina que convierte cada golpe recibido en fragmentos cortantes.",
+        790, 48, 21, 690, 185),
+    "gravebell_keeper": _make_dungeon_boss(
+        "bell_warden", "Custodio de la Campana Sepulcral", 17, "cuenca_nhalor",
+        "Su campana llama a los nombres borrados y los obliga a luchar una última vez.",
+        980, 57, 25, 860, 230),
+    "moonless_oracle": _make_dungeon_boss(
+        "glass_serpent", "Oráculo sin Luna", 19, "cuenca_nhalor",
+        "Predice los movimientos de la expedición y castiga a quien repita una estrategia.",
+        1120, 64, 28, 980, 270),
+    "echo_devourer": _make_dungeon_boss(
+        "cuenca_chronicler", "Devorador de Ecos", 22, "cuenca_nhalor",
+        "Una masa de recuerdos robados que absorbe la voz de sus víctimas y la devuelve como daño.",
+        1430, 76, 33, 1280, 350),
+    "saltcrown_behemoth": _make_dungeon_boss(
+        "mirror_knight", "Behemot de la Corona Salina", 25, "salinas_orveth",
+        "El guardián de las salinas endurece su cuerpo con cada herida y golpea como una marea.",
+        1780, 88, 38, 1580, 430),
+    "mirror_queen": _make_dungeon_boss(
+        "tide_cantor", "Reina de los Espejos", 28, "salinas_orveth",
+        "Sus reflejos atacan desde ángulos distintos y confunden incluso a los aventureros veteranos.",
+        2110, 101, 43, 1920, 520),
+    "tidebreaker": _make_dungeon_boss(
+        "veiled_waykeeper", "Quebrantamareas", 31, "salinas_orveth",
+        "El antiguo comandante controla las compuertas y convierte la arena en una trampa inundada.",
+        2490, 112, 47, 2280, 610),
+    "drowned_librarian": _make_dungeon_boss(
+        "inverse_archivist", "Bibliotecario Ahogado", 33, "salinas_orveth",
+        "Protege los volúmenes sumergidos y borra del mapa a quien intenta robar sus páginas.",
+        2780, 120, 50, 2550, 690),
+    "blackroot_harbinger": _make_dungeon_boss(
+        "fractured_grovekeeper", "Heraldó de la Raíz Negra", 36, "bosque_vaelora",
+        "Una raíz consciente que infecta el bosque y llama a sus criaturas para protegerla.",
+        3250, 132, 55, 3050, 820),
+    "rift_colossus": _make_dungeon_boss(
+        "ancient_rootkeeper", "Coloso de la Sima", 38, "bosque_vaelora",
+        "El gigante dormido bajo Vaelora despierta y hace temblar todo el santuario.",
+        3620, 143, 59, 3400, 940),
+})
+
+
 CLASS_SKILLS = {
     "bastion":{"name":"Golpe de muralla","multiplier":1.55,"heal":0},
     "juramentado":{"name":"Voto luminoso","multiplier":1.40,"heal":12},
