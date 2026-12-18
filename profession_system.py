@@ -504,7 +504,8 @@ def professions_view(db: Any, character: dict) -> dict:
     now = time.time()
     with db.connection() as conn:
         node_states = {r["node_id"]: dict(r) for r in conn.execute(
-            "SELECT * FROM profession_node_state").fetchall()}
+            """SELECT * FROM character_profession_node_state
+               WHERE character_id=?""", (character["id"],)).fetchall()}
         pending_skin = conn.execute(
             "SELECT * FROM character_skinning WHERE character_id=? AND expires_at>?",
             (character["id"], now)).fetchone()
