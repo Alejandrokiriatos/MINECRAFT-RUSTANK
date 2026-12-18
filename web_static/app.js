@@ -1883,6 +1883,12 @@ window.friendsTabSet = tab => {
 async function pageAmigos(silent = false) {
   if (!silent) loading();
   const data = await api("/api/friends?refresh=" + Date.now());
+  const signature = JSON.stringify({
+    friends: data.friends.map(friend => friend.identifier || friend.display_name),
+    requests: data.requests.map(request => request.identifier || request.display_name),
+  });
+  if (silent && signature === window._friendsSignature) return;
+  window._friendsSignature = signature;
   setBadge("amigos", data.requests.length);
   syncChrome("mas");
   const playerName = p => esc(p.character_name || p.display_name || p.first_name || p.username || "Jugador");
