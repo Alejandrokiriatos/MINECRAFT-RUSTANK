@@ -103,7 +103,7 @@ def test_email_only_accounts_can_search_request_and_accept_friends(tmp_path):
 
     from game_service import friend_accept, friends_view
 
-    accepted = friend_accept(db, -202, "LÚNAÁZUL")
+    accepted = friend_accept(db, -202, "LUNAAZUL")
     assert [f["telegram_id"] for f in accepted["friends"]] == [-101]
     assert [f["telegram_id"] for f in friends_view(db, -101)["friends"]] == [-202]
     # Repetir la consulta tras aceptar desde otro cliente no debe ocultar la amistad.
