@@ -917,6 +917,9 @@ def run_dungeon(db: Any, telegram_id: int, character_id: int,
              "outcome": e.get("outcome"), "rounds": int(e.get("rounds", 0))}
             for e in result.get("encounters", [])
         ],
+        "party_roles": result.get("party_roles", {}),
+        "damage_modifier": float(result.get("damage_modifier", 1.0)),
+        "dungeon_type": result.get("dungeon_type", "dungeon"),
         "rewards": claimed,
         "character": character_summary(
             db, owned_character(db, telegram_id, character_id), telegram_id),
@@ -1059,7 +1062,7 @@ def group_role(db: Any, telegram_id: int, character_id: int,
                role: str) -> dict[str, Any]:
     character = owned_character(db, telegram_id, character_id)
     if not set_group_role(db, character["id"], str(role)):
-        raise ServiceError("Rol no válido o no estás en un grupo.")
+        raise ServiceError("Tu clase no puede ocupar ese rol o no estás en un grupo. Tanque: Bastión/Juramentado/Sepulcral; Sanador: Luminar/Guardaverde.")
     return group_view(db, telegram_id, character_id)
 
 
