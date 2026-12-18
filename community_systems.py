@@ -2944,19 +2944,14 @@ def invite_raid_member(db: Any, leader_character_id: int, target_username: str) 
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
         group = conn.execute(
-            """SELECT g.id,g.raid_id FROM game_raid_groups g
+            """SELECT g.id,g.raid_id,g.status FROM game_raid_groups g
                JOIN game_raid_members m ON m.raid_group_id=g.id
                WHERE m.character_id=? AND g.leader_character_id=?
-                 AND g.status='forming'""",
+                 AND g.status IN ('forming','ready')""",
             (leader_character_id, leader_character_id),
         ).fetchone()
         if not group:
             return "not_leader"
-        count = int(conn.execute(
-            "SELECT COUNT(*) FROM game_raid_members WHERE raid_group_id=?", (group["id"],)
-        ).fetchone()[0])
-        if count >= 10:
-            return "full"
         target = conn.execute(
             """SELECT u.telegram_id FROM users u
                WHERE lower(COALESCE(u.username,''))=?
@@ -2979,6 +2974,13 @@ def invite_raid_member(db: Any, leader_character_id: int, target_username: str) 
         ).fetchone()
         if active:
             return "already_in_raid"
+        if group["status"] != "forming":
+            return "full"
+        count = int(conn.execute(
+            "SELECT COUNT(*) FROM game_raid_members WHERE raid_group_id=?", (group["id"],)
+        ).fetchone()[0])
+        if count >= 10:
+            return "full"
         conn.execute(
             """INSERT INTO game_raid_invites(raid_group_id,invited_telegram_id,invited_by_character_id,status)
                VALUES(?,?,?,'pending')
