@@ -1605,7 +1605,7 @@ async function pageMazmorra() {
           <span>✨ Apoyo: <b>${support}</b></span>
         </div>
         <p class="small ${ready ? "ok-text" : "muted"}">${ready
-          ? (dps ? "Composición válida. El líder puede iniciar." : "Falta DPS: podéis entrar, pero el daño será mucho menor y la derrota es más probable.")
+          ? (dps === 0 ? "Sin DPS: podéis entrar, pero el daño baja al 62% y el jefe tendrá más salud." : dps === 1 ? "Solo hay un DPS: el daño baja al 82% y la pelea será bastante más larga." : "Composición válida. El líder puede iniciar.")
           : "Para iniciar hacen falta exactamente cinco jugadores, al menos un Tanque y un Sanador."}</p>
         <p class="small muted">${members.map(m => esc(m.name) + " · " + esc(m.role_name || m.role)).join(" · ")}</p>
         ${data.group.is_leader ? "<p class='small muted'>Eres el líder: puedes iniciar cuando la compañía esté preparada.</p>" : "<p class='small muted'>Solo el líder puede iniciar la expedición.</p>"}
