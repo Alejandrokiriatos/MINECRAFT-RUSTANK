@@ -263,8 +263,15 @@ def _make_dungeon_boss(template_id, name, level, zone, description,
                        hp, attack, defense, xp, gold):
     """Crea un jefe de instancia con botín válido de su región."""
     template = ENEMIES[template_id]
+    template_drops = list(template.get("drops", []))
+    drop_total = sum(float(chance) for _item_id, chance in template_drops)
+    boss_drops = [
+        (item_id, round(float(chance) * 0.45 / drop_total, 6))
+        for item_id, chance in template_drops
+    ] if drop_total > 0 else []
     return {
         **template,
+        "drops": boss_drops,
         "name": name,
         "level": level,
         "rank": "boss",
