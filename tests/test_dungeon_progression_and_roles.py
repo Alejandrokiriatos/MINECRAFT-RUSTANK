@@ -18,13 +18,18 @@ def test_dungeon_catalog_covers_every_level_from_five_to_forty():
         for enemy_id in dungeon["encounters"]
     }
     assert set(range(5, 41)).issubset(covered_levels)
-    assert [entry["min_level"] for entry in DUNGEONS.values()] == [
-        5, 10, 15, 20, 25, 30, 35, 40
-    ]
+    assert len(DUNGEONS) == 20
+    assert all(1 <= entry["min_level"] <= entry["max_level"] <= 40
+               for entry in DUNGEONS.values())
+    assert all(
+        any(entry["min_level"] <= level <= entry["max_level"]
+            for entry in DUNGEONS.values())
+        for level in range(5, 41)
+    )
 
 
 def test_every_dungeon_has_five_player_requirement_and_valid_encounters():
-    assert len(DUNGEONS) == 8
+    assert len(DUNGEONS) == 20
     for dungeon in DUNGEONS.values():
         assert dungeon["recommended_party"] == DUNGEON_PARTY_SIZE == 5
         assert dungeon["boss_id"] in dungeon["encounters"]
@@ -34,9 +39,9 @@ def test_every_dungeon_has_five_player_requirement_and_valid_encounters():
 def test_dungeon_unlocks_follow_current_level_cap():
     assert available_dungeons(1) == []
     assert len(available_dungeons(5)) == 1
-    assert len(available_dungeons(20)) == 4
-    assert len(available_dungeons(40)) == 8
-    assert available_dungeons(60) == available_dungeons(40)
+    assert len(available_dungeons(20)) == 5
+    assert len(available_dungeons(40)) == 2
+    assert available_dungeons(60) == []
 
 
 @pytest.mark.parametrize("party_size", [1, 2, 3, 4])
