@@ -1809,9 +1809,14 @@ async function pageAmigos() {
     ${data.requests.map(r => `<div class="card"><p>📩 <b>${label(r)}</b> quiere ser tu amigo.</p>
       ${r.username ? `<div class="btnrow"><button class="primary"
         onclick="friendAccept('${esc(r.username)}')">Aceptar</button></div>` : ""}</div>`).join("")}
-    <div class="card"><h3>Añadir amigo</h3>
-      <input id="friend-name" maxlength="40" placeholder="Username de Telegram (sin @)">
-      <div class="btnrow"><button class="primary" onclick="friendRequest()">Enviar solicitud</button></div></div>
+    <div class="card"><h3>🔎 Buscar jugadores</h3>
+      <p class="small muted">Busca por nombre de personaje o username. No necesitas compartir tu correo.</p>
+      <div class="btnrow">
+        <input id="friend-name" maxlength="40" placeholder="Escribe un nombre..." onkeydown="if(event.key==='Enter') friendSearch()">
+        <button class="primary" onclick="friendSearch()" aria-label="Buscar amigos">${icon("search")} Buscar</button>
+      </div>
+      <div id="friend-search-results" class="stack"></div>
+    </div>
     ${data.friends.length ? data.friends.map(f =>
       `<div class="card"><b>${label(f)}</b>${f.first_name && f.username
         ? ` <span class="muted small">${esc(f.first_name)}</span>` : ""}</div>`).join("")
@@ -1829,9 +1834,40 @@ window.copyReferral = async code => {
   try { await navigator.clipboard.writeText(code); toast("Código copiado."); }
   catch (e) { toast("Tu código es " + code); }
 };
-window.friendRequest = () => {
-  const username = document.getElementById("friend-name").value.trim();
-  if (username) act("/api/friends/request", { username });
+window.friendSearch = async () => {
+  const input = document.getElementById("friend-name");
+  const results = document.getElementById("friend-search-results");
+  const query = input?.value.trim() || "";
+  if (query.length < 2) { toast("Escribe al menos 2 caracteres."); return; }
+  results.innerHTML = '<p class="small muted">Buscando jugadores...</p>';
+  try {
+    const data = await api("/api/friends/search?q=" + encodeURIComponent(query));
+    if (!data.results.length) {
+      results.innerHTML = '<div class="card center muted">No encontramos jugadores con ese nombre.</div>';
+      return;
+    }
+    results.innerHTML = data.results.map(p => {
+      const status = p.status;
+      const action = status === "friends" ? '<span class="chip">✓ Ya son amigos</span>'
+        : status === "pending_sent" ? '<span class="chip">Solicitud enviada</span>'
+        : status === "pending_received"
+          ? '<button class="primary" onclick="friendAccept(\'' + esc(p.identifier) + '\')">Aceptar solicitud</button>'
+          : status === "unavailable" ? '<span class="muted small">No disponible</span>'
+          : '<button class="primary" onclick="friendRequest(\'' + esc(p.identifier) + '\')">Añadir amigo</button>';
+      return '<div class="card row between"><div><b>' + esc(p.display_name) + '</b>'
+        + (p.username ? '<p class="small muted">@' + esc(p.username) + '</p>'
+          : '<p class="small muted">Personaje: ' + esc(p.character_name || "Aventurero") + '</p>')
+        + '</div><div>' + action + '</div></div>';
+    }).join("");
+  } catch (err) {
+    results.innerHTML = '<p class="small">' + esc(friendlyError(err)) + '</p>';
+  }
+};
+window.friendRequest = identifier => {
+  const value = identifier || document.getElementById("friend-name")?.value.trim();
+  if (value) act("/api/friends/request", { username: value }, async () => {
+    await loadAccount(); await pageAmigos();
+  });
 };
 window.friendAccept = username => act("/api/friends/accept", { username });
 window.referralRegister = () => {
