@@ -1742,6 +1742,13 @@ def rest_at_inn(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
         if not row or int(row["gold"]) < cost:
             raise ServiceError(f"Necesitas {cost} de oro para descansar.")
         conn.execute("UPDATE characters SET gold=gold-? WHERE id=?", (cost, character["id"]))
+        balance = conn.execute("SELECT gold FROM characters WHERE id=?", (character["id"],)).fetchone()
+        conn.execute(
+            """INSERT INTO gold_transactions(character_id,amount,balance_after,category,description,reference_id)
+               VALUES(?,?,?,?,?,?)""",
+            (character["id"], -cost, int(balance["gold"]), "inn_rest",
+             "Descanso y recuperación completa", None),
+        )
         conn.execute("UPDATE character_stats SET hp=?,health_regen_at=? WHERE character_id=?", (max_hp, time.time(), character["id"]))
     updated = owned_character(db, telegram_id, character_id)
     return {"message": f"Has descansado y recuperado toda la salud por {cost} de oro.", "cost": cost, "hp": max_hp, "max_hp": max_hp, "character": character_summary(db, updated, telegram_id)}
@@ -1891,4 +1898,35 @@ def raid_run(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
         "raid_name": result["raid_name"], "encounters": result["encounters"],
         "party_roles": result["party_roles"], "rewards": rewards,
         "character": character_summary(db, owned_character(db, telegram_id, character_id), telegram_id),
+    }
+
+
+def economy_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    with db.connection() as conn:
+        rows = conn.execute(
+            """SELECT amount,balance_after,category,description,reference_id,created_at
+               FROM gold_transactions WHERE character_id=?
+               ORDER BY id DESC LIMIT 40""",
+            (character["id"],),
+        ).fetchall()
+        totals = conn.execute(
+            """SELECT COALESCE(SUM(CASE WHEN amount>0 THEN amount ELSE 0 END),0) AS income,
+                      COALESCE(SUM(CASE WHEN amount<0 THEN -amount ELSE 0 END),0) AS expenses
+               FROM gold_transactions WHERE character_id=?""",
+            (character["id"],),
+        ).fetchone()
+    return {
+        "character": character_summary(db, character, telegram_id),
+        "gold": int(character["gold"]),
+        "recorded_income": int(totals["income"]),
+        "recorded_expenses": int(totals["expenses"]),
+        "transactions": [dict(row) for row in rows],
+        "sinks": [
+            {"name":"Contratos especiales","description":"Pagas al aceptar; recibes experiencia y equipo, nunca oro.","prices":"60 / 420 / 1.350 / 3.200"},
+            {"name":"Posada","description":"Recupera toda la salud fuera de combate.","prices":"5 monedas por nivel (mínimo 10)"},
+            {"name":"Banco del gremio","description":"Aportaciones voluntarias para subir el nivel y financiar eventos.","prices":"Desde 10 monedas"},
+            {"name":"Mercado de jugadores","description":"Cada compraventa cobra una comisión del 5%.","prices":"5% del precio"},
+            {"name":"Profesiones","description":"Aprendizaje, herramientas, rangos y fabricación consumen recursos y/o oro.","prices":"Según receta y servicio"},
+        ],
     }
