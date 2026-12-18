@@ -311,44 +311,44 @@ ENEMIES = {
         "description":"El antiguo custodio de la bóveda concentra la aurora en un único golpe devastador.","hp":11200,"attack":190,"defense":84,"xp":12500,"gold":3200,
         "enrage_below":0.38,"enrage_bonus":24,"special_attack_every":3,"special_attack_bonus":22,
         "drops":[("zenith_crown",0.14),("aurora_bow",0.14),("skywarden_helm",0.12)]},
-    "void_stalker": {"name":"Acechador del vacío","icon":"🕷️","level":51,"rank":"normal","zone":"firmamento_ankara",
+    "void_stalker": {"name":"Acechador del vacío","icon":"🕷️","level":51,"rank":"normal","zone":"firmamento_quebrado",
         "description":"Una criatura nacida entre rutas rotas persigue el pulso de los viajeros.","hp":7000,"attack":180,"defense":78,"xp":10100,"gold":2550,
         
         "drops":[("voidpiercer",0.16),("starweave_gloves",0.1)]},
-    "star_weaver": {"name":"Tejedor de estrellas","icon":"✨","level":52,"rank":"normal","zone":"firmamento_ankara",
+    "star_weaver": {"name":"Tejedor de estrellas","icon":"✨","level":52,"rank":"normal","zone":"firmamento_quebrado",
         "description":"Entrelaza fragmentos de constelaciones para cerrar los caminos que no reconoce.","hp":7350,"attack":184,"defense":80,"xp":10700,"gold":2700,
         
         "drops":[("starweave_gloves",0.16),("astral_amulet",0.1)]},
-    "astral_devourer": {"name":"Devorador astral","icon":"🐉","level":53,"rank":"elite","zone":"firmamento_ankara",
+    "astral_devourer": {"name":"Devorador astral","icon":"🐉","level":53,"rank":"elite","zone":"firmamento_quebrado",
         "description":"Se alimenta de la energía que mantiene unidas las islas suspendidas.","hp":9000,"attack":194,"defense":86,"xp":11600,"gold":2940,
         "special_attack_every":3,"special_attack_bonus":16,
         "drops":[("astral_amulet",0.16),("eclipse_boots",0.1)]},
-    "eclipse_knight": {"name":"Caballero del eclipse","icon":"⚔️","level":54,"rank":"normal","zone":"firmamento_ankara",
+    "eclipse_knight": {"name":"Caballero del eclipse","icon":"⚔️","level":54,"rank":"normal","zone":"firmamento_quebrado",
         "description":"Su espada absorbe la luz de cada ataque que bloquea.","hp":8200,"attack":195,"defense":87,"xp":12300,"gold":3100,
         
         "drops":[("eclipse_boots",0.16),("voidpiercer",0.1)]},
-    "eclipse_harbinger": {"name":"Heraldo del eclipse","icon":"👑","level":55,"min_player_level":55,"rank":"boss","zone":"firmamento_ankara",
+    "eclipse_harbinger": {"name":"Heraldo del eclipse","icon":"👑","level":55,"min_player_level":55,"rank":"boss","zone":"firmamento_quebrado",
         "description":"El heraldo anuncia una noche que amenaza con borrar todas las rutas del cielo.","hp":13800,"attack":215,"defense":96,"xp":15500,"gold":3950,
         "enrage_below":0.38,"enrage_bonus":24,"special_attack_every":3,"special_attack_bonus":22,
         "drops":[("eclipse_core",0.14),("voidpiercer",0.14),("astral_amulet",0.12)]},
-    "rift_reaver": {"name":"Saqueador de grietas","icon":"🪓","level":56,"rank":"normal","zone":"firmamento_ankara",
+    "rift_reaver": {"name":"Saqueador de grietas","icon":"🪓","level":56,"rank":"normal","zone":"firmamento_quebrado",
         "description":"Salta entre fracturas y ataca desde ángulos que no deberían existir.","hp":9000,"attack":205,"defense":91,"xp":14200,"gold":3600,
         
         "drops":[("riftbreaker",0.16),("chronal_mantle",0.1)]},
-    "hour_warden": {"name":"Guardián de las horas","icon":"⌛","level":57,"rank":"normal","zone":"firmamento_ankara",
+    "hour_warden": {"name":"Guardián de las horas","icon":"⌛","level":57,"rank":"normal","zone":"firmamento_quebrado",
         "description":"Su campana ralentiza el tiempo alrededor de quienes intentan cruzar el umbral.","hp":9500,"attack":210,"defense":94,"xp":14900,"gold":3780,
         
         "drops":[("chronal_mantle",0.16),("drakebone_plate",0.1)]},
-    "chronal_drake": {"name":"Draco cronario","icon":"🐲","level":58,"rank":"elite","zone":"firmamento_ankara",
+    "chronal_drake": {"name":"Draco cronario","icon":"🐲","level":58,"rank":"elite","zone":"firmamento_quebrado",
         "description":"Una bestia antigua acumula segundos robados y los libera como fuego azul.","hp":11500,"attack":222,"defense":100,"xp":16000,"gold":4100,
         "special_attack_every":3,"special_attack_bonus":16,
         "drops":[("drakebone_plate",0.16),("endwatcher_shield",0.1)]},
-    "end_sentinel": {"name":"Centinela del final","icon":"🛡️","level":59,"rank":"normal","zone":"firmamento_ankara",
+    "end_sentinel": {"name":"Centinela del final","icon":"🛡️","level":59,"rank":"normal","zone":"firmamento_quebrado",
         "description":"El último guardián antes del trono no permite que nadie conserve su sombra.","hp":10400,"attack":220,"defense":99,"xp":17000,"gold":4350,
         
         "drops":[("endwatcher_shield",0.16),("riftbreaker",0.1)]},
-    "ankara_avatar": {"name":"Avatar de Ankara","icon":"👑","level":60,"min_player_level":60,"rank":"boss","zone":"firmamento_ankara",
-        "description":"La voluntad de Ankara adopta una forma viva para decidir quién merece alterar el destino del mundo.","hp":16800,"attack":245,"defense":112,"xp":22000,"gold":5600,
+    "fragment_echo": {"name":"Eco del Fragmento","icon":"👑","level":60,"min_player_level":60,"rank":"boss","zone":"firmamento_quebrado",
+        "description":"Una forma nacida del pulso del fragmento aparece ante el último umbral; nadie sabe si es criatura, memoria o defensa antigua.","hp":16800,"attack":245,"defense":112,"xp":22000,"gold":5600,
         "enrage_below":0.38,"enrage_bonus":24,"special_attack_every":3,"special_attack_bonus":22,
         "drops":[("ankara_soul",0.12),("riftbreaker",0.14),("chronal_mantle",0.12),("endwatcher_shield",0.1)]},
 }
@@ -383,7 +383,7 @@ def available_enemies(level: int) -> list[tuple[str, dict]]:
     elif level <= 50:
         zone = "citadel_ceniza"
     else:
-        zone = "firmamento_ankara"
+        zone = "firmamento_quebrado"
     minimum = max(1, level - 3)
     maximum = level + 1
     encounters = [
