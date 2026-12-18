@@ -56,6 +56,28 @@ def test_service_worker_shell_uses_the_current_visual_cache():
         assert asset in SW
 
 
+def _luminance(color):
+    channels = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    linear = [
+        value / 12.92 if value <= 0.04045
+        else ((value + 0.055) / 1.055) ** 2.4
+        for value in channels
+    ]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def _contrast(first, second):
+    light, dark = sorted((_luminance(first), _luminance(second)), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
+def test_core_text_and_controls_keep_readable_contrast():
+    assert _contrast("#eee6d4", "#222e39") >= 4.5
+    assert _contrast("#b9b19e", "#222e39") >= 4.5
+    assert _contrast("#dfc17e", "#151b24") >= 4.5
+    assert _contrast("#241b10", "#ead397") >= 4.5
+
+
 def test_medieval_theme_and_phone_breakpoints_are_present():
     for color in ("#151b24", "#2a3945", "#b58c4b", "#dfc17e", "#e7d9b9"):
         assert color in APP_CSS
