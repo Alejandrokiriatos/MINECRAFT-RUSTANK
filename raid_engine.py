@@ -80,10 +80,13 @@ def _healing_amount(profile: dict) -> int:
         return 0
     effects = profile.get("talent_effects", {})
     racial = profile.get("racial_effects", {})
+    # La curación escala con la salud máxima para que los sanadores sigan
+    # siendo útiles en los tramos 25–40, no solo en el primer nivel.
+    base = max(max(candidates), int(int(profile.get("max_hp", 0)) * 0.08))
     bonus = (1 + float(effects.get("healing_pct", 0))
              + float(racial.get("healing_bonus_pct", 0))
              + float(profile.get("expedition_healing_pct", 0)))
-    return max(1, int(max(candidates) * bonus + float(effects.get("healing_flat", 0))))
+    return max(1, int(base * bonus + float(effects.get("healing_flat", 0))))
 
 
 def simulate_raid(db: Any, character_ids: list[int], raid_id: str,
@@ -154,10 +157,11 @@ def simulate_raid(db: Any, character_ids: list[int], raid_id: str,
             if len(tanks_alive) < 1 or len(alive) < 6:
                 success = False
                 break
-            phase = next((p for p in boss["phases"]
+            phase = next((p for p in reversed(boss["phases"])
                           if boss_hp <= initial_hp * float(p["at"])), None)
             phase_damage = int(phase.get("raid_damage", 0)) if phase else 0
-            if phase and phase["name"] not in phase_names:
+            phase_changed = bool(phase and phase["name"] not in phase_names)
+            if phase_changed:
                 phase_names.append(phase["name"])
             # Ataque sostenido: los DPS llevan el peso; tanques y sanadores
             # contribuyen sin abandonar su función principal.
@@ -183,37 +187,54 @@ def simulate_raid(db: Any, character_ids: list[int], raid_id: str,
             off = next((m for m in tanks_alive if m["tank_assignment"] == "off"), tanks_alive[-1])
             target = main if (rounds % 4) < 3 else off
             enrage = 1.45 if rounds >= int(boss["enrage_round"]) else 1.0
-            tank_raw = int(boss["attack"] * enrage * rng.uniform(0.88, 1.12))
+            tank_factor = 1.22 if boss["mechanic"] == "blood" else 1.0
+            tank_raw = int(boss["attack"] * tank_factor * enrage * rng.uniform(0.88, 1.12))
             tank_hit = max(1, mitigate_incoming_damage(tank_raw, int(target["profile"]["defense"])))
             target["hp"] = max(0, target["hp"] - tank_hit)
-            raid_pulse = (rounds % 3 == 0 or rounds % int(boss["special_every"]) == 0)
+            raid_pulse = (rounds % 3 == 0 or rounds % int(boss["special_every"]) == 0
+                          or phase_changed or (boss["mechanic"] == "frost" and rounds % 4 == 0)
+                          or (boss["mechanic"] == "tide" and phase and rounds % 2 == 0))
             if raid_pulse:
                 pulse = int((int(boss["raid_damage"]) + phase_damage) * enrage)
+                if boss["mechanic"] == "frost":
+                    pulse = int(pulse * 1.20)
+                if boss["mechanic"] == "tide" and phase:
+                    pulse = int(pulse * 1.25)
                 if boss["mechanic"] == "plague":
                     marked = rng.choice(alive)
                     marked["hp"] = max(0, marked["hp"] - int(pulse * 1.5))
+                if boss["mechanic"] == "soul" and phase_changed:
+                    pulse = int(pulse * 1.35)
+                if boss["mechanic"] == "adds" and rounds % 4 == 0:
+                    pulse = int(pulse * 1.30)
                 for member in alive:
                     raw = pulse
                     if member["role"] == "tank":
                         raw = int(raw * 0.65)
                     hit = max(1, mitigate_incoming_damage(raw, int(member["profile"]["defense"])))
                     member["hp"] = max(0, member["hp"] - hit)
-            # Dos sanadores con trabajos distintos: uno prioriza los tanques;
-            # el otro mantiene la vida de toda la banda.
+            # Un sanador dedica toda su potencia al tanque con peor salud;
+            # el sanador de banda aplica una cura distribuida a los aliados.
             for healer in [m for m in members if m["role"] == "healer" and m["hp"] > 0]:
                 if healer["healing_assignment"] == "tank":
                     candidates = [m for m in members if m["role"] == "tank" and m["hp"] > 0]
-                else:
-                    candidates = [m for m in members if m["hp"] > 0 and m["role"] != "tank"]
                     if not candidates:
-                        candidates = [m for m in members if m["hp"] > 0]
-                if not candidates:
-                    continue
-                target_ally = min(candidates, key=lambda m: m["hp"] / max(1, m["max_hp"]))
-                amount = min(max(0, target_ally["max_hp"] - target_ally["hp"]),
-                             healer["heal_power"])
-                target_ally["hp"] += amount
-                healer["healing_done"] += amount
+                        continue
+                    target_ally = min(candidates, key=lambda m: m["hp"] / max(1, m["max_hp"]))
+                    amount = min(max(0, target_ally["max_hp"] - target_ally["hp"]),
+                                 healer["heal_power"])
+                    target_ally["hp"] += amount
+                    healer["healing_done"] += amount
+                else:
+                    candidates = [m for m in members if m["hp"] > 0]
+                    if not candidates:
+                        continue
+                    per_target = max(1, int(healer["heal_power"] * 0.32))
+                    for target_ally in candidates:
+                        amount = min(max(0, target_ally["max_hp"] - target_ally["hp"]),
+                                     per_target)
+                        target_ally["hp"] += amount
+                        healer["healing_done"] += amount
             for member in members:
                 if member["hp"] <= 0:
                     member["knocked_out"] = True
