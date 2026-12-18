@@ -8,7 +8,7 @@ from __future__ import annotations
 
 DUNGEON_PARTY_SIZE = 5
 DUNGEON_REQUIRED_ROLES = {"tank": 1, "healer": 1}
-DUNGEON_RECOMMENDED_DAMAGE = 1
+DUNGEON_RECOMMENDED_DAMAGE = 3
 
 DUNGEONS = {
     "camera_cartografica": {
