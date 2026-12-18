@@ -369,11 +369,13 @@ def test_email_friend_without_username_can_be_invited_to_group_by_character_name
 
     assert svc.friend_request(db, PLAYER, "AmigoSinUsername")["message"] == "Solicitud enviada."
     svc.friend_accept(db, OTHER, "LeaderWeb")
-    svc.group_create(db, PLAYER, leader)
+    created = svc.group_create(db, PLAYER, leader)
     invited = svc.group_invite(db, PLAYER, leader, "AmigoSinUsername")
-    assert invited["group"]["members"]
-    assert any(member["name"] == "AmigoSinUsername" for member in invited["group"]["members"]) is False
-    assert invited["group"]["pending_invites"]
+    assert invited["message"] == "Invitación enviada."
+    accepted = svc.group_accept(db, OTHER, friend, created["group"]["id"])
+    assert {member["name"] for member in accepted["group"]["members"]} == {
+        "LeaderWeb", "AmigoSinUsername"
+    }
 
 
 def test_dungeon_view_and_run_require_five_player_group(db):
