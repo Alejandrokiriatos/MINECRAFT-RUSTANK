@@ -1045,11 +1045,12 @@ Secuencia reconciliada el 2026-12-16:
 - **Pruebas:** nuevas de mercado NPC (precio, pedidos, límite diario, objetos ligados), gremio (niveles, banco, permisos, aviso), eventos de donación/mazmorra y servicios web; suite local 512 superadas y los 4 fallos preexistentes solo de Windows (bloqueo de temporales y lectura sin `encoding` en pruebas antiguas). Commit `51dff11`; CI «Tests» en verde y `/health` de Render confirmado en `ca75a6f` con `schema_version: 11`.
 
 
-## 2026-12-18 — Posada y farmeo individual de profesiones (rama de integración)
+## 2026-12-18 — Posada y farmeo individual de profesiones
 
-- Se recupera el trabajo del PR #70 sobre el `main` vigente, que ya contiene Amigos/Referidos, sin arrastrar la divergencia de la rama antigua.
-- Farmeo: las cargas y la reaparición de cada punto pasan a ser individuales por personaje. La migración conserva el agotamiento global previo como estado inicial de los personajes que ya tenían esa profesión; la tabla antigua no se elimina.
-- Recolección y Desuello: los nodos y cadáveres válidos entregan siempre recursos comunes; la habilidad y la herramienta mejoran la probabilidad de materiales poco comunes/raros.
-- Gasto de oro: Posada del Refugio en Explorar, cura toda la salud fuera de combate por 5 de oro por nivel (mínimo 10). No reemplaza las pociones de Alquimia. Sin oro suficiente no se concede la cura.
-- Se añadió cobertura de migración, independencia entre personajes, entrega de materiales, cobro correcto y falta de oro. Caché PWA elevada a v16.
-- Estado: rama creada desde el `main` vigente. Pendiente CI de esta integración y revisión del PR; todavía no fusionado ni desplegado en Render. No se ha modificado la base de datos de producción.
+- **COMPLETADO EN main:** PR #73 fusionada en `0f315d5` (commit completo `0f315d565eb9648d88ca490cdc5664db8d0e0317`).
+- Farmeo: las cargas y la reaparición de cada punto son individuales por personaje. La migración conserva el agotamiento global previo como estado inicial de personajes que ya tenían esa profesión; la tabla antigua no se elimina.
+- Recolección y Desuello: nodos y cadáveres válidos entregan siempre recursos comunes; habilidad y herramienta mejoran la posibilidad de materiales poco comunes/raros.
+- Gasto de oro: Posada del Refugio en Explorar, cura toda la salud fuera de combate por 5 de oro por nivel (mínimo 10). No reemplaza las pociones de Alquimia. Sin oro suficiente no se concede la cura. Las mejoras de herramienta cuestan 100/500/2.000 oro y los ascensos de rango 50/200/800 oro.
+- Caché PWA elevada a v16.
+- **Pruebas:** GitHub Actions «Tests» en verde: compilación, 526 pruebas y simulación de balance superadas (run 50344871145).
+- **Render:** código integrado en `main` y listo para que el servicio vinculado a esa rama lo lea. Falta confirmar en Render que el despliegue terminó y que `/health` informa el commit nuevo. No se ha modificado manualmente la DB ni los datos de producción.
