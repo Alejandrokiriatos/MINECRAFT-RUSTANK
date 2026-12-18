@@ -909,7 +909,7 @@ def run_dungeon(db: Any, telegram_id: int, character_id: int,
                 "character_id": member_id, "name": names.get(member_id, ""),
                 "mine": member_id == int(character["id"]),
                 "hp_remaining": int(reward["hp_remaining"]),
-                "healing_done": int(reward.get("healing_done", 0)),
+                "healing_done": next((int(row.get("healing_done", 0)) for row in result.get("rewards", [])\n                                      if int(row.get("character_id", 0)) == member_id), 0),
                 "xp": int(reward["xp"]), "gold": int(reward["gold"]),
                 "item": item_view(reward["item_id"]) if reward.get("item_id") else None,
             })
