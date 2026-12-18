@@ -1,6 +1,6 @@
 # GAME ANK — Guía de rediseño visual medieval
 
-Estado: trabajo en curso en `ui/medieval-redesign`. Esta guía no autoriza fusionar ni desplegar el rediseño.
+Estado: primera entrega autorizada para publicarse en producción y recibir evaluación visual del propietario. La revisión manual en teléfonos se completará con esa evaluación; las pruebas automáticas no la sustituyen.
 
 ## Dirección visual
 
@@ -62,16 +62,18 @@ Estado: trabajo en curso en `ui/medieval-redesign`. Esta guía no autoriza fusio
 - [ ] Comprobar que todos los controles siguen funcionando y que no cambian rutas ni peticiones.
 - [ ] Ejecutar suite completa de tests y revisar cualquier regresión.
 - [ ] Confirmar que la instalación PWA recibe la nueva cáscara y que el modo offline no rompe la interfaz.
-- [ ] Mantener esta PR como borrador hasta que los puntos anteriores estén completos y el propietario apruebe.
-- [ ] Solo después: revisión final del diff; no fusionar ni desplegar automáticamente.
+- [x] Aprobación expresa del propietario para integrar la primera entrega en producción y recibir su evaluación visual.
+- [x] Revisión técnica del diff: alcance limitado a interfaz, icono, manifiesto, caché, documentación y pruebas; no toca backend, API ni datos.
+- [ ] Completar con el propietario las pruebas visuales reales y los ajustes posteriores que indique.
 
-## Estado actual
+## Estado de entrega
 
-- Rama aislada: `ui/medieval-redesign`.
-- PR: #74, borrador abierto hacia `main`.
-- Ya hay una primera pasada de paleta, paneles, navegación, iconos SVG, títulos, acentos por módulo, manifiesto e icono PWA, adaptación móvil y documentación.
-- Los tests de varias revisiones previas de esta rama pasaron; el commit más reciente aún está en CI.
-- No se ha fusionado ni desplegado. `main`, Render y los datos de jugadores permanecen fuera de este trabajo.
+- Rama: `ui/medieval-redesign`; PR #74 hacia `main`.
+- Primera entrega autorizada para publicación y evaluación del propietario.
+- CI en el commit `9909c8148ff21dd37293638e316d1915d1b38c87`: 539 pruebas superadas, compilación Python correcta, `node --check` correcto en `app.js` y `sw.js`, y simulación de combate aprobada.
+- Pruebas adicionales verifican la imagen WebP de portada empaquetada en Base64, la ruta de entrega existente y el contrato de datos de inventario.
+- No se han modificado backend, API, cuentas, personajes, economía, combate, permisos ni SQLite.
+- La inspección visual real en distintos teléfonos queda para la evaluación en producción del propietario; esta publicación es la primera entrega visible para recoger ese feedback.
 ### Componentes visuales añadidos en el pase actual
 
 - Gremio: invitaciones, sala, aviso, eventos activos, creación de eventos, banco, libro de movimientos, miembros, invitaciones a amigos, ranking, creación y búsqueda de gremios.
