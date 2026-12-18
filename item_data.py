@@ -124,6 +124,9 @@ ITEMS = {
     "name_without_shadow": {"name":"Nombre sin sombra","slot":"amulet","rarity":"legendary","level":40,"attack":49,"defense":39,"price":4900,"kind":"accessory"},
 }
 
+from late_game_content import LATE_GAME_ITEMS
+ITEMS.update(LATE_GAME_ITEMS)
+
 # Materiales, consumibles y equipo fabricado por profesiones.
 from profession_data import PROFESSION_ITEMS as _PROFESSION_ITEMS
 ITEMS.update(_PROFESSION_ITEMS)
