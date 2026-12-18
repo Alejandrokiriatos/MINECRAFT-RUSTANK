@@ -143,13 +143,13 @@ def test_daily_contracts_cover_bosque_vaelora_levels_31_to_40():
 
 
 
-def test_daily_contracts_cover_cumbres_and_trono_levels_41_to_60():
+def test_daily_contracts_for_legacy_levels_clamp_to_level_forty_region():
     for level in range(41, 61):
         contract = build_daily_contract(level, "2026-12-18", level * 53)
         assert contract is not None
         enemy = ENEMIES[contract["enemy_id"]]
-        expected_zone = "cumbres_ceniza" if level <= 50 else "trono_eclipse"
-        assert enemy.get("zone") == expected_zone
+        assert enemy.get("zone") == "bosque_vaelora"
+        assert enemy["level"] <= 40
         assert enemy["rank"] != "boss"
         assert contract["target_count"] in (1, 2)
 
