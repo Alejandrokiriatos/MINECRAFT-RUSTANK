@@ -675,7 +675,7 @@ async function pagePersonajes() {
     <p><a href="#/inicio">← Volver al inicio</a></p>
     <h1 class="screen-title">Tus personajes</h1>
     ${account.characters.map(ch => `
-      <div class="card ${ch.id === c.id ? "" : "tap"}" ${ch.id === c.id ? "" : `onclick="pickCharacter(${ch.id})"`}>
+      <div class="card character-card ${ch.id === c.id ? "current" : "tap"}" ${ch.id === c.id ? "" : `onclick="pickCharacter(${ch.id})"`}>
         <div class="row"><div class="grow"><b>${esc(ch.display_name)}</b>
           <div class="muted small">${raceIcon(ch.race_id)} ${esc(ch.race_name)} ·
             ${classIcon(ch.class_id)} ${esc(ch.class_name)}</div></div>
@@ -1544,7 +1544,7 @@ function chatCard(messages, sendFn) {
   </div>`;
 }
 function memberRows(members, extra) {
-  return members.map(m => `<div class="card"><div class="row">
+  return members.map(m => `<div class="card member-card"><div class="row">
     <div class="grow"><b>${esc(m.name)}</b>
       <div class="muted small">${esc(m.class_name)} · Nivel ${m.level}</div></div>
     <span class="chip">${esc(m.role_name || "")}</span></div>
@@ -1568,12 +1568,12 @@ async function pageMazmorra() {
       ${(data.rewards_today ?? 0) >= (data.rewards_limit ?? 4)
         ? "· Ya cobraste las completas de hoy: si repites, la mazmorra da la mitad de experiencia y oro."
         : "· Cada victoria da experiencia y oro completos hasta llegar al límite; después, la mitad."}</p></div>
-    ${data.pending_rewards.map(r => `<div class="card">
+    ${data.pending_rewards.map(r => `<div class="card dungeon-reward-card">
       <p>🎁 <b>${esc(r.dungeon_name)}</b> · +${r.xp} XP · +${r.gold} oro
       ${r.item ? `· ${esc(r.item.name)}` : ""}</p>
       <div class="btnrow"><button class="primary" onclick="dungeonClaim(${r.run_id})">Reclamar</button></div>
     </div>`).join("")}
-    ${data.dungeons.map(d => `<div class="card">
+    ${data.dungeons.map(d => `<div class="card dungeon-card">
       ${d.art ? `<img class="art" src="${esc(d.art)}" alt="${esc(d.boss_name)}" loading="lazy">` : ""}
       <h2>${d.icon} ${esc(d.name)}</h2>
       <p>${esc(d.description)}</p>
@@ -1617,10 +1617,10 @@ async function pageGrupo() {
   syncChrome("mas");
   const g = data.group;
   view.innerHTML = `<h1 class="screen-title">${icon("people")} Grupo</h1>
-    ${data.invites.map(i => `<div class="card"><p>📩 <b>${esc(i.leader_name)}</b> te invita a su grupo.</p>
+    ${data.invites.map(i => `<div class="card group-invite-card"><p>📩 <b>${esc(i.leader_name)}</b> te invita a su grupo.</p>
       <div class="btnrow"><button class="primary" onclick="groupAccept(${i.group_id})">Unirme</button></div></div>`).join("")}
     ${g ? `${memberRows(g.members)}
-      <div class="card"><h3>Tu rol</h3><div class="btnrow">
+      <div class="card group-role-card"><h3>Tu rol</h3><div class="btnrow">
         ${[["tank","🛡️ Tanque"],["healer","💚 Sanador"],["damage","⚔️ Daño"],["support","✨ Apoyo"]]
           .map(([r, label]) => `<button onclick="groupRole('${r}')">${label}</button>`).join("")}
       </div></div>
@@ -1668,7 +1668,7 @@ async function pageGremio() {
   const bankLog = data.bank_log || [];
   const leaderboard = data.leaderboard || [];
   view.innerHTML = `<h1 class="screen-title">${icon("shield")} Gremio</h1>
-    ${data.invites.map(i => `<div class="card"><p>📩 Invitación al gremio <b>${esc(i.guild_name)}</b>.</p>
+    ${data.invites.map(i => `<div class="card guild-invite-card"><p>📩 Invitación al gremio <b>${esc(i.guild_name)}</b>.</p>
       <div class="btnrow"><button class="primary" onclick="guildAccept(${i.guild_id})">Unirme</button></div></div>`).join("")}
     ${g ? `<div class="card guild-hall-card"><h2>${esc(g.name)}</h2>
         <p class="small">🏰 Nivel <b>${g.level}</b> · ${g.xp}${g.next_level_xp ? `/${g.next_level_xp}` : ""} XP
@@ -1682,7 +1682,7 @@ async function pageGremio() {
         ${officer ? `<input id="guild-notice" maxlength="200" placeholder="Aviso para los miembros" value="${esc(g.notice)}">
         <div class="btnrow"><button onclick="guildSaveNotice()">Guardar aviso</button></div>` : ""}</div>
       <h2>${icon("swords")} Eventos de gremio</h2>
-      ${events.length ? events.map(e => `<div class="card">
+      ${events.length ? events.map(e => `<div class="card guild-event-card">
         <h3>${e.status === "active" ? icon("swords") : e.status === "completed" ? icon("crown") : icon("close")} ${esc(e.title)}</h3>
         ${e.description ? `<p class="small">${esc(e.description)}</p>` : ""}
         <p class="small muted">${esc(e.goal_type_name)} · ${e.goal_progress}/${e.goal_target} ·
@@ -1696,7 +1696,7 @@ async function pageGremio() {
           ${e.can_cancel ? `<button class="danger" onclick="guildEventCancel(${e.id})">Cancelar evento</button>` : ""}
         </div></div>`).join("")
         : `<div class="card muted small">Sin eventos de gremio todavía.${officer ? " Crea uno abajo." : " El líder o un oficial puede crear uno."}</div>`}
-      ${officer ? `<div class="card"><h3>${icon("plus")} Crear evento de gremio</h3>
+      ${officer ? `<div class="card guild-event-create-card"><h3>${icon("plus")} Crear evento de gremio</h3>
         <input id="gev-title" maxlength="60" placeholder="Título (3-60)">
         <input id="gev-desc" maxlength="500" placeholder="Descripción">
         <div class="row"><select id="gev-type">
@@ -1721,7 +1721,7 @@ async function pageGremio() {
           <button onclick="guildDonateItem('${esc(i.item_id)}',${i.quantity})">📦 Donar</button></div>`).join("")
           : `<p class="muted small">No tienes objetos donables.</p>`}
       </div>
-      <div class="card"><h3>${icon("scroll")} Movimientos del banco</h3>
+      <div class="card guild-ledger-card"><h3>${icon("scroll")} Movimientos del banco</h3>
         ${bankLog.length ? bankLog.map(l => `<p class="small">${l.action === "deposit" ? "⬆️" : "⬇️"}
           <b>${esc(l.character_name)}</b> ${l.action === "deposit" ? "donó" : "retiró"}
           ${l.kind === "gold" ? `🪙 ${l.amount}` : `📦 ${esc(l.item_id || "objeto")} ×${l.amount}`}
@@ -1734,28 +1734,28 @@ async function pageGremio() {
             ? `<button onclick="guildRole(${m.id},'member')">Quitar oficial</button>`
             : `<button onclick="guildRole(${m.id},'officer')">Hacer oficial</button>`) : ""}
           <button class="danger" onclick="guildKick(${m.id},'${esc(m.name)}')">Expulsar</button></span>` : ""}</p>`)}
-      ${g.my_role !== "member" ? `<div class="card"><h3>Invitar amigo</h3>
+      ${g.my_role !== "member" ? `<div class="card guild-invite-friends-card"><h3>Invitar amigo</h3>
         ${data.friends.filter(f => f.username).map(f =>
           `<div class="btnrow"><button onclick="guildInvite('${esc(f.username)}')">
             📩 @${esc(f.username)}</button></div>`).join("")
           || `<p class="muted small">Añade amigos primero (página Amigos).</p>`}</div>` : ""}
       ${chatCard(data.messages, "guildChat")}
       <div class="btnrow"><button class="danger" onclick="guildLeave()">Salir del gremio</button></div>
-      <div class="card"><h3>${icon("crown")} Ranking de gremios</h3>
+      <div class="card guild-ranking-card"><h3>${icon("crown")} Ranking de gremios</h3>
         ${leaderboard.map(l => `<p class="small">#${l.rank} <b>${esc(l.name)}</b> · Nv. ${l.level} ·
           ${l.member_count}/${l.member_limit} miembros · ${l.xp} XP</p>`).join("") || `<p class="muted small">Sin gremios.</p>`}</div>`
-    : `<div class="card"><h3>Crear tu gremio</h3>
+    : `<div class="card guild-create-card"><h3>Crear tu gremio</h3>
         <input id="guild-name" maxlength="24" placeholder="Nombre (3-24 caracteres)">
         <div class="btnrow"><button class="primary" onclick="guildCreate()">Crear gremio</button></div></div>
-      <div class="card"><h3>Buscar gremios</h3>
+      <div class="card guild-search-card"><h3>Buscar gremios</h3>
         <input id="guild-q" maxlength="24" placeholder="Nombre…" value="${esc(q)}">
         <div class="btnrow"><button onclick="guildSearch()">Buscar</button></div></div>
-      ${data.public_guilds.map(pg => `<div class="card"><div class="row">
+      ${data.public_guilds.map(pg => `<div class="card guild-list-card"><div class="row">
         <div class="grow"><b>${esc(pg.name)}</b>
           <div class="muted small">Líder ${esc(pg.leader_name)} · Nv. ${pg.level} · ${pg.member_count}/${pg.member_limit}</div></div>
         <button class="primary" onclick="guildJoin(${pg.id})">Unirme</button></div></div>`).join("")
         || `<div class="card center muted">No hay gremios con plazas libres ahora.</div>`}
-      ${leaderboard.length ? `<div class="card"><h3>${icon("crown")} Ranking de gremios</h3>
+      ${leaderboard.length ? `<div class="card guild-ranking-card"><h3>${icon("crown")} Ranking de gremios</h3>
         ${leaderboard.map(l => `<p class="small">#${l.rank} <b>${esc(l.name)}</b> · Nv. ${l.level} ·
           ${l.member_count}/${l.member_limit} miembros · ${l.xp} XP</p>`).join("")}</div>` : ""}`}`;
 }
@@ -1922,7 +1922,7 @@ async function pageEventos() {
   setBadge("eventos", data.events.filter(e => !e.joined).length);
   syncChrome("mas");
   view.innerHTML = `<h1 class="screen-title">${icon("calendar")} Eventos</h1>
-    ${data.events.length ? data.events.map(e => `<div class="card">
+    ${data.events.length ? data.events.map(e => `<div class="card event-card">
       <h3>${esc(e.title)}</h3>
       ${e.description ? `<p>${esc(e.description)}</p>` : ""}
       <p class="small muted">🗓️ ${esc(e.starts_at)} UTC · Niveles ${e.min_level}-${e.max_level} ·
@@ -1935,7 +1935,7 @@ async function pageEventos() {
       : emptyState("calendar", "Sin eventos por ahora",
           "Cuando la administración publique uno, aparecerá aquí y verás el aviso en Más.",
           "explorar", "Mientras tanto, a explorar")}
-    ${data.can_manage ? `<div class="card"><h3>Publicar evento (administración)</h3>
+    ${data.can_manage ? `<div class="card event-create-card"><h3>Publicar evento (administración)</h3>
       <input id="ev-title" maxlength="60" placeholder="Título">
       <input id="ev-desc" maxlength="500" placeholder="Descripción">
       <input id="ev-when" placeholder="2026-12-20T20:00:00-05:00">
