@@ -830,7 +830,7 @@ def join_community_event(db: Any, telegram_id: int, character_id: int, event_id:
         if not event:
             return "not_available"
         if int(event["min_level"]) > MAX_CHARACTER_LEVEL:
-            return "future"
+            return "level"
         if not int(event["min_level"]) <= int(character["level"]) <= int(event["max_level"]):
             return "level"
         if conn.execute(
