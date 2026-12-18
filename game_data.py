@@ -55,6 +55,27 @@ CLASSES = [
 
 
 
+# Roles de grupo disponibles por clase. El jugador puede elegir una función
+# válida para su clase; nunca puede declararse tanque/sanador sin tener ese kit.
+CLASS_GROUP_ROLES = {
+    "bastion": ("tank", "damage"),
+    "juramentado": ("tank", "support"),
+    "rastreador": ("damage",),
+    "duelista": ("damage",),
+    "luminar": ("healer", "damage"),
+    "tempestario": ("damage", "support"),
+    "arcanista": ("damage",),
+    "vinculador": ("damage", "support"),
+    "guardaverde": ("healer", "support", "damage"),
+    "sepulcral": ("tank", "damage"),
+}
+
+
+def get_class_group_roles(class_id: str) -> tuple[str, ...]:
+    """Roles que una clase puede asumir de forma válida en una expedición."""
+    return CLASS_GROUP_ROLES.get(str(class_id), ())
+
+
 # Pasivas raciales que ya se pueden aplicar con las mecánicas actuales.
 # Las demás descripciones se mantienen pendientes hasta tener su sistema de combate
 # correspondiente (recurso de clase, daño elemental, control, sangrado, iniciativa).
