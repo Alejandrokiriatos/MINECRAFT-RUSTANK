@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from admin_system import can_use_reserved_name
+from game_data import get_class_group_roles
 from item_data import ITEMS, get_item
 from progression import apply_experience
 
@@ -1655,6 +1656,15 @@ def set_group_role(db: Any, character_id: int, role: str) -> bool:
         return False
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        character = conn.execute(
+            """SELECT c.class_id FROM characters c
+               JOIN game_group_members gm ON gm.character_id=c.id
+               JOIN game_groups g ON g.id=gm.group_id
+               WHERE c.id=? AND g.status='active'""",
+            (character_id,),
+        ).fetchone()
+        if not character or role not in get_class_group_roles(str(character["class_id"])):
+            return False
         cursor = conn.execute(
             """UPDATE game_group_members SET role=?
                WHERE character_id=? AND group_id IN (
