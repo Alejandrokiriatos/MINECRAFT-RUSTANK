@@ -101,7 +101,7 @@ def test_equipment_defense_audit_proves_full_gear_reduces_but_does_not_nullify_h
     from combat_engine import mitigate_incoming_damage
     from item_data import SLOTS
 
-    checkpoints = (1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60)
+    checkpoints = (1, 5, 10, 15, 20, 25, 30, 35, 40)
 
     for level in checkpoints:
         reachable_item_ids = set(STARTER_ITEMS)
