@@ -304,7 +304,7 @@ RANK_LABELS = {"normal":"Normal","elite":"Élite","boss":"Jefe"}
 
 def available_enemies(level: int) -> list[tuple[str, dict]]:
     """Muestra encuentros solo de la región correspondiente al nivel del personaje."""
-    if level < 1 or level > 60:
+    if level < 1 or level > 40:
         return []
     if level <= 10:
         zone = "aster"
