@@ -184,7 +184,7 @@ LATE_GAME_ITEMS["heart_of_the_crucible"] = {
     "level": 50,
     "attack": 72,
     "defense": 58,
-    "price": 0,
+    "price": 18000,
     "kind": "accessory",
 }
 LATE_GAME_ITEMS["crown_of_the_last_eclipse"] = {
@@ -194,7 +194,7 @@ LATE_GAME_ITEMS["crown_of_the_last_eclipse"] = {
     "level": 60,
     "attack": 86,
     "defense": 82,
-    "price": 0,
+    "price": 26000,
     "kind": "armor",
 }
 
