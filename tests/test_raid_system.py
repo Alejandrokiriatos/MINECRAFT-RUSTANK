@@ -59,25 +59,30 @@ def test_raid_requires_two_tanks_two_assigned_healers_and_four_dps():
 
 
 def test_raid_rejects_missing_tank_or_specialized_healing():
-    members = [
+    missing_tank = [
         {"role":"tank","tank_assignment":"main"},
-        {"role":"damage"}, {"role":"healer","healing_assignment":"tank"},
+        {"role":"healer","healing_assignment":"tank"},
         {"role":"healer","healing_assignment":"raid"},
-        {"role":"damage"}, {"role":"damage"}, {"role":"damage"},
-        {"role":"damage"}, {"role":"support"}, {"role":"support"},
+        *[{"role":"damage"} for _ in range(7)],
     ]
     try:
-        _validate_composition(members)
+        _validate_composition(missing_tank)
         assert False, "debe exigir dos tanques"
     except ValueError as exc:
         assert "dos tanques" in str(exc)
-    members[1] = {"role":"tank","tank_assignment":"off"}
-    members[3] = {"role":"healer","healing_assignment":"tank"}
+
+    missing_raid_healer = [
+        {"role":"tank","tank_assignment":"main"},
+        {"role":"tank","tank_assignment":"off"},
+        {"role":"healer","healing_assignment":"tank"},
+        {"role":"healer","healing_assignment":"tank"},
+        *[{"role":"damage"} for _ in range(6)],
+    ]
     try:
-        _validate_composition(members)
+        _validate_composition(missing_raid_healer)
         assert False, "debe exigir sanación de banda"
     except ValueError as exc:
-        assert "sanador de tanque" in str(exc) or "sanador" in str(exc)
+        assert "sanador" in str(exc)
 
 
 def test_raid_can_be_formed_without_guild_and_invites_ten_distinct_accounts(tmp_path):
