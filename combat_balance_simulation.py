@@ -25,7 +25,7 @@ from progression import base_stats_for_level
 from quest_data import QUESTS
 
 
-LEVEL_CHECKPOINTS = (1, 5, 10, 15, 20, 25, 30, 35, 40)
+LEVEL_CHECKPOINTS = (1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60)
 NEUTRAL_RACE_ID = "combat_simulation_neutral"
 
 
