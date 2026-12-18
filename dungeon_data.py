@@ -95,19 +95,6 @@ for level, fallback_name in enumerate(LATE_GAME_DUNGEON_NAMES[:MAX_DUNGEON_LEVEL
         "enrage_bonus": max(5, int(base["attack"] * (0.40 + (level % 3) * 0.08))),
         "drops": base_drops,
     }
-    DUNGEONS[f"mazmorra_nivel_{level:02d}"] = {
-        "name": dungeon_name,
-        "icon": "🏰",
-        "description": (
-            f"Expedición de nivel {level}. Supera el destacamento de entrada, "
-            f"rompe la guardia de élite y derrota al Guardián de {dungeon_name}."
-        ),
-        "min_level": level,
-        "zone": str(base.get("zone", "aster")),
-        "recommended_party": RECOMMENDED_PARTY,
-        "encounters": [normal_id, elite_id, boss_id],
-        "boss_id": boss_id,
-    }
     dungeon_id = "camera_cartografica" if level == 5 else f"mazmorra_nivel_{level:02d}"
     DUNGEONS[dungeon_id] = {
         "name": dungeon_name,
