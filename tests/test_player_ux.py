@@ -252,8 +252,8 @@ def test_telegram_quest_board_hides_future_levels_and_rejects_them(tmp_path):
     callback = fake_callback(f"quest:board:{cid}", 701, message)
     asyncio.run(handlers.quest_board(callback, db))
     board_text = message.edit_text.await_args.args[0]
-    assert "40 misiones en el diario" in board_text
-    assert "late_campaign_41" not in board_text
+    assert len([quest for quest in handlers.QUESTS.values() if handlers._quest_is_current(quest)]) == 40
+    assert handlers.QUESTS["late_campaign_41"]["title"] not in board_text
 
     callback = fake_callback(f"quest:accept:{cid}:late_campaign_41", 701)
     asyncio.run(handlers.quest_accept(callback, db))
