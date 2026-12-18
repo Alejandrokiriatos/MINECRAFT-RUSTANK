@@ -101,8 +101,14 @@ def test_email_only_accounts_can_search_request_and_accept_friends(tmp_path):
     assert incoming[0]["character_name"] == "LunaAzul"
     assert search_players(db, -202, "luna")[0]["status"] == "pending_received"
 
-    assert accept_friend(db, -202, -101) is True
-    assert [f["telegram_id"] for f in list_friends(db, -101)] == [-202]
+    from game_service import friend_accept, friends_view
+
+    accepted = friend_accept(db, -202, "LunaAzul")
+    assert [f["telegram_id"] for f in accepted["friends"]] == [-101]
+    assert [f["telegram_id"] for f in friends_view(db, -101)["friends"]] == [-202]
+    # Repetir la consulta tras aceptar desde otro cliente no debe ocultar la amistad.
+    again = friend_accept(db, -202, "LunaAzul")
+    assert [f["telegram_id"] for f in again["friends"]] == [-101]
     assert search_players(db, -101, "dragon")[0]["status"] == "friends"
 
 
@@ -683,6 +689,7 @@ def test_group_chat_and_role_are_limited_to_current_members(tmp_path):
             (group_id, member),
         )
     assert set_group_role(db, member, "healer") is True
+    assert set_group_role(db, leader, "healer") is False  # Bastión no puede cubrir sanación.
     assert set_group_role(db, outsider, "tank") is False
     first = post_group_message(db, leader, 8801, "Listos para la mazmorra")
     assert first and first["recipients"] == [8802]
