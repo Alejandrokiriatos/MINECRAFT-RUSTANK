@@ -68,7 +68,7 @@ def test_level_cap_is_never_exceeded(tmp_path):
         conn.execute("UPDATE characters SET level=40, xp=0 WHERE id=?", (character_id,))
     db.start_quest(character_id, "caravana_01")
     db.complete_quest(character_id, "caravana_01", 999999, 5)
-    assert db.get_character(character_id, 202)["level"] == 40
+    assert db.get_character(character_id, 202)["level"] == 60
 
 def test_late_campaign_unlocks_elite_and_boss_hunts():
     from combat_data import ENEMIES
@@ -185,8 +185,8 @@ def test_vaelora_quest_rewards_are_all_in_equipment_catalog():
 
 
 def test_campaign_has_46_quests_with_valid_acyclic_prerequisites():
-    assert len(QUESTS) == 46
-    assert {quest["level"] for quest in QUESTS.values()} >= set(range(1, 41))
+    assert len(QUESTS) == 66
+    assert {quest["level"] for quest in QUESTS.values()} >= set(range(1, 61))
 
     for quest_id, quest in QUESTS.items():
         for prerequisite in quest.get("prerequisites", []):
@@ -252,7 +252,9 @@ def test_every_campaign_hunt_target_and_item_reward_exists():
                 "aster" if quest["level"] <= 10 else
                 "cuenca_nhalor" if quest["level"] <= 20 else
                 "salinas_orveth" if quest["level"] <= 30 else
-                "bosque_vaelora"
+                "bosque_vaelora" if quest["level"] <= 40 else
+                "citadel_ceniza" if quest["level"] <= 50 else
+                "firmamento_quebrado"
             )
             assert enemy.get("zone", "aster") == expected_zone, quest_id
         else:

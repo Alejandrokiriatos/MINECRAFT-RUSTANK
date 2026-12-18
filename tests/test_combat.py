@@ -102,12 +102,12 @@ def test_drop_tables_have_a_no_drop_window(monkeypatch):
 
 
 def test_each_class_has_five_powers_with_progressive_unlocks():
-    expected_unlocks = [1, 5, 10, 20, 30]
+    expected_unlocks = [1, 5, 10, 20, 30, 40, 50, 60]
     assert set(CLASS_ABILITIES) == set(CLASS_SKILLS)
     for class_id, abilities in CLASS_ABILITIES.items():
-        assert len(abilities) == 5
+        assert len(abilities) == 8
         assert [ability["unlock_level"] for ability in abilities] == expected_unlocks
-        assert len({ability["id"] for ability in abilities}) == 5
+        assert len({ability["id"] for ability in abilities}) == 8
         assert all(ability["cooldown"] >= 2 for ability in abilities)
 
 def test_every_ability_that_restores_health_says_so_in_its_description():
@@ -118,7 +118,7 @@ def test_every_ability_that_restores_health_says_so_in_its_description():
         if int(ability.get("heal", 0)) > 0
     ]
 
-    assert len(healing_abilities) == 20
+    assert len(healing_abilities) == 35
     assert all("salud" in ability["description"].lower() for ability in healing_abilities)
 
 
@@ -179,7 +179,7 @@ def test_character_levels_are_separated_between_aster_and_nhalor():
 def test_second_region_has_three_elites_and_one_new_boss():
     from combat_data import ENEMIES
     second_region = {enemy_id: enemy for enemy_id, enemy in ENEMIES.items()
-                     if enemy.get("zone") == "cuenca_nhalor"}
+                     if enemy.get("zone") == "cuenca_nhalor" and not enemy.get("dungeon_only", False)}
     assert len(second_region) == 14
     assert sum(enemy["rank"] == "elite" for enemy in second_region.values()) == 3
     assert sum(enemy["rank"] == "boss" for enemy in second_region.values()) == 1
@@ -205,7 +205,7 @@ def test_three_regions_are_separated_and_orveth_opens_at_level_21():
 def test_orveth_has_fourteen_creatures_three_elites_one_boss_and_valid_drops():
     from combat_data import ENEMIES
     zone = {enemy_id: enemy for enemy_id, enemy in ENEMIES.items()
-            if enemy.get("zone") == "salinas_orveth"}
+            if enemy.get("zone") == "salinas_orveth" and not enemy.get("dungeon_only", False)}
     assert len(zone) == 14
     assert sum(enemy["rank"] == "elite" for enemy in zone.values()) == 3
     assert sum(enemy["rank"] == "boss" for enemy in zone.values()) == 1
@@ -247,7 +247,7 @@ def test_old_character_stats_are_migrated_to_current_level(tmp_path):
     assert stats["attack"] == 18 and stats["defense"] == 7
 
 
-def test_four_regions_are_separated_and_vaelora_opens_at_level_31():
+def test_six_regions_are_separated_and_new_regions_open_at_41_and_51():
     level_30 = dict(available_enemies(30))
     level_31 = dict(available_enemies(31))
     level_40 = dict(available_enemies(40))
@@ -258,13 +258,20 @@ def test_four_regions_are_separated_and_vaelora_opens_at_level_31():
     assert all(enemy.get("zone") == "bosque_vaelora" for enemy in level_31.values())
     assert "heart_of_names" in level_40
     assert all(enemy.get("zone") == "bosque_vaelora" for enemy in level_40.values())
-    assert available_enemies(41) == []
+    level_41 = dict(available_enemies(41))
+    level_51 = dict(available_enemies(51))
+    level_60 = dict(available_enemies(60))
+    assert "ash_hound" in level_41
+    assert all(enemy.get("zone") == "citadel_ceniza" for enemy in level_41.values())
+    assert "void_stalker" in level_51
+    assert all(enemy.get("zone") == "firmamento_quebrado" for enemy in level_51.values())
+    assert "fragment_echo" not in level_60  # El jefe final solo aparece en el Trono del Umbral.
 
 
 def test_vaelora_has_fourteen_creatures_three_elites_one_boss_and_valid_drops():
     from combat_data import ENEMIES
     zone = {enemy_id: enemy for enemy_id, enemy in ENEMIES.items()
-            if enemy.get("zone") == "bosque_vaelora"}
+            if enemy.get("zone") == "bosque_vaelora" and not enemy.get("dungeon_only", False)}
     assert len(zone) == 14
     assert sum(enemy["rank"] == "elite" for enemy in zone.values()) == 3
     assert sum(enemy["rank"] == "boss" for enemy in zone.values()) == 1

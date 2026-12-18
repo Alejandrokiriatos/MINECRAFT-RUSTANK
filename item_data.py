@@ -124,6 +124,31 @@ ITEMS = {
     "name_without_shadow": {"name":"Nombre sin sombra","slot":"amulet","rarity":"legendary","level":40,"attack":49,"defense":39,"price":4900,"kind":"accessory"},
 }
 
+# Equipo de la expansión 41–60, obtenido principalmente en mazmorras y jefes.
+LEVEL_60_ITEMS = {
+    "ashfang_blade": {"name":"Hoja Colmillo de Brasa","slot":"weapon","rarity":"epic","level":41,"attack":65,"defense":10,"price":5200,"kind":"weapon"},
+    "cinderweave_cloak": {"name":"Capa tejida de ceniza","slot":"cloak","rarity":"epic","level":42,"attack":20,"defense":50,"price":5450,"kind":"armor"},
+    "emberguard_plate": {"name":"Placa de la guardia ígnea","slot":"chest","rarity":"epic","level":43,"attack":15,"defense":58,"price":5700,"kind":"armor"},
+    "slagforged_greaves": {"name":"Grebas de escoria templada","slot":"legs","rarity":"epic","level":44,"attack":16,"defense":54,"price":5900,"kind":"armor"},
+    "crucible_heart": {"name":"Corazón del crisol","slot":"amulet","rarity":"legendary","level":45,"attack":55,"defense":48,"price":7600,"kind":"accessory"},
+    "aurora_bow": {"name":"Arco de la aurora quebrada","slot":"weapon","rarity":"epic","level":46,"attack":78,"defense":12,"price":6250,"kind":"weapon"},
+    "starlit_ring": {"name":"Anillo de luz estelar","slot":"ring","rarity":"epic","level":47,"attack":40,"defense":32,"price":6500,"kind":"accessory"},
+    "boreal_robe": {"name":"Túnica de escarcha boreal","slot":"chest","rarity":"epic","level":48,"attack":32,"defense":62,"price":6850,"kind":"armor"},
+    "skywarden_helm": {"name":"Yelmo del vigía celeste","slot":"head","rarity":"epic","level":49,"attack":35,"defense":60,"price":7200,"kind":"armor"},
+    "zenith_crown": {"name":"Corona del cenit","slot":"head","rarity":"legendary","level":50,"attack":70,"defense":65,"price":9800,"kind":"armor"},
+    "voidpiercer": {"name":"Perforavacío","slot":"weapon","rarity":"epic","level":51,"attack":88,"defense":15,"price":7900,"kind":"weapon"},
+    "starweave_gloves": {"name":"Guantes de tejido estelar","slot":"hands","rarity":"epic","level":52,"attack":34,"defense":52,"price":8200,"kind":"armor"},
+    "astral_amulet": {"name":"Amuleto del devorador astral","slot":"amulet","rarity":"epic","level":53,"attack":68,"defense":55,"price":8550,"kind":"accessory"},
+    "eclipse_boots": {"name":"Botas del caballero del eclipse","slot":"feet","rarity":"epic","level":54,"attack":30,"defense":58,"price":8900,"kind":"armor"},
+    "eclipse_core": {"name":"Núcleo del eclipse","slot":"ring","rarity":"legendary","level":55,"attack":85,"defense":78,"price":11800,"kind":"accessory"},
+    "riftbreaker": {"name":"Quebragrietas","slot":"weapon","rarity":"legendary","level":56,"attack":102,"defense":25,"price":10300,"kind":"weapon"},
+    "chronal_mantle": {"name":"Manto de las horas perdidas","slot":"cloak","rarity":"epic","level":57,"attack":52,"defense":72,"price":10800,"kind":"armor"},
+    "drakebone_plate": {"name":"Coraza de hueso cronario","slot":"chest","rarity":"epic","level":58,"attack":44,"defense":82,"price":11200,"kind":"armor"},
+    "endwatcher_shield": {"name":"Escudo del centinela final","slot":"offhand","rarity":"legendary","level":59,"attack":22,"defense":92,"price":12600,"kind":"armor"},
+    "fragment_echo_core": {"name":"Núcleo del Eco","slot":"amulet","rarity":"legendary","level":60,"attack":115,"defense":88,"price":15500,"kind":"accessory"},
+}
+ITEMS.update(LEVEL_60_ITEMS)
+
 # Materiales, consumibles y equipo fabricado por profesiones.
 from profession_data import PROFESSION_ITEMS as _PROFESSION_ITEMS
 ITEMS.update(_PROFESSION_ITEMS)

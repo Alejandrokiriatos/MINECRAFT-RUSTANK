@@ -1253,10 +1253,24 @@ def sell_to_npc(
         }
 
 
+def _default_group_role(class_id: str) -> str:
+    """Asigna el rol inicial según la función principal de la clase."""
+    if class_id in {"bastion", "juramentado", "sepulcral"}:
+        return "tank"
+    if class_id in {"luminar", "guardaverde"}:
+        return "healer"
+    if class_id in {"tempestario", "vinculador"}:
+        return "support"
+    return "damage"
+
+
 def create_group(db: Any, leader_character_id: int) -> int | None:
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        if not conn.execute("SELECT 1 FROM characters WHERE id=?", (leader_character_id,)).fetchone():
+        leader = conn.execute(
+            "SELECT class_id FROM characters WHERE id=?", (leader_character_id,)
+        ).fetchone()
+        if not leader:
             return None
         occupied = conn.execute(
             """SELECT 1 FROM game_group_members gm JOIN game_groups g ON g.id=gm.group_id
@@ -1270,8 +1284,8 @@ def create_group(db: Any, leader_character_id: int) -> int | None:
         )
         group_id = int(cursor.lastrowid)
         conn.execute(
-            "INSERT INTO game_group_members(group_id,character_id,role) VALUES(?,?,'damage')",
-            (group_id, leader_character_id),
+            "INSERT INTO game_group_members(group_id,character_id,role) VALUES(?,?,?)",
+            (group_id, leader_character_id, _default_group_role(str(leader["class_id"]))),
         )
         return group_id
 
@@ -1338,7 +1352,7 @@ def accept_group_invite(db: Any, telegram_id: int, character_id: int, group_id: 
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
         owner = conn.execute(
-            "SELECT telegram_id FROM characters WHERE id=?", (character_id,)
+            "SELECT telegram_id,class_id FROM characters WHERE id=?", (character_id,)
         ).fetchone()
         invite = conn.execute(
             """SELECT id FROM game_group_invites WHERE group_id=?
@@ -1364,8 +1378,8 @@ def accept_group_invite(db: Any, telegram_id: int, character_id: int, group_id: 
         if count >= MAX_GROUP_MEMBERS:
             return False
         conn.execute(
-            "INSERT INTO game_group_members(group_id,character_id) VALUES(?,?)",
-            (group_id, character_id),
+            "INSERT INTO game_group_members(group_id,character_id,role) VALUES(?,?,?)",
+            (group_id, character_id, _default_group_role(str(owner["class_id"]))),
         )
         conn.execute(
             "UPDATE game_group_invites SET status='accepted' WHERE id=? AND status='pending'",
@@ -1653,8 +1667,24 @@ GUILD_CHAT_WINDOW_SECONDS = 60
 def set_group_role(db: Any, character_id: int, role: str) -> bool:
     if role not in ("tank", "healer", "damage", "support"):
         return False
+    allowed = {
+        "tank": {"bastion", "juramentado", "sepulcral"},
+        "healer": {"luminar", "guardaverde"},
+        "support": {"tempestario", "vinculador", "guardaverde", "juramentado"},
+        "damage": {"bastion", "juramentado", "rastreador", "duelista", "luminar",
+                   "tempestario", "arcanista", "vinculador", "guardaverde", "sepulcral"},
+    }
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        member = conn.execute(
+            """SELECT c.class_id FROM game_group_members gm
+               JOIN game_groups g ON g.id=gm.group_id
+               JOIN characters c ON c.id=gm.character_id
+               WHERE gm.character_id=? AND g.status='active'""",
+            (character_id,),
+        ).fetchone()
+        if not member or str(member["class_id"]) not in allowed[role]:
+            return False
         cursor = conn.execute(
             """UPDATE game_group_members SET role=?
                WHERE character_id=? AND group_id IN (

@@ -2917,9 +2917,9 @@ async def friends_command(message: Message, db: GameDatabase) -> None:
     lines = ["👥 <b>Comunidad</b>"]
     lines.append("\n<b>Amigos</b>")
     lines.extend(
-        f"• {html.escape(row.get('first_name') or row.get('username') or str(row['telegram_id']))}"
+        f"• {html.escape(row.get('character_name') or row.get('first_name') or row.get('username') or str(row['telegram_id']))}"
         f" · @{html.escape(row['username'])}" if row.get("username")
-        else f"• {html.escape(row.get('first_name') or str(row['telegram_id']))}"
+        else f"• {html.escape(row.get('character_name') or row.get('first_name') or str(row['telegram_id']))}"
         for row in friends
     )
     if not friends:
@@ -2927,7 +2927,7 @@ async def friends_command(message: Message, db: GameDatabase) -> None:
     lines.append("\n<b>Solicitudes recibidas</b>")
     if requests:
         lines.extend(
-            f"• {html.escape(row.get('first_name') or row.get('username') or str(row['telegram_id']))}"
+            f"• {html.escape(row.get('character_name') or row.get('first_name') or row.get('username') or str(row['telegram_id']))}"
             f" — acepta con <code>/aceptaramigo {row['telegram_id']}</code>"
             for row in requests
         )
@@ -2980,7 +2980,10 @@ async def accept_friend_command(message: Message, db: GameDatabase) -> None:
         await message.answer("Uso: <code>/aceptaramigo ID_TELEGRAM</code>. Consulta <code>/amigos</code>.")
         return
     if accept_friend(db, message.from_user.id, requester_id):
-        await message.answer("🤝 Solicitud aceptada.")
+        await message.answer("🤝 Solicitud aceptada. Ya aparece en tu lista de amigos; usa /amigos para actualizarla.")
+    elif any(int(friend["telegram_id"]) == requester_id
+             for friend in list_friends(db, message.from_user.id)):
+        await message.answer("🤝 Esa amistad ya estaba aceptada. Usa /amigos para ver la lista actualizada.")
     else:
         await message.answer("No existe una solicitud pendiente de esa cuenta.")
 
@@ -3712,7 +3715,7 @@ async def group_role_command(message: Message, db: GameDatabase) -> None:
     elif set_group_role(db, character["id"], normalized):
         await message.answer(f"Tu función de grupo ahora es <b>{html.escape(role)}</b>.")
     else:
-        await message.answer("Rol inválido o no perteneces a un grupo. Usa tanque, sanador, daño o apoyo.")
+        await message.answer("No puedes ocupar ese rol con tu clase o no perteneces a un grupo. Tanque: Bastión/Juramentado/Sepulcral; Sanador: Luminar/Guardaverde. Usa /ayuda para ver las funciones compatibles.")
 
 
 @router.message(Command("chatgrupo"))
@@ -5180,49 +5183,61 @@ async def community_guild_menu_callback(
 
 
 async def _show_dungeons(message: Message, db: GameDatabase, character: dict, *, edit: bool = False) -> None:
-    from dungeon_data import DUNGEON_DIFFICULTIES, available_dungeons
+    from dungeon_data import (
+        DUNGEON_DIFFICULTIES, available_dungeons, available_world_bosses,
+    )
 
     back = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character['id']}")
     ]])
     available = available_dungeons(int(character["level"]))
-    if not available:
+    world_bosses = available_world_bosses(int(character["level"]))
+    if not available and not world_bosses:
         await _render_screen(
             message,
             "🏰 <b>Mazmorras</b>\n"
             f"Personaje: <b>{html.escape(character['name'])}</b> · Nivel {character['level']}\n\n"
-            "Las mazmorras se desbloquean al alcanzar el nivel 5. "
-            "Sigue con misiones y combate para subir de nivel.",
+            "La primera mazmorra se desbloquea en nivel 5. "
+            "Hasta entonces, completa las misiones y combate para prepararte.\n\n"
+            "Todas las mazmorras requieren una compañía de cinco jugadores; "
+            "al menos un Tanque y un Sanador.",
             back, edit=edit,
         )
         return
     lines = [
-        "🏰 <b>Mazmorras disponibles</b>",
+        "🏰 <b>Mazmorras y jefes de mundo</b>",
         f"Personaje: <b>{html.escape(character['name'])}</b> · Nivel {character['level']}",
+        "Todas las instancias exigen exactamente cinco jugadores, un Tanque y un Sanador.",
+        "El DPS es muy recomendable; si falta, el daño del grupo se reduce y el jefe aguanta más.",
     ]
     buttons = []
-    for dungeon in available:
+    for dungeon, is_world_boss in (
+        [(row, False) for row in available]
+        + [(row, True) for row in world_bosses]
+    ):
+        label = "🌍 JEFE DE MUNDO" if is_world_boss else "🏰 MAZMORRA"
         lines.append(
-            f"\n<b>{html.escape(dungeon['name'])}</b> · Nivel mínimo {dungeon['min_level']}"
+            f"\n<b>{label} · {html.escape(dungeon['name'])}</b> · Nivel mínimo {dungeon['min_level']}"
             f"\n{html.escape(dungeon['description'])}"
         )
         for difficulty_id, mode in DUNGEON_DIFFICULTIES.items():
             required = max(int(dungeon["min_level"]), int(mode["min_level"]))
             if int(character["level"]) >= required:
                 buttons.append([InlineKeyboardButton(
-                    text=f"{dungeon['name']} · {mode['name']}",
+                    text=f"{'🌍' if is_world_boss else '⚔️'} {dungeon['name']} · {mode['name']}",
                     callback_data=f"dungeon:confirm:{character['id']}:{dungeon['id']}:{difficulty_id}",
                 )])
             else:
                 lines.append(f"   • {mode['name']}: se desbloquea en nivel {required}.")
-    lines.append("\nPuedes entrar solo o con un grupo de hasta cinco personajes. "
-                 "Al pulsar una dificultad verás un resumen antes de entrar.")
+    lines.append(
+        "\nForma tu grupo desde /grupo, invita a cuatro amigos y configura los roles con /rolgrupo. "
+        "No se puede entrar solo ni con 2, 3 o 4 jugadores."
+    )
     buttons.append([InlineKeyboardButton(
         text="↩️ Volver al personaje", callback_data=f"char:{character['id']}"
     )])
     await _render_screen(message, "\n".join(lines),
                          InlineKeyboardMarkup(inline_keyboard=buttons), edit=edit)
-
 
 @router.message(Command("mazmorras"))
 async def dungeons_command(message: Message, db: GameDatabase) -> None:
@@ -5281,34 +5296,60 @@ async def dungeon_confirm_callback(callback: CallbackQuery, db: GameDatabase) ->
         await callback.answer("Mazmorra o dificultad inválida.", show_alert=True)
         return
     group = get_group_for_character(db, character_id)
+    can_start = False
     if group:
-        members = ", ".join(
-            f"{html.escape(m['name'])} (Nv. {m['level']})" for m in group["members"]
+        members = group["members"]
+        roles = {role: sum(1 for member in members if member.get("role") == role)
+                 for role in ("tank", "healer", "damage", "support")}
+        group_line = (
+            f"Compañía: {len(members)}/5 · Tanques {roles['tank']} · "
+            f"Sanadores {roles['healer']} · DPS {roles['damage']} · Apoyo {roles['support']}"
         )
-        group_line = f"Grupo: {members}"
-        if int(group["leader_character_id"]) != character_id:
-            group_line += "\n⚠️ Solo el líder del grupo puede iniciar la expedición."
+        is_leader = int(group["leader_character_id"]) == character_id
+        can_start = (
+            len(members) == 5 and roles["tank"] >= 1 and roles["healer"] >= 1 and is_leader
+        )
+        if not is_leader:
+            group_line += "\n⚠️ Solo el líder puede iniciar."
+        elif len(members) != 5:
+            group_line += "\n⚠️ Necesitáis exactamente cinco integrantes."
+        elif roles["tank"] < 1:
+            group_line += "\n⚠️ Falta un Tanque."
+        elif roles["healer"] < 1:
+            group_line += "\n⚠️ Falta un Sanador."
+        elif roles["damage"] == 0:
+            group_line += "\n⚠️ No hay DPS: daño al 62%; el jefe tendrá más salud y la derrota es mucho más probable."
+        elif roles["damage"] == 1:
+            group_line += "\n⚠️ Solo hay un DPS: daño al 82%; el combate será bastante más largo."
+        else:
+            group_line += "\n✅ Composición válida."
     else:
-        group_line = "Entrarás en solitario; se creará un grupo solo para ti."
+        group_line = (
+            "No tienes grupo. Forma una compañía de cinco con /grupo e invita a cuatro amigos. "
+            "No se permite entrar en solitario."
+        )
     await callback.answer()
+    keyboard_rows = []
+    if can_start:
+        keyboard_rows.append([InlineKeyboardButton(
+            text="⚔️ Iniciar expedición",
+            callback_data=f"dungeon:start:{character_id}:{dungeon_id}:{difficulty}",
+        )])
+    keyboard_rows.append([InlineKeyboardButton(
+        text="✖️ Cancelar", callback_data=f"dungeon:list:{character_id}"
+    )])
+    kind = "🌍 Jefe de mundo" if dungeon.get("type") == "world_boss" else "🏰 Mazmorra"
     await _edit_screen(
         callback.message,
-        f"🏰 <b>{html.escape(dungeon['name'])} · {html.escape(mode['name'])}</b>\n\n"
+        f"{kind} · <b>{html.escape(dungeon['name'])} · {html.escape(mode['name'])}</b>\n\n"
         f"Personaje: <b>{html.escape(character['name'])}</b> · Nivel {character['level']}\n"
         f"{group_line}\n\n"
-        "La expedición se resuelve automáticamente y consume salud. "
-        "Máximo dos recompensas diarias de progreso por personaje; después puedes repetir por botín.",
-        InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(
-                text="⚔️ Entrar ahora",
-                callback_data=f"dungeon:start:{character_id}:{dungeon_id}:{difficulty}",
-            )],
-            [InlineKeyboardButton(
-                text="✖️ Cancelar", callback_data=f"dungeon:list:{character_id}"
-            )],
-        ]),
+        "Requisitos: cinco jugadores, al menos un Tanque y un Sanador. "
+        "El Tanque recibe menos daño y mantiene la amenaza; el Sanador cura a sus compañeros. "
+        "Sin DPS la pelea es mucho más larga y peligrosa.\n"
+        "La expedición se resuelve automáticamente y consume salud.",
+        InlineKeyboardMarkup(inline_keyboard=keyboard_rows),
     )
-
 
 @router.callback_query(F.data.startswith("dungeon:start:"))
 async def dungeon_start_callback(callback: CallbackQuery, db: GameDatabase) -> None:
@@ -5339,15 +5380,26 @@ async def dungeon_start_callback(callback: CallbackQuery, db: GameDatabase) -> N
         return
     group = get_group_for_character(db, character["id"])
     if not group:
-        group_id = create_group(db, character["id"])
-        group = get_group_for_character(db, character["id"]) if group_id else None
-    if not group:
-        await callback.answer("No se pudo preparar el grupo.", show_alert=True)
+        await callback.answer(
+            "Forma un grupo de cinco jugadores desde /grupo antes de iniciar.",
+            show_alert=True,
+        )
         return
     if int(group["leader_character_id"]) != int(character["id"]):
         await callback.answer("Solo el líder del grupo puede iniciar la expedición.", show_alert=True)
         return
     member_ids = [int(member["id"]) for member in group["members"]]
+    if len(member_ids) != 5:
+        await callback.answer(f"Necesitáis exactamente cinco jugadores; ahora sois {len(member_ids)}/5.", show_alert=True)
+        return
+    roles = {role: sum(1 for member in group["members"] if member.get("role") == role)
+             for role in ("tank", "healer", "damage", "support")}
+    if roles["tank"] < 1:
+        await callback.answer("Falta un Tanque compatible con su clase.", show_alert=True)
+        return
+    if roles["healer"] < 1:
+        await callback.answer("Falta un Sanador compatible con su clase.", show_alert=True)
+        return
     for member_id in member_ids:
         battle = db.get_battle(member_id)
         if battle and battle.get("status") == "active":
@@ -5381,6 +5433,11 @@ async def dungeon_start_callback(callback: CallbackQuery, db: GameDatabase) -> N
             f"{icon} {html.escape(encounter['enemy_name'])}: "
             f"{'superado' if encounter['outcome'] == 'won' else 'no superado'} "
             f"({encounter['rounds']} rondas)"
+        )
+    if result.get("damage_modifier", 1.0) < 1.0:
+        lines.append(
+            f"\n⚠️ Penalización por falta de DPS: daño del grupo al "
+            f"{round(result['damage_modifier'] * 100)}%."
         )
     lines.append("\n<b>Resultado del grupo</b>")
     for reward in claimed:

@@ -28,8 +28,8 @@ def test_talent_point_schedule_is_bounded_and_progressive():
     assert talent_points_for_level(11) == 1
     assert talent_points_for_level(12) == 2
     assert talent_points_for_level(40) == 16
-    assert talent_points_for_level(60) == 16
-    assert talent_points_for_level(99) == 16
+    assert talent_points_for_level(60) == 26
+    assert talent_points_for_level(99) == 26
 
 
 def test_every_class_has_six_unique_talent_nodes():
@@ -146,7 +146,7 @@ def test_combat_victory_cannot_level_past_current_content_cap(tmp_path):
     assert db.start_battle(cid, "road_wolf", 1)
     assert db.resolve_battle_round(cid, 1, 100, 0, "won", 10_000_000, 0)
     character = db.get_character(cid, 954)
-    assert character["level"] == 40
+    assert character["level"] == 60
 
 
 

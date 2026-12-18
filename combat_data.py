@@ -256,6 +256,101 @@ ENEMIES = {
         "description":"La cazadora silenciosa del Bosque de Vaelora; solo se la oye cuando ya atacó.",
         "hp":3050,"attack":128,"defense":53,"xp":3300,"gold":900,
         "drops":[("veil_of_names",0.14),("vaelora_walker_cloak",0.22)]},
+
+
+    # Expansión de contenido 41–60: Ciudadela de Ceniza y Firmamento de Ankara.
+    "mist_warden_boss": {"name":"Custodio de la Niebla","icon":"👑","level":15,"min_player_level":15,"dungeon_only":true,"rank":"boss","zone":"cuenca_nhalor",
+        "description":"El núcleo de las nieblas de Nhalor protege la primera gran señal.","hp":620,"attack":48,"defense":18,"xp":780,"gold":2050,
+        "enrage_below":0.38,"enrage_bonus":24,"special_attack_every":3,"special_attack_bonus":22,
+        "drops":[("mist_sentinel_crest",0.22),("signal_buckler",0.22)]},
+    "saltglass_leviathan": {"name":"Leviatán de vidrio salino","icon":"👑","level":25,"min_player_level":25,"dungeon_only":true,"rank":"boss","zone":"salinas_orveth",
+        "description":"Una criatura colosal duerme bajo las salinas y despierta cuando se altera la marea.","hp":1850,"attack":82,"defense":33,"xp":1550,"gold":420,
+        "enrage_below":0.38,"enrage_bonus":24,"special_attack_every":3,"special_attack_bonus":22,
+        "drops":[("tideglass_staff",0.22),("drowned_echo_cloak",0.22)]},
+    "vaelora_grove_heart": {"name":"Corazón del Bosque Antiguo","icon":"👑","level":35,"min_player_level":35,"dungeon_only":true,"rank":"boss","zone":"bosque_vaelora",
+        "description":"La memoria de Vaelora se defiende con raíces capaces de partir la piedra.","hp":3450,"attack":124,"defense":52,"xp":3650,"gold":960,
+        "enrage_below":0.38,"enrage_bonus":24,"special_attack_every":3,"special_attack_bonus":22,
+        "drops":[("grovekeeper_helm",0.22),("sap_resonance_staff",0.22)]},
+    "ash_hound": {"name":"Sabueso de brasa","icon":"🔥","level":41,"rank":"normal","zone":"citadel_ceniza",
+        "description":"Un sabueso de las fraguas exteriores persigue el calor que escapa de las grietas.","hp":4200,"attack":140,"defense":58,"xp":5200,"gold":1450,
+        
+        "drops":[("ashfang_blade",0.20),("cinderweave_cloak",0.15)]},
+    "soot_wraith": {"name":"Espectro de hollín","icon":"👻","level":42,"rank":"normal","zone":"citadel_ceniza",
+        "description":"Una sombra de humo conserva los últimos pensamientos de los herreros de la ciudad.","hp":4450,"attack":145,"defense":60,"xp":5600,"gold":1520,
+        
+        "drops":[("cinderweave_cloak",0.20),("emberguard_plate",0.15)]},
+    "ember_knight": {"name":"Caballero de ceniza","icon":"🛡️","level":43,"rank":"elite","zone":"citadel_ceniza",
+        "description":"Su armadura se recompone con cada chispa que cae de las torres.","hp":5750,"attack":154,"defense":65,"xp":6500,"gold":1740,
+        "special_attack_every":3,"special_attack_bonus":16,
+        "drops":[("emberguard_plate",0.22),("slagforged_greaves",0.16)]},
+    "slag_golem": {"name":"Gólem de escoria","icon":"🗿","level":44,"rank":"normal","zone":"citadel_ceniza",
+        "description":"Un bloque de metal fundido protege los conductos que alimentan el crisol.","hp":5100,"attack":151,"defense":64,"xp":6800,"gold":1810,
+        
+        "drops":[("slagforged_greaves",0.20),("ashfang_blade",0.15)]},
+    "cinder_colossus": {"name":"Coloso del crisol","icon":"👑","level":45,"min_player_level":45,"dungeon_only":true,"rank":"boss","zone":"citadel_ceniza",
+        "description":"El corazón de la ciudad-fundición despertó dentro de una armadura de hierro volcánico.","hp":8800,"attack":174,"defense":76,"xp":9800,"gold":2650,
+        "enrage_below":0.38,"enrage_bonus":24,"special_attack_every":3,"special_attack_bonus":22,
+        "drops":[("crucible_heart",0.16),("ashfang_blade",0.16),("emberguard_plate",0.14)]},
+    "aurora_herald": {"name":"Heraldo auroral","icon":"🌠","level":46,"rank":"normal","zone":"citadel_ceniza",
+        "description":"Una criatura luminosa anuncia el cambio de guardia en las torres del norte.","hp":5600,"attack":160,"defense":68,"xp":7600,"gold":1980,
+        
+        "drops":[("aurora_bow",0.20),("starlit_ring",0.15)]},
+    "crystal_stag": {"name":"Ciervo de cristal","icon":"🦌","level":47,"rank":"normal","zone":"citadel_ceniza",
+        "description":"Sus astas refractan la luz y desorientan a quienes cruzan los puentes elevados.","hp":5900,"attack":164,"defense":70,"xp":8100,"gold":2070,
+        
+        "drops":[("starlit_ring",0.20),("boreal_robe",0.15)]},
+    "boreal_serpent": {"name":"Serpiente boreal","icon":"🐍","level":48,"rank":"elite","zone":"citadel_ceniza",
+        "description":"Se oculta en las corrientes heladas que atraviesan la bóveda de la ciudad.","hp":7350,"attack":173,"defense":74,"xp":8800,"gold":2260,
+        "special_attack_every":3,"special_attack_bonus":16,
+        "drops":[("boreal_robe",0.22),("skywarden_helm",0.16)]},
+    "sky_watchman": {"name":"Vigía del firmamento","icon":"🪽","level":49,"rank":"normal","zone":"citadel_ceniza",
+        "description":"Un centinela alado protege el ascensor que conduce al cenit.","hp":6700,"attack":170,"defense":73,"xp":9200,"gold":2380,
+        
+        "drops":[("skywarden_helm",0.20),("aurora_bow",0.15)]},
+    "zenith_guardian": {"name":"Guardián del cenit","icon":"👑","level":50,"min_player_level":50,"dungeon_only":true,"rank":"boss","zone":"citadel_ceniza",
+        "description":"El antiguo custodio de la bóveda concentra la aurora en un único golpe devastador.","hp":11200,"attack":190,"defense":84,"xp":12500,"gold":3200,
+        "enrage_below":0.38,"enrage_bonus":24,"special_attack_every":3,"special_attack_bonus":22,
+        "drops":[("zenith_crown",0.16),("aurora_bow",0.15),("skywarden_helm",0.14)]},
+    "void_stalker": {"name":"Acechador del vacío","icon":"🕷️","level":51,"rank":"normal","zone":"firmamento_quebrado",
+        "description":"Una criatura nacida entre rutas rotas persigue el pulso de los viajeros.","hp":7000,"attack":180,"defense":78,"xp":10100,"gold":2550,
+        
+        "drops":[("voidpiercer",0.20),("starweave_gloves",0.15)]},
+    "star_weaver": {"name":"Tejedor de estrellas","icon":"✨","level":52,"rank":"normal","zone":"firmamento_quebrado",
+        "description":"Entrelaza fragmentos de constelaciones para cerrar los caminos que no reconoce.","hp":7350,"attack":184,"defense":80,"xp":10700,"gold":2700,
+        
+        "drops":[("starweave_gloves",0.20),("astral_amulet",0.15)]},
+    "astral_devourer": {"name":"Devorador astral","icon":"🐉","level":53,"rank":"elite","zone":"firmamento_quebrado",
+        "description":"Se alimenta de la energía que mantiene unidas las islas suspendidas.","hp":9000,"attack":194,"defense":86,"xp":11600,"gold":2940,
+        "special_attack_every":3,"special_attack_bonus":16,
+        "drops":[("astral_amulet",0.22),("eclipse_boots",0.16)]},
+    "eclipse_knight": {"name":"Caballero del eclipse","icon":"⚔️","level":54,"rank":"normal","zone":"firmamento_quebrado",
+        "description":"Su espada absorbe la luz de cada ataque que bloquea.","hp":8200,"attack":195,"defense":87,"xp":12300,"gold":3100,
+        
+        "drops":[("eclipse_boots",0.20),("voidpiercer",0.15)]},
+    "eclipse_harbinger": {"name":"Heraldo del eclipse","icon":"👑","level":55,"min_player_level":55,"dungeon_only":true,"rank":"boss","zone":"firmamento_quebrado",
+        "description":"El heraldo anuncia una noche que amenaza con borrar todas las rutas del cielo.","hp":13800,"attack":215,"defense":96,"xp":15500,"gold":3950,
+        "enrage_below":0.38,"enrage_bonus":24,"special_attack_every":3,"special_attack_bonus":22,
+        "drops":[("eclipse_core",0.16),("voidpiercer",0.15),("astral_amulet",0.14)]},
+    "rift_reaver": {"name":"Saqueador de grietas","icon":"🪓","level":56,"rank":"normal","zone":"firmamento_quebrado",
+        "description":"Salta entre fracturas y ataca desde ángulos que no deberían existir.","hp":9000,"attack":205,"defense":91,"xp":14200,"gold":3600,
+        
+        "drops":[("riftbreaker",0.20),("chronal_mantle",0.15)]},
+    "hour_warden": {"name":"Guardián de las horas","icon":"⌛","level":57,"rank":"normal","zone":"firmamento_quebrado",
+        "description":"Su campana ralentiza el tiempo alrededor de quienes intentan cruzar el umbral.","hp":9500,"attack":210,"defense":94,"xp":14900,"gold":3780,
+        
+        "drops":[("chronal_mantle",0.20),("drakebone_plate",0.15)]},
+    "chronal_drake": {"name":"Draco cronario","icon":"🐲","level":58,"rank":"elite","zone":"firmamento_quebrado",
+        "description":"Una bestia antigua acumula segundos robados y los libera como fuego azul.","hp":11500,"attack":222,"defense":100,"xp":16000,"gold":4100,
+        "special_attack_every":3,"special_attack_bonus":16,
+        "drops":[("drakebone_plate",0.22),("endwatcher_shield",0.16)]},
+    "end_sentinel": {"name":"Centinela del final","icon":"🛡️","level":59,"rank":"normal","zone":"firmamento_quebrado",
+        "description":"El último guardián antes del trono no permite que nadie conserve su sombra.","hp":10400,"attack":220,"defense":99,"xp":17000,"gold":4350,
+        
+        "drops":[("endwatcher_shield",0.20),("riftbreaker",0.15)]},
+    "fragment_echo": {"name":"Eco del Fragmento","icon":"👑","level":60,"min_player_level":60,"dungeon_only":true,"rank":"boss","zone":"firmamento_quebrado",
+        "description":"Una forma nacida del pulso del fragmento aparece ante el último umbral; nadie sabe si es criatura, memoria o defensa antigua.","hp":16800,"attack":245,"defense":112,"xp":22000,"gold":5600,
+        "enrage_below":0.38,"enrage_bonus":24,"special_attack_every":3,"special_attack_bonus":22,
+        "drops":[("fragment_echo_core",0.14),("riftbreaker",0.14),("chronal_mantle",0.12),("endwatcher_shield",0.06)]},
 }
 
 CLASS_SKILLS = {
@@ -275,7 +370,7 @@ RANK_LABELS = {"normal":"Normal","elite":"Élite","boss":"Jefe"}
 
 def available_enemies(level: int) -> list[tuple[str, dict]]:
     """Muestra encuentros solo de la región correspondiente al nivel del personaje."""
-    if level < 1 or level > 40:
+    if level < 1 or level > 60:
         return []
     if level <= 10:
         zone = "aster"
@@ -283,13 +378,18 @@ def available_enemies(level: int) -> list[tuple[str, dict]]:
         zone = "cuenca_nhalor"
     elif level <= 30:
         zone = "salinas_orveth"
-    else:
+    elif level <= 40:
         zone = "bosque_vaelora"
+    elif level <= 50:
+        zone = "citadel_ceniza"
+    else:
+        zone = "firmamento_quebrado"
     minimum = max(1, level - 3)
     maximum = level + 1
     encounters = [
         (enemy_id, enemy) for enemy_id, enemy in ENEMIES.items()
         if enemy.get("zone", "aster") == zone
+        and not enemy.get("dungeon_only", False)
         and minimum <= enemy["level"] <= maximum
         and level >= enemy.get("min_player_level", 1)
     ]
@@ -300,6 +400,7 @@ def available_enemies(level: int) -> list[tuple[str, dict]]:
         normals_below = [
             (enemy_id, enemy) for enemy_id, enemy in ENEMIES.items()
             if enemy.get("zone", "aster") == zone
+            and not enemy.get("dungeon_only", False)
             and enemy.get("rank", "normal") == "normal"
             and enemy["level"] < minimum
             and level >= enemy.get("min_player_level", 1)

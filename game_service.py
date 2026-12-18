@@ -830,7 +830,8 @@ def dungeon_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]
             "icon": dungeon.get("icon", "🏰"),
             "description": dungeon.get("description", ""),
             "min_level": int(dungeon["min_level"]),
-            "recommended_party": int(dungeon.get("recommended_party", 1)),
+            "recommended_party": int(dungeon.get("recommended_party", 5)),
+            "type": dungeon.get("type", "dungeon"),
             "boss_name": boss.get("name", ""),
             "art": dungeon_art(dungeon_id) or enemy_art(dungeon.get("boss_id", "")),
             "difficulties": [
@@ -852,7 +853,10 @@ def dungeon_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]
         })
     return {
         "character": character_summary(db, character, telegram_id),
-        "dungeons": dungeons,
+        "dungeons": [d for d in dungeons if d.get("type") != "world_boss"],
+        "world_bosses": [d for d in dungeons if d.get("type") == "world_boss"],
+        "party_requirements": {"players": 5, "tank": 1, "healer": 1, "damage_recommended": 2},
+
         "group": _group_view(group, character["id"]) if group else None,
         "pending_rewards": pending,
         "rewards_today": dungeon_rewards_today(db, character["id"]),
@@ -862,19 +866,18 @@ def dungeon_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]
 
 def run_dungeon(db: Any, telegram_id: int, character_id: int,
                 dungeon_id: str, difficulty: str) -> dict[str, Any]:
-    """Expedición igual que en el bot: grupo (o solo), líder, informe y botín."""
+    """Expedición de cinco jugadores: roles obligatorios, líder, informe y botín."""
     character = owned_character(db, telegram_id, character_id)
     if dungeon_id not in DUNGEONS or difficulty not in DUNGEON_DIFFICULTIES:
         raise ServiceError("Esa mazmorra o dificultad no existe.")
     group = get_group_for_character(db, character["id"])
     if not group:
-        group_id = create_group(db, character["id"])
-        group = get_group_for_character(db, character["id"]) if group_id else None
-    if not group:
-        raise ServiceError("No se pudo preparar el grupo.")
+        raise ServiceError("Forma un grupo de cinco jugadores antes de iniciar este encuentro.")
     if int(group["leader_character_id"]) != int(character["id"]):
         raise ServiceError("Solo el líder del grupo puede iniciar la expedición.")
     member_ids = [int(m["id"]) for m in group["members"]]
+    if len(member_ids) != 5:
+        raise ServiceError(f"El encuentro exige 5 jugadores. Ahora mismo sois {len(member_ids)}/5.")
     for member_id in member_ids:
         battle = db.get_battle(member_id)
         if battle and battle.get("status") == "active":
@@ -914,6 +917,9 @@ def run_dungeon(db: Any, telegram_id: int, character_id: int,
              "outcome": e.get("outcome"), "rounds": int(e.get("rounds", 0))}
             for e in result.get("encounters", [])
         ],
+        "party_roles": result.get("party_roles", {}),
+        "damage_modifier": float(result.get("damage_modifier", 1.0)),
+        "dungeon_type": result.get("dungeon_type", "dungeon"),
         "rewards": claimed,
         "character": character_summary(
             db, owned_character(db, telegram_id, character_id), telegram_id),
@@ -959,20 +965,34 @@ def _friend_view(row: dict) -> dict[str, Any]:
 
 
 def _telegram_id_for_username(db: Any, username: str) -> int | None:
+    """Resuelve username o nombre de héroe sin depender del casing Unicode de SQLite."""
     clean = str(username or "").strip().lstrip("@").casefold()
     if not clean:
         return None
     with db.connection() as conn:
+        if clean.lstrip("-").isdigit():
+            row = conn.execute(
+                "SELECT telegram_id FROM users WHERE telegram_id=?",
+                (int(clean),),
+            ).fetchone()
+            if row:
+                return int(row["telegram_id"])
         row = conn.execute(
-            """SELECT u.telegram_id FROM users u
-               WHERE lower(COALESCE(u.username,''))=?
-                  OR EXISTS (SELECT 1 FROM characters c
-                             WHERE c.telegram_id=u.telegram_id
-                               AND lower(c.name)=?)
-               ORDER BY CASE WHEN lower(COALESCE(u.username,''))=? THEN 0 ELSE 1 END
-               LIMIT 1""",
-            (clean, clean, clean)).fetchone()
-    return int(row["telegram_id"]) if row else None
+            """SELECT telegram_id FROM users
+               WHERE lower(COALESCE(username,''))=?
+               ORDER BY telegram_id LIMIT 1""",
+            (clean,),
+        ).fetchone()
+        if row:
+            return int(row["telegram_id"])
+        names = conn.execute(
+            """SELECT c.telegram_id,c.name FROM characters c
+               JOIN users u ON u.telegram_id=c.telegram_id
+               ORDER BY c.id"""
+        ).fetchall()
+        matches = [int(row["telegram_id"]) for row in names
+                   if str(row["name"]).casefold() == clean]
+        return matches[0] if matches else None
 
 
 def group_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
@@ -1042,7 +1062,7 @@ def group_role(db: Any, telegram_id: int, character_id: int,
                role: str) -> dict[str, Any]:
     character = owned_character(db, telegram_id, character_id)
     if not set_group_role(db, character["id"], str(role)):
-        raise ServiceError("Rol no válido o no estás en un grupo.")
+        raise ServiceError("Tu clase no puede ocupar ese rol o no estás en un grupo. Tanque: Bastión/Juramentado/Sepulcral; Sanador: Luminar/Guardaverde.")
     return group_view(db, telegram_id, character_id)
 
 
@@ -1443,8 +1463,15 @@ def friend_request(db: Any, telegram_id: int, username: str) -> dict[str, Any]:
 
 def friend_accept(db: Any, telegram_id: int, username: str) -> dict[str, Any]:
     requester_id = _telegram_id_for_username(db, username)
-    if requester_id is None or not accept_friend(db, telegram_id, requester_id):
-        raise ServiceError("Esa solicitud ya no está pendiente.")
+    if requester_id is None:
+        raise ServiceError("No encontramos esa cuenta. Actualiza la búsqueda e inténtalo otra vez.")
+    if not accept_friend(db, telegram_id, requester_id):
+        # Aceptar desde Telegram y consultar después desde la web es válido:
+        # la segunda lectura debe reconocer la amistad ya confirmada.
+        if not any(int(row.get("telegram_id", 0)) == requester_id
+                   for row in list_friends(db, telegram_id)):
+            raise ServiceError("Esa solicitud ya no está pendiente.")
+        return {"message": "Ya sois amigos.", **friends_view(db, telegram_id)}
     return {"message": "¡Ahora sois amigos!", **friends_view(db, telegram_id)}
 
 

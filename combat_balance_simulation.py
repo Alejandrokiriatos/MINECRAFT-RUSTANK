@@ -25,7 +25,7 @@ from progression import base_stats_for_level
 from quest_data import QUESTS
 
 
-LEVEL_CHECKPOINTS = (1, 5, 10, 15, 20, 25, 30, 35, 40)
+LEVEL_CHECKPOINTS = (1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60)
 NEUTRAL_RACE_ID = "combat_simulation_neutral"
 
 
@@ -64,7 +64,7 @@ def _best_item_per_slot(item_ids: set[str] | list[str], level: int) -> list[str]
 
 def _earliest_enemy_level(enemy_id: str) -> int:
     """Primer nivel en el que el enemigo aparece en los encuentros de su región."""
-    for player_level in range(1, 41):
+    for player_level in range(1, 61):
         if any(
             available_id == enemy_id
             for available_id, _enemy in available_enemies(player_level)
@@ -85,7 +85,7 @@ def _quest_unlock_level(
         return memo[quest_id]
     quest = QUESTS.get(quest_id)
     if not quest or quest_id in visiting:
-        return 41
+        return 61
     visiting.add(quest_id)
     unlock_level = int(quest.get("level", 1))
     for prerequisite in quest.get("prerequisites", []):

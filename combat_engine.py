@@ -178,7 +178,7 @@ def resolve_turn(battle: dict, enemy: dict, profile: dict, action: str) -> dict:
     incoming = mitigate_incoming_damage(
         incoming_base, int(profile["defense"])
     )
-    incoming = max(1, incoming - shield)
+    incoming = max(0, incoming - shield)
     damage_type = enemy.get("damage_type", "physical")
     physical_resistance = max(
         0.0, float(racial_effects.get("physical_damage_reduction_pct", 0))
