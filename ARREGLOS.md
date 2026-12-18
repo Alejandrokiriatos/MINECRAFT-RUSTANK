@@ -1087,3 +1087,16 @@ Secuencia reconciliada el 2026-12-16:
 - Se reforzaron las pruebas para verificar que el arte WebP de portada existe en Base64, se puede decodificar y coincide con la ruta de entrega del servidor; además se contrasta que la vista de inventario consume campos existentes en `game_service.item_view`.
 - **CI del commit 9909c8148ff21dd37293638e316d1915d1b38c87:** 539 pruebas superadas; compilación Python, sintaxis JavaScript/service worker y simulación de combate superadas.
 - La validación visual manual en teléfonos se realizará sobre la entrega de producción con el propietario. No se cambia ni migra la base de datos; se conservan cuentas, personajes y progreso.
+
+
+## 2026-12-18 — Corrección de amigos y expansión de contenido 1–60 (rama de trabajo)
+
+- **Rama:** `feat/level-60-party-dungeons`. No se fusiona ni se despliega hasta pasar CI, revisar el balance y completar las pruebas con jugadores. No se toca la base de producción ni `GAME-ANK-DATA`.
+- **Amigos:** la app consulta la lista sin caché HTTP, ofrece actualización manual y vuelve a actualizarla al regresar a primer plano. La aceptación web reconoce una amistad ya confirmada (por ejemplo, aceptada desde Telegram) y resuelve username o nombre de personaje con comparación Unicode. El comando `/amigos` prioriza el nombre del personaje. La cuenta concreta que informó el propietario todavía debe comprobarse en producción; no hay acceso de lectura al SQLite de Render desde esta rama.
+- **Progresión:** el límite del código de esta rama pasa a nivel 60. Se verifica cobertura de misión para todos los niveles 1–60. Para niveles 41–60 se añaden 20 misiones encadenadas, 20 enemigos (uno por nivel), 20 piezas de equipo y dos regiones de borrador: Ciudadela de Ceniza y Firmamento Quebrado.
+- **Habilidades:** se añaden tres técnicas por clase, desbloqueadas en niveles 40, 50 y 60 (30 técnicas nuevas en total).
+- **Mazmorras:** doce instancias con desbloqueo cada cinco niveles, desde nivel 5 hasta 60, con tres encuentros y jefe. Todas requieren exactamente cinco jugadores; no se permite iniciar en solitario ni con 2–4 integrantes.
+- **Composición:** Tanque y Sanador obligatorios. El rol inicial se asigna por clase y solo se puede cambiar a funciones compatibles. El Tanque atrae la amenaza y obtiene mitigación; el Sanador cura aliados. El DPS no es requisito absoluto: 0 DPS reduce el daño del grupo al 62% y refuerza al jefe; 1 DPS reduce el daño al 82%; 2 o más DPS no reciben penalización.
+- **Jefes de mundo:** cuatro encuentros en niveles 45, 50, 55 y 60; usan la misma regla de cinco jugadores y roles, con más vida, ataque y defensa que el jefe de mazmorra.
+- **Pruebas añadidas:** cobertura de niveles 1–60, cadena y botín de misiones, jefes y encuentros de cada instancia, roles obligatorios, penalización por DPS ausente, curación entre miembros y habilidades 40/50/60. Resultado CI pendiente.
+- **Nota de diseño:** la primera mazmorra se desbloquea en nivel 5; los niveles 1–4 tienen misiones y enemigos para progresar hasta ella. La progresión por encima del 40 todavía requiere balance real.
