@@ -445,7 +445,12 @@ function pageRegistro() {
     <input id="email" type="email" autocomplete="email" value="${savedEmail}" placeholder="tu.correo@ejemplo.com">
     <label>Contraseña</label>
     ${passwordField("password", "new-password", "password-hint")}
-    <p class="small muted">🧪 Versión beta, sin códigos ni verificación.
+    <label>Código de referido <span class="muted small">(opcional)</span></label>
+    <input id="signup-referral" maxlength="20" autocomplete="off"
+      autocapitalize="characters" placeholder="Si alguien te invitó, escribe su código">
+    <p class="small muted">Si usas un código válido, quedará asociado a tu cuenta.
+    Si no tienes uno, déjalo vacío y continúa normalmente.</p>
+    <p class="small muted">🧪 Versión beta, sin códigos de verificación.
     Guarda bien tu contraseña.</p>
     <div class="btnrow"><button class="primary" id="register">Crear mi cuenta</button></div>
     <p class="small muted">¿Ya tienes cuenta? <a href="#/entrar">Entra
@@ -463,7 +468,8 @@ function pageRegistro() {
     busy("register", "Creando tu cuenta…");
     try {
       await api("/api/auth/register", { method: "POST",
-        body: { email: val("email"), password: val("password") } }, 0);
+        body: { email: val("email"), password: val("password"),
+          referral_code: val("signup-referral").trim().toUpperCase() } }, 0);
       toast("🎉 Cuenta creada. Bienvenido a Alderyn.");
       await enterApp();
     } catch (err) {
@@ -1827,8 +1833,8 @@ async function pageAmigos() {
         <button onclick="copyReferral('${esc(data.referral_code || "")}')">Copiar</button></div>
       <p class="small muted">Quien se registre con tu código y llegue a nivel 5
       os da oro a los dos.</p>
-      <input id="referral-code" maxlength="20" placeholder="¿Tienes un código? Escríbelo">
-      <div class="btnrow"><button onclick="referralRegister()">Registrar código</button></div></div>`;
+      <p class="small muted">Comparte este código con tus amigos. Si se registran con él
+      y alcanzan el nivel 5, ambos reciben 100 monedas.</p></div>`;
 }
 window.copyReferral = async code => {
   if (!code) return;
@@ -1871,10 +1877,6 @@ window.friendRequest = identifier => {
   });
 };
 window.friendAccept = username => act("/api/friends/accept", { username });
-window.referralRegister = () => {
-  const code = document.getElementById("referral-code").value.trim();
-  if (code) act("/api/referral", { code }, async () => {});
-};
 
 async function pageEventos() {
   const c = character(); if (!c) { go("inicio"); return; }
