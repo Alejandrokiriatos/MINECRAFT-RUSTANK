@@ -1582,11 +1582,9 @@ async function pageMazmorra() {
     { id: "cuenca", name: "Cuenca de Nhalor", min: 11, max: 20 },
     { id: "salinas", name: "Salinas de Orveth", min: 21, max: 30 },
     { id: "vaelora", name: "Bosque de Vaelora", min: 31, max: 40 },
-    { id: "cumbres", name: "Cumbres de Ceniza", min: 41, max: 50 },
-    { id: "eclipse", name: "Trono del Eclipse", min: 51, max: 60 },
   ];
   const currentRegion = dungeonRegions.find(r => data.character.level >= r.min && data.character.level <= r.max) || dungeonRegions[0];
-  if (!window.dungeonRegion) window.dungeonRegion = currentRegion.id;
+  if (!dungeonRegions.some(r => r.id === window.dungeonRegion)) window.dungeonRegion = currentRegion.id;
   const shownDungeons = window.dungeonRegion === "all" ? data.dungeons
     : data.dungeons.filter(d => {
       const region = dungeonRegions.find(r => r.id === window.dungeonRegion);
@@ -1643,7 +1641,7 @@ async function pageMazmorra() {
     + data.pending_rewards.map(r => '<div class="card dungeon-reward-card"><p>🎁 <b>' + esc(r.dungeon_name)
       + '</b> · +' + r.xp + ' XP · +' + r.gold + ' oro' + (r.item ? ' · ' + esc(r.item.name) : '')
       + '</p><div class="btnrow"><button class="primary" onclick="dungeonClaim(' + r.run_id + ')">Reclamar</button></div></div>').join("")
-    + '<h2>' + icon("castle") + ' Mazmorras por nivel (1–60)</h2>'
+    + '<h2>' + icon("castle") + ' Mazmorras por nivel (1–40)</h2>'
     + '<p class="small muted">Cada nivel tiene su propia expedición con enemigos normales, un élite y un guardián final.</p>'
     + regionButtons
     + shownDungeons.map(d => renderActivity(d, false)).join("")
