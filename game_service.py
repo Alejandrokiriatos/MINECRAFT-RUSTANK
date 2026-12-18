@@ -14,6 +14,8 @@ Reglas de esta capa:
 """
 from __future__ import annotations
 
+import time
+
 import re
 from datetime import datetime, timezone
 from typing import Any
@@ -1705,7 +1707,7 @@ def rest_at_inn(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
                      (cost, character["id"]))
         conn.execute(
             "UPDATE character_stats SET hp=?,health_regen_at=? WHERE character_id=?",
-            (max_hp, __import__("time").time(), character["id"]))
+            (max_hp, time.time(), character["id"]))
     updated = owned_character(db, telegram_id, character_id)
     return {"message": f"Has descansado y recuperado toda la salud por {cost} de oro.",
             "cost": cost, "hp": max_hp, "max_hp": max_hp,
