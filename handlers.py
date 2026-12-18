@@ -3715,7 +3715,7 @@ async def group_role_command(message: Message, db: GameDatabase) -> None:
     elif set_group_role(db, character["id"], normalized):
         await message.answer(f"Tu función de grupo ahora es <b>{html.escape(role)}</b>.")
     else:
-        await message.answer("Rol inválido o no perteneces a un grupo. Usa tanque, sanador, daño o apoyo.")
+        await message.answer("No puedes ocupar ese rol con tu clase o no perteneces a un grupo. Tanque: Bastión/Juramentado/Sepulcral; Sanador: Luminar/Guardaverde. Usa /ayuda para ver las funciones compatibles.")
 
 
 @router.message(Command("chatgrupo"))
@@ -5318,7 +5318,9 @@ async def dungeon_confirm_callback(callback: CallbackQuery, db: GameDatabase) ->
         elif roles["healer"] < 1:
             group_line += "\n⚠️ Falta un Sanador."
         elif roles["damage"] == 0:
-            group_line += "\n⚠️ No hay DPS: podéis intentarlo, pero haréis mucho menos daño y el jefe tendrá más salud."
+            group_line += "\n⚠️ No hay DPS: daño al 62%; el jefe tendrá más salud y la derrota es mucho más probable."
+        elif roles["damage"] == 1:
+            group_line += "\n⚠️ Solo hay un DPS: daño al 82%; el combate será bastante más largo."
         else:
             group_line += "\n✅ Composición válida."
     else:
