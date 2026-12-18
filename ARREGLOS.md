@@ -1072,3 +1072,4 @@ Secuencia reconciliada el 2026-12-16:
 - Se añaden acentos visuales específicos para personajes, creación, mochila, equipo, exploración, mazmorras, eventos, profesiones, administración y configuración.
 - Se conserva el contenido y las acciones existentes; estos cambios son de presentación y clases CSS.
 - La PR #74 sigue en borrador. No se fusiona ni se despliega hasta completar el inventario visual, revisar todos los módulos y validar el resultado en móvil.
+- Se sustituye parte de la iconografía emoji de encabezados por los iconos SVG nativos del juego para mantener una sola familia visual en títulos y módulos.
