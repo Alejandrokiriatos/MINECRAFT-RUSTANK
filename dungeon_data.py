@@ -228,8 +228,15 @@ DUNGEON_DIFFICULTIES = {
 
 def available_dungeons(character_level: int) -> list[dict]:
     level = max(1, int(character_level))
-    return [
-        {"id": dungeon_id, **dungeon}
-        for dungeon_id, dungeon in DUNGEONS.items()
-        if int(dungeon["min_level"]) <= level <= int(dungeon["max_level"])
-    ]
+    return sorted(
+        [
+            {"id": dungeon_id, **dungeon}
+            for dungeon_id, dungeon in DUNGEONS.items()
+            if int(dungeon["min_level"]) <= level <= int(dungeon["max_level"])
+        ],
+        key=lambda dungeon: (
+            int(dungeon["min_level"]),
+            int(dungeon["max_level"]),
+            str(dungeon["name"]),
+        ),
+    )
