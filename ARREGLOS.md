@@ -1,5 +1,15 @@
 
 
+## 18-12-2026 — Segunda fase de interfaz global
+
+- Añadida navegación lateral para escritorio y móvil horizontal corto; móvil vertical conserva navegación inferior.
+- La navegación lateral agrupa Mundo, Aventura y Comunidad y abre rutas existentes sin modificar contratos de API.
+- Cabecera de personaje organizada en identidad/nivel y métricas de salud/oro.
+- El lienzo de escritorio amplía el ancho disponible y mantiene la columna móvil en vertical.
+- Caché PWA actualizada a v20.
+- Pendiente: inspección visual real en teléfono, tablet y escritorio; corregir desbordes específicos que aparezcan en capturas.
+
+
 ## Actualización 2026-12-18 — Barra de combate configurable (en revisión)
 
 - Se separa el ataque básico de las habilidades equipadas.
