@@ -966,9 +966,9 @@ def _friend_view(row: dict) -> dict[str, Any]:
     character_name = str(row.get("character_name") or "").strip()
     return {"username": row.get("username"),
             "character_name": character_name,
-            # El username es el identificador estable para aceptar/invitar.
-            # El nombre del personaje es solo presentación y puede repetirse.
-            "identifier": row.get("username") or character_name,
+            # El nombre del personaje es el identificador visible y también se
+            # resuelve en _telegram_id_for_username para aceptar la solicitud.
+            "identifier": character_name or row.get("username"),
             "display_name": character_name or row.get("first_name") or row.get("username") or "Jugador",
             "first_name": row.get("first_name") or ""}
 
