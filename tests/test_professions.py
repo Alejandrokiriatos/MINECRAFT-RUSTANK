@@ -298,3 +298,19 @@ def test_gather_nodes_are_individual_and_always_give_basic_material(tmp_path):
     assert first_inventory.get(item_id, 0) > 0
     assert second_inventory.get(item_id, 0) > 0
 
+def test_inn_rest_heals_for_gold_and_refuses_free_heal_at_full_hp(tmp_path):
+    from database import GameDatabase
+    from game_service import rest_at_inn, ServiceError
+    db = GameDatabase(tmp_path / "inn.sqlite3"); db.initialize()
+    hero = make_hero(db, 9193, level=10, gold=1000)
+    stats = db.get_character_stats(hero["id"])
+    with db.connection() as conn:
+        conn.execute("UPDATE character_stats SET hp=1 WHERE character_id=?",
+                     (hero["id"],))
+    result = rest_at_inn(db, 9193, hero["id"])
+    assert result["hp"] == stats["max_hp"]
+    assert result["cost"] == 50
+    assert db.get_character( hero["id"], 9193)["gold"] == 950
+    with pytest.raises(ServiceError):
+        rest_at_inn(db, 9193, hero["id"])
+
