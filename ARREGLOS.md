@@ -7,7 +7,7 @@
 - Se añadieron 20 instancias con rangos de entrada solapados entre los niveles 5 y 40. Sus encuentros reutilizan los enemigos existentes y cubren cada nivel de enemigo del 5 al 40; cada instancia termina con su jefe propio; se añadieron 12 jefes únicos exclusivos de mazmorra.
 - Todas las mazmorras exigen exactamente cinco personajes. No se puede iniciar con uno, dos, tres o cuatro.
 - La composición exige al menos un Tanque y un Sanador. Si falta cualquiera, se rechaza la entrada antes de simular.
-- El DPS es recomendado, no obligatorio: si no hay ningún personaje configurado como Daño, el daño del grupo se reduce al 72% y la salud de los enemigos aumenta un 15%. El grupo puede intentarlo, pero los encuentros duran más y la probabilidad de fracaso sube.
+- La composición ideal es 1 Tanque + 1 Sanador + 3 DPS. El DPS no bloquea la entrada, pero cada puesto que falta aplica una penalización: con 2 DPS, daño x0.88 y salud enemiga x1.05; con 1 DPS, x0.72 y x1.15; sin DPS, x0.58 y x1.25. Cuantos menos DPS, mayor la probabilidad de fracasar.
 - Los roles se eligen en Grupo, pero solo se permiten roles compatibles con la clase. El simulador consume el rol válido guardado en el grupo.
 - El Sanador ahora puede aplicar curación al aliado más herido durante la expedición; el informe devuelve la sanación realizada.
 - La pantalla de mazmorras explica la composición exigida y muestra los roles de los cinco integrantes.
