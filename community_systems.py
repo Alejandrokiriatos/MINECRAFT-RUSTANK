@@ -286,6 +286,19 @@ def initialize_community_schema(conn: sqlite3.Connection) -> None:
             ON game_guild_invites(invited_telegram_id,status);
         CREATE INDEX IF NOT EXISTS idx_guild_messages_recent
             ON game_guild_messages(guild_id,id DESC);
+        CREATE TABLE IF NOT EXISTS gold_transactions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            character_id INTEGER NOT NULL,
+            amount INTEGER NOT NULL CHECK(amount <> 0),
+            balance_after INTEGER NOT NULL CHECK(balance_after >= 0),
+            category TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
+            reference_id TEXT,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_gold_transactions_character
+            ON gold_transactions(character_id,id DESC);
         CREATE TABLE IF NOT EXISTS dungeon_runs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             group_id INTEGER,
@@ -417,6 +430,63 @@ def initialize_community_schema(conn: sqlite3.Connection) -> None:
         );
         CREATE INDEX IF NOT EXISTS idx_guild_bank_log_recent
             ON game_guild_bank_log(guild_id,id DESC);
+        CREATE TABLE IF NOT EXISTS game_raid_groups (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            leader_character_id INTEGER NOT NULL,
+            raid_id TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'forming' CHECK(status IN ('forming','ready','closed')),
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(leader_character_id) REFERENCES characters(id) ON DELETE CASCADE
+        );
+        CREATE TABLE IF NOT EXISTS game_raid_members (
+            raid_group_id INTEGER NOT NULL,
+            character_id INTEGER NOT NULL UNIQUE,
+            role TEXT NOT NULL DEFAULT 'damage' CHECK(role IN ('tank','healer','damage','support')),
+            healing_assignment TEXT CHECK(healing_assignment IN ('tank','raid')),
+            tank_assignment TEXT CHECK(tank_assignment IN ('main','off')),
+            joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(raid_group_id,character_id),
+            FOREIGN KEY(raid_group_id) REFERENCES game_raid_groups(id) ON DELETE CASCADE,
+            FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+        );
+        CREATE TABLE IF NOT EXISTS game_raid_invites (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            raid_group_id INTEGER NOT NULL,
+            invited_telegram_id INTEGER NOT NULL,
+            invited_by_character_id INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK(status IN ('pending','accepted','declined','expired')),
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(raid_group_id,invited_telegram_id),
+            FOREIGN KEY(raid_group_id) REFERENCES game_raid_groups(id) ON DELETE CASCADE,
+            FOREIGN KEY(invited_telegram_id) REFERENCES users(telegram_id) ON DELETE CASCADE,
+            FOREIGN KEY(invited_by_character_id) REFERENCES characters(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_raid_invites_user
+            ON game_raid_invites(invited_telegram_id,status);
+        CREATE TABLE IF NOT EXISTS game_raid_runs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            raid_group_id INTEGER NOT NULL,
+            raid_id TEXT NOT NULL,
+            status TEXT NOT NULL CHECK(status IN ('completed','failed')),
+            seed INTEGER NOT NULL,
+            report_json TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(raid_group_id) REFERENCES game_raid_groups(id) ON DELETE CASCADE
+        );
+        CREATE TABLE IF NOT EXISTS game_raid_run_members (
+            run_id INTEGER NOT NULL,
+            character_id INTEGER NOT NULL,
+            role TEXT NOT NULL,
+            result_hp INTEGER NOT NULL DEFAULT 0 CHECK(result_hp >= 0),
+            xp_reward INTEGER NOT NULL DEFAULT 0 CHECK(xp_reward >= 0),
+            gold_reward INTEGER NOT NULL DEFAULT 0 CHECK(gold_reward >= 0),
+            item_reward TEXT,
+            claimed INTEGER NOT NULL DEFAULT 0 CHECK(claimed IN (0,1)),
+            PRIMARY KEY(run_id,character_id),
+            FOREIGN KEY(run_id) REFERENCES game_raid_runs(id) ON DELETE CASCADE,
+            FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+        );
         CREATE TABLE IF NOT EXISTS game_guild_events (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             guild_id INTEGER NOT NULL,
