@@ -8,6 +8,7 @@ from combat_data import ENEMIES
 from combat_engine import player_profile, resolve_turn, roll_drop
 from dungeon_data import (DUNGEONS, DUNGEON_DIFFICULTIES, DUNGEON_PARTY_SIZE,\n                          DUNGEON_REQUIRED_ROLES)
 from talent_data import calculate_expedition_talent_effects
+from game_data import get_class_group_roles
 
 MAX_DUNGEON_PARTY = 5
 MAX_ENCOUNTER_ROUNDS = 35
@@ -92,6 +93,17 @@ def simulate_dungeon(
                 ids,
             ).fetchall()
         }
+        configured_roles = {
+            int(row["character_id"]): str(row["role"])
+            for row in conn.execute(
+                f"""SELECT gm.character_id,gm.role
+                    FROM game_group_members gm
+                    JOIN game_groups g ON g.id=gm.group_id
+                    WHERE g.status='active'
+                      AND gm.character_id IN ({','.join('?' for _ in ids)})""",
+                ids,
+            ).fetchall()
+        }
     for character_id in ids:
         character = characters_by_id.get(character_id)
         if not character:
@@ -110,7 +122,11 @@ def simulate_dungeon(
             "name": character["name"],
             "level": int(character["level"]),
             "class_id": character["class_id"],
-            "role": _role_for_class(character["class_id"]),
+            "role": (
+                configured_roles.get(character_id)
+                if configured_roles.get(character_id) in get_class_group_roles(character["class_id"])
+                else _role_for_class(character["class_id"])
+            ),
             "hp": int(stats["hp"]),
             "max_hp": int(profile["max_hp"]),
             "profile": profile,
