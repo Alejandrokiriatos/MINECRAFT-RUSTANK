@@ -631,6 +631,10 @@ async def use_item(request: web.Request) -> web.Response:
     return await _call(request, svc.use_item, _character_id(request),
                        str(data.get("item_id", "")))
 
+
+async def rest_at_inn(request: web.Request) -> web.Response:
+    return await _call(request, svc.rest_at_inn, _character_id(request))
+
 async def group(request: web.Request) -> web.Response:
     return await _call(request, svc.group_view, _character_id(request))
 
@@ -990,6 +994,7 @@ def register_web_routes(app: web.Application) -> None:
     router.add_post(base + "/professions/skin", profession_skin)
     router.add_post(base + "/professions/craft", profession_craft)
     router.add_post(base + "/use-item", use_item)
+    router.add_post(base + "/rest", rest_at_inn)
     router.add_get(base + "/group", group)
     router.add_post(base + "/group/create", group_create)
     router.add_post(base + "/group/invite", group_invite)

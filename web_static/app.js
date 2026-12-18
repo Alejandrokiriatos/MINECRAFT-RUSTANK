@@ -1179,6 +1179,12 @@ async function pageExplorar() {
       <p class="small muted">Enemigos de tu región y tu rango de nivel.
       Nivel recomendado: el de cada enemigo; si te supera, pega más fuerte.</p>
     </div>
+    <div class="card">
+      <h3>🛏️ Posada del Refugio</h3>
+      <p class="small muted">Recupera toda tu salud fuera de combate. Cuesta 5 oro por nivel de personaje (mínimo 10).</p>
+      <div class="btnrow"><button ${data.hp >= data.max_hp ? "disabled" : ""}
+        class="primary" onclick="restAtInn()">Descansar · ${Math.max(10, (c.level || 1) * 5)} oro</button></div>
+    </div>
     ${prof && prof.active_buffs ? `<div class="card"><p>✨ <b>Bonos activos</b> ·
       +${prof.active_buffs.attack_bonus} ataque · +${prof.active_buffs.defense_bonus} defensa
       <span class="muted small">· quedan ${prof.active_buffs.minutes_left} min</span></p></div>` : ""}
@@ -1209,6 +1215,16 @@ async function pageExplorar() {
         </div>
       </div>`).join("")}`;
 }
+window.restAtInn = async () => {
+  try {
+    const res = await api(`/api/characters/${character().id}/rest`,
+      { method: "POST", body: {} }, 0);
+    if (res.character) updateCharacterState(res.character, "explorar");
+    toast(res.message);
+    await loadAccount();
+    route();
+  } catch (err) { toast(friendlyError(err)); }
+};
 window.skinCorpse = async () => {
   try {
     const res = await api(`/api/characters/${character().id}/professions/skin`,
@@ -2185,7 +2201,7 @@ async function pageProfesiones() {
         <button class="ghost danger-text" onclick="forgetProfession('${p.id}','${esc(p.name)}')">Olvidar</button>
       </div>
       ${p.kind === "gathering" ? `<p class="muted small">${esc(p.tool_name)} (nivel ${p.tool_tier}/3):
-        cada nivel reduce las manos vacías al recolectar${p.tool_maxed ? " · al máximo" : ""}.</p>` : ""}
+        cada nivel mejora la calidad y la posibilidad de recursos raros${p.tool_maxed ? " · al máximo" : ""}.</p>` : ""}
       ${(p.recipes || []).length ? `<h4>Recetas</h4>
         <p class="muted small">Fabricar con color cálido sube más la habilidad. 🟠 casi siempre · 🟡 a veces · 🟢 rara vez · ⚪ ya no sube.</p>
         ${p.recipes.filter(r => r.color !== "bloqueado").map(r => `
@@ -2234,8 +2250,7 @@ async function pageProfesiones() {
           <span class="chip">Desuello ${b.skill_required}</span></div>`).join("")}
       </div>`).join("")}` : ""}
     ${data.nodes.length ? `<h2>⛏️ Puntos de recolección</h2>
-      <p class="muted small">Cargas compartidas con otros jugadores. No siempre
-      sale material: a veces solo polvo. Espera unos segundos entre intentos.</p>
+      <p class="muted small">Cada personaje tiene sus propias cargas. La recolección básica siempre entrega materiales; mejorar herramienta y habilidad aumenta la posibilidad de recursos raros.</p>
       ${data.nodes.map(n => `<div class="card">
         <div class="row"><b class="grow">${esc(n.name)}</b>
           <span class="chip">${esc(n.region_name)}</span></div>
