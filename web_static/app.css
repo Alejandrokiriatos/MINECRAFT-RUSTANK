@@ -1,8 +1,10 @@
 :root{
-  --bg:#14100d; --bg2:#1d1712; --card:#241c15; --card2:#2c2219;
-  --ink:#f0e6d6; --muted:#b8a88f; --gold:#d9a441; --gold2:#f2c96b;
-  --red:#c0392b; --green:#4caf7d; --blue:#5b8dd9; --line:#3d2f21;
-  --radius:14px;
+  /* Valores base coherentes con el tema medieval; sin depender de overrides posteriores. */
+  --bg:#151b24; --bg2:#1b2530; --card:#222e39; --card2:#2a3945;
+  --ink:#eee6d4; --muted:#b9b19e; --gold:#b58c4b; --gold2:#dfc17e;
+  --red:#a94c4b; --green:#659476; --blue:#718faa; --line:#46535e;
+  --leather:#765234; --parchment:#e7d9b9; --radius:13px;
+  color-scheme:dark;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
