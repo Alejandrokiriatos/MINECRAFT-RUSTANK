@@ -102,7 +102,7 @@ def test_daily_contract_rewards_match_the_selected_enemy_for_all_levels():
 
 
 def test_daily_contract_pool_covers_each_current_campaign_level():
-    for level in range(1, 41):
+    for level in range(1, 61):
         contract = build_daily_contract(level, "2026-12-11", 1)
         assert contract is not None
         assert contract["enemy_id"] in ENEMIES
