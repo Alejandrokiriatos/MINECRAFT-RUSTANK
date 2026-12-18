@@ -7,14 +7,8 @@ from database import GameDatabase
 def test_accepted_friend_appears_in_both_players_friend_lists(tmp_path):
     db = GameDatabase(tmp_path / "friends.sqlite3")
     db.initialize()
-    with db.connection() as conn:
-        conn.executemany(
-            "INSERT INTO users(telegram_id,username,first_name) VALUES(?,?,?)",
-            [
-                (101, "player_one", "Jugador Uno"),
-                (202, "player_two", "Jugador Dos"),
-            ],
-        )
+    db.upsert_user(101, "player_one", "Jugador Uno")
+    db.upsert_user(202, "player_two", "Jugador Dos")
 
     assert request_friend(db, 101, "player_two") == "sent"
     assert accept_friend(db, 202, 101) is True
