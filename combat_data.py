@@ -273,6 +273,7 @@ ZONE_NAMES = {
 
 
 def zone_for_level(level: int) -> str:
+    level = min(40, max(1, int(level)))
     level = max(1, min(60, int(level)))
     if level <= 10:
         return "aster"
@@ -303,9 +304,10 @@ CLASS_SKILLS = {
 RANK_LABELS = {"normal":"Normal","elite":"Élite","boss":"Jefe"}
 
 def available_enemies(level: int) -> list[tuple[str, dict]]:
-    """Muestra encuentros solo de la región correspondiente al nivel del personaje."""
-    if level < 1 or level > 40:
+    """Muestra encuentros hasta nivel 40; niveles heredados superiores usan Vaelora."""
+    if level < 1:
         return []
+    level = min(40, int(level))
     if level <= 10:
         zone = "aster"
     elif level <= 20:
