@@ -1417,7 +1417,7 @@ function questCard(q) {
     <p class="small">${esc(q.summary)}</p>
     ${q.objective ? `<p class="small muted">🎯 ${esc(q.objective)}</p>` : ""}
     ${q.type === "hunt" && q.status ? `<p>Progreso: <b>${q.progress}/${q.count}</b></p>${bar(q.progress, q.count, "xp")}` : ""}
-    <p><span class="chip">+${q.xp} XP</span>${q.gold > 0 ? `<span class="chip gold">+${q.gold} oro</span>` : ""}${q.cost_gold > 0 ? `<span class="chip gold">🪙 Coste: ${q.cost_gold}</span>` : ""}
+    <p><span class="chip">+${q.xp} XP</span>${q.gold > 0 ? `<span class="chip gold">+${q.gold} oro</span>` : ""}${q.cost_gold > 0 ? `<span class="chip gold">🪙 ${q.status ? "Pagado" : "Coste"}: ${q.cost_gold}</span>` : ""}
     ${q.items.map(i => `<span class="chip">🎁 ${esc(i.name)}</span>`).join("")}</p>
     ${actions}
   </div>`;
