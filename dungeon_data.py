@@ -94,6 +94,10 @@ for level, dungeon_name in enumerate(LATE_GAME_DUNGEON_NAMES, start=1):
         "boss_id": boss_id,
     }
 
+DUNGEONS = dict(sorted(
+    DUNGEONS.items(), key=lambda item: int(item[1]["min_level"])
+))
+
 DUNGEON_DIFFICULTIES = {
     "normal": {
         "name": "Normal",
