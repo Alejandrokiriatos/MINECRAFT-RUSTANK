@@ -50,7 +50,7 @@ def test_quest_report_awards_item_once(tmp_path):
 
 def test_every_current_level_has_a_mission_and_prerequisites_are_defined():
     from combat_data import ENEMIES
-    for level in range(1, 41):
+    for level in range(1, 61):
         assert any(quest["level"] == level for quest in QUESTS.values())
     for quest in QUESTS.values():
         assert quest["type"] in ("investigate", "hunt")
