@@ -573,6 +573,46 @@ def _int(data: dict, key: str, default: int = 0) -> int:
         raise svc.ServiceError("Número no válido.")
 
 
+async def economy(request: web.Request) -> web.Response:
+    return await _call(request, svc.economy_view, _character_id(request))
+
+
+async def raids(request: web.Request) -> web.Response:
+    return await _call(request, svc.raid_view, _character_id(request))
+
+
+async def raid_create(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.raid_create, _character_id(request),
+                       str(data.get("raid_id", "")))
+
+
+async def raid_invite(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.raid_invite, _character_id(request),
+                       str(data.get("username", "")))
+
+
+async def raid_accept(request: web.Request) -> web.Response:
+    return await _call(request, svc.raid_accept, _character_id(request))
+
+
+async def raid_role(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.raid_role, _character_id(request),
+                       str(data.get("role", "")),
+                       str(data.get("healing_assignment", "")),
+                       str(data.get("tank_assignment", "")))
+
+
+async def raid_leave(request: web.Request) -> web.Response:
+    return await _call(request, svc.raid_leave, _character_id(request))
+
+
+async def raid_run(request: web.Request) -> web.Response:
+    return await _call(request, svc.raid_run, _character_id(request))
+
+
 async def dungeon(request: web.Request) -> web.Response:
     return await _call(request, svc.dungeon_view, _character_id(request))
 
@@ -982,6 +1022,14 @@ def register_web_routes(app: web.Application) -> None:
     router.add_post("/api/characters/{character_id}/market/cancel", market_cancel)
     router.add_post("/api/characters/{character_id}/market/npc-sell", market_npc_sell)
     base = "/api/characters/{character_id}"
+    router.add_get(base + "/economy", economy)
+    router.add_get(base + "/raids", raids)
+    router.add_post(base + "/raids/create", raid_create)
+    router.add_post(base + "/raids/invite", raid_invite)
+    router.add_post(base + "/raids/accept", raid_accept)
+    router.add_post(base + "/raids/role", raid_role)
+    router.add_post(base + "/raids/leave", raid_leave)
+    router.add_post(base + "/raids/run", raid_run)
     router.add_get(base + "/dungeon", dungeon)
     router.add_post(base + "/dungeon/run", dungeon_run)
     router.add_post(base + "/dungeon/claim", dungeon_claim)

@@ -16,7 +16,7 @@ from email_auth import initialize_email_schema
 from profession_system import initialize_profession_schema
 from typing import Any, Iterator
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 HEALTH_REGEN_INTERVAL_SECONDS = 60
 HEALTH_REGEN_PERCENT_PER_INTERVAL = 5
 
@@ -711,10 +711,42 @@ class GameDatabase:
                                (character_id, quest_id)).fetchone()
             return dict(row) if row else None
 
-    def start_quest(self, character_id: int, quest_id: str) -> bool:
+    def start_quest(self, character_id: int, quest_id: str, gold_cost: int = 0) -> bool:
+        """Inicia una misión y cobra su coste en una única transacción."""
+        try:
+            cost = int(gold_cost)
+        except (TypeError, ValueError):
+            return False
+        if cost < 0:
+            return False
         with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            exists = conn.execute(
+                "SELECT 1 FROM quest_progress WHERE character_id=? AND quest_id=?",
+                (character_id, quest_id),
+            ).fetchone()
+            if exists:
+                return False
+            if cost:
+                paid = conn.execute(
+                    "UPDATE characters SET gold=gold-? WHERE id=? AND gold>=?",
+                    (cost, character_id, cost),
+                )
+                if paid.rowcount != 1:
+                    return False
+                conn.execute(
+                    "INSERT INTO audit_log(event,details) VALUES('paid_quest_accepted',?)",
+                    (f"character_id={character_id};quest_id={quest_id};gold_spent={cost}",),
+                )
+                balance = conn.execute("SELECT gold FROM characters WHERE id=?", (character_id,)).fetchone()
+                conn.execute(
+                    """INSERT INTO gold_transactions(character_id,amount,balance_after,category,description,reference_id)
+                       VALUES(?,?,?,?,?,?)""",
+                    (character_id, -cost, int(balance["gold"]), "paid_quest",
+                     "Aceptación de contrato", quest_id),
+                )
             cursor = conn.execute(
-                "INSERT OR IGNORE INTO quest_progress(character_id, quest_id, stage, status) VALUES(?, ?, 0, 'active')",
+                "INSERT INTO quest_progress(character_id, quest_id, stage, status) VALUES(?, ?, 0, 'active')",
                 (character_id, quest_id),
             )
             return cursor.rowcount == 1
@@ -762,6 +794,14 @@ class GameDatabase:
             level, xp = apply_experience(int(row["level"]), int(row["xp"]), xp_reward)
             conn.execute("UPDATE characters SET level=?, xp=?, gold=gold+? WHERE id=?",
                          (level, xp, gold_reward, character_id))
+            if gold_reward:
+                balance = conn.execute("SELECT gold FROM characters WHERE id=?", (character_id,)).fetchone()
+                conn.execute(
+                    """INSERT INTO gold_transactions(character_id,amount,balance_after,category,description,reference_id)
+                       VALUES(?,?,?,?,?,?)""",
+                    (character_id, int(gold_reward), int(balance["gold"]), "quest_reward",
+                     "Recompensa de misión", quest_id),
+                )
             self._apply_level_growth(conn, character_id, level)
             apply_referral_milestone(conn, character_id, level)
             for item_id in item_rewards or []:
@@ -1066,6 +1106,14 @@ class GameDatabase:
             level, xp = apply_experience(int(row["level"]), int(row["xp"]), xp_reward)
             conn.execute("UPDATE characters SET level=?,xp=?,gold=gold+? WHERE id=?",
                          (level, xp, gold_reward, character_id))
+            if gold_reward:
+                balance = conn.execute("SELECT gold FROM characters WHERE id=?", (character_id,)).fetchone()
+                conn.execute(
+                    """INSERT INTO gold_transactions(character_id,amount,balance_after,category,description,reference_id)
+                       VALUES(?,?,?,?,?,?)""",
+                    (character_id, int(gold_reward), int(balance["gold"]), "combat_reward",
+                     "Recompensa de combate", str(battle["enemy_id"])),
+                )
             self._apply_level_growth(conn, character_id, level)
             if item_drop:
                 conn.execute(
@@ -1175,6 +1223,14 @@ class GameDatabase:
                 "UPDATE characters SET level=?,xp=?,gold=gold+? WHERE id=?",
                 (level, xp, int(row["gold_reward"]), character_id),
             )
+            if int(row["gold_reward"]):
+                balance = conn.execute("SELECT gold FROM characters WHERE id=?", (character_id,)).fetchone()
+                conn.execute(
+                    """INSERT INTO gold_transactions(character_id,amount,balance_after,category,description,reference_id)
+                       VALUES(?,?,?,?,?,?)""",
+                    (character_id, int(row["gold_reward"]), int(balance["gold"]), "daily_reward",
+                     "Recompensa de contrato diario", str(row["quest_id"])),
+                )
             self._apply_level_growth(conn, character_id, level)
             item_reward = row["item_reward"]
             if item_reward:

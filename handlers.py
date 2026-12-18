@@ -1666,8 +1666,13 @@ async def quest_board(callback: CallbackQuery, db: GameDatabase) -> None:
                 prerequisite_title = QUESTS[missing]["title"]
                 lines.append(f"\n🔒 <b>{html.escape(quest['title'])}</b> — completa «{html.escape(prerequisite_title)}»")
             continue
-        lines.append(f"\n🆕 <b>{html.escape(quest['title'])}</b> — disponible · Nivel {quest['level']}")
-        actions.append((f"📜 Aceptar: {short_title}", f"quest:accept:{character_id}:{quest_id}"))
+        cost = int(quest.get("cost_gold", 0))
+        reward_text = f" · cuesta {cost} oro" if cost else ""
+        if cost:
+            reward_text += f" · recompensa: {int(quest.get('xp', 0))} XP y equipo, sin oro"
+        lines.append(f"\n🆕 <b>{html.escape(quest['title'])}</b> — disponible · Nivel {quest['level']}{reward_text}")
+        button_label = f"🪙 Pagar y aceptar: {short_title}" if cost else f"📜 Aceptar: {short_title}"
+        actions.append((button_label, f"quest:accept:{character_id}:{quest_id}"))
     await callback.answer()
     await _edit_screen(callback.message, "\n".join(lines), reply_markup=quest_board_keyboard(
         character_id, actions, page=page, page_count=page_count
@@ -1691,8 +1696,12 @@ async def quest_accept(callback: CallbackQuery, db: GameDatabase) -> None:
     if not character or not quest or not _quest_is_unlocked(db, character, quest):
         await callback.answer("Esta misión todavía está bloqueada.", show_alert=True)
         return
-    if not db.start_quest(character_id, quest_id):
-        await callback.answer("Esta misión ya está iniciada o completada.", show_alert=True)
+    cost = int(quest.get("cost_gold", 0))
+    if int(character["gold"]) < cost:
+        await callback.answer(f"Necesitas {cost} monedas para aceptar este contrato.", show_alert=True)
+        return
+    if not db.start_quest(character_id, quest_id, cost):
+        await callback.answer("No se pudo aceptar: ya está iniciada/completada o no tienes oro suficiente.", show_alert=True)
         return
     await callback.answer("Misión aceptada.")
     if callback.message:

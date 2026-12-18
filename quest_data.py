@@ -692,4 +692,43 @@ QUESTS = {
         ),
         "xp": 6400, "gold": 1680, "items": ["name_without_shadow"],
     },
+
+    # Contratos opcionales de pago: consumen oro al aceptarse y pagan XP/equipo,
+    # nunca oro. Son encargos únicos y quedan protegidos por quest_progress.
+    "commission_aster_01": {
+        "title": "Contrato: limpiar el observatorio", "level": 8, "type": "hunt",
+        "prerequisites": ["hermandad_07"], "enemy_id": "storm_howler", "count": 2,
+        "cost_gold": 60, "summary": "El gremio de cartógrafos financia una expedición para despejar el observatorio.",
+        "accept": "El cartógrafo adelanta el mapa, pero exige una aportación de 60 monedas para pagar a los exploradores. El contrato recompensa con experiencia y equipo, no con oro.",
+        "objective": "Derrota a 2 aulladores de tormenta.",
+        "report": "El observatorio vuelve a estar despejado. El cartógrafo te entrega el equipo prometido.",
+        "xp": 420, "gold": 0, "items": ["mapkeeper_mantle"],
+    },
+    "commission_nhalor_02": {
+        "title": "Contrato: sellar las campanas", "level": 18, "type": "hunt",
+        "prerequisites": ["bell_warden_22"], "enemy_id": "bell_warden", "count": 2,
+        "cost_gold": 420, "summary": "Los custodios de Nhalor necesitan recursos para sellar una cámara que no deja de resonar.",
+        "accept": "La orden de Nhalor cobra 420 monedas por materiales y acceso. La paga será experiencia y una pieza de equipo.",
+        "objective": "Derrota a 2 custodios de campana.",
+        "report": "La resonancia cesa. La orden te entrega una reliquia del archivo.",
+        "xp": 1450, "gold": 0, "items": ["bellkeeper_cloak"],
+    },
+    "commission_orveth_03": {
+        "title": "Contrato: recuperar la marea", "level": 28, "type": "hunt",
+        "prerequisites": ["tide_watcher_32"], "enemy_id": "tide_cantor", "count": 2,
+        "cost_gold": 1350, "summary": "Los navegantes pagan por recuperar el control de los canales de Orveth.",
+        "accept": "La expedición requiere suministros especiales: 1.350 monedas por adelantado. No recibirás oro al terminar; la recompensa será experiencia y una pieza épica.",
+        "objective": "Derrota a 2 cantores de marea.",
+        "report": "Los canales vuelven a fluir. Los navegantes cumplen su promesa y te entregan una pieza de su tesoro.",
+        "xp": 3100, "gold": 0, "items": ["inverse_tide_ring"],
+    },
+    "commission_vaelora_04": {
+        "title": "Contrato: raíces a precio de sangre", "level": 38, "type": "hunt",
+        "prerequisites": ["moss_colossus_43"], "enemy_id": "ancient_rootkeeper", "count": 1,
+        "cost_gold": 3200, "summary": "Una expedición privada necesita abrir una ruta a través de las raíces antiguas.",
+        "accept": "El contrato exige 3.200 monedas para herramientas y protección. La recompensa es experiencia y equipo de élite; no se devuelve el oro.",
+        "objective": "Derrota al Custodio de raíces antiguas.",
+        "report": "La ruta queda abierta. El contratista te entrega una pieza de la cámara sellada.",
+        "xp": 6200, "gold": 0, "items": ["heartwood_crown"],
+    },
 }

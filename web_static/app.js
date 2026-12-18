@@ -1398,7 +1398,7 @@ async function pageMisiones() {
 function questCard(q) {
   let actions = "";
   if (!q.status) {
-    actions = `<div class="btnrow"><button class="primary" onclick="questPost('accept','${q.quest_id}')">📜 Aceptar</button></div>`;
+    actions = `<div class="btnrow"><button class="primary" onclick="questPost('accept','${q.quest_id}',${Number(q.cost_gold || 0)})">📜 ${q.cost_gold ? "Pagar y aceptar" : "Aceptar"}</button></div>`;
   } else if (q.ready) {
     actions = `<div class="btnrow"><button class="primary" onclick="questPost('report','${q.quest_id}')">✅ Entregar y cobrar</button></div>`;
   } else if (q.type === "investigate" && q.stage === 0) {
@@ -1417,12 +1417,14 @@ function questCard(q) {
     <p class="small">${esc(q.summary)}</p>
     ${q.objective ? `<p class="small muted">🎯 ${esc(q.objective)}</p>` : ""}
     ${q.type === "hunt" && q.status ? `<p>Progreso: <b>${q.progress}/${q.count}</b></p>${bar(q.progress, q.count, "xp")}` : ""}
-    <p><span class="chip">+${q.xp} XP</span><span class="chip gold">+${q.gold} oro</span>
+    <p><span class="chip">+${q.xp} XP</span>${q.gold > 0 ? `<span class="chip gold">+${q.gold} oro</span>` : ""}${q.cost_gold > 0 ? `<span class="chip gold">🪙 Coste: ${q.cost_gold}</span>` : ""}
     ${q.items.map(i => `<span class="chip">🎁 ${esc(i.name)}</span>`).join("")}</p>
     ${actions}
   </div>`;
 }
-window.questPost = async (kind, questId) => {
+window.questPost = async (kind, questId, goldCost = 0) => {
+  if (kind === "accept" && goldCost > 0 &&
+      !confirm(`Este contrato cuesta ${goldCost} monedas. La recompensa será XP y equipo, no oro. ¿Pagar y aceptar?`)) return;
   try {
     const res = await api(`/api/characters/${character().id}/quests/${kind}`,
       { method: "POST", body: { quest_id: questId } }, 0);
@@ -1449,6 +1451,40 @@ window.claimDaily = async () => {
   } catch (err) { toast(friendlyError(err)); }
 };
 
+
+/* ---------- Economía y movimientos de oro ---------- */
+async function pageEconomia() {
+  const c = character(); if (!c) { go("inicio"); return; }
+  loading();
+  const data = await api(`/api/characters/${c.id}/economy`);
+  syncChrome("mas");
+  const names = {
+    paid_quest:"Contrato pagado", inn_rest:"Posada", guild_donation:"Donación al gremio",
+    guild_withdrawal:"Retiro del gremio", market_purchase:"Compra en mercado",
+    market_sale:"Venta en mercado", npc_sale:"Venta a comerciante", quest_reward:"Misión",
+    combat_reward:"Combate", daily_reward:"Contrato diario", dungeon_reward:"Mazmorra",
+    raid_reward:"Banda"
+  };
+  view.innerHTML = `
+    <h1 class="screen-title">🪙 Economía</h1>
+    <div class="card economy-balance"><p class="muted small">Oro disponible</p>
+      <h2 class="gold-text">🪙 ${Number(data.gold).toLocaleString("es-ES")}</h2>
+      <div class="row"><div><span class="muted small">Ingresos registrados</span><b>+${Number(data.recorded_income).toLocaleString("es-ES")}</b></div>
+      <div><span class="muted small">Gastos registrados</span><b>−${Number(data.recorded_expenses).toLocaleString("es-ES")}</b></div></div>
+    </div>
+    <h2>¿En qué puedes gastar?</h2>
+    ${data.sinks.map(x=>`<div class="card"><b>${esc(x.name)}</b><p class="small muted">${esc(x.description)}</p><p class="small gold-text">${esc(x.prices)}</p></div>`).join("")}
+    <h2>Historial de movimientos</h2>
+    ${data.transactions.length ? data.transactions.map(t=>`
+      <div class="card economy-transaction">
+        <div class="row"><b>${esc(names[t.category] || t.category)}</b>
+          <strong class="${t.amount < 0 ? "danger-text" : "gold-text"}">${t.amount > 0 ? "+" : ""}${Number(t.amount).toLocaleString("es-ES")} 🪙</strong></div>
+        <p class="small muted">${esc(t.description)} ${t.reference_id ? "· "+esc(t.reference_id) : ""}</p>
+        <p class="small muted">Saldo después: ${Number(t.balance_after).toLocaleString("es-ES")} · ${esc(t.created_at)}</p>
+      </div>`).join("") : `<div class="card muted small">Todavía no hay movimientos en el historial nuevo. Tu oro y tu progreso anteriores se conservan; el registro comienza con las operaciones que ya se han conectado al libro económico.</div>`}
+    <div class="btnrow"><button onclick="go('mercado')">Ir al mercado</button><button onclick="go('misiones')">Ver contratos</button></div>`;
+}
+
 /* ---------- Mercado ---------- */
 async function pageMercado() {
   const c = character();
@@ -1464,6 +1500,7 @@ async function pageMercado() {
     `<p class="small muted">Mejor precio NPC: ${i.npc_best ? `${i.npc_best.icon} ${esc(i.npc_best.npc_name)} a 🪙 ${i.npc_best.unit_price} c/u` : "—"}</p>`)).join("");
   view.innerHTML = `
     <h1 class="screen-title">${icon("market")} Mercado</h1>
+    <div class="btnrow"><button onclick="go('economia')">🪙 Economía y movimientos</button></div>
     <p class="muted">Tu oro: <b>🪙 ${data.character.gold}</b> · Comisión de venta 5% ·
     las ofertas caducan a las 72 horas.</p>
     <h2 class="market-section-title">${icon("gem")} Ofertas de jugadores</h2>
@@ -1577,6 +1614,9 @@ async function pageMazmorra() {
   const data = await api(`/api/characters/${c.id}/dungeon`);
   syncChrome("mas");
   view.innerHTML = `<h1 class="screen-title">${icon("castle")} Mazmorras</h1>
+    <div class="card"><h3>⚔️ Bandas de 10 jugadores</h3>
+      <p class="small muted">Encuentros largos de varias fases, dos tanques y dos sanadores con tareas distintas. No necesitas pertenecer a un gremio.</p>
+      <button class="primary" onclick="go('bandas')">Entrar a las bandas</button></div>
     <p class="muted">${esc(data.character.display_name)} · Nivel ${data.character.level} ·
     ❤️ ${data.character.hp}/${data.character.max_hp}</p>
     ${data.group ? `<p class="small">Grupo de ${data.group.members.length}:
@@ -1629,6 +1669,106 @@ window.dungeonRun = async (dungeonId, difficulty, modeName) => {
 window.dungeonClaim = runId =>
   act(`/api/characters/${character().id}/dungeon/claim`, { run_id: runId },
       async () => { await loadAccount(); route(); });
+
+
+/* ---------- Bandas de diez jugadores ---------- */
+async function pageBandas() {
+  const c = character(); if (!c) { go("inicio"); return; }
+  loading();
+  const data = await api(`/api/characters/${c.id}/raids`);
+  syncChrome("mas");
+  const g = data.group;
+  view.innerHTML = `
+    <h1 class="screen-title">⚔️ Bandas de diez</h1>
+    <p class="muted">No necesitas gremio. Reúne diez personajes, equipa el botín de mazmorras normales y organiza los roles antes de entrar.</p>
+    ${data.invites.map(i => `<div class="card"><p>📩 ${esc(i.leader_name)} te invita a ${esc(i.raid_id)}.</p>
+      <button class="primary" onclick="raidAccept()">Aceptar invitación</button></div>`).join("")}
+    ${g ? `
+      <div class="card">
+        <h2>${esc((data.raids.find(r => r.id === g.raid_id) || {}).name || g.raid_id)}</h2>
+        <p class="small muted">Banda ${g.members.length}/10 · Estado: ${g.status === "ready" ? "lista" : "formando"} · solo el líder inicia.</p>
+        ${g.members.map(m => `
+          <div class="raid-member">
+            <div class="row"><b>${esc(m.name)}</b><span class="chip">Nv ${m.level}</span></div>
+            <p class="small muted">${esc(m.class_id)} · ${esc(m.role)} ${m.healing_assignment ? "· cura: "+esc(m.healing_assignment) : ""} ${m.tank_assignment ? "· tanque: "+esc(m.tank_assignment) : ""}</p>
+            ${m.is_me ? `
+              <div class="row">
+                <select id="raid-role" onchange="raidAssignmentOptions()">${m.available_roles.map(r => `<option value="${r}" ${r===m.role?"selected":""}>${r==="tank"?"Tanque":r==="healer"?"Sanador":r==="damage"?"DPS":"Apoyo"}</option>`).join("")}</select>
+                <select id="raid-assignment"></select>
+                <button onclick="raidSetRole()">Guardar rol</button>
+              </div>` : ""}
+          </div>`).join("")}
+        <div class="card">
+          <h3>Invitar jugadores</h3>
+          <p class="small muted">Introduce el username de la cuenta. Pueden venir de cualquier gremio o no pertenecer a ninguno.</p>
+          <div class="row"><input id="raid-username" placeholder="username" maxlength="32">
+          <button onclick="raidInvite()">Invitar</button></div>
+        </div>
+        ${g.members.length === 10 ? `<div class="card"><h3>Composición obligatoria</h3>
+          <p class="small">2 tanques (principal/secundario), 2 sanadores (tanque/banda), al menos 4 DPS. Cada integrante necesita 7 piezas del equipo normal del tramo.</p>
+          ${g.leader_character_id === c.id ? `<button class="primary block" onclick="raidRun()">Iniciar banda</button>` : ""}</div>` : ""}
+        <button class="danger" onclick="raidLeave()">Abandonar banda</button>
+      </div>` : `
+      <h2>Bandas disponibles</h2>
+      ${data.raids.map(r => `
+        <div class="card raid-card">
+          <h3>${r.icon} ${esc(r.name)}</h3>
+          <p class="small">${esc(r.description)}</p>
+          <p class="small muted">Niveles ${r.min_level}–${r.max_level} · equipo normal nivel ${r.minimum_gear_level}+ · ${r.minimum_gear_pieces} piezas equipadas · 10 jugadores.</p>
+          <p class="small"><b>Encuentros:</b> ${r.bosses.map(b => esc(b.name)).join(" · ")}</p>
+          <p class="small muted">${r.bosses.map(b => `${esc(b.name)}: ${b.mechanics.map(esc).join(", ")}`).join(" | ")}</p>
+          <button class="primary" ${r.unlocked ? "" : "disabled"} onclick="raidCreate('${r.id}')">${r.unlocked ? "Crear banda" : "Nivel no disponible"}</button>
+        </div>`).join("")}`}
+    <div id="raid-result"></div>`;
+  if (g) raidAssignmentOptions();
+}
+window.raidAssignmentOptions = () => {
+  const role = document.getElementById("raid-role")?.value;
+  const select = document.getElementById("raid-assignment");
+  if (!select) return;
+  const options = role === "healer"
+    ? [["tank","Sanador de tanque"],["raid","Sanador de banda"]]
+    : role === "tank" ? [["main","Tanque principal"],["off","Tanque secundario"]]
+    : [["","Sin asignación"]];
+  select.innerHTML = options.map(([v,l]) => `<option value="${v}">${l}</option>`).join("");
+};
+window.raidCreate = async raidId => {
+  try { await api(`/api/characters/${character().id}/raids/create`,{method:"POST",body:{raid_id:raidId}},0); toast("Banda creada. Invita a nueve jugadores."); route(); }
+  catch(e){toast(friendlyError(e));}
+};
+window.raidInvite = async () => {
+  const username = document.getElementById("raid-username")?.value.trim();
+  if (!username) return;
+  try { await api(`/api/characters/${character().id}/raids/invite`,{method:"POST",body:{username}},0); toast("Invitación enviada."); route(); }
+  catch(e){toast(friendlyError(e));}
+};
+window.raidAccept = async () => {
+  try { await api(`/api/characters/${character().id}/raids/accept`,{method:"POST",body:{}},0); toast("Te uniste a la banda."); route(); }
+  catch(e){toast(friendlyError(e));}
+};
+window.raidSetRole = async () => {
+  const role = document.getElementById("raid-role")?.value;
+  const assignment = document.getElementById("raid-assignment")?.value || "";
+  const body = {role,healing_assignment:role==="healer"?assignment:"",tank_assignment:role==="tank"?assignment:""};
+  try { await api(`/api/characters/${character().id}/raids/role`,{method:"POST",body},0); toast("Rol actualizado."); route(); }
+  catch(e){toast(friendlyError(e));}
+};
+window.raidLeave = async () => {
+  if (!confirm("¿Abandonar la banda? Si eres líder, se cerrará para todos.")) return;
+  try { await api(`/api/characters/${character().id}/raids/leave`,{method:"POST",body:{}},0); route(); }
+  catch(e){toast(friendlyError(e));}
+};
+window.raidRun = async () => {
+  if (!confirm("¿Iniciar los tres encuentros? Todos necesitan diez jugadores, roles y equipo normal del tramo.")) return;
+  try {
+    const res = await api(`/api/characters/${character().id}/raids/run`,{method:"POST",body:{}},0);
+    await loadAccount(); await route();
+    const target = document.getElementById("raid-result");
+    if (target) target.innerHTML = `<div class="card"><h2>${res.success?"🏆 Victoria":"💀 Derrota"} · ${esc(res.raid_name)}</h2>
+      ${res.encounters.map(b=>`<p>${b.outcome==="won"?"✅":"❌"} ${esc(b.boss_name)} · ${b.rounds} rondas · fases: ${b.phases.map(esc).join(", ")}</p>`).join("")}
+      ${res.rewards.map(r=>`<p class="small">${esc(r.name)} · daño ${r.damage_done} · curación ${r.healing_done} · +${r.xp} XP ${r.item? "· 🎁 "+esc(r.item.name):""}</p>`).join("")}</div>`;
+  } catch(e){toast(friendlyError(e));}
+};
 
 async function pageGrupo() {
   const c = character(); if (!c) { go("inicio"); return; }
@@ -2374,8 +2514,8 @@ window.logout = async () => {
 const PAGES = {
   "": pageInicio, "inicio": pageInicio,
   "mochila": pageMochila, "equipo": pageEquipo, "explorar": pageExplorar,
-  "misiones": pageMisiones, "mercado": pageMercado, "mas": pageMas,
-  "mazmorra": pageMazmorra, "grupo": pageGrupo, "gremio": pageGremio,
+  "misiones": pageMisiones, "mercado": pageMercado, "economia": pageEconomia, "mas": pageMas,
+  "mazmorra": pageMazmorra, "bandas": pageBandas, "grupo": pageGrupo, "gremio": pageGremio,
   "amigos": pageAmigos, "eventos": pageEventos, "admin": pageAdmin,
   "configuracion": pageConfiguracion, "personajes": pagePersonajes,
   "profesiones": pageProfesiones

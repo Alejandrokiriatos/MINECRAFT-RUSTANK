@@ -124,6 +124,61 @@ ITEMS = {
     "name_without_shadow": {"name":"Nombre sin sombra","slot":"amulet","rarity":"legendary","level":40,"attack":49,"defense":39,"price":4900,"kind":"accessory"},
 }
 
+
+# Equipo de mazmorra normal que habilita el acceso a bandas. Se marca por
+# tramo y solo se entrega mediante botín de jefes de mazmorra normal.
+NORMAL_DUNGEON_GEAR_SETS = {
+    1: ["aster_blade","sentinel_helm","caravan_plate","rune_gloves","stoneguard_legs","windrunner_boots","rune_buckler"],
+    2: ["faceless_glaive","mist_sentinel_crest","crystal_hide_vest","signal_buckler","bellkeeper_cloak","chime_ring","inverse_route_seal"],
+    3: ["tideglass_staff","tide_watcher_helm","mirror_knight_plate","drowned_echo_cloak","inverse_tide_ring","heart_of_reverse_route","orveth_tideguard_shield"],
+    4: ["sap_resonance_staff","grovekeeper_helm","deepwood_cuirass","mycelium_shield","moss_colossus_boots","veil_of_names","name_without_shadow"],
+}
+for _tier, _gear_ids in NORMAL_DUNGEON_GEAR_SETS.items():
+    for _gear_id in _gear_ids:
+        if _gear_id in ITEMS:
+            ITEMS[_gear_id]["normal_dungeon_tier"] = _tier
+
+# Escudo normal de Orveth: completa el conjunto de siete ranuras del tercer tramo.
+ITEMS["orveth_tideguard_shield"] = {
+    "name":"Escudo del vigía de Orveth","slot":"offhand","rarity":"epic",
+    "level":26,"attack":8,"defense":34,"price":1080,"kind":"armor",
+    "normal_dungeon_tier":3,
+}
+
+# Recompensas de banda: equipo épico garantizado al completar la banda.
+RAID_GEAR_ITEMS = {
+    "raid_1_weapon": {"name":"Filo de la Vigilia","slot":"weapon","rarity":"epic","level":10,"attack":23,"defense":3,"price":2200,"kind":"weapon","raid_tier":1,"description":"Pieza de élite de la banda 1; recompensa del asalto de nivel 10."},
+    "raid_1_head": {"name":"Yelmo del Juramento","slot":"head","rarity":"epic","level":10,"attack":3,"defense":14,"price":2200,"kind":"armor","raid_tier":1,"description":"Pieza de élite de la banda 1; recompensa del asalto de nivel 10."},
+    "raid_1_chest": {"name":"Coraza del Guardián","slot":"chest","rarity":"epic","level":10,"attack":2,"defense":20,"price":2200,"kind":"armor","raid_tier":1,"description":"Pieza de élite de la banda 1; recompensa del asalto de nivel 10."},
+    "raid_1_hands": {"name":"Guanteletes de la Vigilia","slot":"hands","rarity":"epic","level":10,"attack":2,"defense":11,"price":2200,"kind":"armor","raid_tier":1,"description":"Pieza de élite de la banda 1; recompensa del asalto de nivel 10."},
+    "raid_1_legs": {"name":"Grebas del Bastión","slot":"legs","rarity":"epic","level":10,"attack":1,"defense":13,"price":2200,"kind":"armor","raid_tier":1,"description":"Pieza de élite de la banda 1; recompensa del asalto de nivel 10."},
+    "raid_1_feet": {"name":"Botas del Centinela","slot":"feet","rarity":"epic","level":10,"attack":1,"defense":11,"price":2200,"kind":"armor","raid_tier":1,"description":"Pieza de élite de la banda 1; recompensa del asalto de nivel 10."},
+    "raid_1_offhand": {"name":"Égida del Juramento","slot":"offhand","rarity":"epic","level":10,"attack":0,"defense":16,"price":2200,"kind":"armor","raid_tier":1,"description":"Pieza de élite de la banda 1; recompensa del asalto de nivel 10."},
+    "raid_2_weapon": {"name":"Alabarda del Último Sello","slot":"weapon","rarity":"epic","level":20,"attack":38,"defense":7,"price":4400,"kind":"weapon","raid_tier":2,"description":"Pieza de élite de la banda 2; recompensa del asalto de nivel 20."},
+    "raid_2_head": {"name":"Corona de la Campana","slot":"head","rarity":"epic","level":20,"attack":6,"defense":29,"price":4400,"kind":"armor","raid_tier":2,"description":"Pieza de élite de la banda 2; recompensa del asalto de nivel 20."},
+    "raid_2_chest": {"name":"Peto del Cronista","slot":"chest","rarity":"epic","level":20,"attack":3,"defense":36,"price":4400,"kind":"armor","raid_tier":2,"description":"Pieza de élite de la banda 2; recompensa del asalto de nivel 20."},
+    "raid_2_hands": {"name":"Manoplas de la Cripta","slot":"hands","rarity":"epic","level":20,"attack":3,"defense":22,"price":4400,"kind":"armor","raid_tier":2,"description":"Pieza de élite de la banda 2; recompensa del asalto de nivel 20."},
+    "raid_2_legs": {"name":"Grebas del Eco","slot":"legs","rarity":"epic","level":20,"attack":2,"defense":25,"price":4400,"kind":"armor","raid_tier":2,"description":"Pieza de élite de la banda 2; recompensa del asalto de nivel 20."},
+    "raid_2_feet": {"name":"Botas de la Resonancia","slot":"feet","rarity":"epic","level":20,"attack":2,"defense":23,"price":4400,"kind":"armor","raid_tier":2,"description":"Pieza de élite de la banda 2; recompensa del asalto de nivel 20."},
+    "raid_2_offhand": {"name":"Escudo de la Campana","slot":"offhand","rarity":"epic","level":20,"attack":1,"defense":30,"price":4400,"kind":"armor","raid_tier":2,"description":"Pieza de élite de la banda 2; recompensa del asalto de nivel 20."},
+    "raid_3_weapon": {"name":"Tridente de la Marea Inversa","slot":"weapon","rarity":"epic","level":30,"attack":54,"defense":12,"price":6600,"kind":"weapon","raid_tier":3,"description":"Pieza de élite de la banda 3; recompensa del asalto de nivel 30."},
+    "raid_3_head": {"name":"Yelmo del Abismo","slot":"head","rarity":"epic","level":30,"attack":12,"defense":42,"price":6600,"kind":"armor","raid_tier":3,"description":"Pieza de élite de la banda 3; recompensa del asalto de nivel 30."},
+    "raid_3_chest": {"name":"Coraza del Caballero Espejo","slot":"chest","rarity":"epic","level":30,"attack":6,"defense":55,"price":6600,"kind":"armor","raid_tier":3,"description":"Pieza de élite de la banda 3; recompensa del asalto de nivel 30."},
+    "raid_3_hands": {"name":"Guantes de la Marea","slot":"hands","rarity":"epic","level":30,"attack":5,"defense":34,"price":6600,"kind":"armor","raid_tier":3,"description":"Pieza de élite de la banda 3; recompensa del asalto de nivel 30."},
+    "raid_3_legs": {"name":"Grebas del Naufragio","slot":"legs","rarity":"epic","level":30,"attack":4,"defense":38,"price":6600,"kind":"armor","raid_tier":3,"description":"Pieza de élite de la banda 3; recompensa del asalto de nivel 30."},
+    "raid_3_feet": {"name":"Botas del Oleaje","slot":"feet","rarity":"epic","level":30,"attack":4,"defense":35,"price":6600,"kind":"armor","raid_tier":3,"description":"Pieza de élite de la banda 3; recompensa del asalto de nivel 30."},
+    "raid_3_offhand": {"name":"Égida de Orveth","slot":"offhand","rarity":"epic","level":30,"attack":3,"defense":46,"price":6600,"kind":"armor","raid_tier":3,"description":"Pieza de élite de la banda 3; recompensa del asalto de nivel 30."},
+    "raid_4_weapon": {"name":"Báculo del Corazón Verde","slot":"weapon","rarity":"epic","level":40,"attack":74,"defense":18,"price":8800,"kind":"weapon","raid_tier":4,"description":"Pieza de élite de la banda 4; recompensa del asalto de nivel 40."},
+    "raid_4_head": {"name":"Corona de la Raíz Antigua","slot":"head","rarity":"epic","level":40,"attack":18,"defense":62,"price":8800,"kind":"armor","raid_tier":4,"description":"Pieza de élite de la banda 4; recompensa del asalto de nivel 40."},
+    "raid_4_chest": {"name":"Coraza del Nombre Eterno","slot":"chest","rarity":"epic","level":40,"attack":10,"defense":78,"price":8800,"kind":"armor","raid_tier":4,"description":"Pieza de élite de la banda 4; recompensa del asalto de nivel 40."},
+    "raid_4_hands": {"name":"Guantes del Guardanombres","slot":"hands","rarity":"epic","level":40,"attack":8,"defense":49,"price":8800,"kind":"armor","raid_tier":4,"description":"Pieza de élite de la banda 4; recompensa del asalto de nivel 40."},
+    "raid_4_legs": {"name":"Grebas de Savia","slot":"legs","rarity":"epic","level":40,"attack":7,"defense":55,"price":8800,"kind":"armor","raid_tier":4,"description":"Pieza de élite de la banda 4; recompensa del asalto de nivel 40."},
+    "raid_4_feet": {"name":"Botas del Coloso","slot":"feet","rarity":"epic","level":40,"attack":6,"defense":51,"price":8800,"kind":"armor","raid_tier":4,"description":"Pieza de élite de la banda 4; recompensa del asalto de nivel 40."},
+    "raid_4_offhand": {"name":"Escudo del Último Árbol","slot":"offhand","rarity":"epic","level":40,"attack":5,"defense":66,"price":8800,"kind":"armor","raid_tier":4,"description":"Pieza de élite de la banda 4; recompensa del asalto de nivel 40."},
+
+}ITEMS.update(RAID_GEAR_ITEMS)
+
+
 # Materiales, consumibles y equipo fabricado por profesiones.
 from profession_data import PROFESSION_ITEMS as _PROFESSION_ITEMS
 ITEMS.update(_PROFESSION_ITEMS)
