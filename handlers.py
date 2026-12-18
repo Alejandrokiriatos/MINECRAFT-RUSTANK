@@ -5288,45 +5288,70 @@ async def dungeon_confirm_callback(callback: CallbackQuery, db: GameDatabase) ->
     except ValueError:
         await callback.answer("Personaje inválido.", show_alert=True)
         return
-    dungeon_id, difficulty = parts[3], parts[4]
+    activity_id, difficulty = parts[3], parts[4]
     character = db.get_character(character_id, callback.from_user.id)
     if not character:
         await callback.answer("Ese personaje no te pertenece.", show_alert=True)
         return
-    from dungeon_data import DUNGEONS, DUNGEON_DIFFICULTIES
+    from dungeon_data import ALL_DUNGEON_ACTIVITIES, DUNGEON_DIFFICULTIES
+    from party_roles import analyze_party, ROLE_NAMES
 
-    dungeon = DUNGEONS.get(dungeon_id)
+    activity = ALL_DUNGEON_ACTIVITIES.get(activity_id)
     mode = DUNGEON_DIFFICULTIES.get(difficulty)
-    if not dungeon or not mode:
-        await callback.answer("Mazmorra o dificultad inválida.", show_alert=True)
+    if not activity or not mode:
+        await callback.answer("Mazmorra, jefe de mundo o dificultad inválida.", show_alert=True)
         return
     group = get_group_for_character(db, character_id)
-    if group:
-        members = ", ".join(
-            f"{html.escape(m['name'])} (Nv. {m['level']})" for m in group["members"]
+    members = group["members"] if group else []
+    composition = analyze_party(members)
+    required_level = max(int(activity["min_level"]), int(mode["min_level"]))
+    lines = [
+        f"{'🌋' if activity.get('world_boss') else '🏰'} <b>{html.escape(activity['name'])} · {html.escape(mode['name'])}</b>",
+        f"Personaje: <b>{html.escape(character['name'])}</b> · Nivel {character['level']}",
+        f"Nivel requerido: {required_level}",
+        "",
+        f"Grupo: {len(members)}/5" if group else "No tienes grupo creado.",
+    ]
+    if members:
+        lines.extend(
+            f"• {html.escape(member['name'])} · {html.escape(ROLE_NAMES.get(role_for_class(member['class_id']), 'DPS'))}"
+            for member in members
         )
-        group_line = f"Grupo: {members}"
-        if int(group["leader_character_id"]) != character_id:
-            group_line += "\n⚠️ Solo el líder del grupo puede iniciar la expedición."
+    if composition["issues"]:
+        lines.extend("\n⚠️ " + html.escape(issue) for issue in composition["issues"])
+    elif not composition["ideal"]:
+        lines.append(
+            f"\n⚠️ Daño grupal reducido a {round(composition['damage_multiplier'] * 100)}% por falta de DPS."
+        )
     else:
-        group_line = "Entrarás en solitario; se creará un grupo solo para ti."
+        lines.append("\n✅ Composición equilibrada: tanque, sanador y tres DPS.")
+    if not group:
+        lines.append("\nCrea un grupo e invita a cuatro amigos.")
+    elif int(group["leader_character_id"]) != character_id:
+        lines.append("\nSolo el líder del grupo puede iniciar la expedición.")
+    elif int(character["level"]) < required_level:
+        lines.append("\nTodavía no alcanzas el nivel requerido.")
+    elif composition["ready"]:
+        lines.append("\nLa expedición se resuelve automáticamente; el sanador protege al aliado más herido.")
     await callback.answer()
+    buttons = []
+    can_start = bool(
+        group
+        and int(group["leader_character_id"]) == character_id
+        and int(character["level"]) >= required_level
+        and composition["ready"]
+    )
+    if can_start:
+        buttons.append([InlineKeyboardButton(
+            text="⚔️ Entrar con el grupo",
+            callback_data=f"dungeon:start:{character_id}:{activity_id}:{difficulty}",
+        )])
+    buttons.append([InlineKeyboardButton(
+        text="✖️ Cancelar", callback_data=f"dungeon:list:{character_id}"
+    )])
     await _edit_screen(
-        callback.message,
-        f"🏰 <b>{html.escape(dungeon['name'])} · {html.escape(mode['name'])}</b>\n\n"
-        f"Personaje: <b>{html.escape(character['name'])}</b> · Nivel {character['level']}\n"
-        f"{group_line}\n\n"
-        "La expedición se resuelve automáticamente y consume salud. "
-        "Máximo dos recompensas diarias de progreso por personaje; después puedes repetir por botín.",
-        InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(
-                text="⚔️ Entrar ahora",
-                callback_data=f"dungeon:start:{character_id}:{dungeon_id}:{difficulty}",
-            )],
-            [InlineKeyboardButton(
-                text="✖️ Cancelar", callback_data=f"dungeon:list:{character_id}"
-            )],
-        ]),
+        callback.message, "\n".join(lines),
+        InlineKeyboardMarkup(inline_keyboard=buttons),
     )
 
 
