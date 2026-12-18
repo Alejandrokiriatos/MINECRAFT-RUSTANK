@@ -818,8 +818,11 @@ def _member_view(member: dict) -> dict[str, Any]:
         "id": int(member["id"]), "name": member["name"],
         "level": int(member["level"]),
         "class_name": cls.get("name", member.get("class_id", "")),
-        "role": member.get("role"),
-        "role_name": ROLE_NAMES.get(member.get("role"), member.get("role")),
+        "role": role_for_class(member.get("class_id", "")),
+        "role_name": PARTY_ROLE_NAMES.get(
+            role_for_class(member.get("class_id", "")),
+            role_for_class(member.get("class_id", "")),
+        ),
     }
 
 
