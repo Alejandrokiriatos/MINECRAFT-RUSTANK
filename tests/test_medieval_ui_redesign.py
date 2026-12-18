@@ -1,0 +1,85 @@
+"""Regressions del rediseño medieval (PWA visual, sin lógica de juego).
+
+Estas pruebas verifican que la nueva familia de iconos, tema, manifiesto
+y clases por pantalla se mantengan consistentes durante el trabajo visual.
+"""
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+APP_JS = (ROOT / "web_static" / "app.js").read_text(encoding="utf-8")
+APP_CSS = (ROOT / "web_static" / "app.css").read_text(encoding="utf-8")
+INDEX = (ROOT / "web_static" / "index.html").read_text(encoding="utf-8")
+SW = (ROOT / "web_static" / "sw.js").read_text(encoding="utf-8")
+MANIFEST = json.loads(
+    (ROOT / "web_static" / "manifest.webmanifest").read_text(encoding="utf-8")
+)
+ICON = (ROOT / "web_static" / "icon.svg").read_text(encoding="utf-8")
+
+
+def _icon_names():
+    block = APP_JS.split("const ICON_PATHS = {", 1)[1].split("\n};", 1)[0]
+    return set(re.findall(r"^\\s*([A-Za-z_]\\w*):", block, re.M))
+
+
+def test_all_direct_svg_icon_calls_have_a_path():
+    calls = set(re.findall(r'icon\\(["\\']([A-Za-z_]\\w*)["\\']', APP_JS))
+    missing = calls - _icon_names()
+    assert not missing, f"Iconos SVG sin definir: {sorted(missing)}"
+
+
+def test_headings_use_a_shared_screen_title_and_no_emoji_heading_icons():
+    headings = re.findall(r"<h[123]\\b[^>]*>[\\s\\S]*?</h[123]>", APP_JS)
+    emoji_heading = [
+        heading for heading in headings
+        if re.search(r"[\\U0001F300-\\U0001FAFF\\u2600-\\u27BF]", heading)
+    ]
+    assert not emoji_heading, f"Encabezados con emoji mezclado: {emoji_heading}"
+    assert "screen-title" in APP_CSS
+    assert APP_JS.count('class="screen-title"') >= 10
+
+
+def test_pwa_theme_and_install_icon_match_the_medieval_palette():
+    assert MANIFEST["theme_color"] == "#151b24"
+    assert MANIFEST["background_color"] == "#151b24"
+    assert 'content="#151b24"' in INDEX
+    assert ICON.lstrip().startswith("<svg")
+    assert "</svg>" in ICON
+    assert "#dfc17e" in ICON
+
+
+def test_service_worker_shell_uses_the_current_visual_cache():
+    assert 'const CACHE = "game-ank-shell-v17"' in SW
+    for asset in ("/app", "/app/app.css", "/app/app.js", "/app/icon.svg",
+                  "/app/manifest.webmanifest"):
+        assert asset in SW
+
+
+def test_medieval_theme_and_phone_breakpoints_are_present():
+    for color in ("#151b24", "#2a3945", "#b58c4b", "#dfc17e", "#e7d9b9"):
+        assert color in APP_CSS
+    assert "@media(max-width:430px)" in APP_CSS
+    assert "@media(max-width:350px)" in APP_CSS
+    assert "env(safe-area-inset-bottom)" in APP_CSS
+    assert "prefers-reduced-motion:reduce" in APP_CSS
+
+
+def test_page_specific_visual_sections_are_styled():
+    for selector in (
+        ".daily-contract-card", ".quest-card", ".npc-orders-card",
+        ".guild-hall-card", ".guild-bank-card", ".friends-tabs",
+        ".friend-request-card", ".chat-panel", ".equip-stage",
+        ".enemy-card", ".today-card"
+    ):
+        assert selector in APP_CSS, f"Falta tratamiento visual: {selector}"
+
+
+def test_router_only_adds_visual_page_metadata():
+    assert 'document.body.dataset.page = (name || "inicio").replace(/\\//g, "-")' in APP_JS
+    assert "view.dataset.page = document.body.dataset.page" in APP_JS
+    # La navegación original y las rutas siguen definidas.
+    for route in ('"inicio": pageInicio', '"explorar": pageExplorar',
+                  '"mochila": pageMochila', '"gremio": pageGremio',
+                  '"amigos": pageAmigos'):
+        assert route in APP_JS
