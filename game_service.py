@@ -921,6 +921,7 @@ def run_dungeon(db: Any, telegram_id: int, character_id: int,
         "art": dungeon_art(dungeon_id),
         "encounters": [
             {"enemy_name": e.get("enemy_name"), "rank": e.get("rank"),
+             "is_boss": e.get("enemy_id") == DUNGEONS[dungeon_id]["boss_id"],
              "outcome": e.get("outcome"), "rounds": int(e.get("rounds", 0))}
             for e in result.get("encounters", [])
         ],
