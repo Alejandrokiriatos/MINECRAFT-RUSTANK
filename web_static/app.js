@@ -1804,11 +1804,12 @@ async function pageAmigos() {
   const data = await api("/api/friends");
   setBadge("amigos", data.requests.length);
   syncChrome("mas");
-  const label = f => f.username ? "@" + esc(f.username) : esc(f.first_name || "Sin username");
+  const label = f => f.username ? "@" + esc(f.username)
+    : esc(f.character_name || f.first_name || "Aventurero");
   view.innerHTML = `<h1>🤝 Amigos</h1>
     ${data.requests.map(r => `<div class="card"><p>📩 <b>${label(r)}</b> quiere ser tu amigo.</p>
-      ${r.username ? `<div class="btnrow"><button class="primary"
-        onclick="friendAccept('${esc(r.username)}')">Aceptar</button></div>` : ""}</div>`).join("")}
+      ${(r.identifier || r.username || r.character_name) ? `<div class="btnrow"><button class="primary"
+        onclick="friendAccept('${esc(r.identifier || r.username || r.character_name)}')">Aceptar</button></div>` : ""}</div>`).join("")}
     <div class="card"><h3>🔎 Buscar jugadores</h3>
       <p class="small muted">Busca por nombre de personaje o username. No necesitas compartir tu correo.</p>
       <div class="btnrow">
