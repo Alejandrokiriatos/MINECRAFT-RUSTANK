@@ -1073,3 +1073,4 @@ Secuencia reconciliada el 2026-12-16:
 - Se conserva el contenido y las acciones existentes; estos cambios son de presentación y clases CSS.
 - La PR #74 sigue en borrador. No se fusiona ni se despliega hasta completar el inventario visual, revisar todos los módulos y validar el resultado en móvil.
 - Se sustituye parte de la iconografía emoji de encabezados por los iconos SVG nativos del juego para mantener una sola familia visual en títulos y módulos.
+- El emblema de la app instalada y los colores del manifiesto PWA se actualizan al mismo lenguaje de escudo de hierro y oro; el icono conserva la misma ruta para no romper instalaciones ni enlaces.
