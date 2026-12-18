@@ -198,6 +198,24 @@ def test_group_invites_require_friendship_and_accept_owned_character(tmp_path):
     assert accept_group_invite(db, 4002, member, group_id) is False
 
 
+def test_accepted_email_only_friends_can_be_invited_to_five_player_group(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "email-friend-group.sqlite3")
+    db.initialize()
+    leader = make_hero(db, -4101, None, "EmailLeader")
+    member = make_hero(db, -4102, None, "EmailMember")
+    assert request_friend(db, -4101, "EmailMember") == "sent"
+    assert accept_friend(db, -4102, -4101) is True
+
+    group_id = create_group(db, leader)
+    assert invite_group_friend(db, leader, -4102) == "sent"
+    assert accept_group_invite(db, -4102, member, group_id) is True
+    assert {row["id"] for row in get_group_for_character(db, leader)["members"]} == {
+        leader, member
+    }
+
+
 def test_expired_market_listing_returns_item_to_seller(tmp_path):
     from database import GameDatabase
 
