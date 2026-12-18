@@ -34,7 +34,7 @@ async function api(path, options = {}, retries = 2) {
   let lastError;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const res = await fetch(path, opts);
+      const res = await fetch(path, { ...opts, cache: "no-store" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const err = new Error(data.error || "Algo falló. Inténtalo de nuevo.");
@@ -1572,39 +1572,65 @@ function memberRows(members, extra) {
 async function pageMazmorra() {
   const c = character(); if (!c) { go("inicio"); return; }
   loading();
-  const data = await api(`/api/characters/${c.id}/dungeon`);
+  const data = await api("/api/characters/" + c.id + "/dungeon");
   syncChrome("mas");
-  view.innerHTML = `<h1 class="screen-title">${icon("castle")} Mazmorras</h1>
-    <p class="muted">${esc(data.character.display_name)} · Nivel ${data.character.level} ·
-    ❤️ ${data.character.hp}/${data.character.max_hp}</p>
-    ${data.group ? `<p class="small">Grupo de ${data.group.members.length}:
-      ${data.group.members.map(m => esc(m.name)).join(", ")}
-      ${data.group.is_leader ? "(tú lideras)" : "(solo el líder inicia)"}</p>`
-      : `<p class="small muted">Sin grupo: entrarás en solitario. Invita amigos desde Grupo.</p>`}
-    <div class="card"><p>🎁 Recompensas de mazmorra de hoy:
-      <b>${Math.min(data.rewards_today ?? 0, data.rewards_limit ?? 4)}/${data.rewards_limit ?? 4}</b>
-      ${(data.rewards_today ?? 0) >= (data.rewards_limit ?? 4)
-        ? "· Ya cobraste las completas de hoy: si repites, la mazmorra da la mitad de experiencia y oro."
-        : "· Cada victoria da experiencia y oro completos hasta llegar al límite; después, la mitad."}</p></div>
-    ${data.pending_rewards.map(r => `<div class="card dungeon-reward-card">
-      <p>🎁 <b>${esc(r.dungeon_name)}</b> · +${r.xp} XP · +${r.gold} oro
-      ${r.item ? `· ${esc(r.item.name)}` : ""}</p>
-      <div class="btnrow"><button class="primary" onclick="dungeonClaim(${r.run_id})">Reclamar</button></div>
-    </div>`).join("")}
-    ${data.dungeons.map(d => `<div class="card dungeon-card">
-      ${d.art ? `<img class="art" src="${esc(d.art)}" alt="${esc(d.boss_name)}" loading="lazy">` : ""}
-      <h2>${d.icon} ${esc(d.name)}</h2>
-      <p>${esc(d.description)}</p>
-      <p class="small muted">Jefe: <b>${esc(d.boss_name)}</b> · desde nivel ${d.min_level} ·
-      grupo recomendado ${d.recommended_party}. La expedición se resuelve sola y consume salud;
-      cuatro recompensas completas al día; después, la mitad.</p>
-      <div class="btnrow">${d.difficulties.map(m => `
-        <button class="${m.unlocked ? "primary" : ""}" ${m.unlocked ? "" : "disabled"}
-          onclick="dungeonRun('${d.id}','${m.id}','${esc(m.name)}')">
-          ${m.unlocked ? "⚔️" : "🔒"} ${esc(m.name)} (Nv ${m.min_level})</button>`).join("")}
-      </div></div>`).join("")}
-    <div id="dungeon-result"></div>`;
+  const comp = data.party_composition || { counts: { tank: 0, healer: 0, damage: 0, support: 0 }, issues: [] };
+  const counts = comp.counts || {};
+  const partyStatus = data.party_ready
+    ? (comp.ideal ? "Composición equilibrada" : "Grupo válido, pero falta daño recomendado")
+    : "Grupo todavía no preparado";
+  const issueList = (comp.issues || []).map(x => '<li>' + esc(x) + '</li>').join("");
+  const partyCard = '<div class="card party-composition-card"><h2>Composición de mazmorra</h2>'
+    + '<p class="small muted">Se necesitan exactamente 5 jugadores: 1 Tanque y 1 Sanador obligatorios. La composición ideal añade 3 DPS.</p>'
+    + '<div class="row wrap">'
+    + '<span class="chip">🛡️ Tanques: ' + (counts.tank || 0) + '</span>'
+    + '<span class="chip">💚 Sanadores: ' + (counts.healer || 0) + '</span>'
+    + '<span class="chip">⚔️ DPS: ' + (counts.damage || 0) + '</span>'
+    + '<span class="chip">✨ Apoyo: ' + (counts.support || 0) + '</span></div>'
+    + '<p><b>' + partyStatus + '</b></p>'
+    + (data.group ? '<p class="small muted">Grupo: ' + data.group.members.length + '/5 · ' + data.group.members.map(m => esc(m.name) + ' (' + esc(m.role_name || "DPS") + ')').join(' · ') + '</p>'
+      : '<p class="small muted">No tienes grupo. Crea uno e invita a cuatro amigos desde la página Grupo.</p>')
+    + (issueList ? '<ul class="small">' + issueList + '</ul>' : "")
+    + (data.party_ready && !comp.ideal
+      ? '<p class="small muted">Daño del grupo reducido a ' + Math.round((comp.damage_multiplier || 1) * 100) + '%. La expedición será más larga y peligrosa.</p>'
+      : data.party_ready ? '<p class="small muted">Tanque y sanador cubren la supervivencia; tres DPS mantienen el ritmo de daño.</p>' : "")
+    + '</div>';
+  const renderActivity = (d, worldBoss = false) => {
+    const buttons = d.difficulties.map(m => {
+      const enabled = m.unlocked && data.party_ready;
+      const label = enabled ? (worldBoss ? "⚔️ Desafiar" : "⚔️ Entrar") : (!m.unlocked ? "🔒" : "⛔");
+      return '<button class="' + (enabled ? "primary" : "") + '" ' + (enabled ? "" : "disabled")
+        + ' onclick="dungeonRun(&#39;' + esc(d.id) + '&#39;,&#39;' + m.id + '&#39;,&#39;' + esc(m.name) + '&#39;)">'
+        + label + ' ' + esc(m.name) + ' (Nv ' + m.min_level + ')</button>';
+    }).join("");
+    return '<div class="card dungeon-card' + (worldBoss ? ' world-boss-card' : '') + '">'
+      + (d.art ? '<img class="art" src="' + esc(d.art) + '" alt="' + esc(d.boss_name) + '" loading="lazy">' : "")
+      + '<h2>' + esc(d.icon || "🏰") + ' ' + esc(d.name) + '</h2>'
+      + '<p>' + esc(d.description) + '</p>'
+      + '<p class="small muted">Jefe: <b>' + esc(d.boss_name) + '</b> · desde nivel ' + d.min_level
+      + ' · grupo obligatorio de 5.</p><div class="btnrow">' + buttons + '</div></div>';
+  };
+  view.innerHTML = '<h1 class="screen-title">' + icon("castle") + ' Mazmorras y jefes de mundo</h1>'
+    + '<p class="muted">' + esc(data.character.display_name) + ' · Nivel ' + data.character.level
+    + ' · ❤️ ' + data.character.hp + '/' + data.character.max_hp + '</p>'
+    + partyCard
+    + '<div class="card"><p>🎁 Recompensas de mazmorra de hoy: <b>'
+    + Math.min(data.rewards_today ?? 0, data.rewards_limit ?? 4) + '/' + (data.rewards_limit ?? 4) + '</b> · '
+    + ((data.rewards_today ?? 0) >= (data.rewards_limit ?? 4)
+      ? 'Ya cobraste las recompensas completas de hoy; las siguientes dan la mitad.'
+      : 'Las primeras cuatro victorias del día dan recompensa completa.') + '</p></div>'
+    + data.pending_rewards.map(r => '<div class="card dungeon-reward-card"><p>🎁 <b>' + esc(r.dungeon_name)
+      + '</b> · +' + r.xp + ' XP · +' + r.gold + ' oro' + (r.item ? ' · ' + esc(r.item.name) : '')
+      + '</p><div class="btnrow"><button class="primary" onclick="dungeonClaim(' + r.run_id + ')">Reclamar</button></div></div>').join("")
+    + '<h2>🏰 Mazmorras por nivel (1–60)</h2>'
+    + '<p class="small muted">Cada nivel tiene su propia expedición con enemigos normales, un élite y un guardián final.</p>'
+    + data.dungeons.map(d => renderActivity(d, false)).join("")
+    + '<h2>🌋 Jefes de mundo</h2>'
+    + '<p class="small muted">Encuentros de alto nivel. Exigen la misma composición de cinco y castigan los grupos sin tanque, sanador o daño suficiente.</p>'
+    + (data.world_bosses || []).map(d => renderActivity(d, true)).join("")
+    + '<div id="dungeon-result"></div>';
 }
+
 window.dungeonRun = async (dungeonId, difficulty, modeName) => {
   if (!confirm(`¿Entrar en dificultad ${modeName}? La expedición consume salud.`)) return;
   const res = await act(`/api/characters/${character().id}/dungeon/run`,
@@ -1638,10 +1664,10 @@ async function pageGrupo() {
     ${data.invites.map(i => `<div class="card group-invite-card"><p>📩 <b>${esc(i.leader_name)}</b> te invita a su grupo.</p>
       <div class="btnrow"><button class="primary" onclick="groupAccept(${i.group_id})">Unirme</button></div></div>`).join("")}
     ${g ? `${memberRows(g.members)}
-      <div class="card group-role-card"><h3>Tu rol</h3><div class="btnrow">
-        ${[["tank","🛡️ Tanque"],["healer","💚 Sanador"],["damage","⚔️ Daño"],["support","✨ Apoyo"]]
-          .map(([r, label]) => `<button onclick="groupRole('${r}')">${label}</button>`).join("")}
-      </div></div>
+      <div class="card group-role-card"><h3>Roles del grupo</h3>
+        <p class="small muted">El rol de mazmorra lo determina la clase de cada personaje. No se puede cubrir un puesto de tanque o sanador eligiendo otro botón.</p>
+        <div class="stack">${g.members.map(m => '<div class="row between"><b>' + esc(m.name) + '</b><span class="chip">' + esc(m.role_name || "DPS") + '</span></div>').join("")}</div>
+      </div>
       ${g.is_leader ? `<div class="card"><h3>Invitar amigo</h3>
         ${data.friends.filter(f => f.username).map(f =>
           `<div class="btnrow"><button onclick="groupInvite('${esc(f.username)}')">
@@ -1854,41 +1880,51 @@ window.friendsTabSet = tab => {
   pageAmigos();
 };
 
-async function pageAmigos() {
-  loading();
-  const data = await api("/api/friends");
+async function pageAmigos(silent = false) {
+  if (!silent) loading();
+  const data = await api("/api/friends?refresh=" + Date.now());
   setBadge("amigos", data.requests.length);
   syncChrome("mas");
   const playerName = p => esc(p.character_name || p.display_name || p.first_name || p.username || "Jugador");
-  const tabButtons = `<div class="btnrow friends-tabs">
-    <button class="${window.friendsTab === "list" ? "primary" : ""}" onclick="friendsTabSet('list')">👥 Mis amigos (${data.friends.length})</button>
-    <button class="${window.friendsTab === "search" ? "primary" : ""}" onclick="friendsTabSet('search')">🔎 Buscar amigos</button>
-  </div>`;
-  const requests = data.requests.length ? `<h2>${icon("book")} Solicitudes recibidas</h2>
-    ${data.requests.map(r => `<div class="card row between friend-request-card">
-      <div><b>${playerName(r)}</b><p class="small muted">Quiere agregarte a sus amigos.</p></div>
-      <button class="primary" onclick="friendAccept('${esc(r.identifier)}')">✓ Aceptar</button>
-    </div>`).join("")}` : "";
-  const friends = data.friends.length ? data.friends.map(f => `<div class="card row between friend-card">
-      <div><b>${playerName(f)}</b><p class="small muted">Amigo</p></div>
-      <span class="chip">✓ Conectados como amigos</span>
-    </div>`).join("") : `<div class="card center muted">Todavía no tienes amigos. Entra en «Buscar amigos» para encontrar jugadores.</div>`;
-  const search = `<div class="card friend-search-panel">
-      <p class="small muted">Busca por nombre del personaje. También puedes buscar por username.</p>
-      <div class="btnrow">
-        <input id="friend-name" maxlength="40" placeholder="Nombre del jugador..." onkeydown="if(event.key==='Enter') friendSearch()">
-        <button class="primary" onclick="friendSearch()" aria-label="Buscar amigos">${icon("search")} Buscar</button>
-      </div>
-      <div id="friend-search-results" class="stack"></div>
-    </div>`;
-  view.innerHTML = `<h1 class="screen-title">${icon("people")} Amigos</h1>${tabButtons}
-    ${window.friendsTab === "list" ? requests + `<h2>${icon("people")} Mis amigos</h2>` + friends
-      + `<div class="card referral-card"><h3>${icon("gem")} Tu código de referido</h3>
-        <div class="code-box"><b>${esc(data.referral_code || "—")}</b>
-          <button onclick="copyReferral('${esc(data.referral_code || "")}')">Copiar</button></div>
-        <p class="small muted">Comparte tu código. Si alguien se registra con él y llega al nivel 5, ambos reciben 100 monedas.</p></div>`
-      : `<h2>${icon("search")} Encontrar jugadores</h2>` + search}`;
+  const tabButtons = '<div class="btnrow friends-tabs">'
+    + '<button class="' + (window.friendsTab === "list" ? "primary" : "") + '" onclick="friendsTabSet(&#39;list&#39;)">👥 Mis amigos (' + data.friends.length + ')</button>'
+    + '<button class="' + (window.friendsTab === "search" ? "primary" : "") + '" onclick="friendsTabSet(&#39;search&#39;)">🔎 Buscar amigos</button>'
+    + (window.friendsTab === "list" ? '<button onclick="friendsRefresh()">↻ Actualizar</button>' : "")
+    + '</div>';
+  const requests = data.requests.length ? '<h2>' + icon("book") + ' Solicitudes recibidas</h2>'
+    + data.requests.map(r => '<div class="card row between friend-request-card">'
+      + '<div><b>' + playerName(r) + '</b><p class="small muted">Quiere agregarte a sus amigos.</p></div>'
+      + '<button class="primary" onclick="friendAccept(&#39;' + esc(r.identifier) + '&#39;)">✓ Aceptar</button>'
+      + '</div>').join("") : "";
+  const friends = data.friends.length ? data.friends.map(f => '<div class="card row between friend-card">'
+      + '<div><b>' + playerName(f) + '</b><p class="small muted">Amigo</p></div>'
+      + '<span class="chip">✓ Conectados como amigos</span></div>').join("")
+    : '<div class="card center muted">Todavía no tienes amigos. Entra en «Buscar amigos» para encontrar jugadores.</div>';
+  const search = '<div class="card friend-search-panel">'
+      + '<p class="small muted">Busca por nombre del personaje. También puedes buscar por username.</p>'
+      + '<div class="btnrow"><input id="friend-name" maxlength="40" placeholder="Nombre del jugador..." onkeydown="if(event.key===&#39;Enter&#39;) friendSearch()">'
+      + '<button class="primary" onclick="friendSearch()" aria-label="Buscar amigos">' + icon("search") + ' Buscar</button></div>'
+      + '<div id="friend-search-results" class="stack"></div></div>';
+  view.innerHTML = '<h1 class="screen-title">' + icon("people") + ' Amigos</h1>' + tabButtons
+    + (window.friendsTab === "list"
+      ? requests + '<h2>' + icon("people") + ' Mis amigos</h2>' + friends
+        + '<div class="card referral-card"><h3>' + icon("gem") + ' Tu código de referido</h3>'
+        + '<div class="code-box"><b>' + esc(data.referral_code || "—") + '</b>'
+        + '<button onclick="copyReferral(&#39;' + esc(data.referral_code || "") + '&#39;)">Copiar</button></div>'
+        + '<p class="small muted">Comparte tu código. Si alguien se registra con él y llega al nivel 5, ambos reciben 100 monedas.</p></div>'
+      : '<h2>' + icon("search") + ' Encontrar jugadores</h2>' + search);
+  if (!window.friendsPollTimer) {
+    window.friendsPollTimer = setInterval(() => {
+      if (document.visibilityState === "visible"
+          && document.body.dataset.page === "amigos"
+          && window.friendsTab !== "search") {
+        pageAmigos(true).catch(() => {});
+      }
+    }, 15000);
+  }
 }
+window.friendsRefresh = () => pageAmigos(true);
+
 window.copyReferral = async code => {
   if (!code) return;
   try { await navigator.clipboard.writeText(code); toast("Código copiado."); }
@@ -1957,8 +1993,8 @@ async function pageEventos() {
       <input id="ev-title" maxlength="60" placeholder="Título">
       <input id="ev-desc" maxlength="500" placeholder="Descripción">
       <input id="ev-when" placeholder="2026-12-20T20:00:00-05:00">
-      <div class="row"><input id="ev-min" type="number" value="1" min="1" max="40">
-      <input id="ev-max" type="number" value="40" min="1" max="40">
+      <div class="row"><input id="ev-min" type="number" value="1" min="1" max="60">
+      <input id="ev-max" type="number" value="60" min="1" max="60">
       <input id="ev-cap" type="number" value="100" min="1" max="500"></div>
       <p class="small muted">Nivel mínimo · máximo · plazas. Fecha con zona horaria.</p>
       <div class="btnrow"><button class="primary" onclick="eventCreate()">Publicar</button></div></div>` : ""}`;
@@ -1971,7 +2007,7 @@ window.eventCreate = () => act("/api/events", {
   description: document.getElementById("ev-desc").value.trim(),
   starts_at: document.getElementById("ev-when").value.trim(),
   min_level: Number(document.getElementById("ev-min").value || 1),
-  max_level: Number(document.getElementById("ev-max").value || 40),
+  max_level: Number(document.getElementById("ev-max").value || 60),
   capacity: Number(document.getElementById("ev-cap").value || 100)
 });
 
