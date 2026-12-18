@@ -25,3 +25,8 @@ def test_dungeon_ui_explains_five_player_role_requirements():
     assert "3 DPS" in APP_JS
     assert "Mazmorras por nivel (1–60)" in APP_JS
     assert "Jefes de mundo" in APP_JS
+
+
+def test_group_invites_use_character_identifier_when_username_is_missing():
+    assert "data.friends.filter(f => f.identifier)" in APP_JS
+    assert "groupInvite('${esc(f.identifier)}')" in APP_JS
