@@ -1691,8 +1691,12 @@ async def quest_accept(callback: CallbackQuery, db: GameDatabase) -> None:
     if not character or not quest or not _quest_is_unlocked(db, character, quest):
         await callback.answer("Esta misión todavía está bloqueada.", show_alert=True)
         return
-    if not db.start_quest(character_id, quest_id):
-        await callback.answer("Esta misión ya está iniciada o completada.", show_alert=True)
+    cost = int(quest.get("cost_gold", 0))
+    if int(character["gold"]) < cost:
+        await callback.answer(f"Necesitas {cost} monedas para aceptar este contrato.", show_alert=True)
+        return
+    if not db.start_quest(character_id, quest_id, cost):
+        await callback.answer("No se pudo aceptar: ya está iniciada/completada o no tienes oro suficiente.", show_alert=True)
         return
     await callback.answer("Misión aceptada.")
     if callback.message:
