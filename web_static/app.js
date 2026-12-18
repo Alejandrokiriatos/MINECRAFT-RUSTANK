@@ -1598,7 +1598,7 @@ async function pageMazmorra() {
       <h2>${d.icon} ${esc(d.name)}</h2>
       <p>${esc(d.description)}</p>
       <p class="small muted">Jefe: <b>${esc(d.boss_name)}</b> · niveles permitidos ${d.min_level}–${d.max_level} ·
-      requiere exactamente ${d.recommended_party} jugadores: al menos 1 Tanque y 1 Sanador. Se recomienda llevar DPS; sin DPS dedicado el daño baja y los encuentros se alargan. La expedición consume salud;
+      requiere exactamente ${d.recommended_party} jugadores: al menos 1 Tanque y 1 Sanador. La composición ideal es 1 Tanque, 1 Sanador y 3 DPS. Si faltan DPS, el daño baja y los enemigos resisten más. La expedición consume salud;
       cuatro recompensas completas al día; después, la mitad.</p>
       <div class="btnrow">${d.difficulties.map(m => `
         <button class="${m.unlocked ? "primary" : ""}" ${m.unlocked ? "" : "disabled"}
