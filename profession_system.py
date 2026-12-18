@@ -189,7 +189,7 @@ def buy_tool(db: Any, character_id: int, profession_id: str) -> dict:
         conn.execute(
             "UPDATE character_professions SET tool_tier=? WHERE character_id=? AND profession_id=?",
             (tier, character_id, profession_id))
-    return {"message": "Herramienta mejorada: recolectas con menos manos vacías."}
+    return {"message": "Herramienta mejorada: aumenta la calidad y la posibilidad de materiales raros."}
 
 def _gain_skill(conn, character_id: int, profession_id: str, required: int,
                 rng: random.Random) -> int:
@@ -213,16 +213,13 @@ def _add_item(conn, character_id: int, item_id: str, quantity: int) -> None:
 
 def _yield_roll(profession: str, tier: int, skill: int, required: int,
                 tool_tier: int, rng: random.Random) -> list[tuple[str, int]]:
-    """Tirada de farmeo: manos vacías / común / poco común / raro."""
+    """Tirada de farmeo: material común garantizado y extras de calidad."""
     advantage = max(0, skill - required)
     # La recolección básica siempre entrega al menos material común.
     # La habilidad y la herramienta mejoran la calidad, no bloquean el farmeo.
-    empty = 0.0
     rare = min(0.12, 0.045 + advantage * 0.001 + tool_tier * 0.015)
     uncommon = 0.13
     roll = rng.random()
-    if roll < empty:
-        return []
     if roll < empty + rare:
         return [(material_id(profession, tier, 2), 1),
                 (material_id(profession, tier, 0), 1)]
