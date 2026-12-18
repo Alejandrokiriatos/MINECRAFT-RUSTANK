@@ -146,15 +146,12 @@ def test_first_raid_is_completable_with_full_normal_dungeon_gear_and_valid_roles
         assert set_raid_member_role(db, cid, role, healing, tank)
         with db.connection() as conn:
             conn.execute("UPDATE characters SET level=10 WHERE id=?", (cid,))
-        db._apply_level_growth_for_test if False else None
+            db._apply_level_growth(conn, cid, 10)
+            conn.execute("UPDATE character_stats SET hp=max_hp WHERE character_id=?", (cid,))
         for item_id in NORMAL_DUNGEON_GEAR_SETS[1]:
             item = get_item(item_id)
             assert db.add_item(cid, item_id)
             assert db.equip_item(cid, item_id, item["slot"])
-        with db.connection() as conn:
-            conn.execute(
-                "UPDATE character_stats SET hp=max_hp WHERE character_id=?", (cid,)
-            )
     result = simulate_raid(db, characters, "bastion_vigilia", seed=17)
     assert result["party_size"] == 10
     assert len(result["encounters"]) == 3
