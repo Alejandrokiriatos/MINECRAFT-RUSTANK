@@ -81,8 +81,8 @@ def simulate_dungeon(
     if dungeon_id not in DUNGEONS or difficulty not in DUNGEON_DIFFICULTIES:
         raise ValueError("Mazmorra o dificultad inexistente.")
     ids = [int(value) for value in character_ids]
-    if not ids or len(ids) > MAX_DUNGEON_PARTY or len(set(ids)) != len(ids):
-        raise ValueError("El grupo debe tener entre uno y cinco personajes distintos.")
+    if len(ids) != DUNGEON_PARTY_SIZE or len(set(ids)) != len(ids):
+        raise ValueError(f"La mazmorra requiere exactamente {DUNGEON_PARTY_SIZE} personajes distintos.")
     dungeon = DUNGEONS[dungeon_id]
     mode = DUNGEON_DIFFICULTIES[difficulty]
     members = []
@@ -132,6 +132,7 @@ def simulate_dungeon(
             "max_hp": int(profile["max_hp"]),
             "profile": profile,
             "damage_done": 0,
+            "healing_done": 0,
             "knocked_out": False,
         })
 
@@ -234,7 +235,7 @@ def simulate_dungeon(
                             "enemy_hp": enemy_hp,
                         },
                         enemy_for_turn,
-                        profile,
+                        turn_profile,
                         action,
                     )
                     damage = max(0, enemy_hp - int(turn["enemy_hp"]))
