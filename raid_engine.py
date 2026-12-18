@@ -106,6 +106,8 @@ def simulate_raid(db: Any, character_ids: list[int], raid_id: str,
                 ) AND character_id IN ({','.join('?' for _ in ids)})""",
             [ids[0], *ids],
         ).fetchall()}
+    if len({int(char["telegram_id"]) for char in chars.values()}) != RAID_PARTY_SIZE:
+        raise ValueError("La banda necesita diez cuentas de jugador diferentes.")
     members = []
     for cid in ids:
         char = chars.get(cid)
