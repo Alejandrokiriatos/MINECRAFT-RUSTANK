@@ -573,8 +573,6 @@ def search_players(db: Any, telegram_id: int, query: str,
     needle = str(query or "").strip().lstrip("@").casefold()
     if len(needle) < 2 or len(needle) > 40:
         return []
-    escaped = needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    pattern = f"%{escaped}%"
     with db.connection() as conn:
         rows = conn.execute(
             """SELECT u.telegram_id,u.username,u.first_name,
@@ -583,14 +581,14 @@ def search_players(db: Any, telegram_id: int, query: str,
                        AS character_name
                FROM users u
                WHERE u.telegram_id<>?
-                 AND (lower(COALESCE(u.username,'')) LIKE ? ESCAPE '\\'
+                 AND (instr(lower(COALESCE(u.username,'')),?)>0
                       OR EXISTS (SELECT 1 FROM characters c
                                  WHERE c.telegram_id=u.telegram_id
-                                   AND lower(c.name) LIKE ? ESCAPE '\\'))
+                                   AND instr(lower(c.name),?)>0))
                ORDER BY CASE WHEN lower(COALESCE(u.username,''))=? THEN 0 ELSE 1 END,
                         COALESCE(u.username,u.first_name,character_name)
                LIMIT ?""",
-            (int(telegram_id), pattern, pattern, needle,
+            (int(telegram_id), needle, needle, needle,
              max(1, min(30, int(limit)))),
         ).fetchall()
         results = []
