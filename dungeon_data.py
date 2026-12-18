@@ -1,4 +1,4 @@
-"""Catálogo de 60 mazmorras de grupo y jefes de mundo de GAME ANK."""
+"""Catálogo activo de 40 mazmorras de grupo y jefes de mundo de GAME ANK."""
 from __future__ import annotations
 
 from combat_data import ENEMIES, available_enemies
