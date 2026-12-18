@@ -353,6 +353,43 @@ def test_http_open_beta_registration_without_smtp(db, monkeypatch):
     asyncio.run(main())
 
 
+def test_http_signup_accepts_optional_referral_code(db):
+    from community_systems import get_referral_code
+
+    inviter = email_auth.register(db, "http-inviter@example.com", PASSWORD)
+    inviter_id = session_account(db, inviter["token"])
+    code = get_referral_code(db, inviter_id)
+
+    async def scenario(client):
+        registered = await client.post("/api/auth/register", json={
+            "email": "http-referred@example.com",
+            "password": PASSWORD,
+            "referral_code": code,
+        })
+        assert registered.status == 200
+        body = await registered.json()
+        assert body["referral_registered"] is True
+        referred_id = session_account(
+            db, registered.cookies["game_ank_session"].value)
+        with db.connection() as conn:
+            row = conn.execute(
+                "SELECT referrer_telegram_id FROM referrals "
+                "WHERE referred_telegram_id=?", (referred_id,)).fetchone()
+        assert row["referrer_telegram_id"] == inviter_id
+
+    async def main():
+        app = web.Application()
+        app["db"] = db
+        register_web_routes(app)
+        client = TestClient(TestServer(app))
+        await client.start_server()
+        try:
+            await scenario(client)
+        finally:
+            await client.close()
+    asyncio.run(main())
+
+
 def test_reregister_existing_account_never_overwrites_it(db, mailer):
     """Regresión: crear de nuevo una cuenta existente no la toca."""
     session = register_verified(db, mailer, "dueno.cuenta@gmail.com")
