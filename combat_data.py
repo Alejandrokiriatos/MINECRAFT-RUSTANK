@@ -262,6 +262,31 @@ from late_game_content import LATE_GAME_ENEMIES, LATE_GAME_ELITES
 ENEMIES.update(LATE_GAME_ENEMIES)
 ENEMIES.update(LATE_GAME_ELITES)
 
+ZONE_NAMES = {
+    "aster": "Aster",
+    "cuenca_nhalor": "Cuenca de Nhalor",
+    "salinas_orveth": "Salinas de Orveth",
+    "bosque_vaelora": "Bosque de Vaelora",
+    "cumbres_ceniza": "Cumbres de Ceniza",
+    "trono_eclipse": "Trono del Eclipse",
+}
+
+
+def zone_for_level(level: int) -> str:
+    level = max(1, min(60, int(level)))
+    if level <= 10:
+        return "aster"
+    if level <= 20:
+        return "cuenca_nhalor"
+    if level <= 30:
+        return "salinas_orveth"
+    if level <= 40:
+        return "bosque_vaelora"
+    if level <= 50:
+        return "cumbres_ceniza"
+    return "trono_eclipse"
+
+
 CLASS_SKILLS = {
     "bastion":{"name":"Golpe de muralla","multiplier":1.55,"heal":0},
     "juramentado":{"name":"Voto luminoso","multiplier":1.40,"heal":12},
