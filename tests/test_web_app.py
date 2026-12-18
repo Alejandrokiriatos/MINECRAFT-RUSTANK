@@ -362,6 +362,20 @@ def test_email_only_players_can_search_and_add_friends_in_web_service(db):
     assert svc.friends_view(db, -501)["friends"][0]["character_name"] == "DragonWeb"
 
 
+def test_email_friend_without_username_can_be_invited_to_group_by_character_name(db):
+    leader = make_hero(db, PLAYER, "LeaderWeb")
+    db.upsert_user(OTHER, None, "Amigo sin username")
+    friend = db.create_character(OTHER, "AmigoSinUsername", "pacto", "brumarios", "rastreador")
+
+    assert svc.friend_request(db, PLAYER, "AmigoSinUsername")["message"] == "Solicitud enviada."
+    svc.friend_accept(db, OTHER, "LeaderWeb")
+    svc.group_create(db, PLAYER, leader)
+    invited = svc.group_invite(db, PLAYER, leader, "AmigoSinUsername")
+    assert invited["group"]["members"]
+    assert any(member["name"] == "AmigoSinUsername" for member in invited["group"]["members"]) is False
+    assert invited["group"]["pending_invites"]
+
+
 def test_dungeon_view_and_run_require_five_player_group(db):
     hero = make_hero(db)
     _set_level(db, hero, 5)
