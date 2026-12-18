@@ -34,10 +34,10 @@ def test_catalog_has_no_unknown_item_references_and_tracks_exact_orphans():
     # Los objetos de profesiones tienen fuente propia: farmeo y recetas.
     profession_sources = set(PROFESSION_ITEMS)
     assert {r["product_id"] for r in RECIPES.values()} <= profession_sources
-    assert len(ITEMS) == 129 + len(profession_sources)
-    assert len(combat_sources) == 121
+    assert len(ITEMS) == 131 + len(profession_sources)
+    assert len(combat_sources) == 123
     assert len(quest_sources) == 65
-    assert len(all_sources) == 129
+    assert len(all_sources) == 131
     assert set(ITEMS) - all_sources - profession_sources == EXPECTED_UNSOURCED_ITEMS
 
 
@@ -79,7 +79,7 @@ def test_six_regions_keep_documented_equipment_slot_gaps_visible():
         ("trono", 51, 60, set()),
     )
     expected_counts = {
-        "aster": 58, "nhalor": 16, "orveth": 16, "vaelora": 17,
+        "aster": 58, "nhalor": 16, "orveth": 17, "vaelora": 18,
         "cumbres": 11, "trono": 11,
     }
 
