@@ -109,11 +109,15 @@ def simulate_dungeon(
         character = characters_by_id.get(character_id)
         if not character:
             raise ValueError("Uno de los personajes no existe.")
-        if int(character["level"]) < max(int(dungeon["min_level"]), int(mode["min_level"])):
-            raise ValueError(
-                f"{dungeon['name']} ({mode['name']}) requiere nivel "
-                f"{max(int(dungeon['min_level']), int(mode['min_level']))}."
-            )
+        level = int(character["level"])
+        required_level = max(int(dungeon["min_level"]), int(mode["min_level"]))
+        maximum_level = int(dungeon["max_level"])
+        if level < required_level or level > maximum_level:
+            if level < required_level:
+                reason = f"requiere nivel mínimo {required_level}"
+            else:
+                reason = f"solo admite personajes hasta nivel {maximum_level}"
+            raise ValueError(f"{dungeon['name']} ({mode['name']}) {reason}.")
         stats = db.get_character_stats(character_id)
         if not stats or int(stats["hp"]) <= 0:
             raise ValueError(f"{character['name']} no tiene salud suficiente para iniciar.")
