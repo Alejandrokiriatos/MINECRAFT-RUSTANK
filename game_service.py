@@ -55,7 +55,8 @@ from dungeon_data import (DUNGEONS, DUNGEON_DIFFICULTIES, DUNGEON_PARTY_SIZE,
                           DUNGEON_REQUIRED_ROLES, DUNGEON_RECOMMENDED_DAMAGE)
 from daily_quest_data import build_daily_contract
 from database import health_regeneration_amount
-from game_data import (CLASSES, FACTIONS, RACES, get_class, get_race,\n                       get_class_group_roles)
+from game_data import (CLASSES, FACTIONS, RACES, get_class, get_race,
+                       get_class_group_roles)
 from item_data import RARITIES, SLOTS, get_item
 from progression import xp_to_next_level
 from quest_data import QUESTS
