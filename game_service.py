@@ -55,7 +55,7 @@ from dungeon_data import (DUNGEONS, DUNGEON_DIFFICULTIES, DUNGEON_PARTY_SIZE,
                           DUNGEON_REQUIRED_ROLES, DUNGEON_RECOMMENDED_DAMAGE)
 from daily_quest_data import build_daily_contract
 from database import health_regeneration_amount
-from game_data import CLASSES, FACTIONS, RACES, get_class, get_race
+from game_data import (CLASSES, FACTIONS, RACES, get_class, get_race,\n                       get_class_group_roles)
 from item_data import RARITIES, SLOTS, get_item
 from progression import xp_to_next_level
 from quest_data import QUESTS
@@ -815,8 +815,10 @@ def _member_view(member: dict) -> dict[str, Any]:
         "id": int(member["id"]), "name": member["name"],
         "level": int(member["level"]),
         "class_name": cls.get("name", member.get("class_id", "")),
+        "class_id": member.get("class_id", ""),
         "role": member.get("role"),
         "role_name": ROLE_NAMES.get(member.get("role"), member.get("role")),
+        "available_roles": list(get_class_group_roles(member.get("class_id", ""))),
     }
 
 
