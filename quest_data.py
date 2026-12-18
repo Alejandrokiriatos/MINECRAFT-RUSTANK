@@ -713,9 +713,9 @@ QUESTS = {
         "xp":7200,"gold":1920,"items":["slagforged_greaves"],
     },
     "cinder_colossus_51": {
-        "title":"El corazón del crisol","level":45,"type":"hunt","prerequisites":["slag_golem_50"],"enemy_id":"cinder_colossus","count":1,
-        "summary":"El Coloso del crisol ha despertado y amenaza con fundir los cimientos de la ciudadela.","accept":"Los exploradores de la frontera te entregan un informe urgente. El Coloso del crisol ha despertado y amenaza con fundir los cimientos de la ciudadela. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota al Coloso del crisol.","report":"La fragua se apaga por primera vez en siglos. El núcleo que lo mantenía vivo queda en tus manos.",
-        "xp":9800,"gold":2650,"items":["crucible_heart"],
+        "title":"El corazón del crisol","level":45,"type":"hunt","prerequisites":["slag_golem_50"],"enemy_id":"ember_knight","count":2,
+        "summary":"El Coloso del crisol ha despertado. Los caballeros de ceniza custodian los accesos al corazón de la ciudadela.","accept":"Los exploradores de la frontera te entregan un informe urgente. El Coloso del crisol ha despertado y amenaza con fundir los cimientos de la ciudadela. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota a 2 caballeros de ceniza para abrir el acceso al crisol.","report":"La guardia se retira y el camino al crisol queda libre. El Coloso espera dentro de la mazmorra.",
+        "xp":9800,"gold":2650,"items":["slagforged_greaves"],
     },
     "aurora_herald_52": {
         "title":"La señal del alba","level":46,"type":"hunt","prerequisites":["cinder_colossus_51"],"enemy_id":"aurora_herald","count":2,
@@ -738,9 +738,9 @@ QUESTS = {
         "xp":9300,"gold":2420,"items":["skywarden_helm"],
     },
     "zenith_guardian_56": {
-        "title":"La puerta del cenit","level":50,"type":"hunt","prerequisites":["sky_watchman_55"],"enemy_id":"zenith_guardian","count":1,
-        "summary":"El Guardián del cenit ha sellado el paso hacia el Firmamento de Ankara.","accept":"Los exploradores de la frontera te entregan un informe urgente. El Guardián del cenit ha sellado el paso hacia el Firmamento de Ankara. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota al Guardián del cenit.","report":"La bóveda se abre y una corona cae sobre el altar vacío.",
-        "xp":12500,"gold":3200,"items":["zenith_crown"],
+        "title":"La puerta del cenit","level":50,"type":"hunt","prerequisites":["sky_watchman_55"],"enemy_id":"sky_watchman","count":2,
+        "summary":"Los vigías del firmamento han sellado el paso hacia la bóveda del cenit.","accept":"Los exploradores de la frontera te entregan un informe urgente. El Guardián del cenit ha sellado el paso hacia el Firmamento de Ankara. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota a 2 vigías del firmamento para despejar la entrada.","report":"La entrada queda despejada. El Guardián del cenit espera en el templo.",
+        "xp":12500,"gold":3200,"items":["skywarden_helm"],
     },
     "void_stalker_57": {
         "title":"Huellas en el vacío","level":51,"type":"hunt","prerequisites":["zenith_guardian_56"],"enemy_id":"void_stalker","count":2,
@@ -763,9 +763,9 @@ QUESTS = {
         "xp":12400,"gold":3140,"items":["eclipse_boots"],
     },
     "eclipse_harbinger_61": {
-        "title":"La última noche","level":55,"type":"hunt","prerequisites":["eclipse_knight_60"],"enemy_id":"eclipse_harbinger","count":1,
-        "summary":"El Heraldo del eclipse ha comenzado el ritual que borrará las rutas del cielo.","accept":"Los exploradores de la frontera te entregan un informe urgente. El Heraldo del eclipse ha comenzado el ritual que borrará las rutas del cielo. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota al Heraldo del eclipse.","report":"El eclipse se rompe. En el centro del círculo queda un núcleo de oscuridad contenida.",
-        "xp":15500,"gold":3950,"items":["eclipse_core"],
+        "title":"La última noche","level":55,"type":"hunt","prerequisites":["eclipse_knight_60"],"enemy_id":"eclipse_knight","count":2,
+        "summary":"Los caballeros del eclipse preparan el ritual que borrará las rutas del cielo.","accept":"Los exploradores de la frontera te entregan un informe urgente. El Heraldo del eclipse ha comenzado el ritual que borrará las rutas del cielo. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota a 2 caballeros del eclipse para alcanzar la Espira del Abismo.","report":"El círculo pierde su guardia. El Heraldo del eclipse aguarda en la mazmorra.",
+        "xp":15500,"gold":3950,"items":["eclipse_boots"],
     },
     "rift_reaver_62": {
         "title":"Saqueadores de grietas","level":56,"type":"hunt","prerequisites":["eclipse_harbinger_61"],"enemy_id":"rift_reaver","count":2,
@@ -788,8 +788,8 @@ QUESTS = {
         "xp":17400,"gold":4400,"items":["endwatcher_shield"],
     },
     "fragment_echo_66": {
-        "title":"El destino del fragmento","level":60,"type":"hunt","prerequisites":["end_sentinel_65"],"enemy_id":"fragment_echo","count":1,
-        "summary":"El Eco del Fragmento ha despertado. Si alcanza las rutas exteriores, podría alterar caminos que la Hermandad selló hace siglos.","accept":"Los exploradores de la frontera te entregan un informe urgente. El Eco del Fragmento ha despertado. Si alcanza las rutas exteriores, podría alterar caminos que la Hermandad selló hace siglos. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota al Eco del Fragmento.","report":"El Eco se disipa y las rutas recuperan su estabilidad. Su núcleo queda como prueba de que has alcanzado el límite de esta expansión.",
-        "xp":22000,"gold":5600,"items":["fragment_echo_core"],
+        "title":"El destino del fragmento","level":60,"type":"hunt","prerequisites":["end_sentinel_65"],"enemy_id":"end_sentinel","count":2,
+        "summary":"Los centinelas del final protegen el Trono del Umbral. Debes abrirte paso hasta la última cámara.","accept":"Los exploradores de la frontera te entregan un informe urgente. El Eco del Fragmento ha despertado. Si alcanza las rutas exteriores, podría alterar caminos que la Hermandad selló hace siglos. «No podemos avanzar mientras esa amenaza siga viva. Enfréntala y regresa con una prueba».","objective":"Derrota a 2 centinelas del final y abre el último umbral.","report":"La última puerta se abre. El Eco del Fragmento aguarda en el Trono del Umbral.",
+        "xp":22000,"gold":5600,"items":["endwatcher_shield"],
     },
 }
