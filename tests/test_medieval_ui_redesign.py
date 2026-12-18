@@ -3,6 +3,7 @@
 Estas pruebas verifican que la nueva familia de iconos, tema, manifiesto
 y clases por pantalla se mantengan consistentes durante el trabajo visual.
 """
+import base64
 import json
 import re
 from pathlib import Path
@@ -12,6 +13,8 @@ APP_JS = (ROOT / "web_static" / "app.js").read_text(encoding="utf-8")
 APP_CSS = (ROOT / "web_static" / "app.css").read_text(encoding="utf-8")
 INDEX = (ROOT / "web_static" / "index.html").read_text(encoding="utf-8")
 SW = (ROOT / "web_static" / "sw.js").read_text(encoding="utf-8")
+WEB_APP = (ROOT / "web_app.py").read_text(encoding="utf-8")
+GAME_SERVICE = (ROOT / "game_service.py").read_text(encoding="utf-8")
 MANIFEST = json.loads(
     (ROOT / "web_static" / "manifest.webmanifest").read_text(encoding="utf-8")
 )
@@ -131,3 +134,37 @@ def test_router_only_adds_visual_page_metadata():
                   '"mochila": pageMochila', '"gremio": pageGremio',
                   '"amigos": pageAmigos'):
         assert route in APP_JS
+
+
+def test_base_palette_is_medieval_from_the_first_style_rule():
+    root = re.search(r":root\\s*\\{([^}]*)\\}", APP_CSS, re.S)
+    assert root, "Falta la paleta base"
+    variables = dict(re.findall(r"--([a-z0-9-]+):\\s*(#[0-9a-fA-F]{6})", root.group(1)))
+    assert variables["bg"] == "#151b24"
+    assert variables["card"] == "#222e39"
+    assert variables["ink"] == "#eee6d4"
+    assert variables["gold2"] == "#dfc17e"
+    assert variables["parchment"] == "#e7d9b9"
+
+
+def test_cover_art_is_packaged_and_served_by_the_existing_asset_route():
+    asset = ROOT / "assets" / "bosses" / "chamber_sentinel.webp.b64"
+    assert 'url("/app/assets/bosses/chamber_sentinel.webp")' in APP_CSS
+    assert asset.is_file(), "Falta el arte de portada en Base64"
+    raw = base64.b64decode(asset.read_text(encoding="ascii").strip(), validate=True)
+    assert raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"
+    assert 'router.add_get("/app/assets/{path:.*}", app_asset)' in WEB_APP
+    assert 'path.name + ".b64"' in WEB_APP
+
+
+def test_inventory_row_uses_fields_returned_by_the_item_view():
+    item_view = GAME_SERVICE.split("def item_view(", 1)[1].split(
+        "\\ndef equipment_view(", 1
+    )[0]
+    for field in ('"slot_name"', '"level"', '"attack"', '"defense"', '"kind"'):
+        assert field in item_view
+    assert 'item.kind === "weapon"' in APP_JS
+    assert 'item.kind === "armor"' in APP_JS
+    assert 'item.kind === "accessory"' in APP_JS
+    assert 'item.kind === "material"' in APP_JS
+    assert 'item.kind === "consumable"' in APP_JS
