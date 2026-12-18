@@ -23,7 +23,7 @@ def test_dungeon_ui_explains_five_player_role_requirements():
     assert "exactamente 5 jugadores" in APP_JS
     assert "1 Tanque y 1 Sanador obligatorios" in APP_JS
     assert "3 DPS" in APP_JS
-    assert "Mazmorras por nivel (1–60)" in APP_JS
+    assert "Mazmorras por nivel (1–40)" in APP_JS
     assert "Jefes de mundo" in APP_JS
 
 
