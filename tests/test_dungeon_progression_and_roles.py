@@ -18,19 +18,19 @@ def test_dungeon_catalog_covers_every_level_from_five_to_forty():
         for enemy_id in dungeon["encounters"]
     }
     assert set(range(5, 41)).issubset(covered_levels)
-    assert len(DUNGEONS) == 20
+    assert len(DUNGEONS) == 24
     assert all(1 <= entry["min_level"] <= entry["max_level"] <= 40
                for entry in DUNGEONS.values())
     assert all(
         any(entry["min_level"] <= level <= entry["max_level"]
             for entry in DUNGEONS.values())
-        for level in range(5, 41)
+        for level in range(1, 41)
     )
 
 
 def test_every_dungeon_has_five_player_requirement_and_valid_encounters():
     assert len(DUNGEONS) == 20
-    assert len({dungeon["boss_id"] for dungeon in DUNGEONS.values()}) == 20
+    assert len({dungeon["boss_id"] for dungeon in DUNGEONS.values()}) == 24
     for dungeon in DUNGEONS.values():
         assert dungeon["recommended_party"] == DUNGEON_PARTY_SIZE == 5
         assert dungeon["boss_id"] in dungeon["encounters"]
@@ -38,8 +38,8 @@ def test_every_dungeon_has_five_player_requirement_and_valid_encounters():
 
 
 def test_dungeon_unlocks_follow_current_level_cap():
-    assert available_dungeons(1) == []
-    assert len(available_dungeons(5)) == 1
+    assert len(available_dungeons(1)) == 1
+    assert len(available_dungeons(5)) == 3
     assert len(available_dungeons(20)) == 5
     assert len(available_dungeons(40)) == 2
     assert available_dungeons(60) == []
@@ -94,7 +94,7 @@ def test_instance_bosses_are_only_available_inside_their_dungeons():
         for enemy_id, enemy in ENEMIES.items()
         if enemy.get("instance_only")
     }
-    assert len(instance_bosses) == 12
+    assert len(instance_bosses) == 16
     world_encounters = {
         enemy_id
         for level in range(1, 41)
