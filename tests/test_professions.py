@@ -229,11 +229,13 @@ def test_view_clara_para_jugador_con_recetas_nodos_y_bonos(tmp_path):
                 if n["profession"] == "mineria" and n["skill_required"] == 1)
     assert node["available"] and node["color"] == "naranja"
     assert node["color_icon"] == "🟠" and node["seconds_to_respawn"] == 0
-    # Nodo agotado: indica minutos restantes.
+    # Nodo agotado para este personaje: indica minutos restantes.
+    # El estado global antiguo se conserva, pero ya no controla la vista.
     with db.connection() as conn:
         conn.execute(
-            "INSERT INTO profession_node_state(node_id,charges,respawn_at) VALUES(?,?,?)",
-            (node["id"], 0, time.time() + 125))
+            """INSERT INTO character_profession_node_state(
+                   character_id,node_id,charges,respawn_at) VALUES(?,?,?,?)""",
+            (hero["id"], node["id"], 0, time.time() + 125))
     view = professions_view(db, hero)
     node = next(n for n in view["nodes"] if n["id"] == node["id"])
     assert not node["available"]
