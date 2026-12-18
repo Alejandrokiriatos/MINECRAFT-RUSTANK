@@ -2355,6 +2355,8 @@ const CREATION_STEPS = { "crear": 1, "crear/raza": 2, "crear/clase": 3,
                          "crear/nombre": 4 };
 window.route = async function route() {
   const name = (location.hash.replace(/^#\//, "") || "inicio").split("?")[0];
+  document.body.dataset.page = (name || "inicio").replace(/\//g, "-");
+  view.dataset.page = document.body.dataset.page;
   if (!account) {
     try { await loadAccount(); } catch (err) { account = null; }
   }
