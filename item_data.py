@@ -145,7 +145,7 @@ LEVEL_60_ITEMS = {
     "chronal_mantle": {"name":"Manto de las horas perdidas","slot":"cloak","rarity":"epic","level":57,"attack":52,"defense":72,"price":10800,"kind":"armor"},
     "drakebone_plate": {"name":"Coraza de hueso cronario","slot":"chest","rarity":"epic","level":58,"attack":44,"defense":82,"price":11200,"kind":"armor"},
     "endwatcher_shield": {"name":"Escudo del centinela final","slot":"offhand","rarity":"legendary","level":59,"attack":22,"defense":92,"price":12600,"kind":"armor"},
-    "ankara_soul": {"name":"Alma de Ankara","slot":"amulet","rarity":"legendary","level":60,"attack":115,"defense":88,"price":15500,"kind":"accessory"},
+    "fragment_echo_core": {"name":"Núcleo del Eco","slot":"amulet","rarity":"legendary","level":60,"attack":115,"defense":88,"price":15500,"kind":"accessory"},
 }
 ITEMS.update(LEVEL_60_ITEMS)
 
