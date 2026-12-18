@@ -184,6 +184,22 @@ def test_vaelora_quest_rewards_are_all_in_equipment_catalog():
 
 
 
+def test_future_campaign_is_hidden_and_cannot_be_accepted_at_level_forty(tmp_path):
+    import game_service as service
+
+    db = GameDatabase(tmp_path / "future-quests.sqlite3")
+    db.initialize()
+    character_id = make_character(db, 203)
+    with db.connection() as conn:
+        conn.execute("UPDATE characters SET level=40, xp=0 WHERE id=?", (character_id,))
+
+    board = service.quest_board(db, 203, character_id)
+    assert board["quests"]
+    assert all(quest["level"] <= 40 for quest in board["quests"])
+    with pytest.raises(service.ServiceError, match="expansión futura"):
+        service.accept_quest(db, 203, character_id, "late_campaign_41")
+
+
 def test_late_campaign_connects_every_level_41_to_60_with_enemy_and_reward():
     from combat_data import ENEMIES
     from item_data import get_item
