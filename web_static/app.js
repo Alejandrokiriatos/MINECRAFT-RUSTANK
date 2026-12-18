@@ -1201,6 +1201,7 @@ async function pageExplorar() {
       <p>${icon("heart")} <b>${data.hp}/${data.max_hp}</b>
       <span class="muted small">· recuperas +${data.regen_per_minute} por minuto fuera de combate</span></p>
       ${bar(data.hp, data.max_hp)}
+      <p><b>${esc(data.zone_name || "Aster")}</b> · Región de nivel ${data.character.level <= 10 ? "1–10" : data.character.level <= 20 ? "11–20" : data.character.level <= 30 ? "21–30" : data.character.level <= 40 ? "31–40" : data.character.level <= 50 ? "41–50" : "51–60"}</p>
       <p class="small muted">Enemigos de tu región y tu rango de nivel.
       Nivel recomendado: el de cada enemigo; si te supera, pega más fuerte.</p>
     </div>
