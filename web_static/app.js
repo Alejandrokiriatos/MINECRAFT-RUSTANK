@@ -3,6 +3,7 @@
    navegación inferior y reintentos para conexión mala. */
 const view = document.getElementById("view");
 const nav = document.getElementById("bottomnav");
+const sideNav = document.getElementById("sidebar");
 const toastEl = document.getElementById("toast");
 let account = null;
 let characterId = Number(localStorage.getItem("game_ank_character") || 0) || null;
@@ -222,10 +223,14 @@ const NO_NAV_ROUTES = ["bienvenida", "entrar", "registro", "verificar",
 function syncChrome(routeName) {
   const c = character();
   document.getElementById("top-character").innerHTML = c
-    ? `${esc(c.display_name)} · Nv ${c.level}<br>${icon("coin")} ${c.gold} · ${icon("heart")} ${c.hp}/${c.max_hp}` : "";
+    ? `<span class="top-name">${esc(c.display_name)} <b>Nv ${c.level}</b></span>
+       <span class="top-metrics"><span class="top-hp">${icon("heart")} ${c.hp}/${c.max_hp}</span>
+       <span class="top-gold">${icon("coin")} ${c.gold}</span></span>` : "";
   /* La barra inferior solo existe cuando ya hay personaje y se está
      jugando: nada de Mochila/Explorar en la portada ni creando. */
   nav.hidden = !c || NO_NAV_ROUTES.includes(routeName);
+  sideNav.hidden = !c || NO_NAV_ROUTES.includes(routeName);
+  document.body.classList.toggle("has-character", !!c && !NO_NAV_ROUTES.includes(routeName));
   document.body.classList.toggle("no-nav", nav.hidden);
   const MAS_ROUTES = ["mercado", "mazmorra", "grupo", "gremio", "amigos",
     "eventos", "configuracion", "admin", "profesiones"];
@@ -234,6 +239,8 @@ function syncChrome(routeName) {
   renderBadges();
   nav.querySelectorAll("button").forEach(b =>
     b.classList.toggle("active", b.dataset.route === active));
+  sideNav.querySelectorAll("button[data-route]").forEach(b =>
+    b.classList.toggle("active", b.dataset.route === routeName));
 }
 /* Una sola fuente de estado: cualquier página que reciba datos frescos
    del personaje (combate, mochila, detalle) actualiza la cabecera con
@@ -247,10 +254,10 @@ function updateCharacterState(patch, routeName) {
   }
   syncChrome(routeName || (location.hash.replace(/^#\//, "") || "inicio"));
 }
-nav.addEventListener("click", e => {
+[nav, sideNav].forEach(container => container.addEventListener("click", e => {
   const btn = e.target.closest("button[data-route]");
   if (btn) location.hash = "#/" + btn.dataset.route;
-});
+}));
 window.go = route => { location.hash = "#/" + route; };
 
 /* ---------- Entrada: inicio, entrar y registro, cada uno su página ---------- */
