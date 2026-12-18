@@ -1,6 +1,7 @@
 from community_systems import (
-    accept_raid_invite, create_raid_group, get_raid_group_for_character,
-    invite_raid_member, set_raid_member_role,
+    accept_raid_invite, claim_raid_rewards, create_raid_group,
+    get_raid_group_for_character, invite_raid_member, save_raid_run,
+    set_raid_member_role,
 )
 from database import GameDatabase
 from item_data import NORMAL_DUNGEON_GEAR_SETS, get_item
@@ -118,6 +119,18 @@ def test_raid_can_be_formed_without_guild_and_invites_ten_distinct_accounts(tmp_
     assert set_raid_member_role(db, characters[3], "healer", healing_assignment="raid")
     for index in range(4, 10):
         assert set_raid_member_role(db, characters[index], "damage")
+    result = {
+        "success": True,
+        "rewards": [
+            {"character_id": cid, "role": "tank" if i < 2 else "healer" if i < 4 else "damage",
+             "hp_remaining": 0, "xp": 0, "gold": 0, "item_id": None}
+            for i, cid in enumerate(characters)
+        ],
+    }
+    run_id = save_raid_run(db, group_id, "bastion_vigilia", 17, result)
+    assert run_id is not None
+    assert claim_raid_rewards(db, run_id, characters[0]) is not None
+    assert claim_raid_rewards(db, run_id, characters[0]) is None
 
 
 def test_first_raid_is_completable_with_full_normal_dungeon_gear_and_valid_roles(tmp_path):
