@@ -128,6 +128,13 @@ const ICON_PATHS = {
   gear: '<circle cx="12" cy="12" r="3.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
+  search: '<circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 5 5"/>',
+  users: '<circle cx="8" cy="9" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M2.5 20c.4-3.5 2.2-5.3 5.5-5.3s5.1 1.8 5.5 5.3M14 15.1c2.6-.5 5.8.9 6.2 4.9"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/>',
+  bed: '<path d="M3 19V6M3 15h18v4M3 11h18v4M7 11V8a2 2 0 0 1 4 0v3M13 11V9a2 2 0 0 1 4 0v2"/>',
+  box: '<path d="m4 8 8-4 8 4v10l-8 4-8-4z"/><path d="m4 8 8 4 8-4M12 12v10M8 6l8 4"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
   eye: '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="3"/>'
 };
 function icon(name, cls = "") {
@@ -158,7 +165,15 @@ function factionIcon(id) { return icon(FACTION_ICONS[id] || "shield"); }
 function raceIcon(id) { return icon(RACE_ICONS[id] || "compass"); }
 function classIcon(id) { return icon(CLASS_ICONS[id] || "sword"); }
 function slotIcon(slot) { return icon(SLOT_ICON_NAMES[slot] || "bag"); }
-function itemIcon(item) { return slotIcon(item && item.slot); }
+function itemIcon(item) {
+  if (!item) return icon("bag");
+  if (item.kind === "weapon") return icon("sword");
+  if (item.kind === "armor") return slotIcon(item.slot);
+  if (item.kind === "accessory") return icon("gem");
+  if (item.kind === "material") return icon("gem");
+  if (item.kind === "consumable") return icon("potion");
+  return slotIcon(item.slot);
+}
 /* Retrato con hueco reservado: degradado oscuro detrás, sin fondo blanco
    pelado y sin saltos mientras la imagen carga. */
 function portrait(src, alt, cls = "") {
@@ -267,7 +282,7 @@ function authShell(title, body) {
   view.innerHTML = `
     <div class="card">
       <p class="small"><a href="#/bienvenida">← Volver al inicio</a></p>
-      <h1>${title}</h1>
+      <h1 class="screen-title">${title}</h1>
       <div id="auth-msg">${authNotice ? `<div class="alert" role="alert">${esc(authNotice)}</div>` : ""}</div>
       ${body}
     </div>`;
@@ -332,7 +347,7 @@ function pageBienvenida() {
   view.innerHTML = `
     <div class="card center hero">
       <div class="hero-gem">${icon("gem", "ic-big")}</div>
-      <h1>GAME ANK</h1>
+      <h1 class="screen-title">GAME ANK</h1>
       <p class="hero-sub">La Gema que no debía despertar</p>
       <p>Un MMORPG de texto en el mundo de <b>Alderyn</b>: dos facciones,
       catorce razas y diez clases, misiones, mazmorras, mercado, gremios
@@ -543,7 +558,7 @@ async function pageInicio() {
   const c = character();
   if (!c) {
     syncChrome("inicio");
-    view.innerHTML = `<div class="card center"><h1>Bienvenido a Alderyn</h1>
+    view.innerHTML = `<div class="card center"><h1 class="screen-title">Bienvenido a Alderyn</h1>
       <p>Todavía no tienes personaje en esta cuenta. Crearlo es rápido:</p>
       <div class="steps"><span>1 · Facción</span><span>2 · Raza</span>
         <span>3 · Clase</span><span>4 · Nombre</span></div>
@@ -666,9 +681,9 @@ async function pagePersonajes() {
   syncChrome("personajes");
   view.innerHTML = `
     <p><a href="#/inicio">← Volver al inicio</a></p>
-    <h1>Tus personajes</h1>
+    <h1 class="screen-title">Tus personajes</h1>
     ${account.characters.map(ch => `
-      <div class="card ${ch.id === c.id ? "" : "tap"}" ${ch.id === c.id ? "" : `onclick="pickCharacter(${ch.id})"`}>
+      <div class="card character-card ${ch.id === c.id ? "current" : "tap"}" ${ch.id === c.id ? "" : `onclick="pickCharacter(${ch.id})"`}>
         <div class="row"><div class="grow"><b>${esc(ch.display_name)}</b>
           <div class="muted small">${raceIcon(ch.race_id)} ${esc(ch.race_name)} ·
             ${classIcon(ch.class_id)} ${esc(ch.class_name)}</div></div>
@@ -708,7 +723,7 @@ function creationHead(step, title, subtitle) {
     <div class="steps">${labels.map((label, i) =>
       `<span class="${i + 1 === step ? "on" : i + 1 < step ? "done" : ""}">${i + 1}. ${label}</span>`).join("")}</div>
     <div class="bar xp"><i style="width:${step * 25}%"></i></div>
-    <h1>${title}</h1>
+    <h1 class="screen-title">${title}</h1>
     <p class="muted">${subtitle}</p>`;
 }
 function pickCard(selected, onclick, inner, extraCls = "") {
@@ -975,11 +990,21 @@ window.openItemSheet = key => {
 };
 function itemRow(item, actions, extra = "") {
   const key = registerSheetItem(item, actions, extra);
+  const kindLabel = ({
+    weapon: "Arma", armor: "Armadura", accessory: "Accesorio",
+    material: "Material", consumable: "Consumible"
+  })[item.kind] || "Objeto";
+  const stats = [
+    item.attack ? `${icon("sword")} +${item.attack} ataque` : "",
+    item.defense ? `${icon("shield")} +${item.defense} defensa` : ""
+  ].filter(Boolean).join(" · ");
+  const level = item.level ? `Nivel ${item.level}` : "";
+  const detail = [item.slot_name || kindLabel, level, stats].filter(Boolean).join(" · ");
   return `<button class="item-row" onclick="openItemSheet('${key}')">
-    <span class="item-row-icon rarity-border-${item.rarity}">${itemIcon(item)}</span>
+    <span class="item-row-icon rarity-border-${item.rarity} item-kind-${item.kind || "other"}">${itemIcon(item)}</span>
     <span class="grow item-row-main">
       <b class="rarity-${item.rarity}">${esc(item.name)}</b>${item.quantity > 1 ? ` <span class="muted">×${item.quantity}</span>` : ""}
-      <span class="small muted item-row-sub">${esc(item.slot_name || "")} · Nivel ${item.level} · ${icon("sword")}+${item.attack} ${icon("shield")}+${item.defense}</span>
+      <span class="small muted item-row-sub">${detail}</span>
     </span>
     <span class="muted">›</span>
   </button>`;
@@ -1001,7 +1026,7 @@ async function pageMochila() {
     : data.items.filter(item => item.kind === mochilaFilter);
   const pieces = data.items.reduce((n, item) => n + item.quantity, 0);
   view.innerHTML = `
-    <h1>${icon("bag")} Mochila</h1>
+    <h1 class="screen-title">${icon("bag")} Mochila</h1>
     <p class="muted">${esc(data.character.display_name)} ·
     ${icon("coin")} ${data.character.gold} oro ·
     <b>${data.items.length} objetos</b> (${pieces} piezas).
@@ -1117,7 +1142,7 @@ async function pageEquipo() {
   const column = ids => `<div class="equip-col">${ids.map(id =>
     bySlot[id] ? equipSlot(bySlot[id]) : "").join("")}</div>`;
   view.innerHTML = `
-    <h1>${icon("shield")} Mi equipo</h1>
+    <h1 class="screen-title">${icon("shield")} Mi equipo</h1>
     <p class="muted small">Toca una pieza para ver su ficha completa.
     Toca un hueco vacío para buscar en tu mochila.</p>
     <div class="card equip-stage">
@@ -1170,7 +1195,7 @@ async function pageExplorar() {
   updateCharacterState(data.character || data, "explorar");
   if (data.battle) { renderBattle(data.battle); return; }
   view.innerHTML = `
-    <h1>${icon("swords")} Explorar</h1>
+    <h1 class="screen-title">${icon("swords")} Explorar</h1>
     <div class="zone-head">
       <span class="zone-ic">${icon("compass")}</span>
       <p>${icon("heart")} <b>${data.hp}/${data.max_hp}</b>
@@ -1179,8 +1204,8 @@ async function pageExplorar() {
       <p class="small muted">Enemigos de tu región y tu rango de nivel.
       Nivel recomendado: el de cada enemigo; si te supera, pega más fuerte.</p>
     </div>
-    <div class="card">
-      <h3>🛏️ Posada del Refugio</h3>
+    <div class="card inn-card">
+      <h3>${icon("bed")} Posada del Refugio</h3>
       <p class="small muted">Recupera toda tu salud fuera de combate. Cuesta 5 oro por nivel de personaje (mínimo 10).</p>
       <div class="btnrow"><button ${data.hp >= data.max_hp ? "disabled" : ""}
         class="primary" onclick="restAtInn()">Descansar · ${Math.max(10, (c.level || 1) * 5)} oro</button></div>
@@ -1244,7 +1269,7 @@ function renderBattle(battle) {
     ? `<span class="float-dmg ${lastFloat[who] > 0 ? "heal" : ""}">${
         lastFloat[who] > 0 ? "+" : ""}${lastFloat[who]}</span>` : "";
   view.innerHTML = `
-    <h1>${icon("swords")} Combate · Ronda ${battle.round}</h1>
+    <h1 class="screen-title">${icon("swords")} Combate · Ronda ${battle.round}</h1>
     <div class="card">
       <div class="versus">
         <div class="fighter ${lastFloat && lastFloat.player < 0 ? "shake" : ""}">
@@ -1350,9 +1375,9 @@ async function pageMisiones() {
   const locked = data.quests.filter(q => !q.unlocked && q.status !== "completed");
   const done = data.quests.filter(q => q.status === "completed");
   view.innerHTML = `
-    <h1>📜 Misiones</h1>
-    ${daily ? `<div class="card">
-      <h3>🌞 Contrato diario</h3>
+    <h1 class="screen-title">${icon("scroll")} Misiones</h1>
+    ${daily ? `<div class="card daily-contract-card">
+      <h3>${icon("sun")} Contrato diario</h3>
       ${daily.enemy ? `<p>${daily.enemy.icon} <b>${esc(daily.enemy.name)}</b> · Nivel ${daily.enemy.level}</p>` : ""}
       ${bar(daily.progress, daily.target_count, "xp")}
       <p>Progreso: <b>${daily.progress}/${daily.target_count}</b> ·
@@ -1363,8 +1388,8 @@ async function pageMisiones() {
         : daily.enemy ? `<div class="btnrow"><button onclick="startFight('${daily.enemy.enemy_id}');go('explorar')">⚔️ Cazar objetivo</button></div>` : ""}
     </div>` : ""}
     ${visible.map(q => questCard(q)).join("")}
-    ${locked.length ? `<h2>🔒 Próximas</h2>${locked.slice(0, 6).map(q => `
-      <div class="card"><b>${esc(q.title)}</b>
+    ${locked.length ? `<h2>${icon("lock")} Próximas</h2>${locked.slice(0, 6).map(q => `
+      <div class="card quest-locked"><b>${esc(q.title)}</b>
       <span class="muted small">· requiere nivel ${q.level} o completar la anterior</span></div>`).join("")}` : ""}
     ${done.length ? `<p class="muted center">✅ ${done.length} misiones completadas</p>` : ""}`;
 }
@@ -1384,7 +1409,7 @@ function questCard(q) {
   } else if (q.type === "hunt" && q.enemy_id) {
     actions = `<div class="btnrow"><button onclick="startFight('${q.enemy_id}');go('explorar')">⚔️ Cazar</button></div>`;
   }
-  return `<div class="card">
+  return `<div class="card quest-card ${q.ready ? "quest-ready" : q.status === "active" ? "quest-active" : "quest-available"}">
     <div class="row"><b>${q.status === "active" ? "🟢" : "🆕"} ${esc(q.title)}</b>
       <span class="chip">Nv ${q.level}</span></div>
     <p class="small">${esc(q.summary)}</p>
@@ -1436,10 +1461,10 @@ async function pageMercado() {
     merchants.map(m => `<button onclick="marketNpcSell('${esc(i.item_id)}','${esc(m.id)}',${i.quantity},${i.npc_prices[m.id]})">${m.icon} 🪙 ${i.npc_prices[m.id]}</button>`).join(""),
     `<p class="small muted">Mejor precio NPC: ${i.npc_best ? `${i.npc_best.icon} ${esc(i.npc_best.npc_name)} a 🪙 ${i.npc_best.unit_price} c/u` : "—"}</p>`)).join("");
   view.innerHTML = `
-    <h1>🏪 Mercado</h1>
+    <h1 class="screen-title">${icon("market")} Mercado</h1>
     <p class="muted">Tu oro: <b>🪙 ${data.character.gold}</b> · Comisión de venta 5% ·
     las ofertas caducan a las 72 horas.</p>
-    <h2>🛒 Ofertas de jugadores</h2>
+    <h2 class="market-section-title">${icon("gem")} Ofertas de jugadores</h2>
     ${data.listings.length ? data.listings.map(l => itemRow(l.item, `
       ${l.mine
         ? `<button class="danger" onclick="marketCancel(${l.listing_id})">Retirar oferta</button>`
@@ -1450,11 +1475,11 @@ async function pageMercado() {
           "Sé el primero: vende un objeto de tu mochila y otros jugadores lo verán aquí.",
           "mochila", "Vender desde la mochila")}
     ${data.listings.length ? `<div class="btnrow"><button onclick="go('mochila')">${icon("bag")} Vender desde la mochila</button></div>` : ""}
-    <h2>🧙 Mercado NPC</h2>
+    <h2 class="market-section-title">${icon("market")} Mercado NPC</h2>
     <p class="muted small">Los comerciantes compran cualquier objeto vendible de tu mochila al instante.
       Hoy vendiste <b>${data.npc_sales_today}/${data.npc_daily_limit}</b> unidades por 🪙 ${data.npc_gold_today}.</p>
-    <div class="card">
-      <h3>📢 Pedidos del día</h3>
+    <div class="card npc-orders-card">
+      <h3>${icon("calendar")} Pedidos del día</h3>
       ${orders.length ? orders.map(o => {
         const have = inv.find(i => i.item_id === o.item_id);
         const qty = have ? Math.min(have.quantity, o.remaining) : 0;
@@ -1466,12 +1491,12 @@ async function pageMercado() {
                 : `<span class="chip">No tienes ese objeto</span>`}</div>`;
       }).join("") : `<p class="muted small">Hoy no hay pedidos especiales; los comerciantes siguen comprando tu mochila abajo.</p>`}
     </div>
-    <div class="card"><h3>🧾 Comerciantes</h3>
+    <div class="card npc-merchants-card"><h3>${icon("people")} Comerciantes</h3>
       ${merchants.map(m => `<p class="small"><b>${m.icon} ${esc(m.name)}</b> · ${esc(m.title)} —
         ${esc(m.greeting)} <span class="muted">Base ${m.rate_percent}% · +${m.bonus_percent}% en ${esc(m.specialty)}</span></p>`).join("")}
       <p class="small muted">Venta directa limitada a ${data.npc_daily_limit} objetos por personaje y día UTC.</p>
     </div>
-    <h2>🎒 Vender a NPC desde la mochila</h2>
+    <h2 class="market-section-title">${icon("bag")} Vender a NPC desde la mochila</h2>
     ${npcRows || `<div class="card center muted">No tienes objetos vendibles en la mochila.</div>`}`;
 }
 window.marketNpcSell = async (itemId, npcId, owned, unitPrice) => {
@@ -1528,16 +1553,16 @@ async function act(path, body, after) {
   } catch (err) { toast(friendlyError(err)); return null; }
 }
 function chatCard(messages, sendFn) {
-  return `<h2>💬 Chat</h2><div class="card">
+  return `<h2 class="chat-section-title">${icon("chat")} Chat</h2><div class="card chat-panel">
     ${messages.length ? messages.map(m =>
-      `<p class="small"><b>${esc(m.sender_name)}:</b> ${esc(m.message)}</p>`).join("")
+      `<div class="chat-message"><b class="chat-sender">${esc(m.sender_name)}</b><p>${esc(m.message)}</p></div>`).join("")
       : `<p class="muted small">Sin mensajes todavía.</p>`}
     <input id="chat-text" maxlength="400" placeholder="Escribe un mensaje…">
     <div class="btnrow"><button class="primary" onclick="${sendFn}()">Enviar</button></div>
   </div>`;
 }
 function memberRows(members, extra) {
-  return members.map(m => `<div class="card"><div class="row">
+  return members.map(m => `<div class="card member-card"><div class="row">
     <div class="grow"><b>${esc(m.name)}</b>
       <div class="muted small">${esc(m.class_name)} · Nivel ${m.level}</div></div>
     <span class="chip">${esc(m.role_name || "")}</span></div>
@@ -1549,7 +1574,7 @@ async function pageMazmorra() {
   loading();
   const data = await api(`/api/characters/${c.id}/dungeon`);
   syncChrome("mas");
-  view.innerHTML = `<h1>🏰 Mazmorras</h1>
+  view.innerHTML = `<h1 class="screen-title">${icon("castle")} Mazmorras</h1>
     <p class="muted">${esc(data.character.display_name)} · Nivel ${data.character.level} ·
     ❤️ ${data.character.hp}/${data.character.max_hp}</p>
     ${data.group ? `<p class="small">Grupo de ${data.group.members.length}:
@@ -1561,12 +1586,12 @@ async function pageMazmorra() {
       ${(data.rewards_today ?? 0) >= (data.rewards_limit ?? 4)
         ? "· Ya cobraste las completas de hoy: si repites, la mazmorra da la mitad de experiencia y oro."
         : "· Cada victoria da experiencia y oro completos hasta llegar al límite; después, la mitad."}</p></div>
-    ${data.pending_rewards.map(r => `<div class="card">
+    ${data.pending_rewards.map(r => `<div class="card dungeon-reward-card">
       <p>🎁 <b>${esc(r.dungeon_name)}</b> · +${r.xp} XP · +${r.gold} oro
       ${r.item ? `· ${esc(r.item.name)}` : ""}</p>
       <div class="btnrow"><button class="primary" onclick="dungeonClaim(${r.run_id})">Reclamar</button></div>
     </div>`).join("")}
-    ${data.dungeons.map(d => `<div class="card">
+    ${data.dungeons.map(d => `<div class="card dungeon-card">
       ${d.art ? `<img class="art" src="${esc(d.art)}" alt="${esc(d.boss_name)}" loading="lazy">` : ""}
       <h2>${d.icon} ${esc(d.name)}</h2>
       <p>${esc(d.description)}</p>
@@ -1587,7 +1612,7 @@ window.dungeonRun = async (dungeonId, difficulty, modeName) => {
   if (!res) return;
   await loadAccount(); syncChrome("mas");
   document.getElementById("dungeon-result").innerHTML = `<div class="card">
-    <h2>${res.success ? "🏆 Victoria" : "💀 Derrota"} · ${esc(res.dungeon_name)} (${esc(res.difficulty_name)})</h2>
+    <h2>${res.success ? icon("crown") : icon("skull")} ${res.success ? "Victoria" : "Derrota"} · ${esc(res.dungeon_name)} (${esc(res.difficulty_name)})</h2>
     ${res.encounters.map(e => `<p>${e.rank === "boss" ? "👑" : "⚔️"} ${esc(e.enemy_name)}:
       ${e.outcome === "won" ? "superado" : "no superado"} (${e.rounds} rondas)</p>`).join("")}
     ${res.rewards.map(r => `<p class="small">• <b>${esc(r.name)}</b>${r.mine ? " (tú)" : ""} ·
@@ -1609,11 +1634,11 @@ async function pageGrupo() {
   setBadge("grupo", data.invites.length);
   syncChrome("mas");
   const g = data.group;
-  view.innerHTML = `<h1>👥 Grupo</h1>
-    ${data.invites.map(i => `<div class="card"><p>📩 <b>${esc(i.leader_name)}</b> te invita a su grupo.</p>
+  view.innerHTML = `<h1 class="screen-title">${icon("people")} Grupo</h1>
+    ${data.invites.map(i => `<div class="card group-invite-card"><p>📩 <b>${esc(i.leader_name)}</b> te invita a su grupo.</p>
       <div class="btnrow"><button class="primary" onclick="groupAccept(${i.group_id})">Unirme</button></div></div>`).join("")}
     ${g ? `${memberRows(g.members)}
-      <div class="card"><h3>Tu rol</h3><div class="btnrow">
+      <div class="card group-role-card"><h3>Tu rol</h3><div class="btnrow">
         ${[["tank","🛡️ Tanque"],["healer","💚 Sanador"],["damage","⚔️ Daño"],["support","✨ Apoyo"]]
           .map(([r, label]) => `<button onclick="groupRole('${r}')">${label}</button>`).join("")}
       </div></div>
@@ -1660,23 +1685,23 @@ async function pageGremio() {
   const events = data.events || [];
   const bankLog = data.bank_log || [];
   const leaderboard = data.leaderboard || [];
-  view.innerHTML = `<h1>🛡️ Gremio</h1>
-    ${data.invites.map(i => `<div class="card"><p>📩 Invitación al gremio <b>${esc(i.guild_name)}</b>.</p>
+  view.innerHTML = `<h1 class="screen-title">${icon("shield")} Gremio</h1>
+    ${data.invites.map(i => `<div class="card guild-invite-card"><p>📩 Invitación al gremio <b>${esc(i.guild_name)}</b>.</p>
       <div class="btnrow"><button class="primary" onclick="guildAccept(${i.guild_id})">Unirme</button></div></div>`).join("")}
-    ${g ? `<div class="card"><h2>${esc(g.name)}</h2>
+    ${g ? `<div class="card guild-hall-card"><h2>${esc(g.name)}</h2>
         <p class="small">🏰 Nivel <b>${g.level}</b> · ${g.xp}${g.next_level_xp ? `/${g.next_level_xp}` : ""} XP
           ${g.next_level_xp ? "" : "· nivel máximo"}</p>
         ${bar(g.xp - g.current_level_xp, Math.max(1, (g.next_level_xp || g.xp) - g.current_level_xp), "xp")}
         <p class="muted small">${g.members.length}/${g.member_limit} miembros · tu rol: ${esc(g.my_role_name)} ·
           +${g.event_reward_bonus_percent}% oro en eventos de gremio</p>
         <p class="small">${g.perks.map(p => "• " + esc(p)).join("<br>")}</p></div>
-      <div class="card"><h3>📌 Aviso del gremio</h3>
+      <div class="card guild-notice-card"><h3>${icon("book")} Aviso del gremio</h3>
         <p>${g.notice ? esc(g.notice) : `<span class="muted small">Sin aviso.</span>`}</p>
         ${officer ? `<input id="guild-notice" maxlength="200" placeholder="Aviso para los miembros" value="${esc(g.notice)}">
         <div class="btnrow"><button onclick="guildSaveNotice()">Guardar aviso</button></div>` : ""}</div>
-      <h2>⚔️ Eventos de gremio</h2>
-      ${events.length ? events.map(e => `<div class="card">
-        <h3>${e.status === "active" ? "⚔️" : e.status === "completed" ? "🏆" : "✖️"} ${esc(e.title)}</h3>
+      <h2>${icon("swords")} Eventos de gremio</h2>
+      ${events.length ? events.map(e => `<div class="card guild-event-card">
+        <h3>${e.status === "active" ? icon("swords") : e.status === "completed" ? icon("crown") : icon("close")} ${esc(e.title)}</h3>
         ${e.description ? `<p class="small">${esc(e.description)}</p>` : ""}
         <p class="small muted">${esc(e.goal_type_name)} · ${e.goal_progress}/${e.goal_target} ·
           ${e.participant_count} apuntado(s) · termina ${esc((e.ends_at || "").slice(0, 16))} UTC</p>
@@ -1689,7 +1714,7 @@ async function pageGremio() {
           ${e.can_cancel ? `<button class="danger" onclick="guildEventCancel(${e.id})">Cancelar evento</button>` : ""}
         </div></div>`).join("")
         : `<div class="card muted small">Sin eventos de gremio todavía.${officer ? " Crea uno abajo." : " El líder o un oficial puede crear uno."}</div>`}
-      ${officer ? `<div class="card"><h3>➕ Crear evento de gremio</h3>
+      ${officer ? `<div class="card guild-event-create-card"><h3>${icon("plus")} Crear evento de gremio</h3>
         <input id="gev-title" maxlength="60" placeholder="Título (3-60)">
         <input id="gev-desc" maxlength="500" placeholder="Descripción">
         <div class="row"><select id="gev-type">
@@ -1699,13 +1724,13 @@ async function pageGremio() {
           <input id="gev-hours" type="number" min="1" max="168" value="72" placeholder="Horas"></div>
         <p class="small muted">Donación: 100-1.000.000 de oro. Mazmorras: 1-50 completadas. Hasta 3 eventos activos.</p>
         <div class="btnrow"><button class="primary" onclick="guildEventCreate()">Publicar evento</button></div></div>` : ""}
-      <div class="card"><h3>🏦 Banco del gremio</h3>
+      <div class="card guild-bank-card"><h3>${icon("bank")} Banco del gremio</h3>
         <p>Oro: <b class="gold-text">🪙 ${g.bank_gold}</b></p>
         <input id="guild-gold" type="number" min="10" placeholder="Oro a donar (mín. 10)">
         <div class="btnrow"><button class="primary" onclick="guildDonateGold()">💰 Donar oro</button>
         ${officer ? `<button onclick="guildTakeGold()">Retirar oro</button>` : ""}</div>
         <p class="small muted">Cada 10 de oro donado da 1 XP de gremio y avanza los eventos de donación.</p>
-        <h3>📦 Objetos en el banco</h3>
+        <h3>${icon("box")} Objetos en el banco</h3>
         ${bankItems.length ? bankItems.map(b => `<div class="row"><div class="grow"><b>${esc(b.item.name)}</b> ×${b.quantity}</div>
           ${officer ? `<button onclick="guildTakeItem('${esc(b.item.item_id)}',${b.quantity})">Retirar</button>` : ""}</div>`).join("")
           : `<p class="muted small">El banco de objetos está vacío.</p>`}
@@ -1714,41 +1739,41 @@ async function pageGremio() {
           <button onclick="guildDonateItem('${esc(i.item_id)}',${i.quantity})">📦 Donar</button></div>`).join("")
           : `<p class="muted small">No tienes objetos donables.</p>`}
       </div>
-      <div class="card"><h3>📜 Movimientos del banco</h3>
+      <div class="card guild-ledger-card"><h3>${icon("scroll")} Movimientos del banco</h3>
         ${bankLog.length ? bankLog.map(l => `<p class="small">${l.action === "deposit" ? "⬆️" : "⬇️"}
           <b>${esc(l.character_name)}</b> ${l.action === "deposit" ? "donó" : "retiró"}
           ${l.kind === "gold" ? `🪙 ${l.amount}` : `📦 ${esc(l.item_id || "objeto")} ×${l.amount}`}
           <span class="muted">${esc((l.created_at || "").slice(0, 16))}</span></p>`).join("")
           : `<p class="muted small">Sin movimientos.</p>`}</div>
-      <h2>👥 Miembros</h2>
+      <h2 class="guild-members-title">${icon("users")} Miembros</h2>
       ${memberRows(g.members, m => `<p class="small muted">Aportes: ${m.contribution_xp} XP · 🪙 ${m.donated_gold} · 📦 ${m.donated_items}
           ${(g.my_role === "leader" || g.my_role === "officer") && m.id !== c.id && m.guild_role !== "leader" ? `<span class="btnrow">
           ${g.my_role === "leader" ? (m.guild_role === "officer"
             ? `<button onclick="guildRole(${m.id},'member')">Quitar oficial</button>`
             : `<button onclick="guildRole(${m.id},'officer')">Hacer oficial</button>`) : ""}
           <button class="danger" onclick="guildKick(${m.id},'${esc(m.name)}')">Expulsar</button></span>` : ""}</p>`)}
-      ${g.my_role !== "member" ? `<div class="card"><h3>Invitar amigo</h3>
+      ${g.my_role !== "member" ? `<div class="card guild-invite-friends-card"><h3>Invitar amigo</h3>
         ${data.friends.filter(f => f.username).map(f =>
           `<div class="btnrow"><button onclick="guildInvite('${esc(f.username)}')">
             📩 @${esc(f.username)}</button></div>`).join("")
           || `<p class="muted small">Añade amigos primero (página Amigos).</p>`}</div>` : ""}
       ${chatCard(data.messages, "guildChat")}
       <div class="btnrow"><button class="danger" onclick="guildLeave()">Salir del gremio</button></div>
-      <div class="card"><h3>🏆 Ranking de gremios</h3>
+      <div class="card guild-ranking-card"><h3>${icon("crown")} Ranking de gremios</h3>
         ${leaderboard.map(l => `<p class="small">#${l.rank} <b>${esc(l.name)}</b> · Nv. ${l.level} ·
           ${l.member_count}/${l.member_limit} miembros · ${l.xp} XP</p>`).join("") || `<p class="muted small">Sin gremios.</p>`}</div>`
-    : `<div class="card"><h3>Crear tu gremio</h3>
+    : `<div class="card guild-create-card"><h3>Crear tu gremio</h3>
         <input id="guild-name" maxlength="24" placeholder="Nombre (3-24 caracteres)">
         <div class="btnrow"><button class="primary" onclick="guildCreate()">Crear gremio</button></div></div>
-      <div class="card"><h3>Buscar gremios</h3>
+      <div class="card guild-search-card"><h3>Buscar gremios</h3>
         <input id="guild-q" maxlength="24" placeholder="Nombre…" value="${esc(q)}">
         <div class="btnrow"><button onclick="guildSearch()">Buscar</button></div></div>
-      ${data.public_guilds.map(pg => `<div class="card"><div class="row">
+      ${data.public_guilds.map(pg => `<div class="card guild-list-card"><div class="row">
         <div class="grow"><b>${esc(pg.name)}</b>
           <div class="muted small">Líder ${esc(pg.leader_name)} · Nv. ${pg.level} · ${pg.member_count}/${pg.member_limit}</div></div>
         <button class="primary" onclick="guildJoin(${pg.id})">Unirme</button></div></div>`).join("")
         || `<div class="card center muted">No hay gremios con plazas libres ahora.</div>`}
-      ${leaderboard.length ? `<div class="card"><h3>🏆 Ranking de gremios</h3>
+      ${leaderboard.length ? `<div class="card guild-ranking-card"><h3>${icon("crown")} Ranking de gremios</h3>
         ${leaderboard.map(l => `<p class="small">#${l.rank} <b>${esc(l.name)}</b> · Nv. ${l.level} ·
           ${l.member_count}/${l.member_limit} miembros · ${l.xp} XP</p>`).join("")}</div>` : ""}`}`;
 }
@@ -1835,20 +1860,20 @@ async function pageAmigos() {
   setBadge("amigos", data.requests.length);
   syncChrome("mas");
   const playerName = p => esc(p.character_name || p.display_name || p.first_name || p.username || "Jugador");
-  const tabButtons = `<div class="btnrow">
+  const tabButtons = `<div class="btnrow friends-tabs">
     <button class="${window.friendsTab === "list" ? "primary" : ""}" onclick="friendsTabSet('list')">👥 Mis amigos (${data.friends.length})</button>
     <button class="${window.friendsTab === "search" ? "primary" : ""}" onclick="friendsTabSet('search')">🔎 Buscar amigos</button>
   </div>`;
-  const requests = data.requests.length ? `<h2>📩 Solicitudes recibidas</h2>
-    ${data.requests.map(r => `<div class="card row between">
+  const requests = data.requests.length ? `<h2>${icon("book")} Solicitudes recibidas</h2>
+    ${data.requests.map(r => `<div class="card row between friend-request-card">
       <div><b>${playerName(r)}</b><p class="small muted">Quiere agregarte a sus amigos.</p></div>
       <button class="primary" onclick="friendAccept('${esc(r.identifier)}')">✓ Aceptar</button>
     </div>`).join("")}` : "";
-  const friends = data.friends.length ? data.friends.map(f => `<div class="card row between">
+  const friends = data.friends.length ? data.friends.map(f => `<div class="card row between friend-card">
       <div><b>${playerName(f)}</b><p class="small muted">Amigo</p></div>
       <span class="chip">✓ Conectados como amigos</span>
     </div>`).join("") : `<div class="card center muted">Todavía no tienes amigos. Entra en «Buscar amigos» para encontrar jugadores.</div>`;
-  const search = `<div class="card">
+  const search = `<div class="card friend-search-panel">
       <p class="small muted">Busca por nombre del personaje. También puedes buscar por username.</p>
       <div class="btnrow">
         <input id="friend-name" maxlength="40" placeholder="Nombre del jugador..." onkeydown="if(event.key==='Enter') friendSearch()">
@@ -1856,13 +1881,13 @@ async function pageAmigos() {
       </div>
       <div id="friend-search-results" class="stack"></div>
     </div>`;
-  view.innerHTML = `<h1>🤝 Amigos</h1>${tabButtons}
-    ${window.friendsTab === "list" ? requests + `<h2>👥 Mis amigos</h2>` + friends
-      + `<div class="card"><h3>${icon("gem")} Tu código de referido</h3>
+  view.innerHTML = `<h1 class="screen-title">${icon("people")} Amigos</h1>${tabButtons}
+    ${window.friendsTab === "list" ? requests + `<h2>${icon("people")} Mis amigos</h2>` + friends
+      + `<div class="card referral-card"><h3>${icon("gem")} Tu código de referido</h3>
         <div class="code-box"><b>${esc(data.referral_code || "—")}</b>
           <button onclick="copyReferral('${esc(data.referral_code || "")}')">Copiar</button></div>
         <p class="small muted">Comparte tu código. Si alguien se registra con él y llega al nivel 5, ambos reciben 100 monedas.</p></div>`
-      : `<h2>🔎 Encontrar jugadores</h2>` + search}`;
+      : `<h2>${icon("search")} Encontrar jugadores</h2>` + search}`;
 }
 window.copyReferral = async code => {
   if (!code) return;
@@ -1890,7 +1915,7 @@ window.friendSearch = async () => {
         : status === "pending_received"
           ? '<button class="primary" onclick="friendAccept(\'' + identifier + '\')">✓ Aceptar</button>'
           : '<button class="primary" onclick="friendRequest(\'' + identifier + '\')">Añadir amigo</button>';
-      return '<div class="card row between"><div><b>' + esc(p.character_name || p.display_name || "Jugador") + '</b></div><div>' + action + '</div></div>';
+      return '<div class="card row between friend-search-result-card"><div><b>' + esc(p.character_name || p.display_name || "Jugador") + '</b></div><div>' + action + '</div></div>';
     }).join("");
   } catch (err) {
     results.innerHTML = '<p class="small">' + esc(friendlyError(err)) + '</p>';
@@ -1914,8 +1939,8 @@ async function pageEventos() {
   const data = await api(`/api/characters/${c.id}/events`);
   setBadge("eventos", data.events.filter(e => !e.joined).length);
   syncChrome("mas");
-  view.innerHTML = `<h1>🎉 Eventos</h1>
-    ${data.events.length ? data.events.map(e => `<div class="card">
+  view.innerHTML = `<h1 class="screen-title">${icon("calendar")} Eventos</h1>
+    ${data.events.length ? data.events.map(e => `<div class="card event-card">
       <h3>${esc(e.title)}</h3>
       ${e.description ? `<p>${esc(e.description)}</p>` : ""}
       <p class="small muted">🗓️ ${esc(e.starts_at)} UTC · Niveles ${e.min_level}-${e.max_level} ·
@@ -1928,7 +1953,7 @@ async function pageEventos() {
       : emptyState("calendar", "Sin eventos por ahora",
           "Cuando la administración publique uno, aparecerá aquí y verás el aviso en Más.",
           "explorar", "Mientras tanto, a explorar")}
-    ${data.can_manage ? `<div class="card"><h3>Publicar evento (administración)</h3>
+    ${data.can_manage ? `<div class="card event-create-card"><h3>Publicar evento (administración)</h3>
       <input id="ev-title" maxlength="60" placeholder="Título">
       <input id="ev-desc" maxlength="500" placeholder="Descripción">
       <input id="ev-when" placeholder="2026-12-20T20:00:00-05:00">
@@ -1959,7 +1984,7 @@ async function pageAdmin() {
   const data = await api("/api/admin");
   syncChrome("mas");
   const can = p => data.permissions.includes(p);
-  view.innerHTML = `<h1>🛡️ Administración</h1>
+  view.innerHTML = `<h1 class="screen-title">${icon("shield")} Administración</h1>
     <p class="muted">Tu rango: <b>${esc(data.rank)}</b> · ${data.accounts.length} cuentas.
     Toda acción pide motivo y queda auditada, igual que en el bot.</p>
     ${data.accounts.map(a => `<details class="item">
@@ -1983,7 +2008,7 @@ async function pageAdmin() {
           ${can("ranks") ? `<button onclick="adminRank(${a.telegram_id})">Cambiar rango</button>` : ""}
         </div>
       </div></details>`).join("")}
-    ${data.audit.length ? `<h2>📋 Auditoría reciente</h2><div class="card">
+    ${data.audit.length ? `<h2>${icon("history")} Auditoría reciente</h2><div class="card">
       ${data.audit.map(e => `<p class="small muted">${esc(e.created_at || "")} ·
         <b>${esc(e.action)}</b> · ${esc(e.reason || "")}</p>`).join("")}</div>` : ""}`;
   window._adminItems = data.items;
@@ -2043,9 +2068,9 @@ async function pageConfiguracion() {
   const when = ts => new Date(ts * 1000).toLocaleString("es", {
     day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   view.innerHTML = `
-    <h1>⚙️ Configuración</h1>
-    <div class="card">
-      <h3>📧 Correo de la cuenta</h3>
+    <h1 class="screen-title">${icon("gear")} Configuración</h1>
+    <div class="card account-section account-email-section">
+      <h3>${icon("book")} Correo de la cuenta</h3>
       ${st.email ? `<p><b>${esc(st.email)}</b>
         <span class="chip">🧪 Beta</span>
         ${st.google_linked ? `<span class="chip">G Google enlazado</span>` : ""}</p>`
@@ -2072,8 +2097,8 @@ async function pageConfiguracion() {
           <div class="btnrow"><button class="danger" id="unlink-email">Desvincular correo</button></div>
         </details>` : ""}
     </div>
-    <div class="card">
-      <h3>🔑 Contraseña</h3>
+    <div class="card account-section account-password-section">
+      <h3>${icon("lock")} Contraseña</h3>
       ${st.has_password ? `
         <label>Contraseña actual</label>
         <input id="current-password" type="password" autocomplete="current-password">
@@ -2088,8 +2113,8 @@ async function pageConfiguracion() {
         <div class="btnrow"><button class="primary" id="change-pass">Crear contraseña</button></div>`
         : `<p class="muted">Aún no tienes contraseña: se crea al enlazar tu correo.</p>`}
     </div>
-    ${st.telegram_linked ? `<div class="card">
-      <h3>✈️ Telegram</h3>
+    ${st.telegram_linked ? `<div class="card account-section account-telegram-section">
+      <h3>${icon("chat")} Telegram</h3>
       <p>Enlazado${st.telegram_username ? ` como <b>@${esc(st.telegram_username)}</b>` : ""}.
       La entrada por Telegram ya se retiró de la app: entras con tu correo.</p>
       <details><summary>Desvincular Telegram</summary>
@@ -2107,8 +2132,8 @@ async function pageConfiguracion() {
       <input id="owner-claim-code" type="password" autocomplete="off">
       <div class="btnrow"><button id="claim-owner">Reclamar Owner</button></div>
     </details>`}
-    <div class="card">
-      <h3>📱 Sesiones activas</h3>
+    <div class="card account-section account-sessions-section">
+      <h3>${icon("shield")} Sesiones activas</h3>
       ${st.sessions.map(ses => `
         <div class="row"><div class="grow">
           <b>${sessionLabel(ses.user_agent)}</b>${ses.current ? " · este dispositivo" : ""}
@@ -2176,7 +2201,7 @@ async function pageProfesiones() {
   const gainText = { naranja: "sube casi siempre", amarillo: "sube a veces",
     verde: "sube rara vez", gris: "ya no sube", bloqueado: "bloqueado" };
   const profCard = p => {
-    if (!p.learned) return `<div class="card">
+    if (!p.learned) return `<div class="card profession-card profession-unlearned">
       <h3>${p.icon} ${esc(p.name)}</h3>
       <p class="small">${esc(p.description)}</p>
       <p class="muted small">${esc(p.feeds)}${p.kind === "secondary"
@@ -2189,7 +2214,7 @@ async function pageProfesiones() {
       ? "Rango máximo alcanzado (Maestro)."
       : canRank ? ""
         : `Llega a ${p.cap} de habilidad para subir de rango (cuesta ${p.next_rank_cost} oro).`;
-    return `<div class="card">
+    return `<div class="card profession-card profession-learned">
       <div class="row"><h3 class="grow">${p.icon} ${esc(p.name)}</h3>
         <span class="chip">${esc(p.rank)} · ${p.skill}/${p.cap}</span></div>
       ${bar(p.skill, p.cap, "xp")}
@@ -2205,7 +2230,7 @@ async function pageProfesiones() {
       ${(p.recipes || []).length ? `<h4>Recetas</h4>
         <p class="muted small">Fabricar con color cálido sube más la habilidad. 🟠 casi siempre · 🟡 a veces · 🟢 rara vez · ⚪ ya no sube.</p>
         ${p.recipes.filter(r => r.color !== "bloqueado").map(r => `
-          <div class="row"><div class="grow"><b>${r.color_icon} ${esc(r.name)}</b>
+          <div class="row recipe-row"><div class="grow"><b>${r.color_icon} ${esc(r.name)}</b>
             <span class="muted small">· habilidad ${r.skill_required}</span>
             ${productLine(r) ? `<div class="small">${esc(productLine(r))}</div>` : ""}
             <div class="muted small">${r.materials.map(m =>
@@ -2218,8 +2243,8 @@ async function pageProfesiones() {
           ? `<p class="muted small">🔒 ${p.recipes.filter(r => r.color === "bloqueado").length} recetas por desbloquear subiendo habilidad.</p>` : ""}` : ""}
     </div>`;
   };
-  view.innerHTML = `<h1>🛠️ Profesiones</h1>
-    <div class="card">
+  view.innerHTML = `<h1 class="screen-title">${icon("hammer")} Profesiones</h1>
+    <div class="card profession-guide-card">
       <h3>Cómo funciona</h3>
       <p class="small"><b>1.</b> Aprende <b>hasta dos</b> profesiones gratis; Cocina no ocupa hueco.</p>
       <p class="small"><b>2.</b> Recolecta en los puntos de tu profesión (cada intento puede dar material y subir habilidad). Con Desuello, derrota bestias en Explorar y pulsa <b>Despellejar</b>.</p>
@@ -2236,12 +2261,12 @@ async function pageProfesiones() {
       Aprende Desuello para despellejar bestias: da ${esc(data.skinning_pending.resource)} (habilidad ${data.skinning_pending.skill_required}).</p>
       <div class="btnrow"><button class="primary" onclick="profAction('learn','desuello')">Aprender Desuello gratis</button></div></div>` : ""}
     ${data.professions.map(profCard).join("")}
-    ${(data.skinning_guide || []).length ? `<h2>🐾 Guía de Desuello</h2>
+    ${(data.skinning_guide || []).length ? `<h2>${icon("paw")} Guía de Desuello</h2>
       <p class="muted small">Qué animal da qué recurso. Al derrotar una bestia
       aparece Despellejar en Explorar; las de fin de región piden más habilidad.
       Además del recurso propio sale el material común de la región, a veces
       el raro y carne para Cocina si el animal es comestible.</p>
-      ${data.skinning_guide.map(g => `<div class="card">
+      ${data.skinning_guide.map(g => `<div class="card skinning-region-card">
         <h3>${esc(g.region_name)}</h3>
         ${g.beasts.map(b => `<div class="row"><div class="grow">
           <b>${b.icon} ${esc(b.name)}</b> <span class="muted small">Nv ${b.level}</span>
@@ -2249,9 +2274,9 @@ async function pageProfesiones() {
           · raro: ${esc(b.rare)}${b.meat ? " · carne 🍖" : ""}</div></div>
           <span class="chip">Desuello ${b.skill_required}</span></div>`).join("")}
       </div>`).join("")}` : ""}
-    ${data.nodes.length ? `<h2>⛏️ Puntos de recolección</h2>
+    ${data.nodes.length ? `<h2>${icon("hammer")} Puntos de recolección</h2>
       <p class="muted small">Cada personaje tiene sus propias cargas. La recolección básica siempre entrega materiales; mejorar herramienta y habilidad aumenta la posibilidad de recursos raros.</p>
-      ${data.nodes.map(n => `<div class="card">
+      ${data.nodes.map(n => `<div class="card gather-node-card">
         <div class="row"><b class="grow">${esc(n.name)}</b>
           <span class="chip">${esc(n.region_name)}</span></div>
         <p class="muted small">${esc(n.profession_name)} ${n.skill_required}
@@ -2301,7 +2326,7 @@ async function pageMas() {
       <h3>${icon(ic)} ${title} ${badgePill(badge || 0)}</h3>
       <p class="muted small">${sub}</p></div>`;
   view.innerHTML = `
-    <h1>Más</h1>
+    <h1 class="screen-title">Más</h1>
     <h2>Aventura</h2>
     <div class="access-grid">
       ${card("mazmorra", "castle", "Mazmorra", "Expediciones y jefe.")}
@@ -2355,6 +2380,8 @@ const CREATION_STEPS = { "crear": 1, "crear/raza": 2, "crear/clase": 3,
                          "crear/nombre": 4 };
 window.route = async function route() {
   const name = (location.hash.replace(/^#\//, "") || "inicio").split("?")[0];
+  document.body.dataset.page = (name || "inicio").replace(/\//g, "-");
+  view.dataset.page = document.body.dataset.page;
   if (!account) {
     try { await loadAccount(); } catch (err) { account = null; }
   }

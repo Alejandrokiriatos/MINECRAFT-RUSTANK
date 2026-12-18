@@ -14,6 +14,10 @@ jobs:
           python-version: "3.11"
       - run: pip install -r requirements.txt pytest
       - run: python -m compileall -q .
+      - name: Check web JavaScript syntax
+        run: |
+          node --check web_static/app.js
+          node --check web_static/sw.js
       - run: pytest -q
       - name: Simulate current combat balance
         run: python combat_balance_simulation.py --trials 32

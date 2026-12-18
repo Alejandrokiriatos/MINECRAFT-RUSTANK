@@ -1054,3 +1054,36 @@ Secuencia reconciliada el 2026-12-16:
 - Caché PWA elevada a v16.
 - **Pruebas:** GitHub Actions «Tests» en verde: compilación, 526 pruebas y simulación de balance superadas (run 50344871145).
 - **Render:** código integrado en `main` y listo para que el servicio vinculado a esa rama lo lea. Falta confirmar en Render que el despliegue terminó y que `/health` informa el commit nuevo. No se ha modificado manualmente la DB ni los datos de producción.
+
+## 2026-12-18 — Rediseño visual medieval, bloque 1 (rama de revisión)
+
+- Rama aislada: `ui/medieval-redesign`, creada desde `main` en `b8770c2`. No se modifica `main`, la base de datos ni los datos de jugadores.
+- Se establece el lenguaje visual inicial: noche/ hierro azulado, cuero y oro envejecido, texto claro tipo pergamino; tipografía serif para títulos y sans-serif legible para el contenido; superficies con profundidad, bordes metálicos y botones con jerarquía primaria/secundaria/destructiva.
+- Se refuerza la cabecera y la navegación inferior, el retrato del héroe, los paneles de Hoy, accesos, zona, enemigos, equipo, objetos, filtros, formularios, fichas emergentes y notificaciones.
+- Se da tratamiento propio a contratos/misiones, ofertas y pedidos NPC, comerciantes, sala/banco de gremio, pestañas de amigos, solicitudes, referidos y chat. Se completan los iconos SVG de búsqueda, grupo de usuarios y chat que antes caían al icono genérico.
+- El router añade únicamente `data-page` al documento para permitir acentos visuales específicos por módulo. No cambia rutas, peticiones API, reglas, precios, progresión ni permisos.
+- El tema del navegador acompaña la nueva paleta y la caché PWA pasa a `game-ank-shell-v17` para que el teléfono pueda obtener los nuevos estilos.
+- Estado: **primer bloque visual preparado en rama**, pendiente de CI y revisión visual real en tamaños de teléfono. La prueba de caché se actualizó para esperar v17. No se ha fusionado ni desplegado en Render.
+
+### Segundo pase visual — coherencia global y móvil
+
+- Se unifican los títulos principales de las pantallas para que compartan jerarquía, ornamento y escala.
+- Se refuerzan navegación inferior, estado activo, zonas seguras de Android, áreas táctiles, foco de teclado, estados vacíos y adaptación a pantallas estrechas y a orientación horizontal.
+- Se añaden acentos visuales específicos para personajes, creación, mochila, equipo, exploración, mazmorras, eventos, profesiones, administración y configuración.
+- Se conserva el contenido y las acciones existentes; estos cambios son de presentación y clases CSS.
+- La PR #74 sigue en borrador. No se fusiona ni se despliega hasta completar el inventario visual, revisar todos los módulos y validar el resultado en móvil.
+- Se sustituye parte de la iconografía emoji de encabezados por los iconos SVG nativos del juego para mantener una sola familia visual en títulos y módulos.
+- El emblema de la app instalada y los colores del manifiesto PWA se actualizan al mismo lenguaje de escudo de hierro y oro; el icono conserva la misma ruta para no romper instalaciones ni enlaces.
+- **Pase de detalle por módulo:** tarjetas propias para miembros, invitaciones, roles de grupo, sala/eventos/banco/libro/ranking/creación/búsqueda de gremio, mazmorras/recompensas, eventos públicos, profesiones/recetas/zonas/nodos, secciones de cuenta, Posada y selección de personajes. Solo clases de presentación; handlers y endpoints se mantienen.
+- Se añadieron pruebas `tests/test_medieval_ui_redesign.py` para iconos SVG, encabezados, tema PWA, caché, breakpoints, metadatos por pantalla y selectores específicos. La primera ejecución detectó un desajuste en el tono dorado del icono PWA; se alineó con `#dfc17e` y se vuelve a ejecutar CI.
+- **Mochila y comunidad:** iconos específicos por familia de objeto, resumen de inventario sin estadísticas vacías, mensajes de chat como burbujas con emisor y resultados de búsqueda de amigos diferenciados. Pruebas visuales para esos componentes y contraste accesible añadidas.
+
+
+## 2026-12-18 — Autorización de primera entrega visual a producción
+
+- El propietario pidió terminar la primera pasada del rediseño medieval e integrarla en producción para evaluarla directamente como jugador.
+- Rama: `ui/medieval-redesign`; PR #74. Se mantiene el alcance en interfaz web/PWA, estilos, icono, manifiesto, caché, documentación y pruebas.
+- La paleta base quedó alineada con la paleta medieval desde la primera regla CSS. Se añadieron controles de CI para la sintaxis de `web_static/app.js` y `web_static/sw.js`.
+- Se reforzaron las pruebas para verificar que el arte WebP de portada existe en Base64, se puede decodificar y coincide con la ruta de entrega del servidor; además se contrasta que la vista de inventario consume campos existentes en `game_service.item_view`.
+- **CI del commit 9909c8148ff21dd37293638e316d1915d1b38c87:** 539 pruebas superadas; compilación Python, sintaxis JavaScript/service worker y simulación de combate superadas.
+- La validación visual manual en teléfonos se realizará sobre la entrega de producción con el propietario. No se cambia ni migra la base de datos; se conservan cuentas, personajes y progreso.
