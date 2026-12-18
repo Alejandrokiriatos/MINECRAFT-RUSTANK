@@ -5,7 +5,8 @@
 - Explorar: región y recuperación destacadas; enemigos presentados en tarjetas comparables y adaptables a dos columnas en pantallas amplias.
 - Combate: escenario/versus y controles se separan visualmente; las cuatro ranuras de habilidades y las reglas de combate se conservan.
 - Ajustes de pruebas: caché PWA v20 y orden de la navegación lateral.
-- **No fusionado / Render no confirmado.** Falta resultado de CI posterior a los últimos commits y comprobar en dispositivos reales.
+- **CI verde** en el commit de código `0793fdabc2c1ec141579e0eba328f01f2ad2ebcf`: 571 pruebas superadas, compilación Python, sintaxis JavaScript y simulación de 101.760 combates. La rama sigue sin fusionar y Render no está confirmado.
+- Falta comprobación visual en teléfono Android, tablet y escritorio.
 - No se modifica la base de producción ni el progreso de jugadores.
 
 
