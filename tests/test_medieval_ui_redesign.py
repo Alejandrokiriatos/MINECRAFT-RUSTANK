@@ -70,7 +70,9 @@ def test_page_specific_visual_sections_are_styled():
         ".daily-contract-card", ".quest-card", ".npc-orders-card",
         ".guild-hall-card", ".guild-bank-card", ".friends-tabs",
         ".friend-request-card", ".chat-panel", ".equip-stage",
-        ".enemy-card", ".today-card"
+        ".enemy-card", ".today-card", ".guild-event-card", ".guild-ledger-card",
+        ".group-role-card", ".dungeon-card", ".profession-card",
+        ".gather-node-card", ".account-section", ".inn-card", ".character-card"
     ):
         assert selector in APP_CSS, f"Falta tratamiento visual: {selector}"
 
