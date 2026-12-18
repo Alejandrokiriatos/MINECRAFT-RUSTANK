@@ -341,6 +341,19 @@ def test_dungeon_requires_tank_and_healer_but_allows_missing_dps_with_penalty(tm
     assert result["party_roles"]["damage"] == 0
     assert result["damage_modifier"] == 0.62
 
+    one_dps = [
+        make_level_five_hero(db, 6175, "one_dps_tank", "OneDpsTank", "bastion"),
+        make_level_five_hero(db, 6176, "one_dps_heal", "OneDpsHeal", "luminar"),
+        make_level_five_hero(db, 6177, "one_dps_damage", "OneDpsDamage", "rastreador"),
+        make_level_five_hero(db, 6178, "one_dps_support1", "OneDpsSupport1", "tempestario"),
+        make_level_five_hero(db, 6179, "one_dps_support2", "OneDpsSupport2", "vinculador"),
+    ]
+    one_dps_result = simulate_dungeon(
+        db, one_dps, "camera_cartografica", "normal", seed=5
+    )
+    assert one_dps_result["party_roles"]["damage"] == 1
+    assert one_dps_result["damage_modifier"] == 0.82
+
 
 def test_healer_contributes_party_healing_during_dungeon(tmp_path):
     from database import GameDatabase
@@ -360,7 +373,11 @@ def test_healer_contributes_party_healing_during_dungeon(tmp_path):
             (heroes[0],),
         )
     result = simulate_dungeon(db, heroes, "camera_cartografica", "normal", seed=6)
+    tank_reward = next(row for row in result["rewards"] if row["character_id"] == heroes[0])
     healer_reward = next(row for row in result["rewards"] if row["character_id"] == heroes[1])
+    damage_rewards = [row for row in result["rewards"] if row["character_id"] != heroes[0]]
+    assert tank_reward["damage_taken"] > 0
+    assert all(row["damage_taken"] == 0 for row in damage_rewards)
     assert healer_reward["healing_done"] > 0
 
 
