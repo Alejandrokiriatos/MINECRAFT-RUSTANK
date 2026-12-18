@@ -1451,6 +1451,40 @@ window.claimDaily = async () => {
   } catch (err) { toast(friendlyError(err)); }
 };
 
+
+/* ---------- Economía y movimientos de oro ---------- */
+async function pageEconomia() {
+  const c = character(); if (!c) { go("inicio"); return; }
+  loading();
+  const data = await api(`/api/characters/${c.id}/economy`);
+  syncChrome("mas");
+  const names = {
+    paid_quest:"Contrato pagado", inn_rest:"Posada", guild_donation:"Donación al gremio",
+    guild_withdrawal:"Retiro del gremio", market_purchase:"Compra en mercado",
+    market_sale:"Venta en mercado", npc_sale:"Venta a comerciante", quest_reward:"Misión",
+    combat_reward:"Combate", daily_reward:"Contrato diario", dungeon_reward:"Mazmorra",
+    raid_reward:"Banda"
+  };
+  view.innerHTML = `
+    <h1 class="screen-title">🪙 Economía</h1>
+    <div class="card economy-balance"><p class="muted small">Oro disponible</p>
+      <h2 class="gold-text">🪙 ${Number(data.gold).toLocaleString("es-ES")}</h2>
+      <div class="row"><div><span class="muted small">Ingresos registrados</span><b>+${Number(data.recorded_income).toLocaleString("es-ES")}</b></div>
+      <div><span class="muted small">Gastos registrados</span><b>−${Number(data.recorded_expenses).toLocaleString("es-ES")}</b></div></div>
+    </div>
+    <h2>¿En qué puedes gastar?</h2>
+    ${data.sinks.map(x=>`<div class="card"><b>${esc(x.name)}</b><p class="small muted">${esc(x.description)}</p><p class="small gold-text">${esc(x.prices)}</p></div>`).join("")}
+    <h2>Historial de movimientos</h2>
+    ${data.transactions.length ? data.transactions.map(t=>`
+      <div class="card economy-transaction">
+        <div class="row"><b>${esc(names[t.category] || t.category)}</b>
+          <strong class="${t.amount < 0 ? "danger-text" : "gold-text"}">${t.amount > 0 ? "+" : ""}${Number(t.amount).toLocaleString("es-ES")} 🪙</strong></div>
+        <p class="small muted">${esc(t.description)} ${t.reference_id ? "· "+esc(t.reference_id) : ""}</p>
+        <p class="small muted">Saldo después: ${Number(t.balance_after).toLocaleString("es-ES")} · ${esc(t.created_at)}</p>
+      </div>`).join("") : `<div class="card muted small">Todavía no hay movimientos en el historial nuevo. Tu oro y tu progreso anteriores se conservan; el registro comienza con las operaciones que ya se han conectado al libro económico.</div>`}
+    <div class="btnrow"><button onclick="go('mercado')">Ir al mercado</button><button onclick="go('misiones')">Ver contratos</button></div>`;
+}
+
 /* ---------- Mercado ---------- */
 async function pageMercado() {
   const c = character();
@@ -1466,6 +1500,7 @@ async function pageMercado() {
     `<p class="small muted">Mejor precio NPC: ${i.npc_best ? `${i.npc_best.icon} ${esc(i.npc_best.npc_name)} a 🪙 ${i.npc_best.unit_price} c/u` : "—"}</p>`)).join("");
   view.innerHTML = `
     <h1 class="screen-title">${icon("market")} Mercado</h1>
+    <div class="btnrow"><button onclick="go('economia')">🪙 Economía y movimientos</button></div>
     <p class="muted">Tu oro: <b>🪙 ${data.character.gold}</b> · Comisión de venta 5% ·
     las ofertas caducan a las 72 horas.</p>
     <h2 class="market-section-title">${icon("gem")} Ofertas de jugadores</h2>
@@ -2479,7 +2514,7 @@ window.logout = async () => {
 const PAGES = {
   "": pageInicio, "inicio": pageInicio,
   "mochila": pageMochila, "equipo": pageEquipo, "explorar": pageExplorar,
-  "misiones": pageMisiones, "mercado": pageMercado, "mas": pageMas,
+  "misiones": pageMisiones, "mercado": pageMercado, "economia": pageEconomia, "mas": pageMas,
   "mazmorra": pageMazmorra, "bandas": pageBandas, "grupo": pageGrupo, "gremio": pageGremio,
   "amigos": pageAmigos, "eventos": pageEventos, "admin": pageAdmin,
   "configuracion": pageConfiguracion, "personajes": pagePersonajes,
