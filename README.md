@@ -167,3 +167,8 @@ El tablón contiene 46 misiones: cinco investigaciones narrativas y 41 encargos 
 Ejecuta `python -m compileall -q .` y `pytest -q`. GitHub Actions ejecuta compilación y pytest en las actualizaciones de `main` y en pull requests. Cada actualización debe superar esa ejecución antes de integrarse.
 
 El ensayo local de staging con datos sintéticos se ejecuta con `python local_staging_rehearsal.py`; el runbook, el paso pendiente para staging privado real y la matriz de pruebas en Telegram están en `STAGING_Y_VALIDACION.md`.
+
+
+## Expansión 41–60 en desarrollo
+
+La rama `feat/level-60-party-dungeons` amplía el prototipo con una misión por nivel hasta el 60, dos regiones adicionales, equipo y enemigos 41–60, doce mazmorras cooperativas y cuatro jefes de mundo. Las mazmorras requieren cinco jugadores con al menos un Tanque y un Sanador; el DPS es muy recomendable. También incorpora habilidades de clase en niveles 40, 50 y 60 y mejoras de actualización de la lista de amigos. **Esta expansión aún no está integrada en `main` ni confirmada en Render**; sus valores siguen pendientes de balance y pruebas reales.
