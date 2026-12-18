@@ -1239,3 +1239,25 @@ h4{
   .faction-card{min-height:128px;padding:12px}
   .class-card{grid-template-columns:88px minmax(0,1fr)}
 }
+
+
+/* Ajustes de alineación y prevención de desbordamientos en pantallas pequeñas. */
+#view{min-width:0}
+main,.card,.row,.grow,.access-grid,.shortcut-row,.equip-stage{min-width:0}
+.card.center .screen-title{justify-content:center}
+.hero .screen-title::after{left:calc(50% - 38px)}
+.access-grid>*,
+.grid>*,
+.race-grid>*{min-width:0}
+.row input,.row select,.row textarea{
+  width:100%;
+  min-width:0;
+  flex:1 1 0;
+}
+.item-row-main,.sheet-head>div{min-width:0;overflow-wrap:anywhere}
+@media(max-width:360px){
+  .row{gap:7px}
+  .btnrow{gap:7px}
+  .btnrow button{padding-left:9px;padding-right:9px}
+  .card{overflow-wrap:anywhere}
+}
