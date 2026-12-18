@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from combat_data import ENEMIES
+from combat_data import ENEMIES, available_enemies
 from dungeon_data import (
     DUNGEON_PARTY_SIZE,
     DUNGEONS,
@@ -84,3 +84,19 @@ def test_party_without_dps_is_allowed_but_marked_as_missing_damage_role():
     assert counts["tank"] == 1
     assert counts["healer"] == 1
     assert counts["damage"] == 0
+
+
+
+def test_instance_bosses_are_only_available_inside_their_dungeons():
+    instance_bosses = {
+        enemy_id
+        for enemy_id, enemy in ENEMIES.items()
+        if enemy.get("instance_only")
+    }
+    assert len(instance_bosses) == 12
+    world_encounters = {
+        enemy_id
+        for level in range(1, 41)
+        for enemy_id, _enemy in available_enemies(level)
+    }
+    assert instance_bosses.isdisjoint(world_encounters)
