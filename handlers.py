@@ -500,7 +500,7 @@ HELP_TEXT = (
     "❓ <b>Ayuda de GAME ANK</b>\n\n"
     "<b>Tu personaje</b>\n"
     "/menu — tus personajes · /mochila — inventario · /talentos — árbol de talentos\n"
-    "/combatir — explorar y combatir · /mazmorras — expediciones (nivel 5+)\n"
+    "/combatir — explorar y combatir · /mazmorras — expediciones de cinco jugadores (nivel 1+)\n"
     "/profesiones — tus oficios (recolectar, despellejar y fabricar en la app)\n\n"
     "<b>Comunidad</b>\n"
     "/mercado — comprar y vender · /npc — mercado NPC de venta directa\n"
@@ -2780,7 +2780,7 @@ async def _show_talent_board(
         f"Puntos de esta rama: <b>{spent_points}/{available_points}</b> invertidos · <b>{remaining_points}</b> disponibles",
         "Se obtiene 1 punto al nivel 10 y otro cada dos niveles.",
         ("Estas mejoras se aplican al combate normal." if branch_id == "combat"
-         else "Rama provisional: los puntos quedan guardados, pero sus efectos aún no alteran resultados porque falta el simulador de mazmorras."),
+         else "Estas mejoras afectan el daño, la supervivencia, la sanación y el botín de las expediciones."),
     ]
     actions: list[tuple[str, str]] = []
     for tier in (1, 2, 3):
