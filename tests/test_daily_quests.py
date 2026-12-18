@@ -84,7 +84,7 @@ def test_only_matching_victory_advances_daily_objective_and_claim_pays_once(tmp_
 
 def test_daily_contract_rewards_match_the_selected_enemy_for_all_levels():
     day_key = "2026-12-12"
-    for level in range(1, 41):
+    for level in range(1, 61):
         contract = build_daily_contract(level, day_key, level * 101)
         assert contract is not None
         enemy = ENEMIES[contract["enemy_id"]]
@@ -141,6 +141,17 @@ def test_daily_contracts_cover_bosque_vaelora_levels_31_to_40():
         assert enemy["rank"] != "boss"
         assert contract["target_count"] in (1, 2)
 
+
+
+def test_daily_contracts_cover_cumbres_and_trono_levels_41_to_60():
+    for level in range(41, 61):
+        contract = build_daily_contract(level, "2026-12-18", level * 53)
+        assert contract is not None
+        enemy = ENEMIES[contract["enemy_id"]]
+        expected_zone = "cumbres_ceniza" if level <= 50 else "trono_eclipse"
+        assert enemy.get("zone") == expected_zone
+        assert enemy["rank"] != "boss"
+        assert contract["target_count"] in (1, 2)
 
 
 def test_concurrent_daily_claims_pay_and_grant_item_once(tmp_path):
