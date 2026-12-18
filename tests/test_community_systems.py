@@ -267,24 +267,25 @@ def test_dungeon_simulation_is_reproducible_and_does_not_award_rewards_itself(tm
 
     db = GameDatabase(tmp_path / "dungeon-simulation.sqlite3")
     db.initialize()
-    hero_a = make_level_five_hero(db, 6001, "dungeon_a", "DungeonHeroA")
-    hero_b = make_level_five_hero(db, 6002, "dungeon_b", "DungeonHeroB")
-    hero_c = make_level_five_hero(db, 6003, "dungeon_c", "DungeonHeroC")
-    before_a = db.get_character(hero_a, 6001)
-    before_b = db.get_character(hero_b, 6002)
-    before_c = db.get_character(hero_c, 6003)
+    party, _group_id = make_dungeon_party(db, 6001, "dungeon")
+    before = {
+        character_id: db.get_character(character_id, 6001 + index)
+        for index, character_id in enumerate(party)
+    }
 
-    first = simulate_dungeon(db, [hero_a, hero_b, hero_c], "camera_cartografica", "normal", seed=77)
-    second = simulate_dungeon(db, [hero_a, hero_b, hero_c], "camera_cartografica", "normal", seed=77)
+    first = simulate_dungeon(db, party, "camera_cartografica", "normal", seed=77)
+    second = simulate_dungeon(db, party, "camera_cartografica", "normal", seed=77)
 
     assert first == second
     assert first["success"] is True
     assert first["dungeon_id"] == "camera_cartografica"
-    assert len(first["encounters"]) == 3
-    assert {row["character_id"] for row in first["rewards"]} == {hero_a, hero_b, hero_c}
-    assert db.get_character(hero_a, 6001)["gold"] == before_a["gold"]
-    assert db.get_character(hero_b, 6002)["xp"] == before_b["xp"]
-    assert db.get_character(hero_c, 6003)["xp"] == before_c["xp"]
+    assert len(first["encounters"]) == 4
+    assert first["party_roles"] == {"tank": 1, "healer": 1, "damage": 3, "support": 0}
+    assert {row["character_id"] for row in first["rewards"]} == set(party)
+    for index, character_id in enumerate(party):
+        after = db.get_character(character_id, 6001 + index)
+        assert after["gold"] == before[character_id]["gold"]
+        assert after["xp"] == before[character_id]["xp"]
 
 
 def test_dungeon_requires_level_and_rejects_duplicate_or_oversized_party(tmp_path):
@@ -293,17 +294,20 @@ def test_dungeon_requires_level_and_rejects_duplicate_or_oversized_party(tmp_pat
 
     db = GameDatabase(tmp_path / "dungeon-validation.sqlite3")
     db.initialize()
-    hero = make_hero(db, 6101, "dungeon_low", "DungeonLow")
+    party, _group_id = make_dungeon_party(db, 6101, "validation")
+    with db.connection() as conn:
+        conn.execute("UPDATE characters SET level=4 WHERE id=?", (party[0],))
     with pytest.raises(ValueError, match="requiere nivel"):
-        simulate_dungeon(db, [hero], "camera_cartografica", "normal", seed=1)
-    high = make_level_five_hero(db, 6102, "dungeon_high", "DungeonHigh")
+        simulate_dungeon(db, party, "camera_cartografica", "normal", seed=1)
+    with db.connection() as conn:
+        conn.execute("UPDATE characters SET level=5 WHERE id=?", (party[0],))
+    duplicate = [party[0], party[0], *party[2:]]
     with pytest.raises(ValueError, match="distintos"):
-        simulate_dungeon(db, [high, high], "camera_cartografica", "normal", seed=1)
-    oversized = [
-        make_level_five_hero(db, 6110 + index, f"dungeon_party_{index}", f"DungeonParty{index}")
-        for index in range(6)
+        simulate_dungeon(db, duplicate, "camera_cartografica", "normal", seed=1)
+    oversized = party + [
+        make_level_five_hero(db, 6120, "dungeon_extra", "DungeonExtra")
     ]
-    with pytest.raises(ValueError, match="uno y cinco"):
+    with pytest.raises(ValueError, match="exactamente 5"):
         simulate_dungeon(db, oversized, "camera_cartografica", "normal", seed=1)
 
 
