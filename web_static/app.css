@@ -989,3 +989,28 @@ body[data-page="personajes"]{--gold2:#dfc17e}
 body[data-page="mas"]{--gold2:#b9c7ce}
 body[data-page="crear"],body[data-page^="crear-"]{--gold2:#dfc17e}
 body[data-page="bienvenida"],body[data-page="entrar"],body[data-page="registro"]{--gold2:#dfc17e}
+
+
+/* Identidad cromática y superficies para los módulos restantes. */
+body[data-page="inicio"] .today-card{border-top:2px solid #c3a267}
+body[data-page="personajes"] .card.tap{border-left:3px solid #8da1ad}
+body[data-page="crear"] .card.pick,
+body[data-page^="crear-"] .card.pick{border-color:#76684d}
+body[data-page="mochila"] .item-row{border-left:3px solid #657e8c}
+body[data-page="equipo"] .equip-stage{border-radius:16px}
+body[data-page="explorar"] .zone-head{border-width:1px 1px 3px}
+body[data-page="explorar"] .enemy-card{border-left:3px solid #a65f52}
+body[data-page="combate"] .battle-history{scrollbar-color:#8d7955 #17212b}
+body[data-page="mazmorra"] .card{border-color:#596c75}
+body[data-page="mazmorra"] .card h2{color:#e3c98d}
+body[data-page="eventos"] .card{border-left:2px solid #9a8255}
+body[data-page="profesiones"] .card{border-color:#596e67}
+body[data-page="profesiones"] .bar.xp>i{background:linear-gradient(90deg,#547e69,#a3c18c)}
+body[data-page="admin"] .card,
+body[data-page="configuracion"] .card{border-color:#626275}
+body[data-page="admin"] .card h3{color:#d6c4e7}
+body[data-page="configuracion"] label{color:#c3c7d1}
+body[data-page="gremio"] .guild-event-card{border-left:3px solid #a78c59}
+body[data-page="gremio"] .guild-members-title{color:#e0c58e}
+body[data-page="grupo"] .chat-panel,
+body[data-page="amigos"] .chat-panel{border-top:2px solid #7895a8}
