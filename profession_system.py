@@ -105,6 +105,18 @@ def has_crafter_skill_for_item(db: Any, character_id: int, item_id: str) -> bool
             return bool(row) and int(row["skill"]) >= recipe["skill_required"]
     return False
 
+def _record_profession_gold(conn, character_id: int, amount: int,
+                             category: str, description: str) -> None:
+    balance = conn.execute("SELECT gold FROM characters WHERE id=?", (character_id,)).fetchone()
+    if not balance or not amount:
+        return
+    conn.execute(
+        """INSERT INTO gold_transactions(character_id,amount,balance_after,category,description)
+           VALUES(?,?,?,?,?)""",
+        (character_id, -int(amount), int(balance["gold"]), category, description),
+    )
+
+
 def learn_profession(db: Any, character: dict, profession_id: str) -> dict:
     if profession_id not in PROFESSIONS:
         raise ProfessionError("Esa profesión no existe.")
@@ -127,6 +139,8 @@ def learn_profession(db: Any, character: dict, profession_id: str) -> dict:
             raise ProfessionError(f"El instructor cobra {LEARN_COST} de oro.")
         conn.execute("UPDATE characters SET gold=gold-? WHERE id=?",
                      (LEARN_COST, character["id"]))
+        _record_profession_gold(conn, int(character["id"]), LEARN_COST,
+                                "profession_training", "Aprender profesión")
         conn.execute(
             "INSERT INTO character_professions(character_id,profession_id) VALUES(?,?)",
             (character["id"], profession_id))
@@ -163,6 +177,8 @@ def unlock_rank(db: Any, character_id: int, profession_id: str) -> dict:
         new_cap = cap + 75
         conn.execute("UPDATE characters SET gold=gold-? WHERE id=?",
                      (cost, character_id))
+        _record_profession_gold(conn, int(character_id), cost,
+                                "profession_rank", "Desbloquear rango de profesión")
         conn.execute(
             "UPDATE character_professions SET cap=? WHERE character_id=? AND profession_id=?",
             (new_cap, character_id, profession_id))
@@ -186,6 +202,8 @@ def buy_tool(db: Any, character_id: int, profession_id: str) -> dict:
             raise ProfessionError(f"La herramienta cuesta {cost} de oro.")
         conn.execute("UPDATE characters SET gold=gold-? WHERE id=?",
                      (cost, character_id))
+        _record_profession_gold(conn, int(character_id), cost,
+                                "profession_tool", "Mejorar herramienta de profesión")
         conn.execute(
             "UPDATE character_professions SET tool_tier=? WHERE character_id=? AND profession_id=?",
             (tier, character_id, profession_id))
