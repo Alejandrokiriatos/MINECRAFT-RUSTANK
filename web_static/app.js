@@ -1186,7 +1186,7 @@ async function pageExplorar() {
       <p class="small muted">Enemigos de tu región y tu rango de nivel.
       Nivel recomendado: el de cada enemigo; si te supera, pega más fuerte.</p>
     </div>
-    <div class="card">
+    <div class="card inn-card">
       <h3>${icon("bed")} Posada del Refugio</h3>
       <p class="small muted">Recupera toda tu salud fuera de combate. Cuesta 5 oro por nivel de personaje (mínimo 10).</p>
       <div class="btnrow"><button ${data.hp >= data.max_hp ? "disabled" : ""}
@@ -1371,7 +1371,7 @@ async function pageMisiones() {
     </div>` : ""}
     ${visible.map(q => questCard(q)).join("")}
     ${locked.length ? `<h2>${icon("lock")} Próximas</h2>${locked.slice(0, 6).map(q => `
-      <div class="card"><b>${esc(q.title)}</b>
+      <div class="card quest-locked"><b>${esc(q.title)}</b>
       <span class="muted small">· requiere nivel ${q.level} o completar la anterior</span></div>`).join("")}` : ""}
     ${done.length ? `<p class="muted center">✅ ${done.length} misiones completadas</p>` : ""}`;
 }
@@ -2051,7 +2051,7 @@ async function pageConfiguracion() {
     day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   view.innerHTML = `
     <h1 class="screen-title">${icon("gear")} Configuración</h1>
-    <div class="card">
+    <div class="card account-section account-email-section">
       <h3>${icon("book")} Correo de la cuenta</h3>
       ${st.email ? `<p><b>${esc(st.email)}</b>
         <span class="chip">🧪 Beta</span>
@@ -2079,7 +2079,7 @@ async function pageConfiguracion() {
           <div class="btnrow"><button class="danger" id="unlink-email">Desvincular correo</button></div>
         </details>` : ""}
     </div>
-    <div class="card">
+    <div class="card account-section account-password-section">
       <h3>${icon("lock")} Contraseña</h3>
       ${st.has_password ? `
         <label>Contraseña actual</label>
@@ -2095,7 +2095,7 @@ async function pageConfiguracion() {
         <div class="btnrow"><button class="primary" id="change-pass">Crear contraseña</button></div>`
         : `<p class="muted">Aún no tienes contraseña: se crea al enlazar tu correo.</p>`}
     </div>
-    ${st.telegram_linked ? `<div class="card">
+    ${st.telegram_linked ? `<div class="card account-section account-telegram-section">
       <h3>${icon("chat")} Telegram</h3>
       <p>Enlazado${st.telegram_username ? ` como <b>@${esc(st.telegram_username)}</b>` : ""}.
       La entrada por Telegram ya se retiró de la app: entras con tu correo.</p>
@@ -2114,7 +2114,7 @@ async function pageConfiguracion() {
       <input id="owner-claim-code" type="password" autocomplete="off">
       <div class="btnrow"><button id="claim-owner">Reclamar Owner</button></div>
     </details>`}
-    <div class="card">
+    <div class="card account-section account-sessions-section">
       <h3>${icon("shield")} Sesiones activas</h3>
       ${st.sessions.map(ses => `
         <div class="row"><div class="grow">
@@ -2183,7 +2183,7 @@ async function pageProfesiones() {
   const gainText = { naranja: "sube casi siempre", amarillo: "sube a veces",
     verde: "sube rara vez", gris: "ya no sube", bloqueado: "bloqueado" };
   const profCard = p => {
-    if (!p.learned) return `<div class="card">
+    if (!p.learned) return `<div class="card profession-card profession-unlearned">
       <h3>${p.icon} ${esc(p.name)}</h3>
       <p class="small">${esc(p.description)}</p>
       <p class="muted small">${esc(p.feeds)}${p.kind === "secondary"
@@ -2196,7 +2196,7 @@ async function pageProfesiones() {
       ? "Rango máximo alcanzado (Maestro)."
       : canRank ? ""
         : `Llega a ${p.cap} de habilidad para subir de rango (cuesta ${p.next_rank_cost} oro).`;
-    return `<div class="card">
+    return `<div class="card profession-card profession-learned">
       <div class="row"><h3 class="grow">${p.icon} ${esc(p.name)}</h3>
         <span class="chip">${esc(p.rank)} · ${p.skill}/${p.cap}</span></div>
       ${bar(p.skill, p.cap, "xp")}
@@ -2212,7 +2212,7 @@ async function pageProfesiones() {
       ${(p.recipes || []).length ? `<h4>Recetas</h4>
         <p class="muted small">Fabricar con color cálido sube más la habilidad. 🟠 casi siempre · 🟡 a veces · 🟢 rara vez · ⚪ ya no sube.</p>
         ${p.recipes.filter(r => r.color !== "bloqueado").map(r => `
-          <div class="row"><div class="grow"><b>${r.color_icon} ${esc(r.name)}</b>
+          <div class="row recipe-row"><div class="grow"><b>${r.color_icon} ${esc(r.name)}</b>
             <span class="muted small">· habilidad ${r.skill_required}</span>
             ${productLine(r) ? `<div class="small">${esc(productLine(r))}</div>` : ""}
             <div class="muted small">${r.materials.map(m =>
@@ -2226,7 +2226,7 @@ async function pageProfesiones() {
     </div>`;
   };
   view.innerHTML = `<h1 class="screen-title">${icon("hammer")} Profesiones</h1>
-    <div class="card">
+    <div class="card profession-guide-card">
       <h3>Cómo funciona</h3>
       <p class="small"><b>1.</b> Aprende <b>hasta dos</b> profesiones gratis; Cocina no ocupa hueco.</p>
       <p class="small"><b>2.</b> Recolecta en los puntos de tu profesión (cada intento puede dar material y subir habilidad). Con Desuello, derrota bestias en Explorar y pulsa <b>Despellejar</b>.</p>
@@ -2248,7 +2248,7 @@ async function pageProfesiones() {
       aparece Despellejar en Explorar; las de fin de región piden más habilidad.
       Además del recurso propio sale el material común de la región, a veces
       el raro y carne para Cocina si el animal es comestible.</p>
-      ${data.skinning_guide.map(g => `<div class="card">
+      ${data.skinning_guide.map(g => `<div class="card skinning-region-card">
         <h3>${esc(g.region_name)}</h3>
         ${g.beasts.map(b => `<div class="row"><div class="grow">
           <b>${b.icon} ${esc(b.name)}</b> <span class="muted small">Nv ${b.level}</span>
@@ -2258,7 +2258,7 @@ async function pageProfesiones() {
       </div>`).join("")}` : ""}
     ${data.nodes.length ? `<h2>${icon("hammer")} Puntos de recolección</h2>
       <p class="muted small">Cada personaje tiene sus propias cargas. La recolección básica siempre entrega materiales; mejorar herramienta y habilidad aumenta la posibilidad de recursos raros.</p>
-      ${data.nodes.map(n => `<div class="card">
+      ${data.nodes.map(n => `<div class="card gather-node-card">
         <div class="row"><b class="grow">${esc(n.name)}</b>
           <span class="chip">${esc(n.region_name)}</span></div>
         <p class="muted small">${esc(n.profession_name)} ${n.skill_required}
