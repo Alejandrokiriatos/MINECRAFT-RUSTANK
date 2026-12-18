@@ -613,7 +613,8 @@ def test_group_chat_and_role_are_limited_to_current_members(tmp_path):
             "INSERT INTO game_group_members(group_id,character_id) VALUES(?,?)",
             (group_id, member),
         )
-    assert set_group_role(db, member, "healer") is True
+    assert set_group_role(db, member, "healer") is False  # Bastión no puede sanar.
+    assert set_group_role(db, member, "tank") is True
     assert set_group_role(db, outsider, "tank") is False
     first = post_group_message(db, leader, 8801, "Listos para la mazmorra")
     assert first and first["recipients"] == [8802]
