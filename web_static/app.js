@@ -6,6 +6,7 @@ const nav = document.getElementById("bottomnav");
 const toastEl = document.getElementById("toast");
 let account = null;
 let characterId = Number(localStorage.getItem("game_ank_character") || 0) || null;
+let friendsRefreshTimer = null;
 let battleHistory = [];
 let lastFloat = null;
 let lastEnemyHp = null;
@@ -1859,8 +1860,13 @@ window.friendsTabSet = tab => {
 };
 
 async function pageAmigos() {
+  if (friendsRefreshTimer) clearInterval(friendsRefreshTimer);
   loading();
   const data = await api("/api/friends");
+  friendsRefreshTimer = setInterval(() => {
+    if (location.hash.startsWith("#/amigos")) pageAmigos().catch(() => {});
+    else { clearInterval(friendsRefreshTimer); friendsRefreshTimer = null; }
+  }, 20000);
   setBadge("amigos", data.requests.length);
   syncChrome("mas");
   const playerName = p => esc(p.character_name || p.display_name || p.first_name || p.username || "Jugador");
