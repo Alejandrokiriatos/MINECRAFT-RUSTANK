@@ -1439,7 +1439,7 @@ def save_dungeon_run(
     seed: int, result: dict[str, Any],
 ) -> int | None:
     """Guarda un informe completo y las recompensas pendientes en una sola transacción."""
-    from dungeon_data import DUNGEONS, DUNGEON_DIFFICULTIES
+    from dungeon_data import (DUNGEONS, DUNGEON_DIFFICULTIES, DUNGEON_PARTY_SIZE,\n                              DUNGEON_REQUIRED_ROLES)
 
     if dungeon_id not in DUNGEONS or difficulty not in DUNGEON_DIFFICULTIES:
         return None
@@ -1469,6 +1469,14 @@ def save_dungeon_run(
         }
         reward_ids = {int(row["character_id"]) for row in rewards}
         if not reward_ids or reward_ids != member_ids:
+            return None
+        if len(member_ids) != DUNGEON_PARTY_SIZE:
+            return None
+        party_roles = result.get("party_roles")
+        if not isinstance(party_roles, dict) or any(
+            int(party_roles.get(role, 0)) < minimum
+            for role, minimum in DUNGEON_REQUIRED_ROLES.items()
+        ):
             return None
         recent = conn.execute(
             """SELECT 1 FROM dungeon_runs
