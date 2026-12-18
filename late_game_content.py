@@ -175,6 +175,29 @@ for level, enemy_id, enemy_name, icon, description, item_id, item_name, slot, ki
         "items": [item_id],
     }
 
+# Reliquias exclusivas de jefes de mundo: no forman parte del stock de tiendas
+# ni de las recompensas garantizadas de las misiones.
+LATE_GAME_ITEMS["heart_of_the_crucible"] = {
+    "name": "Corazón del Coloso",
+    "slot": "amulet",
+    "rarity": "legendary",
+    "level": 50,
+    "attack": 72,
+    "defense": 58,
+    "price": 0,
+    "kind": "accessory",
+}
+LATE_GAME_ITEMS["crown_of_the_last_eclipse"] = {
+    "name": "Corona del Último Eclipse",
+    "slot": "head",
+    "rarity": "legendary",
+    "level": 60,
+    "attack": 86,
+    "defense": 82,
+    "price": 0,
+    "kind": "armor",
+}
+
 # Élite de zona cada cinco niveles: amenazas opcionales para cacerías y mazmorras.
 LATE_GAME_ELITES = {}
 for level in (45, 50, 55, 60):
@@ -212,7 +235,7 @@ WORLD_BOSS_ENEMIES = {
         "special_attack_bonus": 66,
         "enrage_below": 0.35,
         "enrage_bonus": 78,
-        "drops": [("crucible_cloak", 0.32)],
+        "drops": [("heart_of_the_crucible", 0.18)],
     },
     "world_boss_eclipse": {
         "name": "Nhar-Zul, Soberano del Eclipse",
@@ -231,7 +254,7 @@ WORLD_BOSS_ENEMIES = {
         "special_attack_bonus": 88,
         "enrage_below": 0.35,
         "enrage_bonus": 100,
-        "drops": [("eclipse_mantle", 0.32)],
+        "drops": [("crown_of_the_last_eclipse", 0.18)],
     },
 }
 
