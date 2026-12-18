@@ -706,7 +706,7 @@ QUESTS = {
     },
     "commission_nhalor_02": {
         "title": "Contrato: sellar las campanas", "level": 18, "type": "hunt",
-        "prerequisites": ["bellkeepers_20"], "enemy_id": "bell_warden", "count": 2,
+        "prerequisites": ["bell_warden_22"], "enemy_id": "bell_warden", "count": 2,
         "cost_gold": 420, "summary": "Los custodios de Nhalor necesitan recursos para sellar una cámara que no deja de resonar.",
         "accept": "La orden de Nhalor cobra 420 monedas por materiales y acceso. La paga será experiencia y una pieza de equipo.",
         "objective": "Derrota a 2 custodios de campana.",
@@ -715,7 +715,7 @@ QUESTS = {
     },
     "commission_orveth_03": {
         "title": "Contrato: recuperar la marea", "level": 28, "type": "hunt",
-        "prerequisites": ["tide_watchers_29"], "enemy_id": "tide_cantor", "count": 2,
+        "prerequisites": ["tide_watcher_32"], "enemy_id": "tide_cantor", "count": 2,
         "cost_gold": 1350, "summary": "Los navegantes pagan por recuperar el control de los canales de Orveth.",
         "accept": "La expedición requiere suministros especiales: 1.350 monedas por adelantado. No recibirás oro al terminar; la recompensa será experiencia y una pieza épica.",
         "objective": "Derrota a 2 cantores de marea.",
