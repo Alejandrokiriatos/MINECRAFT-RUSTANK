@@ -1061,7 +1061,7 @@ def group_invite(db: Any, telegram_id: int, character_id: int,
     character = owned_character(db, telegram_id, character_id)
     friend_id = _telegram_id_for_username(db, username)
     if friend_id is None:
-        raise ServiceError("Ese amigo no tiene username visible; invítalo desde el bot.")
+        raise ServiceError("No se encontró ese username o nombre de personaje entre tus amigos.")
     result = invite_group_friend(db, character["id"], friend_id)
     messages = {
         "sent": "Invitación enviada.", "not_leader": "Solo el líder puede invitar.",
