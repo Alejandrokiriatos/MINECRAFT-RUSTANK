@@ -64,3 +64,15 @@ def test_world_bosses_are_available_from_levels_45_to_60_and_are_raid_bosses():
         assert boss["recommended_party"] == 5
         assert ENEMIES[boss["boss_id"]]["rank"] == "boss"
         assert level == int(ENEMIES[boss["boss_id"]]["level"])
+
+
+def test_all_classes_unlock_new_abilities_at_levels_40_50_and_60():
+    from ability_data import get_class_abilities, get_locked_class_abilities
+    from game_data import CLASSES
+
+    for character_class in CLASSES:
+        class_id = character_class["id"]
+        assert len(get_class_abilities(class_id, 40)) == 6
+        assert len(get_class_abilities(class_id, 50)) == 7
+        assert len(get_class_abilities(class_id, 60)) == 8
+        assert not get_locked_class_abilities(class_id, 60)
