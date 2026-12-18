@@ -1641,9 +1641,9 @@ async function pageGrupo() {
     ${data.invites.map(i => `<div class="card group-invite-card"><p>📩 <b>${esc(i.leader_name)}</b> te invita a su grupo.</p>
       <div class="btnrow"><button class="primary" onclick="groupAccept(${i.group_id})">Unirme</button></div></div>`).join("")}
     ${g ? `${memberRows(g.members)}
-      <div class="card group-role-card"><h3>Tu rol · \${esc(selfMember?.class_name || "")}</h3>
+      <div class="card group-role-card"><h3>Tu rol · ${esc(selfMember?.class_name || "")}</h3>
         <p class="small muted">Solo puedes elegir funciones que tu clase puede desempeñar.</p><div class="btnrow">
-        \${(selfMember?.available_roles || []).map(r => \`<button class="\${selfMember.role === r ? "primary" : ""}" onclick="groupRole('\${r}')">\${roleLabels[r] || r}</button>\`).join("")}
+        ${(selfMember?.available_roles || []).map(r => \`<button class="${selfMember.role === r ? "primary" : ""}" onclick="groupRole('${r}')">${roleLabels[r] || r}</button>\`).join("")}
       </div></div>
       ${g.is_leader ? `<div class="card"><h3>Invitar amigo</h3>
         ${data.friends.filter(f => f.username).map(f =>
