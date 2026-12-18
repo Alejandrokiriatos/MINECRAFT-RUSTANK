@@ -1398,7 +1398,7 @@ async function pageMisiones() {
 function questCard(q) {
   let actions = "";
   if (!q.status) {
-    actions = `<div class="btnrow"><button class="primary" onclick="questPost('accept','${q.quest_id}')">📜 Aceptar</button></div>`;
+    actions = `<div class="btnrow"><button class="primary" onclick="questPost('accept','${q.quest_id}',${Number(q.cost_gold || 0)})">📜 ${q.cost_gold ? "Pagar y aceptar" : "Aceptar"}</button></div>`;
   } else if (q.ready) {
     actions = `<div class="btnrow"><button class="primary" onclick="questPost('report','${q.quest_id}')">✅ Entregar y cobrar</button></div>`;
   } else if (q.type === "investigate" && q.stage === 0) {
@@ -1417,12 +1417,14 @@ function questCard(q) {
     <p class="small">${esc(q.summary)}</p>
     ${q.objective ? `<p class="small muted">🎯 ${esc(q.objective)}</p>` : ""}
     ${q.type === "hunt" && q.status ? `<p>Progreso: <b>${q.progress}/${q.count}</b></p>${bar(q.progress, q.count, "xp")}` : ""}
-    <p><span class="chip">+${q.xp} XP</span><span class="chip gold">+${q.gold} oro</span>
+    <p><span class="chip">+${q.xp} XP</span>${q.gold > 0 ? `<span class="chip gold">+${q.gold} oro</span>` : ""}${q.cost_gold > 0 ? `<span class="chip gold">🪙 Coste: ${q.cost_gold}</span>` : ""}
     ${q.items.map(i => `<span class="chip">🎁 ${esc(i.name)}</span>`).join("")}</p>
     ${actions}
   </div>`;
 }
-window.questPost = async (kind, questId) => {
+window.questPost = async (kind, questId, goldCost = 0) => {
+  if (kind === "accept" && goldCost > 0 &&
+      !confirm(`Este contrato cuesta ${goldCost} monedas. La recompensa será XP y equipo, no oro. ¿Pagar y aceptar?`)) return;
   try {
     const res = await api(`/api/characters/${character().id}/quests/${kind}`,
       { method: "POST", body: { quest_id: questId } }, 0);
