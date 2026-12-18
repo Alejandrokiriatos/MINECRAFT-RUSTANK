@@ -16,7 +16,7 @@ def test_simulation_loadouts_only_include_items_allowed_by_level():
         "bastion", "juramentado", "rastreador", "duelista", "luminar",
         "tempestario", "arcanista", "vinculador", "guardaverde", "sepulcral",
     )
-    for level in (1, 5, 10, 20, 30, 40):
+    for level in (1, 5, 10, 20, 30, 40, 45, 50, 55, 60):
         for class_id in classes:
             loadouts = build_loadouts(level, class_id)
             assert all(
