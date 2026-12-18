@@ -142,11 +142,11 @@ def test_combat_victory_cannot_level_past_current_content_cap(tmp_path):
     db.initialize()
     cid = make_character(db, 954)
     with db.connection() as conn:
-        conn.execute("UPDATE characters SET level=59,xp=0 WHERE id=?", (cid,))
+        conn.execute("UPDATE characters SET level=39,xp=0 WHERE id=?", (cid,))
     assert db.start_battle(cid, "road_wolf", 1)
     assert db.resolve_battle_round(cid, 1, 100, 0, "won", 10_000_000, 0)
     character = db.get_character(cid, 954)
-    assert character["level"] == 60
+    assert character["level"] == 40
 
 
 
