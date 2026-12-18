@@ -24,6 +24,7 @@ function toast(msg) {
 async function api(path, options = {}, retries = 2) {
   const opts = {
     method: options.method || "GET",
+    cache: "no-store",
     headers: { "X-Game-Ank": "1" },
     credentials: "same-origin"
   };
@@ -1580,7 +1581,7 @@ async function pageMazmorra() {
     ${data.group ? `<p class="small">Grupo de ${data.group.members.length}:
       ${data.group.members.map(m => esc(m.name)).join(", ")}
       ${data.group.is_leader ? "(tú lideras)" : "(solo el líder inicia)"}</p>`
-      : `<p class="small muted">Sin grupo: entrarás en solitario. Invita amigos desde Grupo.</p>`}
+      : `<p class="small muted">Sin grupo: las mazmorras requieren cinco jugadores. Forma un grupo e invita a tus amigos.</p>`}
     <div class="card"><p>🎁 Recompensas de mazmorra de hoy:
       <b>${Math.min(data.rewards_today ?? 0, data.rewards_limit ?? 4)}/${data.rewards_limit ?? 4}</b>
       ${(data.rewards_today ?? 0) >= (data.rewards_limit ?? 4)
@@ -1596,7 +1597,7 @@ async function pageMazmorra() {
       <h2>${d.icon} ${esc(d.name)}</h2>
       <p>${esc(d.description)}</p>
       <p class="small muted">Jefe: <b>${esc(d.boss_name)}</b> · desde nivel ${d.min_level} ·
-      grupo recomendado ${d.recommended_party}. La expedición se resuelve sola y consume salud;
+      requiere exactamente ${d.recommended_party} jugadores: al menos 1 Tanque y 1 Sanador. Se recomienda llevar DPS; sin DPS dedicado el daño baja y los encuentros se alargan. La expedición consume salud;
       cuatro recompensas completas al día; después, la mitad.</p>
       <div class="btnrow">${d.difficulties.map(m => `
         <button class="${m.unlocked ? "primary" : ""}" ${m.unlocked ? "" : "disabled"}
@@ -1882,7 +1883,7 @@ async function pageAmigos() {
       <div id="friend-search-results" class="stack"></div>
     </div>`;
   view.innerHTML = `<h1 class="screen-title">${icon("people")} Amigos</h1>${tabButtons}
-    ${window.friendsTab === "list" ? requests + `<h2>${icon("people")} Mis amigos</h2>` + friends
+    ${window.friendsTab === "list" ? requests + `<div class="row between"><h2>${icon("people")} Mis amigos</h2><button onclick="pageAmigos()">↻ Actualizar</button></div>` + friends
       + `<div class="card referral-card"><h3>${icon("gem")} Tu código de referido</h3>
         <div class="code-box"><b>${esc(data.referral_code || "—")}</b>
           <button onclick="copyReferral('${esc(data.referral_code || "")}')">Copiar</button></div>
