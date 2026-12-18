@@ -6,6 +6,7 @@ from typing import Any
 
 from combat_data import ENEMIES
 from combat_engine import player_profile, resolve_turn, roll_drop
+from item_data import NORMAL_DUNGEON_GEAR_SETS, get_item
 from dungeon_data import (DUNGEONS, DUNGEON_DIFFICULTIES, DUNGEON_PARTY_SIZE,
                           DUNGEON_REQUIRED_ROLES, DUNGEON_RECOMMENDED_DAMAGE)
 from talent_data import calculate_expedition_talent_effects
@@ -333,11 +334,17 @@ def simulate_dungeon(
                 boss = ENEMIES[dungeon["boss_id"]]
                 loot_bonus = min(0.15, float(member["profile"].get("expedition_loot_pct", 0.0)))
                 loot_table = dict(boss)
-                if loot_bonus:
-                    loot_table["drops"] = [
-                        (item_id, min(0.95, chance * (1 + loot_bonus)))
-                        for item_id, chance in boss.get("drops", [])
-                    ]
+                drops = [
+                    (item_id, min(0.95, chance * (1 + loot_bonus)))
+                    for item_id, chance in boss.get("drops", [])
+                ]
+                midpoint = (int(dungeon["min_level"]) + int(dungeon["max_level"])) // 2
+                gear_tier = 1 if midpoint < 15 else 2 if midpoint < 25 else 3 if midpoint < 35 else 4
+                for gear_id in NORMAL_DUNGEON_GEAR_SETS.get(gear_tier, []):
+                    gear_item = get_item(gear_id)
+                    if gear_item and int(gear_item["level"]) <= int(dungeon["max_level"]):
+                        drops.append((gear_id, 0.025))
+                loot_table["drops"] = drops
                 item_reward = roll_drop(loot_table)
             rewards.append({
                 "character_id": member["character_id"],
