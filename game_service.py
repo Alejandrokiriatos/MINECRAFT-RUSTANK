@@ -51,7 +51,8 @@ from community_systems import (
     list_guild_events, npc_base_quote,
     npc_sales_today, npc_unit_price, sell_to_npc, set_guild_notice,
 )
-from dungeon_data import (DUNGEONS, DUNGEON_DIFFICULTIES, DUNGEON_PARTY_SIZE,\n                          DUNGEON_REQUIRED_ROLES, DUNGEON_RECOMMENDED_DAMAGE)
+from dungeon_data import (DUNGEONS, DUNGEON_DIFFICULTIES, DUNGEON_PARTY_SIZE,
+                          DUNGEON_REQUIRED_ROLES, DUNGEON_RECOMMENDED_DAMAGE)
 from daily_quest_data import build_daily_contract
 from database import health_regeneration_amount
 from game_data import CLASSES, FACTIONS, RACES, get_class, get_race
