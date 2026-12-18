@@ -184,9 +184,25 @@ def test_vaelora_quest_rewards_are_all_in_equipment_catalog():
 
 
 
-def test_campaign_has_46_quests_with_valid_acyclic_prerequisites():
-    assert len(QUESTS) == 46
-    assert {quest["level"] for quest in QUESTS.values()} >= set(range(1, 41))
+def test_late_campaign_connects_every_level_41_to_60_with_enemy_and_reward():
+    from combat_data import ENEMIES
+    from item_data import get_item
+
+    previous = "heart_of_names_46"
+    for level in range(41, 61):
+        quest_id = f"late_campaign_{level}"
+        quest = QUESTS[quest_id]
+        assert quest["level"] == level
+        assert quest["prerequisites"] == [previous]
+        assert quest["enemy_id"] in ENEMIES
+        assert ENEMIES[quest["enemy_id"]]["level"] == level
+        assert quest["items"] and all(get_item(item_id) for item_id in quest["items"])
+        previous = quest_id
+
+
+def test_campaign_has_66_quests_with_valid_acyclic_prerequisites():
+    assert len(QUESTS) == 66
+    assert {quest["level"] for quest in QUESTS.values()} >= set(range(1, 61))
 
     for quest_id, quest in QUESTS.items():
         for prerequisite in quest.get("prerequisites", []):
