@@ -220,10 +220,10 @@ def _yield_roll(profession: str, tier: int, skill: int, required: int,
     rare = min(0.12, 0.045 + advantage * 0.001 + tool_tier * 0.015)
     uncommon = 0.13
     roll = rng.random()
-    if roll < empty + rare:
+    if roll < rare:
         return [(material_id(profession, tier, 2), 1),
                 (material_id(profession, tier, 0), 1)]
-    if roll < empty + rare + uncommon:
+    if roll < rare + uncommon:
         return [(material_id(profession, tier, 1), 1),
                 (material_id(profession, tier, 0), rng.randint(1, 2))]
     return [(material_id(profession, tier, 0), rng.randint(1, 3))]
