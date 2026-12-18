@@ -383,6 +383,7 @@ def test_dungeon_view_and_run_require_five_player_group(db):
     _set_level(db, hero, 5)
     view = svc.dungeon_view(db, PLAYER, hero)
     assert len(view["dungeons"]) == 40
+    assert {boss["id"] for boss in view["world_bosses"]} == {"world_boss_orveth", "world_boss_vaelora"}
     camera = next(row for row in view["dungeons"] if row["id"] == "camera_cartografica")
     assert camera["name"] == "Cámara Cartográfica"
     assert camera["art"].endswith("chamber_sentinel.webp")
@@ -391,6 +392,8 @@ def test_dungeon_view_and_run_require_five_player_group(db):
     assert view["group"] is None
     with pytest.raises(svc.ServiceError, match="No puedes entrar en solitario"):
         svc.run_dungeon(db, PLAYER, hero, "camera_cartografica", "normal")
+    with pytest.raises(svc.ServiceError, match="expansión futura"):
+        svc.run_dungeon(db, PLAYER, hero, "world_boss_crucible", "normal")
 
 
 def test_dungeon_locked_below_level(db):
