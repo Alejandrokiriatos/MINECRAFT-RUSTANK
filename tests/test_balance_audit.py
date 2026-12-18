@@ -58,7 +58,7 @@ def test_all_enemy_drop_tables_leave_a_no_drop_window_and_stay_in_rank_ranges():
     assert {rank: len(values) for rank, values in seen.items()} == {
         "normal": 41,  # 25 + 16 bestias despellejables (2026-12-17)
         "elite": 12,
-        "boss": 17,  # 5 de mundo + 12 exclusivos de mazmorra
+        "boss": 21,  # 5 de mundo + 16 exclusivos de mazmorra
     }
     for rank, values in seen.items():
         minimum, maximum = expected_ranges[rank]
