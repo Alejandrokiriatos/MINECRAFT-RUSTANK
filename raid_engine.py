@@ -29,7 +29,7 @@ def _validate_composition(members: list[dict]) -> dict[str, int]:
     if counts["healer"] < RAID_REQUIRED_HEALERS:
         raise ValueError("La banda necesita dos sanadores especializados.")
     if counts["damage"] < RAID_REQUIRED_DPS:
-        raise ValueError("La banda necesita al menos cuatro DPS para superar los encuentros.")
+        raise ValueError("La banda necesita seis DPS para superar los encuentros.")
     tanks = {m.get("tank_assignment") for m in members if m["role"] == "tank"}
     if not {"main", "off"}.issubset(tanks):
         raise ValueError("Asigna un tanque principal y un tanque secundario.")
