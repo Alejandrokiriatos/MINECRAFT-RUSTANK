@@ -80,3 +80,5 @@ Estado: trabajo en curso en `ui/medieval-redesign`. Esta guía no autoriza fusio
 - Profesiones: tarjetas de profesión aprendida/no aprendida, recetas, regiones de Desuello y nodos de recolección.
 - Cuenta: bloques separados para correo, contraseña, Telegram y sesiones; Posada y tarjetas de personajes también tienen estados propios.
 - Encabezados que aún mezclaban emoji se pasaron a SVG del juego; el SVG instalado usa el mismo oro `#dfc17e` que la paleta.
+- Mochila: icono SVG por familia de objeto (arma, armadura, accesorio, material, consumible); la línea de resumen solo enseña ataque/defensa cuando existen. Chat con mensajes separados por emisor y búsqueda de amigos con tarjetas de resultado propias.
+- Calidad visual: se añadieron comprobaciones automáticas de contraste mínimo para texto y botones, además de controles para desbordamiento en móviles estrechos.
