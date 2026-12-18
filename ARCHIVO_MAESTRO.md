@@ -1,3 +1,11 @@
+## Actualización 2026-12-18 — Pulido visual de pantallas (en validación)
+
+- En la rama `feat/global-mmorpg-interface`: mejoras de jerarquía visual de Inicio, región y tarjetas de enemigos en Explorar, y zona de combate separada de sus controles.
+- Se conserva el diseño vertical móvil, navegación inferior y modo horizontal/escritorio con barra lateral.
+- No se han cambiado endpoints, lógica de recompensas, combate ni datos persistentes.
+- Caché PWA: v20.
+- La integración depende de CI verde y revisión visual en equipos reales; Render aún no está confirmado.
+
 
 
 ## 18-12-2026 — Marco global MMORPG
