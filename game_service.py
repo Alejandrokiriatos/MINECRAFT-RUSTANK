@@ -807,7 +807,7 @@ def market_cancel(db: Any, telegram_id: int, character_id: int,
 
 # --- Mazmorra ---------------------------------------------------------------
 
-ROLE_NAMES = {"tank": "Tanque", "healer": "Sanador", "damage": "Daño",
+ROLE_NAMES = {"tank": "Tanque", "healer": "Sanador", "damage": "DPS",
               "support": "Apoyo"}
 GUILD_ROLE_NAMES = {"leader": "Líder", "officer": "Oficial", "member": "Miembro"}
 
