@@ -1463,7 +1463,9 @@ async function pageEconomia() {
     guild_withdrawal:"Retiro del gremio", market_purchase:"Compra en mercado",
     market_sale:"Venta en mercado", npc_sale:"Venta a comerciante", quest_reward:"Misión",
     combat_reward:"Combate", daily_reward:"Contrato diario", dungeon_reward:"Mazmorra",
-    raid_reward:"Banda"
+    raid_reward:"Banda", referral_reward:"Recompensa por referido",
+    guild_event_reward:"Evento de gremio", profession_training:"Aprender profesión",
+    profession_rank:"Subir rango profesional", profession_tool:"Mejorar herramienta"
   };
   view.innerHTML = `
     <h1 class="screen-title">🪙 Economía</h1>
