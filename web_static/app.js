@@ -1555,7 +1555,7 @@ async function act(path, body, after) {
 function chatCard(messages, sendFn) {
   return `<h2 class="chat-section-title">${icon("chat")} Chat</h2><div class="card chat-panel">
     ${messages.length ? messages.map(m =>
-      `<p class="small"><b>${esc(m.sender_name)}:</b> ${esc(m.message)}</p>`).join("")
+      `<div class="chat-message"><b class="chat-sender">${esc(m.sender_name)}</b><p>${esc(m.message)}</p></div>`).join("")
       : `<p class="muted small">Sin mensajes todavía.</p>`}
     <input id="chat-text" maxlength="400" placeholder="Escribe un mensaje…">
     <div class="btnrow"><button class="primary" onclick="${sendFn}()">Enviar</button></div>
@@ -1915,7 +1915,7 @@ window.friendSearch = async () => {
         : status === "pending_received"
           ? '<button class="primary" onclick="friendAccept(\'' + identifier + '\')">✓ Aceptar</button>'
           : '<button class="primary" onclick="friendRequest(\'' + identifier + '\')">Añadir amigo</button>';
-      return '<div class="card row between"><div><b>' + esc(p.character_name || p.display_name || "Jugador") + '</b></div><div>' + action + '</div></div>';
+      return '<div class="card row between friend-search-result-card"><div><b>' + esc(p.character_name || p.display_name || "Jugador") + '</b></div><div>' + action + '</div></div>';
     }).join("");
   } catch (err) {
     results.innerHTML = '<p class="small">' + esc(friendlyError(err)) + '</p>';
