@@ -349,3 +349,23 @@ def test_inn_does_not_heal_for_free_when_player_cannot_pay(tmp_path):
     stats = db.get_character_stats(hero["id"])
     assert updated["gold"] == 0
     assert stats["hp"] < stats["max_hp"]
+
+
+def test_paid_profession_rank_upgrade_is_recorded_in_gold_ledger(tmp_path):
+    from database import GameDatabase
+    db = GameDatabase(tmp_path / "profession-ledger.sqlite3")
+    db.initialize()
+    hero = make_hero(db, 9110, gold=5000)
+    learn_profession(db, hero, "mineria")
+    with db.connection() as conn:
+        conn.execute(
+            "UPDATE character_professions SET skill=75 WHERE character_id=?",
+            (hero["id"],),
+        )
+    unlock_rank(db, hero["id"], "mineria")
+    with db.connection() as conn:
+        row = conn.execute(
+            "SELECT amount,category FROM gold_transactions WHERE character_id=?",
+            (hero["id"],),
+        ).fetchone()
+    assert row and row["amount"] < 0 and row["category"] == "profession_rank"
