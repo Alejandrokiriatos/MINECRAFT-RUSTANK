@@ -75,8 +75,7 @@ def xp_to_next_level(level: int) -> int:
 def total_xp_to_reach_level(level: int) -> int:
     """XP acumulada desde nivel 1 hasta ``level`` con la curva vigente.
 
-    El dominio jugable es 1–40; valores fuera de ese rango se recortan al
-    límite actual para no presentar niveles 41–60 como disponibles.
+    El dominio jugable es 1–60; los valores se recortan al límite de expansión.
     """
     target_level = max(1, min(MAX_CHARACTER_LEVEL, int(level)))
     return sum(xp_to_next_level(current) for current in range(1, target_level))
