@@ -366,9 +366,10 @@ def test_dungeon_view_and_run_rejects_solo_entry(db):
     hero = make_hero(db)
     _set_level(db, hero, 5)
     view = svc.dungeon_view(db, PLAYER, hero)
-    assert view["dungeons"][0]["name"] == "Cámara Cartográfica"
-    assert view["dungeons"][0]["art"].endswith("chamber_sentinel.webp")
-    assert view["dungeons"][0]["difficulties"][0]["unlocked"]
+    camera = next(dungeon for dungeon in view["dungeons"] if dungeon["id"] == "camera_cartografica")
+    assert camera["name"] == "Cámara Cartográfica"
+    assert camera["art"].endswith("chamber_sentinel.webp")
+    assert camera["difficulties"][0]["unlocked"]
     with pytest.raises(svc.ServiceError, match="cinco jugadores"):
         svc.run_dungeon(db, PLAYER, hero, "camera_cartografica", "normal")
 
