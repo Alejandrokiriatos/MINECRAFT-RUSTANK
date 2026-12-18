@@ -258,6 +258,10 @@ ENEMIES = {
         "drops":[("veil_of_names",0.14),("vaelora_walker_cloak",0.22)]},
 }
 
+from late_game_content import LATE_GAME_ENEMIES, LATE_GAME_ELITES
+ENEMIES.update(LATE_GAME_ENEMIES)
+ENEMIES.update(LATE_GAME_ELITES)
+
 CLASS_SKILLS = {
     "bastion":{"name":"Golpe de muralla","multiplier":1.55,"heal":0},
     "juramentado":{"name":"Voto luminoso","multiplier":1.40,"heal":12},
