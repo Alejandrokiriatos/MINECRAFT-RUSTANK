@@ -274,7 +274,6 @@ ZONE_NAMES = {
 
 def zone_for_level(level: int) -> str:
     level = min(40, max(1, int(level)))
-    level = max(1, min(60, int(level)))
     if level <= 10:
         return "aster"
     if level <= 20:
@@ -321,7 +320,7 @@ def available_enemies(level: int) -> list[tuple[str, dict]]:
     else:
         zone = "trono_eclipse"
     minimum = max(1, level - 3)
-    maximum = level + 1
+    maximum = min(40, level + 1)
     encounters = [
         (enemy_id, enemy) for enemy_id, enemy in ENEMIES.items()
         if enemy.get("zone", "aster") == zone
