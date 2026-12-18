@@ -1578,9 +1578,9 @@ function dungeonCardMarkup(d, worldBoss = false) {
     <p class="small muted">${worldBoss ? "Jefe de mundo" : "Mazmorra"} · Jefe: <b>${esc(d.boss_name)}</b> · desde nivel ${d.min_level} · grupo obligatorio de 5.</p>
     <p class="small muted">Requisitos: 1 Tanque + 1 Sanador. El DPS es muy recomendable: si falta, el jefe tendrá más salud y el daño del grupo se reducirá.</p>
     <div class="btnrow">${d.difficulties.map(m => `
-      <button class="${m.unlocked ? "primary" : ""}" ${m.unlocked ? "" : "disabled"}
+      <button class="${m.unlocked && window.dungeonPartyReady ? "primary" : ""}" ${m.unlocked && window.dungeonPartyReady ? "" : "disabled"}
         onclick="dungeonRun('${d.id}','${m.id}','${esc(m.name)}')">
-        ${m.unlocked ? "⚔️" : "🔒"} ${esc(m.name)} (Nv ${m.min_level})</button>`).join("")}
+        ${m.unlocked ? (window.dungeonPartyReady ? "⚔️" : "👥") : "🔒"} ${esc(m.name)} (Nv ${m.min_level})</button>`).join("")}
     </div></div>`;
 }
 
@@ -1594,6 +1594,7 @@ async function pageMazmorra() {
   const tanks = countRole("tank"), healers = countRole("healer");
   const dps = countRole("damage"), support = countRole("support");
   const ready = members.length === 5 && tanks >= 1 && healers >= 1;
+  window.dungeonPartyReady = ready;
   const groupSummary = data.group
     ? `<div class="card dungeon-party-card">
         <h3>Composición de la compañía · ${members.length}/5</h3>
