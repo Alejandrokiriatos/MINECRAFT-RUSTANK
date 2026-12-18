@@ -3034,6 +3034,10 @@ def accept_raid_invite(db: Any, telegram_id: int, character_id: int) -> str:
         if count + 1 == 10:
             conn.execute("UPDATE game_raid_groups SET status='ready' WHERE id=?",
                          (invite["raid_group_id"],))
+            conn.execute(
+                "UPDATE game_raid_invites SET status='expired' WHERE raid_group_id=? AND status='pending'",
+                (invite["raid_group_id"],),
+            )
         return "joined"
 
 
