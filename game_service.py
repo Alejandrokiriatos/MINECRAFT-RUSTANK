@@ -834,6 +834,7 @@ def dungeon_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]
             "icon": dungeon.get("icon", "🏰"),
             "description": dungeon.get("description", ""),
             "min_level": int(dungeon["min_level"]),
+            "max_level": int(dungeon["max_level"]),
             "recommended_party": int(dungeon.get("recommended_party", DUNGEON_PARTY_SIZE)),
             "required_roles": dict(DUNGEON_REQUIRED_ROLES),
             "recommended_damage": DUNGEON_RECOMMENDED_DAMAGE,
@@ -842,8 +843,8 @@ def dungeon_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]
             "difficulties": [
                 {"id": mode_id, "name": mode["name"],
                  "min_level": int(mode["min_level"]),
-                 "unlocked": int(character["level"]) >= max(
-                     int(dungeon["min_level"]), int(mode["min_level"]))}
+                 "unlocked": (int(dungeon["min_level"]) <= int(character["level"]) <= int(dungeon["max_level"])
+                             and int(character["level"]) >= int(mode["min_level"]))}
                 for mode_id, mode in DUNGEON_DIFFICULTIES.items()
             ],
         })
