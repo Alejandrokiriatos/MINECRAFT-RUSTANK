@@ -5179,7 +5179,7 @@ async def community_guild_menu_callback(
     await _edit_screen(callback.message, text, markup)
 
 
-async def _show_dungeons(message: Message, db: GameDatabase, character: dict, *, edit: bool = False) -> None:
+async def _show_dungeons(message: Message, db: GameDatabase, character: dict, *, edit: bool = False, page: int = 0) -> None:
     from dungeon_data import (
         DUNGEON_DIFFICULTIES, available_dungeons, available_world_bosses,
     )
@@ -5189,12 +5189,13 @@ async def _show_dungeons(message: Message, db: GameDatabase, character: dict, *,
         InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character['id']}")
     ]])
     level = int(character["level"])
-    # En Telegram se muestran las cinco expediciones más recientes para no
-    # superar el límite de botones; la web conserva el catálogo completo.
-    available = [
-        row for row in available_dungeons(level)
-        if int(row["min_level"]) >= max(1, level - 4)
-    ]
+    # Paginación de cinco mazmorras: las 60 están disponibles en Telegram
+    # sin sobrepasar el límite de botones de un teclado inline.
+    all_available = available_dungeons(level)
+    page_size = 5
+    page_count = max(1, (len(all_available) + page_size - 1) // page_size)
+    page = max(0, min(int(page), page_count - 1))
+    available = all_available[page * page_size:(page + 1) * page_size]
     bosses = available_world_bosses(level)
     group = get_group_for_character(db, int(character["id"]))
     composition = analyze_party(group["members"] if group else [])
@@ -5204,6 +5205,7 @@ async def _show_dungeons(message: Message, db: GameDatabase, character: dict, *,
         "",
         "<b>Grupo obligatorio de cinco:</b> 1 Tanque + 1 Sanador + 3 DPS recomendados.",
         f"Grupo actual: {len(group['members']) if group else 0}/5",
+        f"Página de mazmorras: {page + 1}/{page_count} · {len(all_available)} desbloqueadas",
     ]
     if composition["issues"]:
         lines.extend("⚠️ " + html.escape(issue) for issue in composition["issues"])
@@ -5235,6 +5237,16 @@ async def _show_dungeons(message: Message, db: GameDatabase, character: dict, *,
         "\nSin cinco miembros, un Tanque y un Sanador no se puede iniciar. "
         "Si falta daño, la expedición se alarga y aumenta el riesgo de derrota."
     )
+    if page > 0:
+        buttons.append([InlineKeyboardButton(
+            text="⬅️ Mazmorras anteriores",
+            callback_data=f"dungeon:page:{character['id']}:{page - 1}",
+        )])
+    if page + 1 < page_count:
+        buttons.append([InlineKeyboardButton(
+            text="Mazmorras siguientes ➡️",
+            callback_data=f"dungeon:page:{character['id']}:{page + 1}",
+        )])
     buttons.append([InlineKeyboardButton(
         text="↩️ Volver al personaje", callback_data=f"char:{character['id']}"
     )])
@@ -5272,6 +5284,28 @@ async def dungeon_list_callback(callback: CallbackQuery, db: GameDatabase) -> No
         return
     await callback.answer()
     await _show_dungeons(callback.message, db, character, edit=True)
+
+
+@router.callback_query(F.data.startswith("dungeon:page:"))
+async def dungeon_page_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    if not callback.from_user or not callback.message:
+        await callback.answer()
+        return
+    parts = (callback.data or "").split(":")
+    if len(parts) != 4:
+        await callback.answer("Página inválida.", show_alert=True)
+        return
+    try:
+        character_id, page = int(parts[2]), int(parts[3])
+    except ValueError:
+        await callback.answer("Página inválida.", show_alert=True)
+        return
+    character = db.get_character(character_id, callback.from_user.id)
+    if not character:
+        await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+        return
+    await callback.answer()
+    await _show_dungeons(callback.message, db, character, edit=True, page=page)
 
 
 @router.callback_query(F.data.startswith("dungeon:confirm:"))
