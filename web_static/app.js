@@ -270,7 +270,7 @@ function authShell(title, body) {
   view.innerHTML = `
     <div class="card">
       <p class="small"><a href="#/bienvenida">← Volver al inicio</a></p>
-      <h1>${title}</h1>
+      <h1 class="screen-title">${title}</h1>
       <div id="auth-msg">${authNotice ? `<div class="alert" role="alert">${esc(authNotice)}</div>` : ""}</div>
       ${body}
     </div>`;
@@ -335,7 +335,7 @@ function pageBienvenida() {
   view.innerHTML = `
     <div class="card center hero">
       <div class="hero-gem">${icon("gem", "ic-big")}</div>
-      <h1>GAME ANK</h1>
+      <h1 class="screen-title">GAME ANK</h1>
       <p class="hero-sub">La Gema que no debía despertar</p>
       <p>Un MMORPG de texto en el mundo de <b>Alderyn</b>: dos facciones,
       catorce razas y diez clases, misiones, mazmorras, mercado, gremios
@@ -546,7 +546,7 @@ async function pageInicio() {
   const c = character();
   if (!c) {
     syncChrome("inicio");
-    view.innerHTML = `<div class="card center"><h1>Bienvenido a Alderyn</h1>
+    view.innerHTML = `<div class="card center"><h1 class="screen-title">Bienvenido a Alderyn</h1>
       <p>Todavía no tienes personaje en esta cuenta. Crearlo es rápido:</p>
       <div class="steps"><span>1 · Facción</span><span>2 · Raza</span>
         <span>3 · Clase</span><span>4 · Nombre</span></div>
@@ -669,7 +669,7 @@ async function pagePersonajes() {
   syncChrome("personajes");
   view.innerHTML = `
     <p><a href="#/inicio">← Volver al inicio</a></p>
-    <h1>Tus personajes</h1>
+    <h1 class="screen-title">Tus personajes</h1>
     ${account.characters.map(ch => `
       <div class="card ${ch.id === c.id ? "" : "tap"}" ${ch.id === c.id ? "" : `onclick="pickCharacter(${ch.id})"`}>
         <div class="row"><div class="grow"><b>${esc(ch.display_name)}</b>
@@ -711,7 +711,7 @@ function creationHead(step, title, subtitle) {
     <div class="steps">${labels.map((label, i) =>
       `<span class="${i + 1 === step ? "on" : i + 1 < step ? "done" : ""}">${i + 1}. ${label}</span>`).join("")}</div>
     <div class="bar xp"><i style="width:${step * 25}%"></i></div>
-    <h1>${title}</h1>
+    <h1 class="screen-title">${title}</h1>
     <p class="muted">${subtitle}</p>`;
 }
 function pickCard(selected, onclick, inner, extraCls = "") {
@@ -1004,7 +1004,7 @@ async function pageMochila() {
     : data.items.filter(item => item.kind === mochilaFilter);
   const pieces = data.items.reduce((n, item) => n + item.quantity, 0);
   view.innerHTML = `
-    <h1>${icon("bag")} Mochila</h1>
+    <h1 class="screen-title">${icon("bag")} Mochila</h1>
     <p class="muted">${esc(data.character.display_name)} ·
     ${icon("coin")} ${data.character.gold} oro ·
     <b>${data.items.length} objetos</b> (${pieces} piezas).
@@ -1120,7 +1120,7 @@ async function pageEquipo() {
   const column = ids => `<div class="equip-col">${ids.map(id =>
     bySlot[id] ? equipSlot(bySlot[id]) : "").join("")}</div>`;
   view.innerHTML = `
-    <h1>${icon("shield")} Mi equipo</h1>
+    <h1 class="screen-title">${icon("shield")} Mi equipo</h1>
     <p class="muted small">Toca una pieza para ver su ficha completa.
     Toca un hueco vacío para buscar en tu mochila.</p>
     <div class="card equip-stage">
@@ -1173,7 +1173,7 @@ async function pageExplorar() {
   updateCharacterState(data.character || data, "explorar");
   if (data.battle) { renderBattle(data.battle); return; }
   view.innerHTML = `
-    <h1>${icon("swords")} Explorar</h1>
+    <h1 class="screen-title">${icon("swords")} Explorar</h1>
     <div class="zone-head">
       <span class="zone-ic">${icon("compass")}</span>
       <p>${icon("heart")} <b>${data.hp}/${data.max_hp}</b>
@@ -1247,7 +1247,7 @@ function renderBattle(battle) {
     ? `<span class="float-dmg ${lastFloat[who] > 0 ? "heal" : ""}">${
         lastFloat[who] > 0 ? "+" : ""}${lastFloat[who]}</span>` : "";
   view.innerHTML = `
-    <h1>${icon("swords")} Combate · Ronda ${battle.round}</h1>
+    <h1 class="screen-title">${icon("swords")} Combate · Ronda ${battle.round}</h1>
     <div class="card">
       <div class="versus">
         <div class="fighter ${lastFloat && lastFloat.player < 0 ? "shake" : ""}">
@@ -1917,7 +1917,7 @@ async function pageEventos() {
   const data = await api(`/api/characters/${c.id}/events`);
   setBadge("eventos", data.events.filter(e => !e.joined).length);
   syncChrome("mas");
-  view.innerHTML = `<h1>🎉 Eventos</h1>
+  view.innerHTML = `<h1 class="screen-title">🎉 Eventos</h1>
     ${data.events.length ? data.events.map(e => `<div class="card">
       <h3>${esc(e.title)}</h3>
       ${e.description ? `<p>${esc(e.description)}</p>` : ""}
@@ -1962,7 +1962,7 @@ async function pageAdmin() {
   const data = await api("/api/admin");
   syncChrome("mas");
   const can = p => data.permissions.includes(p);
-  view.innerHTML = `<h1>🛡️ Administración</h1>
+  view.innerHTML = `<h1 class="screen-title">🛡️ Administración</h1>
     <p class="muted">Tu rango: <b>${esc(data.rank)}</b> · ${data.accounts.length} cuentas.
     Toda acción pide motivo y queda auditada, igual que en el bot.</p>
     ${data.accounts.map(a => `<details class="item">
@@ -2046,7 +2046,7 @@ async function pageConfiguracion() {
   const when = ts => new Date(ts * 1000).toLocaleString("es", {
     day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   view.innerHTML = `
-    <h1>⚙️ Configuración</h1>
+    <h1 class="screen-title">⚙️ Configuración</h1>
     <div class="card">
       <h3>📧 Correo de la cuenta</h3>
       ${st.email ? `<p><b>${esc(st.email)}</b>
@@ -2221,7 +2221,7 @@ async function pageProfesiones() {
           ? `<p class="muted small">🔒 ${p.recipes.filter(r => r.color === "bloqueado").length} recetas por desbloquear subiendo habilidad.</p>` : ""}` : ""}
     </div>`;
   };
-  view.innerHTML = `<h1>🛠️ Profesiones</h1>
+  view.innerHTML = `<h1 class="screen-title">🛠️ Profesiones</h1>
     <div class="card">
       <h3>Cómo funciona</h3>
       <p class="small"><b>1.</b> Aprende <b>hasta dos</b> profesiones gratis; Cocina no ocupa hueco.</p>
@@ -2304,7 +2304,7 @@ async function pageMas() {
       <h3>${icon(ic)} ${title} ${badgePill(badge || 0)}</h3>
       <p class="muted small">${sub}</p></div>`;
   view.innerHTML = `
-    <h1>Más</h1>
+    <h1 class="screen-title">Más</h1>
     <h2>Aventura</h2>
     <div class="access-grid">
       ${card("mazmorra", "castle", "Mazmorra", "Expediciones y jefe.")}
