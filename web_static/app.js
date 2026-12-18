@@ -165,7 +165,15 @@ function factionIcon(id) { return icon(FACTION_ICONS[id] || "shield"); }
 function raceIcon(id) { return icon(RACE_ICONS[id] || "compass"); }
 function classIcon(id) { return icon(CLASS_ICONS[id] || "sword"); }
 function slotIcon(slot) { return icon(SLOT_ICON_NAMES[slot] || "bag"); }
-function itemIcon(item) { return slotIcon(item && item.slot); }
+function itemIcon(item) {
+  if (!item) return icon("bag");
+  if (item.kind === "weapon") return icon("sword");
+  if (item.kind === "armor") return slotIcon(item.slot);
+  if (item.kind === "accessory") return icon("gem");
+  if (item.kind === "material") return icon("gem");
+  if (item.kind === "consumable") return icon("potion");
+  return slotIcon(item.slot);
+}
 /* Retrato con hueco reservado: degradado oscuro detrás, sin fondo blanco
    pelado y sin saltos mientras la imagen carga. */
 function portrait(src, alt, cls = "") {
@@ -982,11 +990,21 @@ window.openItemSheet = key => {
 };
 function itemRow(item, actions, extra = "") {
   const key = registerSheetItem(item, actions, extra);
+  const kindLabel = ({
+    weapon: "Arma", armor: "Armadura", accessory: "Accesorio",
+    material: "Material", consumable: "Consumible"
+  })[item.kind] || "Objeto";
+  const stats = [
+    item.attack ? `${icon("sword")} +${item.attack} ataque` : "",
+    item.defense ? `${icon("shield")} +${item.defense} defensa` : ""
+  ].filter(Boolean).join(" · ");
+  const level = item.level ? `Nivel ${item.level}` : "";
+  const detail = [item.slot_name || kindLabel, level, stats].filter(Boolean).join(" · ");
   return `<button class="item-row" onclick="openItemSheet('${key}')">
-    <span class="item-row-icon rarity-border-${item.rarity}">${itemIcon(item)}</span>
+    <span class="item-row-icon rarity-border-${item.rarity} item-kind-${item.kind || "other"}">${itemIcon(item)}</span>
     <span class="grow item-row-main">
       <b class="rarity-${item.rarity}">${esc(item.name)}</b>${item.quantity > 1 ? ` <span class="muted">×${item.quantity}</span>` : ""}
-      <span class="small muted item-row-sub">${esc(item.slot_name || "")} · Nivel ${item.level} · ${icon("sword")}+${item.attack} ${icon("shield")}+${item.defense}</span>
+      <span class="small muted item-row-sub">${detail}</span>
     </span>
     <span class="muted">›</span>
   </button>`;
