@@ -41,9 +41,9 @@ from dungeon_data import available_dungeons
 from dungeon_engine import _profile_for_expedition, simulate_dungeon
 
 
-def make_hero(db, telegram_id, username, name):
+def make_hero(db, telegram_id, username, name, class_id="bastion"):
     db.upsert_user(telegram_id, username, name)
-    return db.create_character(telegram_id, name, "pacto", "auralis", "bastion")
+    return db.create_character(telegram_id, name, "pacto", "auralis", class_id)
 
 
 def set_gold(db, character_id, amount):
@@ -215,8 +215,8 @@ def test_expired_market_listing_returns_item_to_seller(tmp_path):
     assert item_quantity(db, seller, "aster_blade") == 1
 
 
-def make_level_five_hero(db, telegram_id, username, name):
-    character_id = make_hero(db, telegram_id, username, name)
+def make_level_five_hero(db, telegram_id, username, name, class_id="bastion"):
+    character_id = make_hero(db, telegram_id, username, name, class_id)
     with db.connection() as conn:
         conn.execute(
             "UPDATE characters SET level=5,xp=0 WHERE id=?", (character_id,)
@@ -228,6 +228,33 @@ def make_level_five_hero(db, telegram_id, username, name):
             (character_id,),
         )
     return character_id
+
+
+def make_dungeon_party(db, start_id, prefix):
+    specs = [
+        ("bastion", "tank"),
+        ("luminar", "healer"),
+        ("arcanista", "damage"),
+        ("arcanista", "damage"),
+        ("arcanista", "damage"),
+    ]
+    character_ids = [
+        make_level_five_hero(
+            db, start_id + index, f"{prefix}_{index}", f"{prefix.title()}{index}", class_id
+        )
+        for index, (class_id, _) in enumerate(specs)
+    ]
+    group_id = create_group(db, character_ids[0])
+    with db.connection() as conn:
+        for character_id, (_, role) in zip(character_ids, specs):
+            conn.execute(
+                "UPDATE game_group_members SET role=? WHERE group_id=? AND character_id=?",
+                (role, group_id, character_id),
+            ) if character_id == character_ids[0] else conn.execute(
+                "INSERT INTO game_group_members(group_id,character_id,role) VALUES(?,?,?)",
+                (group_id, character_id, role),
+            )
+    return character_ids, group_id
 
 
 def test_first_dungeon_unlocks_at_level_five_and_not_before():
