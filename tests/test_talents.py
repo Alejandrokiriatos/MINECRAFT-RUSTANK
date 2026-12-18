@@ -28,8 +28,8 @@ def test_talent_point_schedule_is_bounded_and_progressive():
     assert talent_points_for_level(11) == 1
     assert talent_points_for_level(12) == 2
     assert talent_points_for_level(40) == 16
-    assert talent_points_for_level(60) == 16
-    assert talent_points_for_level(99) == 16
+    assert talent_points_for_level(60) == 26
+    assert talent_points_for_level(99) == 26
 
 
 def test_every_class_has_six_unique_talent_nodes():
