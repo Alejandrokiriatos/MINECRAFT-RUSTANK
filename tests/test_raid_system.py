@@ -5,7 +5,7 @@ from community_systems import (
 from database import GameDatabase
 from item_data import NORMAL_DUNGEON_GEAR_SETS, get_item
 from raid_data import RAIDS, RAID_PARTY_SIZE
-from raid_engine import _validate_composition
+from raid_engine import _validate_composition, simulate_raid
 
 
 def make_raid_hero(db, telegram_id, username, name, class_id):
@@ -118,3 +118,45 @@ def test_raid_can_be_formed_without_guild_and_invites_ten_distinct_accounts(tmp_
     assert set_raid_member_role(db, characters[3], "healer", healing_assignment="raid")
     for index in range(4, 10):
         assert set_raid_member_role(db, characters[index], "damage")
+
+
+def test_first_raid_is_completable_with_full_normal_dungeon_gear_and_valid_roles(tmp_path):
+    db = GameDatabase(tmp_path / "raid-simulation.sqlite3")
+    db.initialize()
+    classes = [
+        "bastion","sepulcral","luminar","guardaverde",
+        "rastreador","duelista","arcanista","vinculador",
+        "tempestario","bastion",
+    ]
+    characters = [
+        make_raid_hero(db, 9700+i, f"raidtest{i}", f"RaidTest{i}", class_id)
+        for i, class_id in enumerate(classes)
+    ]
+    group_id = create_raid_group(db, characters[0], "bastion_vigilia")
+    for index in range(1, 10):
+        assert invite_raid_member(db, characters[0], f"raidtest{index}") == "sent"
+        assert accept_raid_invite(db, 9700+index, characters[index]) == "joined"
+    assignments = [
+        ("tank","","main"), ("tank","","off"),
+        ("healer","tank",""), ("healer","raid",""),
+        ("damage","",""), ("damage","",""), ("damage","",""),
+        ("damage","",""), ("damage","",""), ("damage","",""),
+    ]
+    for cid, (role, healing, tank) in zip(characters, assignments):
+        assert set_raid_member_role(db, cid, role, healing, tank)
+        with db.connection() as conn:
+            conn.execute("UPDATE characters SET level=10 WHERE id=?", (cid,))
+        db._apply_level_growth_for_test if False else None
+        for item_id in NORMAL_DUNGEON_GEAR_SETS[1]:
+            item = get_item(item_id)
+            assert db.add_item(cid, item_id)
+            assert db.equip_item(cid, item_id, item["slot"])
+        with db.connection() as conn:
+            conn.execute(
+                "UPDATE character_stats SET hp=max_hp WHERE character_id=?", (cid,)
+            )
+    result = simulate_raid(db, characters, "bastion_vigilia", seed=17)
+    assert result["party_size"] == 10
+    assert len(result["encounters"]) == 3
+    assert result["success"], result["encounters"]
+    assert all(reward["item_id"] for reward in result["rewards"])
