@@ -313,6 +313,23 @@ def _set_level(db, character_id, level):
             (character_id,))
 
 
+def test_email_only_players_can_search_and_add_friends_in_web_service(db):
+    # Cuentas creadas por correo: IDs internos negativos, sin username de Telegram.
+    db.upsert_user(-501, None, None)
+    db.create_character(-501, "LunaWeb", "pacto", "auralis", "bastion")
+    db.upsert_user(-502, None, None)
+    db.create_character(-502, "DragonWeb", "pacto", "auralis", "bastion")
+
+    found = svc.friend_search(db, -501, "dragon")
+    assert found["results"][0]["identifier"] == "DragonWeb"
+    sent = svc.friend_request(db, -501, "DragonWeb")
+    assert sent["message"] == "Solicitud enviada."
+    pending = svc.friends_view(db, -502)
+    assert pending["requests"][0]["character_name"] == "LunaWeb"
+    svc.friend_accept(db, -502, "LunaWeb")
+    assert svc.friends_view(db, -501)["friends"][0]["character_name"] == "DragonWeb"
+
+
 def test_dungeon_view_and_run_solo(db):
     hero = make_hero(db)
     _set_level(db, hero, 5)
