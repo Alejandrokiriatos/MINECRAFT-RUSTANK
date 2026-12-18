@@ -267,6 +267,41 @@ def test_starter_dungeons_begin_at_level_one_and_camera_unlocks_at_five():
     }
 
 
+def test_level_one_dungeon_requires_and_accepts_a_full_role_party(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "starter-dungeon.sqlite3")
+    db.initialize()
+    specs = [
+        ("bastion", "tank"),
+        ("luminar", "healer"),
+        ("arcanista", "damage"),
+        ("arcanista", "damage"),
+        ("arcanista", "damage"),
+    ]
+    party = [
+        make_hero(db, 5901 + index, f"starter_{index}", f"Starter{index}", class_id)
+        for index, (class_id, _role) in enumerate(specs)
+    ]
+    group_id = create_group(db, party[0])
+    with db.connection() as conn:
+        for index, (character_id, (_class_id, role)) in enumerate(zip(party, specs)):
+            if index == 0:
+                conn.execute(
+                    "UPDATE game_group_members SET role=? WHERE group_id=? AND character_id=?",
+                    (role, group_id, character_id),
+                )
+            else:
+                conn.execute(
+                    "INSERT INTO game_group_members(group_id,character_id,role) VALUES(?,?,?)",
+                    (group_id, character_id, role),
+                )
+    result = simulate_dungeon(db, party, "sendero_de_los_lobos", "normal", seed=5)
+    assert result["party_size"] == 5
+    assert result["party_roles"] == {"tank": 1, "healer": 1, "damage": 3, "support": 0}
+    assert result["success"] is True
+
+
 def test_dungeon_simulation_is_reproducible_and_does_not_award_rewards_itself(tmp_path):
     from database import GameDatabase
 
