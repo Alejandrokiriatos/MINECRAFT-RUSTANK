@@ -959,20 +959,34 @@ def _friend_view(row: dict) -> dict[str, Any]:
 
 
 def _telegram_id_for_username(db: Any, username: str) -> int | None:
+    """Resuelve username o nombre de héroe sin depender del casing Unicode de SQLite."""
     clean = str(username or "").strip().lstrip("@").casefold()
     if not clean:
         return None
     with db.connection() as conn:
+        if clean.lstrip("-").isdigit():
+            row = conn.execute(
+                "SELECT telegram_id FROM users WHERE telegram_id=?",
+                (int(clean),),
+            ).fetchone()
+            if row:
+                return int(row["telegram_id"])
         row = conn.execute(
-            """SELECT u.telegram_id FROM users u
-               WHERE lower(COALESCE(u.username,''))=?
-                  OR EXISTS (SELECT 1 FROM characters c
-                             WHERE c.telegram_id=u.telegram_id
-                               AND lower(c.name)=?)
-               ORDER BY CASE WHEN lower(COALESCE(u.username,''))=? THEN 0 ELSE 1 END
-               LIMIT 1""",
-            (clean, clean, clean)).fetchone()
-    return int(row["telegram_id"]) if row else None
+            """SELECT telegram_id FROM users
+               WHERE lower(COALESCE(username,''))=?
+               ORDER BY telegram_id LIMIT 1""",
+            (clean,),
+        ).fetchone()
+        if row:
+            return int(row["telegram_id"])
+        names = conn.execute(
+            """SELECT c.telegram_id,c.name FROM characters c
+               JOIN users u ON u.telegram_id=c.telegram_id
+               ORDER BY c.id"""
+        ).fetchall()
+        matches = [int(row["telegram_id"]) for row in names
+                   if str(row["name"]).casefold() == clean]
+        return matches[0] if matches else None
 
 
 def group_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
@@ -1443,8 +1457,15 @@ def friend_request(db: Any, telegram_id: int, username: str) -> dict[str, Any]:
 
 def friend_accept(db: Any, telegram_id: int, username: str) -> dict[str, Any]:
     requester_id = _telegram_id_for_username(db, username)
-    if requester_id is None or not accept_friend(db, telegram_id, requester_id):
-        raise ServiceError("Esa solicitud ya no está pendiente.")
+    if requester_id is None:
+        raise ServiceError("No encontramos esa cuenta. Actualiza la búsqueda e inténtalo otra vez.")
+    if not accept_friend(db, telegram_id, requester_id):
+        # Aceptar desde Telegram y consultar después desde la web es válido:
+        # la segunda lectura debe reconocer la amistad ya confirmada.
+        if not any(int(row.get("telegram_id", 0)) == requester_id
+                   for row in list_friends(db, telegram_id)):
+            raise ServiceError("Esa solicitud ya no está pendiente.")
+        return {"message": "Ya sois amigos.", **friends_view(db, telegram_id)}
     return {"message": "¡Ahora sois amigos!", **friends_view(db, telegram_id)}
 
 
