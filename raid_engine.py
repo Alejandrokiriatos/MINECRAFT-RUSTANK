@@ -238,7 +238,9 @@ def simulate_raid(db: Any, character_ids: list[int], raid_id: str,
                 current = get_item(equipped.get(item["slot"], "")) if equipped.get(item["slot"]) else None
                 current_level = int(current["level"]) if current else 0
                 options.append((current_level, candidate))
-            item_id = min(options, key=lambda entry: (entry[0], entry[1]))[1]
+            weakest_level = min(entry[0] for entry in options)
+            weakest_slots = [entry[1] for entry in options if entry[0] == weakest_level]
+            item_id = rng.choice(weakest_slots)
         rewards.append({
             "character_id": member["character_id"], "role": member["role"],
             "hp_remaining": max(0, int(member["hp"])),
