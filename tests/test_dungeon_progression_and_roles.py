@@ -97,9 +97,8 @@ def test_instance_bosses_are_only_available_inside_their_dungeons():
     assert len(instance_bosses) == 16
     world_encounters = {
         enemy_id
-        for zone in ("aster", "cuenca_nhalor", "salinas_orveth", "bosque_vaelora")
         for level in range(1, 41)
-        for enemy_id, _enemy in available_enemies(zone, level)
+        for enemy_id, _enemy in available_enemies(level)
     }
     assert instance_bosses.isdisjoint(world_encounters)
 
