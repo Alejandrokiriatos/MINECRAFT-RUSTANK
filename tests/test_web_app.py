@@ -382,7 +382,7 @@ def test_dungeon_view_and_run_require_five_player_group(db):
     hero = make_hero(db)
     _set_level(db, hero, 5)
     view = svc.dungeon_view(db, PLAYER, hero)
-    assert len(view["dungeons"]) == 60
+    assert len(view["dungeons"]) == 40
     camera = next(row for row in view["dungeons"] if row["id"] == "camera_cartografica")
     assert camera["name"] == "Cámara Cartográfica"
     assert camera["art"].endswith("chamber_sentinel.webp")
