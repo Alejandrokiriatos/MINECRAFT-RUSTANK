@@ -16,7 +16,7 @@ from email_auth import initialize_email_schema
 from profession_system import initialize_profession_schema
 from typing import Any, Iterator
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 HEALTH_REGEN_INTERVAL_SECONDS = 60
 HEALTH_REGEN_PERCENT_PER_INTERVAL = 5
 
@@ -737,6 +737,13 @@ class GameDatabase:
                 conn.execute(
                     "INSERT INTO audit_log(event,details) VALUES('paid_quest_accepted',?)",
                     (f"character_id={character_id};quest_id={quest_id};gold_spent={cost}",),
+                )
+                balance = conn.execute("SELECT gold FROM characters WHERE id=?", (character_id,)).fetchone()
+                conn.execute(
+                    """INSERT INTO gold_transactions(character_id,amount,balance_after,category,description,reference_id)
+                       VALUES(?,?,?,?,?,?)""",
+                    (character_id, -cost, int(balance["gold"]), "paid_quest",
+                     "Aceptación de contrato", quest_id),
                 )
             cursor = conn.execute(
                 "INSERT INTO quest_progress(character_id, quest_id, stage, status) VALUES(?, ?, 0, 'active')",
