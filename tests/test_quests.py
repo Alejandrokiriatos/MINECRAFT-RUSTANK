@@ -1,5 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 
+import pytest
+
 from database import GameDatabase
 from quest_data import QUESTS
 
