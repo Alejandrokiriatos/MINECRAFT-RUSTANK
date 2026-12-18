@@ -229,11 +229,13 @@ def test_view_clara_para_jugador_con_recetas_nodos_y_bonos(tmp_path):
                 if n["profession"] == "mineria" and n["skill_required"] == 1)
     assert node["available"] and node["color"] == "naranja"
     assert node["color_icon"] == "🟠" and node["seconds_to_respawn"] == 0
-    # Nodo agotado: indica minutos restantes.
+    # Nodo agotado para este personaje: indica minutos restantes.
+    # El estado global antiguo se conserva, pero ya no controla la vista.
     with db.connection() as conn:
         conn.execute(
-            "INSERT INTO profession_node_state(node_id,charges,respawn_at) VALUES(?,?,?)",
-            (node["id"], 0, time.time() + 125))
+            """INSERT INTO character_profession_node_state(
+                   character_id,node_id,charges,respawn_at) VALUES(?,?,?,?)""",
+            (hero["id"], node["id"], 0, time.time() + 125))
     view = professions_view(db, hero)
     node = next(n for n in view["nodes"] if n["id"] == node["id"])
     assert not node["available"]
@@ -272,3 +274,78 @@ def test_resumen_telegram_de_profesiones_explica_donde_jugar(tmp_path):
     assert "Profesiones" in text and "Cocina" in text
     assert "Alquimia" in text and "Aprendiz" in text
     assert "Más → Profesiones" in text
+
+def test_gather_nodes_are_individual_and_always_give_basic_material(tmp_path):
+    from database import GameDatabase
+    db = GameDatabase(tmp_path / "p.sqlite3"); db.initialize()
+    first = make_hero(db, 9191)
+    second = make_hero(db, 9192)
+    learn_profession(db, first, "mineria")
+    learn_profession(db, second, "mineria")
+    node = next(n for n in NODES.values()
+                if n["profession"] == "mineria" and n["tier"] == 0
+                and n["skill_required"] == 1)
+
+    # El mismo nodo no debe agotarse globalmente para el segundo jugador.
+    first_result = gather(db, first, node["id"], rng=random.Random(7))
+    second_result = gather(db, second, node["id"], rng=random.Random(7))
+    assert first_result["items"]
+    assert second_result["items"]
+
+    item_id = material_id("mineria", 0, 0)
+    first_inventory = {r["item_id"]: r["quantity"]
+                       for r in db.get_items(first["id"], "inventory")}
+    second_inventory = {r["item_id"]: r["quantity"]
+                        for r in db.get_items(second["id"], "inventory")}
+    assert first_inventory.get(item_id, 0) > 0
+    assert second_inventory.get(item_id, 0) > 0
+
+def test_inn_rest_heals_for_gold_and_refuses_free_heal_at_full_hp(tmp_path):
+    from database import GameDatabase
+    from game_service import rest_at_inn, ServiceError
+    db = GameDatabase(tmp_path / "inn.sqlite3"); db.initialize()
+    hero = make_hero(db, 9193, level=10, gold=1000)
+    stats = db.get_character_stats(hero["id"])
+    with db.connection() as conn:
+        conn.execute("UPDATE character_stats SET hp=1 WHERE character_id=?",
+                     (hero["id"],))
+    result = rest_at_inn(db, 9193, hero["id"])
+    assert result["hp"] == stats["max_hp"]
+    assert result["cost"] == 50
+    assert db.get_character( hero["id"], 9193)["gold"] == 950
+    with pytest.raises(ServiceError):
+        rest_at_inn(db, 9193, hero["id"])
+
+
+
+def test_legacy_shared_node_state_is_preserved_when_migrating_to_personal_charges(tmp_path):
+    import time
+    from database import GameDatabase
+    from profession_system import initialize_profession_schema
+    db = GameDatabase(tmp_path / "legacy-nodes.sqlite3"); db.initialize()
+    hero = make_hero(db, 9194)
+    learn_profession(db, hero, "mineria")
+    node = next(n for n in NODES.values() if n["profession"] == "mineria" and n["skill_required"] == 1)
+    deadline = time.time() + 180
+    with db.connection() as conn:
+        conn.execute("INSERT INTO profession_node_state(node_id,charges,respawn_at) VALUES(?,?,?)", (node["id"], 0, deadline))
+        initialize_profession_schema(conn)
+    view = professions_view(db, hero)
+    saved = next(n for n in view["nodes"] if n["id"] == node["id"])
+    assert not saved["available"]
+    assert saved["seconds_to_respawn"] > 0
+
+
+def test_inn_does_not_heal_for_free_when_player_cannot_pay(tmp_path):
+    from database import GameDatabase
+    from game_service import rest_at_inn, ServiceError
+    db = GameDatabase(tmp_path / "inn-poor.sqlite3"); db.initialize()
+    hero = make_hero(db, 9195, level=10, gold=0)
+    with db.connection() as conn:
+        conn.execute("UPDATE character_stats SET hp=1 WHERE character_id=?", (hero["id"],))
+    with pytest.raises(ServiceError, match="Necesitas 50 de oro"):
+        rest_at_inn(db, 9195, hero["id"])
+    updated = db.get_character(hero["id"], 9195)
+    stats = db.get_character_stats(hero["id"])
+    assert updated["gold"] == 0
+    assert stats["hp"] < stats["max_hp"]
