@@ -380,6 +380,22 @@ class GitHubStore:
     def _contents_url(self) -> str:
         return f"{API_BASE}/repos/{self.repo}/contents/{self.path}"
 
+    async def _download_blob(self, session: aiohttp.ClientSession, sha: str) -> bytes:
+        """Descarga un blob por SHA para archivos que la Contents API no entrega."""
+        url = f"{API_BASE}/repos/{self.repo}/git/blobs/{sha}"
+        async with session.get(url) as response:
+            if response.status != 200:
+                raise GitHubStoreError(
+                    f"descarga del blob falló: HTTP {response.status}"
+                )
+            payload = await response.json()
+        if payload.get("encoding") != "base64":
+            return b""
+        try:
+            return base64.b64decode(payload.get("content", ""))
+        except (ValueError, TypeError):
+            return b""
+
     async def pull(self, destination: Path) -> bool:
         """Restaura un respaldo o fija la versión remota de la que parte esta instancia.
 
@@ -423,14 +439,20 @@ class GitHubStore:
                     raise GitHubStoreError(f"pull falló: HTTP {response.status}")
                 payload = await response.json()
 
-        remote_sha = payload.get("sha")
-        encoded = payload.get("content", "")
-        content = b""
-        if encoded:
-            try:
-                content = base64.b64decode(encoded)
-            except (ValueError, TypeError):
-                content = b""
+            remote_sha = payload.get("sha")
+            encoded = payload.get("content", "")
+            content = b""
+            if encoded and payload.get("encoding", "base64") == "base64":
+                try:
+                    content = base64.b64decode(encoded)
+                except (ValueError, TypeError):
+                    content = b""
+
+            # La Contents API devuelve contenido vacío para archivos de más de
+            # 1 MB (encoding "none"). En ese caso se descarga el blob por SHA,
+            # que admite hasta 100 MB, antes de validar e intentar restaurar.
+            if not content and remote_sha and int(payload.get("size") or 0) > 0:
+                content = await self._download_blob(session, remote_sha)
 
         if local_valid:
             marker = destination.with_name(destination.name + ".sync-conflict")
@@ -473,7 +495,7 @@ class GitHubStore:
             )
             return False
 
-        if not encoded:
+        if not content:
             raise GitHubStoreError(
                 "GitHub devolvió el archivo sin contenido; no se reemplaza la base local"
             )

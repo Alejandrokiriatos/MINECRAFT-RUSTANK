@@ -894,3 +894,111 @@ def test_v4_backup_migrates_additively_to_v5_guild_schema(tmp_path):
     assert {"game_group_messages", "game_guilds", "game_guild_members", "game_guild_invites", "game_guild_messages"} <= tables
     assert account == ("LegacyV4",)
     assert is_valid_sqlite_database(source) is True
+
+
+def test_pull_descarga_blob_cuando_el_archivo_supera_un_megabyte(tmp_path, monkeypatch):
+    """La Contents API entrega content vacío para archivos > 1 MB; se usa el blob."""
+    local = tmp_path / "game.sqlite3"
+    source = tmp_path / "source.sqlite3"
+    make_valid_game_database(source, "LargeBackup")
+    remote_bytes = snapshot_sqlite(source)
+    remote_sha = "large-blob-sha"
+    calls = []
+
+    class FakeResponse:
+        def __init__(self, status, payload):
+            self.status = status
+            self._payload = payload
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        async def json(self):
+            return self._payload
+
+    class FakeSession:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        def get(self, url, params=None):
+            calls.append(url)
+            if url.endswith(f"/git/blobs/{remote_sha}"):
+                return FakeResponse(200, {
+                    "sha": remote_sha,
+                    "encoding": "base64",
+                    "content": base64.b64encode(remote_bytes).decode("ascii"),
+                })
+            return FakeResponse(200, {
+                "sha": remote_sha,
+                "size": 1_400_000,
+                "encoding": "none",
+                "content": "",
+            })
+
+    monkeypatch.setattr(github_store.aiohttp, "ClientSession", FakeSession)
+    store = GitHubStore("token", "user/GAME-ANK-DATA", "game.sqlite3")
+
+    assert asyncio.run(store.pull(local)) is True
+    assert any(url.endswith(f"/git/blobs/{remote_sha}") for url in calls)
+    assert local.read_bytes() == remote_bytes
+    assert store._base_remote_sha == remote_sha
+    assert store._baseline_ready is True
+
+
+def test_pull_rechaza_blob_invalido_sin_crear_base_local(tmp_path, monkeypatch):
+    local = tmp_path / "game.sqlite3"
+    remote_sha = "bad-blob-sha"
+
+    class FakeResponse:
+        def __init__(self, payload):
+            self.status = 200
+            self._payload = payload
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        async def json(self):
+            return self._payload
+
+    class FakeSession:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        def get(self, url, params=None):
+            if url.endswith(f"/git/blobs/{remote_sha}"):
+                return FakeResponse({
+                    "sha": remote_sha,
+                    "encoding": "base64",
+                    "content": base64.b64encode(b"no es sqlite").decode("ascii"),
+                })
+            return FakeResponse({
+                "sha": remote_sha,
+                "size": 1_400_000,
+                "encoding": "none",
+                "content": "",
+            })
+
+    monkeypatch.setattr(github_store.aiohttp, "ClientSession", FakeSession)
+    store = GitHubStore("token", "user/GAME-ANK-DATA", "game.sqlite3")
+
+    with pytest.raises(GitHubStoreError):
+        asyncio.run(store.pull(local))
+    assert not local.exists()
