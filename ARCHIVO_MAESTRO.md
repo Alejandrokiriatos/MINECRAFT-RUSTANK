@@ -1,3 +1,11 @@
+
+
+## Actualización 2026-12-18 — Preparación de habilidades y barra de cuatro espacios
+
+- El ataque básico es una acción permanente independiente de la barra.
+- Cada personaje prepara cuatro habilidades desbloqueadas en su barra de combate; puede cambiarlas sin perder habilidades aprendidas. Defender y huir son acciones auxiliares, no ocupan ranuras.
+- La selección se almacena en el navegador por personaje. El servidor continúa siendo la autoridad para desbloqueos, efectos y recargas.
+- El repertorio actual es provisional: cinco técnicas por clase. Próximo trabajo de sistema: ampliarlo a 15–16 por clase y añadir efectos persistentes (sangrado, veneno, daño periódico), curaciones y defensas diferenciadas por rol (tanque, healer, DPS e híbrido), con pruebas y simulación de balance.
 ## Actualización 2026-12-18 — Combate y experiencia móvil
 
 - El propietario solicita una reconstrucción profunda de la interfaz, no un simple cambio de colores. Vertical sigue disponible; horizontal tendrá una navegación lateral opcional.
