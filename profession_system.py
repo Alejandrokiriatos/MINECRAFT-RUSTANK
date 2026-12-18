@@ -38,6 +38,16 @@ def initialize_profession_schema(conn) -> None:
             charges INTEGER NOT NULL,
             respawn_at REAL NOT NULL DEFAULT 0
         );
+        -- Cada personaje tiene su propio agotamiento de nodos. La tabla global
+        -- antigua se conserva para no romper datos de versiones anteriores.
+        CREATE TABLE IF NOT EXISTS character_profession_node_state (
+            character_id INTEGER NOT NULL,
+            node_id TEXT NOT NULL,
+            charges INTEGER NOT NULL,
+            respawn_at REAL NOT NULL DEFAULT 0,
+            PRIMARY KEY(character_id, node_id),
+            FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+        );
         CREATE TABLE IF NOT EXISTS character_buffs (
             character_id INTEGER NOT NULL,
             buff_key TEXT NOT NULL,
@@ -192,8 +202,10 @@ def _yield_roll(profession: str, tier: int, skill: int, required: int,
                 tool_tier: int, rng: random.Random) -> list[tuple[str, int]]:
     """Tirada de farmeo: manos vacías / común / poco común / raro."""
     advantage = max(0, skill - required)
-    empty = max(0.05, 0.28 - advantage * 0.006 - tool_tier * 0.04)
-    rare = 0.045
+    # La recolección básica siempre entrega al menos material común.
+    # La habilidad y la herramienta mejoran la calidad, no bloquean el farmeo.
+    empty = 0.0
+    rare = min(0.12, 0.045 + advantage * 0.001 + tool_tier * 0.015)
     uncommon = 0.13
     roll = rng.random()
     if roll < empty:
@@ -227,23 +239,27 @@ def gather(db: Any, character: dict, node_id: str,
         wait = GATHER_COOLDOWN_SECONDS - (now - float(row["last_gather_at"]))
         if wait > 0:
             raise ProfessionError(f"Espera {int(wait) + 1} s entre intentos.", 429)
+        # El agotamiento es individual: un jugador no puede vaciar los
+        # puntos de recolección de los demás.
         state = conn.execute(
-            "SELECT * FROM profession_node_state WHERE node_id=?",
-            (node_id,)).fetchone()
+            """SELECT * FROM character_profession_node_state
+               WHERE character_id=? AND node_id=?""",
+            (character["id"], node_id)).fetchone()
         charges = node["charges"] if not state else int(state["charges"])
         respawn_at = 0.0 if not state else float(state["respawn_at"])
         if charges <= 0:
             if now < respawn_at:
                 raise ProfessionError(
-                    "Este punto está agotado. Vuelve en unos minutos.", 429)
+                    "Ya agotaste este punto. Vuelve cuando se regenere.", 429)
             charges = node["charges"]
         charges -= 1
         new_respawn = now + node["respawn_seconds"] if charges <= 0 else respawn_at
         conn.execute(
-            """INSERT INTO profession_node_state(node_id,charges,respawn_at)
-               VALUES(?,?,?) ON CONFLICT(node_id) DO UPDATE
+            """INSERT INTO character_profession_node_state(
+                   character_id,node_id,charges,respawn_at)
+               VALUES(?,?,?,?) ON CONFLICT(character_id,node_id) DO UPDATE
                SET charges=excluded.charges, respawn_at=excluded.respawn_at""",
-            (node_id, charges, new_respawn))
+            (character["id"], node_id, charges, new_respawn))
         conn.execute(
             "UPDATE character_professions SET last_gather_at=? "
             "WHERE character_id=? AND profession_id=?",
@@ -267,12 +283,12 @@ def _skin_yield(spec: dict, skill: int, required: int,
                 tool_tier: int, rng: random.Random) -> list[tuple[str, int]]:
     """Tirada de Desuello: recurso propio del animal, común y raro regional."""
     advantage = max(0, skill - required)
-    empty = max(0.05, 0.28 - advantage * 0.006 - tool_tier * 0.04)
+    # Un cadáver válido siempre proporciona su recurso principal y común.
+    # El progreso mejora la posibilidad de obtener además el recurso raro.
+    rare_chance = min(0.12, 0.045 + advantage * 0.001 + tool_tier * 0.015)
     roll = rng.random()
-    if roll < empty:
-        return []
     loot = [(spec["primary"], rng.randint(1, 2)), (spec["common"], 1)]
-    if roll < empty + 0.045:
+    if roll < rare_chance:
         loot.append((spec["rare"], 1))
     return loot
 
