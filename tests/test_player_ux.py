@@ -240,3 +240,24 @@ def test_professions_screen_opens_from_button_and_returns(tmp_path):
     assert "Profesiones" in text and "Cocina" in text
     assert f"char:{cid}" in back
     assert f"char:{cid}" in callbacks_of(keyboards.professions_keyboard(cid))
+
+def test_telegram_quest_board_hides_future_levels_and_rejects_them(tmp_path):
+    db = GameDatabase(tmp_path / "quest-cap-ux.sqlite3")
+    db.initialize()
+    cid = make_hero(db, 701, "QuestCapUx")
+    with db.connection() as conn:
+        conn.execute("UPDATE characters SET level=40, xp=0 WHERE id=?", (cid,))
+
+    message = fake_message()
+    callback = fake_callback(f"quest:board:{cid}", 701, message)
+    asyncio.run(handlers.quest_board(callback, db))
+    board_text = message.edit_text.await_args.args[0]
+    assert "40 misiones en el diario" in board_text
+    assert "late_campaign_41" not in board_text
+
+    callback = fake_callback(f"quest:accept:{cid}:late_campaign_41", 701)
+    asyncio.run(handlers.quest_accept(callback, db))
+    assert callback.answer.await_args.kwargs.get("show_alert") is True
+    assert "bloqueada" in callback.answer.await_args.args[0]
+
+
