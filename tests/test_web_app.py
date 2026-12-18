@@ -12,6 +12,7 @@ from database import GameDatabase
 from web_app import register_web_routes
 from web_auth import (
     create_link_code,
+    create_session,
     redeem_link_code,
     revoke_session,
     session_account,
@@ -285,6 +286,37 @@ def test_http_app_shell_and_auth_flow(db):
     _run_client(db, scenario)
 
 
+def test_http_friend_search_request_and_accept_for_email_accounts(db):
+    db.upsert_user(-601, None, None)
+    db.create_character(-601, "LunaHTTP", "pacto", "auralis", "bastion")
+    db.upsert_user(-602, None, None)
+    db.create_character(-602, "DragonHTTP", "pacto", "auralis", "bastion")
+    first = create_session(db, -601)
+    second = create_session(db, -602)
+
+    async def scenario(client):
+        client.session.cookie_jar.update_cookies(
+            {"game_ank_session": first["token"]})
+        search = await client.get("/api/friends/search?q=dragon")
+        assert search.status == 200
+        assert (await search.json())["results"][0]["identifier"] == "DragonHTTP"
+        sent = await client.post("/api/friends/request",
+                                 headers={"X-Game-Ank": "1"},
+                                 json={"username": "DragonHTTP"})
+        assert sent.status == 200
+        client.session.cookie_jar.update_cookies(
+            {"game_ank_session": second["token"]})
+        inbox = await client.get("/api/friends")
+        assert (await inbox.json())["requests"][0]["character_name"] == "LunaHTTP"
+        accepted = await client.post("/api/friends/accept",
+                                     headers={"X-Game-Ank": "1"},
+                                     json={"username": "LunaHTTP"})
+        assert accepted.status == 200
+        assert (await accepted.json())["friends"][0]["character_name"] == "LunaHTTP"
+
+    _run_client(db, scenario)
+
+
 def test_http_suspended_session_rejected(db, monkeypatch):
     monkeypatch.setenv("ADMIN_TELEGRAM_IDS", str(OWNER))
     make_hero(db)
@@ -311,6 +343,23 @@ def _set_level(db, character_id, level):
         conn.execute(
             "UPDATE character_stats SET hp=max_hp WHERE character_id=?",
             (character_id,))
+
+
+def test_email_only_players_can_search_and_add_friends_in_web_service(db):
+    # Cuentas creadas por correo: IDs internos negativos, sin username de Telegram.
+    db.upsert_user(-501, None, None)
+    db.create_character(-501, "LunaWeb", "pacto", "auralis", "bastion")
+    db.upsert_user(-502, None, None)
+    db.create_character(-502, "DragonWeb", "pacto", "auralis", "bastion")
+
+    found = svc.friend_search(db, -501, "dragon")
+    assert found["results"][0]["identifier"] == "DragonWeb"
+    sent = svc.friend_request(db, -501, "DragonWeb")
+    assert sent["message"] == "Solicitud enviada."
+    pending = svc.friends_view(db, -502)
+    assert pending["requests"][0]["character_name"] == "LunaWeb"
+    svc.friend_accept(db, -502, "LunaWeb")
+    assert svc.friends_view(db, -501)["friends"][0]["character_name"] == "DragonWeb"
 
 
 def test_dungeon_view_and_run_solo(db):

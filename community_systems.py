@@ -471,13 +471,21 @@ def initialize_community_schema(conn: sqlite3.Connection) -> None:
 
 def request_friend(db: Any, sender_id: int, target_username: str) -> str:
     username = str(target_username or "").strip().lstrip("@").casefold()
-    if not username or int(sender_id) <= 0:
+    if not username or int(sender_id) == 0:
         return "invalid"
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
         target = conn.execute(
-            "SELECT telegram_id FROM users WHERE lower(username)=?",
-            (username,),
+            """SELECT u.telegram_id FROM users u
+               WHERE lower(COALESCE(u.username,''))=?
+                  OR EXISTS (
+                      SELECT 1 FROM characters c
+                      WHERE c.telegram_id=u.telegram_id
+                        AND lower(c.name)=?
+                  )
+               ORDER BY CASE WHEN lower(COALESCE(u.username,''))=? THEN 0 ELSE 1 END
+               LIMIT 1""",
+            (username, username, username),
         ).fetchone()
         if not target:
             return "not_found"
@@ -528,12 +536,18 @@ def accept_friend(db: Any, receiver_id: int, requester_id: int) -> bool:
 def list_friends(db: Any, telegram_id: int) -> list[dict[str, Any]]:
     with db.connection() as conn:
         rows = conn.execute(
-            """SELECT u.telegram_id,u.username,u.first_name
+            """SELECT u.telegram_id,u.username,u.first_name,
+                      (SELECT c.name FROM characters c
+                       WHERE c.telegram_id=u.telegram_id ORDER BY c.id LIMIT 1)
+                       AS character_name
                FROM friendships f
                JOIN users u ON u.telegram_id=CASE
                    WHEN f.user_low=? THEN f.user_high ELSE f.user_low END
                WHERE (f.user_low=? OR f.user_high=?) AND f.status='accepted'
-               ORDER BY COALESCE(u.username,u.first_name),u.telegram_id""",
+               ORDER BY COALESCE(u.username,u.first_name,
+                        (SELECT c.name FROM characters c
+                         WHERE c.telegram_id=u.telegram_id ORDER BY c.id LIMIT 1)),
+                        u.telegram_id""",
             (telegram_id, telegram_id, telegram_id),
         ).fetchall()
         return [dict(row) for row in rows]
@@ -542,7 +556,10 @@ def list_friends(db: Any, telegram_id: int) -> list[dict[str, Any]]:
 def incoming_friend_requests(db: Any, telegram_id: int) -> list[dict[str, Any]]:
     with db.connection() as conn:
         rows = conn.execute(
-            """SELECT u.telegram_id,u.username,u.first_name,f.created_at
+            """SELECT u.telegram_id,u.username,u.first_name,f.created_at,
+                      (SELECT c.name FROM characters c
+                       WHERE c.telegram_id=u.telegram_id ORDER BY c.id LIMIT 1)
+                       AS character_name
                FROM friendships f JOIN users u
                  ON u.telegram_id=CASE WHEN f.user_low=? THEN f.user_high ELSE f.user_low END
                WHERE (f.user_low=? OR f.user_high=?) AND f.status='pending'
@@ -551,6 +568,59 @@ def incoming_friend_requests(db: Any, telegram_id: int) -> list[dict[str, Any]]:
             (telegram_id, telegram_id, telegram_id, telegram_id),
         ).fetchall()
         return [dict(row) for row in rows]
+
+
+def search_players(db: Any, telegram_id: int, query: str,
+                  limit: int = 20) -> list[dict[str, Any]]:
+    """Busca jugadores por username público o nombre de personaje, nunca por correo."""
+    needle = str(query or "").strip().lstrip("@").casefold()
+    if len(needle) < 2 or len(needle) > 40:
+        return []
+    with db.connection() as conn:
+        rows = conn.execute(
+            """SELECT u.telegram_id,u.username,u.first_name,
+                      (SELECT c.name FROM characters c
+                       WHERE c.telegram_id=u.telegram_id ORDER BY c.id LIMIT 1)
+                       AS character_name
+               FROM users u
+               WHERE u.telegram_id<>?
+                 AND (instr(lower(COALESCE(u.username,'')),?)>0
+                      OR EXISTS (SELECT 1 FROM characters c
+                                 WHERE c.telegram_id=u.telegram_id
+                                   AND instr(lower(c.name),?)>0))
+               ORDER BY CASE WHEN lower(COALESCE(u.username,''))=? THEN 0 ELSE 1 END,
+                        COALESCE(u.username,u.first_name,
+                            (SELECT c.name FROM characters c
+                             WHERE c.telegram_id=u.telegram_id ORDER BY c.id LIMIT 1))
+               LIMIT ?""",
+            (int(telegram_id), needle, needle, needle,
+             max(1, min(30, int(limit)))),
+        ).fetchall()
+        results = []
+        for row in rows:
+            item = dict(row)
+            low, high = sorted((int(telegram_id), int(item["telegram_id"])))
+            relation = conn.execute(
+                "SELECT requested_by,status FROM friendships WHERE user_low=? AND user_high=?",
+                (low, high)).fetchone()
+            status = None
+            if relation:
+                if relation["status"] == "accepted":
+                    status = "friends"
+                elif relation["status"] == "blocked":
+                    status = "unavailable"
+                elif int(relation["requested_by"]) == int(telegram_id):
+                    status = "pending_sent"
+                else:
+                    status = "pending_received"
+            results.append({
+                "identifier": item.get("username") or item.get("character_name") or "",
+                "username": item.get("username"),
+                "character_name": item.get("character_name"),
+                "display_name": item.get("first_name") or item.get("character_name") or item.get("username") or "Jugador",
+                "status": status,
+            })
+        return results
 
 
 def get_referral_code(db: Any, telegram_id: int) -> str | None:

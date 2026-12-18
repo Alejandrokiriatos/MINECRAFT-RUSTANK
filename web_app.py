@@ -772,6 +772,11 @@ async def friends(request: web.Request) -> web.Response:
     return await _call(request, svc.friends_view)
 
 
+async def friends_search(request: web.Request) -> web.Response:
+    query = request.query.get("q", "")
+    return await _call(request, svc.friend_search, query)
+
+
 async def friend_request(request: web.Request) -> web.Response:
     data = await _body(request)
     return await _call(request, svc.friend_request,
@@ -1014,6 +1019,7 @@ def register_web_routes(app: web.Application) -> None:
     router.add_post(base + "/guild/events/join", guild_event_join)
     router.add_post(base + "/guild/events/cancel", guild_event_cancel)
     router.add_get("/api/friends", friends)
+    router.add_get("/api/friends/search", friends_search)
     router.add_post("/api/friends/request", friend_request)
     router.add_post("/api/friends/accept", friend_accept)
     router.add_post("/api/referral", referral_register)

@@ -39,7 +39,7 @@ from community_systems import (
     leave_group, leave_guild, list_community_events, list_friends,
     list_public_guilds, post_group_message, post_guild_message,
     recent_group_messages, recent_guild_messages, register_referral,
-    request_friend, save_dungeon_run, set_group_role,
+    request_friend, search_players, save_dungeon_run, set_group_role,
     set_guild_member_role, dungeon_rewards_today, unclaimed_dungeon_rewards,
     GUILD_EVENT_GOAL_TYPES, GUILD_EVENT_MAX_ACTIVE, MARKET_NPC_MERCHANTS,
     NPC_DAILY_UNIT_LIMIT, cancel_guild_event, create_guild_event,
@@ -946,8 +946,11 @@ def _group_view(group: dict, character_id: int) -> dict[str, Any]:
 
 
 def _friend_view(row: dict) -> dict[str, Any]:
-    # Nunca se expone el ID de Telegram de otra cuenta en la app.
+    # Nunca se expone el ID de cuenta ni el correo en la app.
     return {"username": row.get("username"),
+            "character_name": row.get("character_name"),
+            "identifier": row.get("username") or row.get("character_name") or "",
+            "display_name": row.get("first_name") or row.get("character_name") or row.get("username") or "Jugador",
             "first_name": row.get("first_name") or ""}
 
 
@@ -957,8 +960,14 @@ def _telegram_id_for_username(db: Any, username: str) -> int | None:
         return None
     with db.connection() as conn:
         row = conn.execute(
-            "SELECT telegram_id FROM users WHERE lower(username)=?",
-            (clean,)).fetchone()
+            """SELECT u.telegram_id FROM users u
+               WHERE lower(COALESCE(u.username,''))=?
+                  OR EXISTS (SELECT 1 FROM characters c
+                             WHERE c.telegram_id=u.telegram_id
+                               AND lower(c.name)=?)
+               ORDER BY CASE WHEN lower(COALESCE(u.username,''))=? THEN 0 ELSE 1 END
+               LIMIT 1""",
+            (clean, clean, clean)).fetchone()
     return int(row["telegram_id"]) if row else None
 
 
@@ -1406,6 +1415,10 @@ def friends_view(db: Any, telegram_id: int) -> dict[str, Any]:
                      for r in incoming_friend_requests(db, telegram_id)],
         "referral_code": get_referral_code(db, telegram_id),
     }
+
+
+def friend_search(db: Any, telegram_id: int, query: str) -> dict[str, Any]:
+    return {"results": search_players(db, telegram_id, query)}
 
 
 def friend_request(db: Any, telegram_id: int, username: str) -> dict[str, Any]:

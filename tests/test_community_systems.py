@@ -24,6 +24,7 @@ from community_systems import (
     list_friends,
     register_referral,
     request_friend,
+    search_players,
     post_guild_message,
     recent_guild_messages,
     set_guild_member_role,
@@ -70,6 +71,31 @@ def test_friend_requests_are_owner_checked_and_mutually_accepted(tmp_path):
     assert request_friend(db, 1002, "alpha") == "accepted"
     assert [friend["telegram_id"] for friend in list_friends(db, 1001)] == [1002]
     assert accept_friend(db, 1002, 1001) is False
+
+
+def test_email_only_accounts_can_search_request_and_accept_friends(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "email-friends.sqlite3")
+    db.initialize()
+    # Las cuentas web por correo usan IDs internos negativos y no tienen username.
+    make_hero(db, -101, None, "LunaAzul")
+    make_hero(db, -202, None, "DragonRojo")
+
+    results = search_players(db, -101, "dragon")
+    assert len(results) == 1
+    assert results[0]["identifier"] == "DragonRojo"
+    assert results[0]["status"] is None
+
+    assert request_friend(db, -101, "DragonRojo") == "sent"
+    incoming = incoming_friend_requests(db, -202)
+    assert len(incoming) == 1
+    assert incoming[0]["character_name"] == "LunaAzul"
+    assert search_players(db, -202, "luna")[0]["status"] == "pending_received"
+
+    assert accept_friend(db, -202, -101) is True
+    assert [f["telegram_id"] for f in list_friends(db, -101)] == [-202]
+    assert search_players(db, -101, "dragon")[0]["status"] == "friends"
 
 
 def test_referral_is_single_use_and_rewards_both_accounts_at_level_five(tmp_path):
