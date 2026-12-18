@@ -41,9 +41,17 @@ from dungeon_data import available_dungeons
 from dungeon_engine import _profile_for_expedition, simulate_dungeon
 
 
-def make_hero(db, telegram_id, username, name):
+def make_hero(db, telegram_id, username, name, class_id="bastion"):
     db.upsert_user(telegram_id, username, name)
-    return db.create_character(telegram_id, name, "pacto", "auralis", "bastion")
+    race_by_class = {
+        "bastion": "auralis", "juramentado": "auralis", "luminar": "auralis",
+        "rastreador": "brumarios", "duelista": "brumarios", "tempestario": "nymari",
+        "arcanista": "auralis", "vinculador": "brumarios", "guardaverde": "auralis",
+        "sepulcral": "brumarios",
+    }
+    return db.create_character(
+        telegram_id, name, "pacto", race_by_class[class_id], class_id
+    )
 
 
 def set_gold(db, character_id, amount):
@@ -215,8 +223,8 @@ def test_expired_market_listing_returns_item_to_seller(tmp_path):
     assert item_quantity(db, seller, "aster_blade") == 1
 
 
-def make_level_five_hero(db, telegram_id, username, name):
-    character_id = make_hero(db, telegram_id, username, name)
+def make_level_five_hero(db, telegram_id, username, name, class_id="bastion"):
+    character_id = make_hero(db, telegram_id, username, name, class_id)
     with db.connection() as conn:
         conn.execute(
             "UPDATE characters SET level=5,xp=0 WHERE id=?", (character_id,)
@@ -240,24 +248,30 @@ def test_dungeon_simulation_is_reproducible_and_does_not_award_rewards_itself(tm
 
     db = GameDatabase(tmp_path / "dungeon-simulation.sqlite3")
     db.initialize()
-    hero_a = make_level_five_hero(db, 6001, "dungeon_a", "DungeonHeroA")
-    hero_b = make_level_five_hero(db, 6002, "dungeon_b", "DungeonHeroB")
-    hero_c = make_level_five_hero(db, 6003, "dungeon_c", "DungeonHeroC")
-    before_a = db.get_character(hero_a, 6001)
-    before_b = db.get_character(hero_b, 6002)
-    before_c = db.get_character(hero_c, 6003)
+    heroes = [
+        make_level_five_hero(db, 6001, "dungeon_a", "DungeonHeroA", "bastion"),
+        make_level_five_hero(db, 6002, "dungeon_b", "DungeonHeroB", "luminar"),
+        make_level_five_hero(db, 6003, "dungeon_c", "DungeonHeroC", "rastreador"),
+        make_level_five_hero(db, 6004, "dungeon_d", "DungeonHeroD", "duelista"),
+        make_level_five_hero(db, 6005, "dungeon_e", "DungeonHeroE", "arcanista"),
+    ]
+    before = [db.get_character(hero, 6001 + index) for index, hero in enumerate(heroes)]
 
-    first = simulate_dungeon(db, [hero_a, hero_b, hero_c], "camera_cartografica", "normal", seed=77)
-    second = simulate_dungeon(db, [hero_a, hero_b, hero_c], "camera_cartografica", "normal", seed=77)
+    first = simulate_dungeon(db, heroes, "camera_cartografica", "normal", seed=77)
+    second = simulate_dungeon(db, heroes, "camera_cartografica", "normal", seed=77)
 
     assert first == second
     assert first["success"] is True
     assert first["dungeon_id"] == "camera_cartografica"
+    assert first["party_size"] == 5
+    assert first["party_roles"]["tank"] == 1
+    assert first["party_roles"]["healer"] == 1
+    assert first["party_roles"]["damage"] == 3
     assert len(first["encounters"]) == 3
-    assert {row["character_id"] for row in first["rewards"]} == {hero_a, hero_b, hero_c}
-    assert db.get_character(hero_a, 6001)["gold"] == before_a["gold"]
-    assert db.get_character(hero_b, 6002)["xp"] == before_b["xp"]
-    assert db.get_character(hero_c, 6003)["xp"] == before_c["xp"]
+    assert {row["character_id"] for row in first["rewards"]} == set(heroes)
+    after = [db.get_character(hero, 6001 + index) for index, hero in enumerate(heroes)]
+    assert [row["gold"] for row in after] == [row["gold"] for row in before]
+    assert [row["xp"] for row in after] == [row["xp"] for row in before]
 
 
 def test_dungeon_requires_level_and_rejects_duplicate_or_oversized_party(tmp_path):
@@ -276,7 +290,7 @@ def test_dungeon_requires_level_and_rejects_duplicate_or_oversized_party(tmp_pat
         make_level_five_hero(db, 6110 + index, f"dungeon_party_{index}", f"DungeonParty{index}")
         for index in range(6)
     ]
-    with pytest.raises(ValueError, match="uno y cinco"):
+    with pytest.raises(ValueError, match="exactamente cinco"):
         simulate_dungeon(db, oversized, "camera_cartografica", "normal", seed=1)
 
 
@@ -306,17 +320,24 @@ def test_dungeon_run_rewards_are_persisted_and_claimed_once(tmp_path):
 
     db = GameDatabase(tmp_path / "dungeon-claim.sqlite3")
     db.initialize()
-    leader = make_level_five_hero(db, 6301, "dungeon_leader", "DungeonLeader")
-    member = make_level_five_hero(db, 6302, "dungeon_member", "DungeonMember")
+    heroes = [
+        make_level_five_hero(db, 6301, "dungeon_leader", "DungeonLeader", "bastion"),
+        make_level_five_hero(db, 6302, "dungeon_member", "DungeonMember", "luminar"),
+        make_level_five_hero(db, 6303, "dungeon_dps1", "DungeonDpsOne", "rastreador"),
+        make_level_five_hero(db, 6304, "dungeon_dps2", "DungeonDpsTwo", "duelista"),
+        make_level_five_hero(db, 6305, "dungeon_dps3", "DungeonDpsThree", "arcanista"),
+    ]
+    leader = heroes[0]
     group_id = create_group(db, leader)
-    # Simula una invitación ya aceptada: el flujo social tiene sus propias pruebas.
+    # Simula cuatro invitaciones ya aceptadas, conservando el rol principal de cada clase.
     with db.connection() as conn:
-        conn.execute(
-            "INSERT INTO game_group_members(group_id,character_id,role) VALUES(?,?,'healer')",
-            (group_id, member),
-        )
+        for member, role in zip(heroes[1:], ("healer", "damage", "damage", "damage")):
+            conn.execute(
+                "INSERT INTO game_group_members(group_id,character_id,role) VALUES(?,?,?)",
+                (group_id, member, role),
+            )
     result = simulate_dungeon(
-        db, [leader, member], "camera_cartografica", "normal", seed=123
+        db, heroes, "camera_cartografica", "normal", seed=123
     )
     run_id = save_dungeon_run(
         db, group_id, "camera_cartografica", "normal", 123, result
@@ -589,7 +610,7 @@ def test_group_chat_and_role_are_limited_to_current_members(tmp_path):
     db = GameDatabase(tmp_path / "group-chat.sqlite3")
     db.initialize()
     leader = make_hero(db, 8801, "group_chat_lead", "GroupChatLead")
-    member = make_hero(db, 8802, "group_chat_member", "GroupChatMember")
+    member = make_hero(db, 8802, "group_chat_member", "GroupChatMember", "luminar")
     outsider = make_hero(db, 8803, "group_chat_outsider", "GroupChatOutsider")
     group_id = create_group(db, leader)
     with db.connection() as conn:
