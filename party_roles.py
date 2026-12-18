@@ -46,7 +46,7 @@ def analyze_party(members: list[dict]) -> dict:
     # Apoyo contribuye parcialmente al daño, pero no sustituye a un DPS completo.
     damage_units = counts["damage"] + counts["support"] * 0.35
     shortage = max(0.0, 3.0 - damage_units)
-    damage_multiplier = max(0.55, 1.0 - shortage * 0.18)
+    damage_multiplier = max(0.55, 1.0 - shortage * 0.24)
     return {
         "ready": not issues,
         "issues": issues,
