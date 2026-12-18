@@ -7,7 +7,7 @@ from typing import Any
 from combat_data import ENEMIES
 from combat_engine import player_profile, resolve_turn, roll_drop
 from dungeon_data import (DUNGEONS, DUNGEON_DIFFICULTIES, DUNGEON_PARTY_SIZE,
-                          DUNGEON_REQUIRED_ROLES)
+                          DUNGEON_REQUIRED_ROLES, DUNGEON_RECOMMENDED_DAMAGE)
 from talent_data import calculate_expedition_talent_effects
 from game_data import get_class_group_roles
 
@@ -42,6 +42,15 @@ def _validate_party_roles(members: list[dict]) -> dict[str, int]:
     if counts["healer"] < DUNGEON_REQUIRED_ROLES["healer"]:
         raise ValueError("Falta un Sanador. La expedición exige curación para mantener vivo al grupo.")
     return counts
+
+
+def _dps_composition_penalty(role_counts: dict[str, int]) -> tuple[int, float, float]:
+    """Devuelve DPS que faltan, multiplicador de daño y multiplicador de vida enemiga."""
+    shortfall = max(0, DUNGEON_RECOMMENDED_DAMAGE - int(role_counts.get("damage", 0)))
+    damage_multipliers = (1.0, 0.88, 0.72, 0.58)
+    enemy_hp_multipliers = (1.0, 1.05, 1.15, 1.25)
+    index = min(shortfall, len(damage_multipliers) - 1)
+    return shortfall, damage_multipliers[index], enemy_hp_multipliers[index]
 
 
 def _profile_for_expedition(db: Any, character: dict) -> dict:
@@ -141,11 +150,11 @@ def simulate_dungeon(
         })
 
     role_counts = _validate_party_roles(members)
-    # Sin ningún DPS dedicado la expedición sigue siendo posible, pero el
-    # daño cae y los encuentros duran más: el grupo tiene una probabilidad
-    # considerablemente mayor de agotar sus recursos antes del jefe.
-    missing_dps = role_counts["damage"] == 0
-    party_damage_multiplier = 0.72 if missing_dps else 1.0
+    # La composición ideal de cinco es 1 Tanque + 1 Sanador + 3 DPS.
+    # Cada DPS que falta reduce el daño y alarga la pelea; nunca se bloquea
+    # por ausencia de DPS, pero la penalización crece con cada puesto vacío.
+    dps_shortfall, party_damage_multiplier, enemy_hp_multiplier = _dps_composition_penalty(role_counts)
+    missing_dps = dps_shortfall > 0
 
     rng_state = random.getstate()
     random.seed(int(seed))
@@ -158,7 +167,7 @@ def simulate_dungeon(
             if not base_enemy:
                 raise ValueError(f"El encuentro {enemy_id} no existe.")
             enemy = dict(base_enemy)
-            enemy["hp"] = max(1, int(int(enemy["hp"]) * float(mode["hp_multiplier"]) * (1.15 if missing_dps else 1.0)))
+            enemy["hp"] = max(1, int(int(enemy["hp"]) * float(mode["hp_multiplier"]) * enemy_hp_multiplier))
             enemy["attack"] = max(1, int(int(enemy["attack"]) * float(mode["attack_multiplier"])))
             enemy["defense"] = max(0, int(int(enemy["defense"]) * float(mode["defense_multiplier"])))
             is_boss = enemy.get("rank") == "boss" or enemy_id == dungeon["boss_id"]
@@ -352,7 +361,10 @@ def simulate_dungeon(
         "party_size": len(members),
         "party_roles": role_counts,
         "missing_dps": missing_dps,
-        "composition_warning": ("Sin DPS dedicado: daño reducido y encuentros más largos." if missing_dps else None),
+        "dps_shortfall": dps_shortfall,
+        "party_damage_multiplier": party_damage_multiplier,
+        "enemy_hp_multiplier": enemy_hp_multiplier,
+        "composition_warning": (f"Faltan {dps_shortfall} DPS: daño del grupo x{party_damage_multiplier:.0%} y salud enemiga x{enemy_hp_multiplier:.0%}." if missing_dps else None),
         "encounters": report,
         "rewards": rewards,
         "seed": int(seed),
