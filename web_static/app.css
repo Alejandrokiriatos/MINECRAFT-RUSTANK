@@ -1014,3 +1014,120 @@ body[data-page="gremio"] .guild-event-card{border-left:3px solid #a78c59}
 body[data-page="gremio"] .guild-members-title{color:#e0c58e}
 body[data-page="grupo"] .chat-panel,
 body[data-page="amigos"] .chat-panel{border-top:2px solid #7895a8}
+
+
+/* Último pase de módulos: gremio, grupo, eventos, oficios y cuenta. */
+.member-card{
+  background:linear-gradient(135deg,#2e414d,#1c2934);
+  border-left:3px solid #8a9eaa;
+}
+.group-invite-card,.guild-invite-card{
+  border-left:3px solid #c5a36a;
+  background:linear-gradient(125deg,rgba(110,84,48,.28),rgba(31,44,55,.98) 68%);
+}
+.group-role-card{
+  border-color:#607a8a;
+  background:linear-gradient(145deg,rgba(54,82,99,.38),rgba(29,42,53,.98));
+}
+.group-role-card .btnrow button{min-width:calc(50% - 6px)}
+.guild-event-card{
+  border-left:3px solid #b18f58;
+  background:linear-gradient(135deg,rgba(91,74,49,.34),rgba(31,44,54,.98) 66%);
+}
+.guild-event-card .bar.xp>i{background:linear-gradient(90deg,#9d7740,#dfc17e)}
+.guild-event-create-card{
+  border:1px dashed #a58b5b;
+  background:rgba(74,61,43,.24);
+}
+.guild-ledger-card{background:linear-gradient(140deg,#293a44,#1b2832)}
+.guild-invite-friends-card,.guild-ranking-card,.guild-list-card{
+  border-color:#596d77;
+}
+.guild-list-card{background:linear-gradient(125deg,#30414b,#202d37)}
+.guild-create-card{
+  border-color:#987c50;
+  background:linear-gradient(135deg,rgba(101,77,42,.42),rgba(31,44,54,.98) 68%);
+}
+.guild-search-card{background:linear-gradient(135deg,#2e3e4b,#1d2934)}
+.event-card{
+  border-left:3px solid #8da8b7;
+  background:linear-gradient(140deg,rgba(53,77,91,.38),rgba(30,43,54,.98) 68%);
+}
+.event-create-card{
+  border-color:#a48b5b;
+  background:linear-gradient(140deg,rgba(92,73,43,.3),rgba(30,43,54,.98) 68%);
+}
+.dungeon-card{
+  border-color:#81704f;
+  background:linear-gradient(145deg,#34434d,#202b35 64%);
+}
+.dungeon-card h2{color:#e4cb91}
+.dungeon-reward-card{
+  border-left:3px solid #7ba58a;
+  background:linear-gradient(135deg,rgba(54,91,70,.35),rgba(31,45,54,.98) 68%);
+}
+.character-card{border-color:#566a75}
+.character-card.current{
+  border-color:#c6a267;
+  background:linear-gradient(130deg,rgba(100,78,43,.32),rgba(31,44,55,.98) 68%);
+  box-shadow:inset 0 0 0 1px rgba(223,193,126,.12),0 8px 20px rgba(0,0,0,.2);
+}
+.profession-guide-card{
+  border-color:#647c70;
+  background:linear-gradient(140deg,rgba(51,79,65,.35),rgba(30,44,51,.98) 68%);
+}
+.profession-card{
+  border-left:3px solid #78927f;
+  background:linear-gradient(140deg,#30434a,#1d2b34 68%);
+}
+.profession-card.profession-unlearned{
+  border-left-color:#7a8790;
+  background:linear-gradient(140deg,#2b3c46,#1d2933 68%);
+}
+.profession-card.profession-learned{
+  border-left-color:#85a77f;
+}
+.recipe-row{
+  align-items:center;
+  margin:8px 0;
+  padding:10px;
+  border:1px solid rgba(130,153,142,.28);
+  border-radius:11px;
+  background:rgba(13,23,29,.34);
+}
+.recipe-row .grow{min-width:0}
+.recipe-row button{flex:0 0 auto;min-width:58px}
+.skinning-region-card{border-color:#6c806c}
+.gather-node-card{
+  border-left:3px solid #8c956c;
+  background:linear-gradient(140deg,rgba(75,88,58,.3),rgba(30,44,51,.98) 65%);
+}
+.inn-card{
+  border-color:#a58a57;
+  background:linear-gradient(135deg,rgba(112,83,45,.4),rgba(31,43,53,.98) 65%);
+}
+.account-section{
+  background:linear-gradient(145deg,#2e3c49,#202b36 72%);
+  border-color:#596a75;
+}
+.account-email-section{border-left:3px solid #829cae}
+.account-password-section{border-left:3px solid #a18e62}
+.account-telegram-section{border-left:3px solid #7198ac}
+.account-sessions-section{border-left:3px solid #7b9c83}
+.account-section details{
+  padding:10px 0;
+  border-top:1px solid rgba(139,157,164,.2);
+}
+.account-section details+details{margin-top:6px}
+.account-section details>summary{color:#dec991;font-weight:650}
+.account-sessions-section .row{
+  padding:10px 0;
+  border-bottom:1px solid rgba(139,157,164,.17);
+}
+.account-sessions-section .row:last-of-type{border-bottom:0}
+@media(max-width:390px){
+  .recipe-row{flex-wrap:wrap;align-items:flex-start}
+  .recipe-row .grow{flex:1 1 100%}
+  .recipe-row button{flex:1}
+  .guild-event-card .btnrow button{min-width:100%}
+}
