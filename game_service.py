@@ -848,6 +848,7 @@ def dungeon_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]
                 for mode_id, mode in DUNGEON_DIFFICULTIES.items()
             ],
         })
+    dungeons.sort(key=lambda dungeon: (dungeon["min_level"], dungeon["max_level"], dungeon["name"]))
     pending = []
     for row in unclaimed_dungeon_rewards(db, character["id"]):
         pending.append({
