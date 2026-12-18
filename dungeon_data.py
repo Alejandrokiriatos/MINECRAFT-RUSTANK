@@ -1,8 +1,8 @@
-"""Catálogo de mazmorras de GAME ANK: progresión completa de nivel 5 a 40.
+"""Catálogo de GAME ANK: 20 mazmorras con niveles mínimos y máximos.
 
-Cada tramo de cinco niveles abre una instancia nueva dentro de su región.
-Las cuatro primeras zonas narrativas (niveles 1–4) se completan mediante la
-cadena de misiones inicial; la primera mazmorra se abre al nivel 5.
+Los rangos se solapan para ofrecer varias rutas durante la progresión 5–40.
+El nivel máximo de entrada impide que personajes sobreleveleados trivialicen
+las primeras instancias. La progresión del personaje termina en nivel 40.
 """
 from __future__ import annotations
 
