@@ -4,8 +4,8 @@
 **Estado:** implementado en rama; pendiente CI, revisión visual/funcional y despliegue.  
 **Límite:** se conserva nivel 40. Las mazmorras de iniciación empiezan en nivel 1; el límite del personaje sigue en 40.
 
-- Ocho instancias nuevas/extendidas en niveles 5, 10, 15, 20, 25, 30, 35 y 40, con encuentros que cubren todos los niveles de enemigos del 5 al 40.
-- Grupo obligatorio de cinco personajes exactos. Tanque y Sanador obligatorios. Sin DPS dedicado se permite entrar con penalización (72% de daño del grupo y +15% de salud enemiga).
+- Veinticuatro instancias, incluidas cuatro de iniciación para niveles 1–4, con rangos de entrada solapados y encuentros que cubren todos los niveles del 1 al 40. Se añaden 16 jefes exclusivos de mazmorra.
+- Grupo obligatorio de cinco personajes exactos. Tanque y Sanador obligatorios. Composición ideal: 1 Tanque + 1 Sanador + 3 DPS. Cada DPS que falta aumenta la dificultad; sin DPS, el grupo hace 58% de daño y los enemigos tienen 25% más salud.
 - Los roles seleccionados en el grupo se validan contra las funciones que puede desempeñar cada clase. La curación de grupo del Sanador se aplica al aliado más herido y se registra en el informe.
 - No se cambia el esquema SQLite ni se toca el progreso de cuentas.
 - Se endurece la lectura fresca de la API web, se añade actualización manual y automática cada 20 segundos en Amigos, y se prioriza el nombre del personaje en las solicitudes; hay prueba de aceptación/listado.
