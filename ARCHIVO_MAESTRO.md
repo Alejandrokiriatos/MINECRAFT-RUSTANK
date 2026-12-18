@@ -1,3 +1,29 @@
+## Actualización 2026-12-18 — Pulido visual de pantallas (en validación)
+
+- En la rama `feat/global-mmorpg-interface`: mejoras de jerarquía visual de Inicio, región y tarjetas de enemigos en Explorar, y zona de combate separada de sus controles.
+- Se conserva el diseño vertical móvil, navegación inferior y modo horizontal/escritorio con barra lateral.
+- No se han cambiado endpoints, lógica de recompensas, combate ni datos persistentes.
+- Caché PWA: v20.
+- **CI verde** en el commit de código `0793fdabc2c1ec141579e0eba328f01f2ad2ebcf`: compilación Python, sintaxis JS, 571 pruebas y simulación de 101.760 combates.
+- Pendiente la revisión visual en equipos reales y la confirmación de Render; la PR #83 continúa abierta.
+
+
+
+## 18-12-2026 — Marco global MMORPG
+
+- Escritorio: navegación lateral persistente, cabecera de personaje compacta y lienzo de contenido ancho.
+- Móvil vertical: navegación inferior de cinco accesos, conservando el diseño táctil.
+- Móvil horizontal de poca altura: barra lateral compacta con iconos y área de juego ampliada.
+- Rutas de comunidad y aventura quedan accesibles desde navegación lateral; no se crean rutas nuevas ni se altera la API.
+- Validar tamaños 320/360/390/430, horizontal corto, tablet y escritorio antes de dar el rediseño por terminado.
+
+
+## Actualización 2026-12-18 — Preparación de habilidades y barra de cuatro espacios
+
+- El ataque básico es una acción permanente independiente de la barra.
+- Cada personaje prepara cuatro habilidades desbloqueadas en su barra de combate; puede cambiarlas sin perder habilidades aprendidas. Defender y huir son acciones auxiliares, no ocupan ranuras.
+- La selección se almacena en el navegador por personaje. El servidor continúa siendo la autoridad para desbloqueos, efectos y recargas.
+- El repertorio actual es provisional: cinco técnicas por clase. Próximo trabajo de sistema: ampliarlo a 15–16 por clase y añadir efectos persistentes (sangrado, veneno, daño periódico), curaciones y defensas diferenciadas por rol (tanque, healer, DPS e híbrido), con pruebas y simulación de balance.
 ## Actualización 2026-12-18 — Combate y experiencia móvil
 
 - El propietario solicita una reconstrucción profunda de la interfaz, no un simple cambio de colores. Vertical sigue disponible; horizontal tendrá una navegación lateral opcional.

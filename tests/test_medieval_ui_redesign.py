@@ -53,7 +53,7 @@ def test_pwa_theme_and_install_icon_match_the_medieval_palette():
 
 
 def test_service_worker_shell_uses_the_current_visual_cache():
-    assert 'const CACHE = "game-ank-shell-v18"' in SW
+    assert 'const CACHE = "game-ank-shell-v20"' in SW
     for asset in ("/app", "/app/app.css", "/app/app.js", "/app/icon.svg",
                   "/app/manifest.webmanifest"):
         assert asset in SW
@@ -99,9 +99,27 @@ def test_page_specific_visual_sections_are_styled():
         ".group-role-card", ".dungeon-card", ".profession-card",
         ".gather-node-card", ".account-section", ".inn-card", ".character-card",
         ".faction-card", ".race-card", ".class-card", ".hero",
-        ".friend-search-result-card", ".chat-message"
+        ".friend-search-result-card", ".chat-message",
+        ".home-hero", ".home-today", ".explore-zone", ".explore-enemies",
+        ".explore-enemy-card", ".combat-arena", ".combat-controls"
     ):
         assert selector in APP_CSS, f"Falta tratamiento visual: {selector}"
+
+
+def test_home_explore_and_battle_use_their_dedicated_visual_shells():
+    for marker in (
+        'class="card hero-card home-hero"',
+        'class="card today-card home-today"',
+        'class="zone-head explore-zone"',
+        'class="explore-enemies"',
+        'class="card enemy-card explore-enemy-card"',
+        'class="card combat-arena"',
+        'class="combat-actions combat-controls"',
+    ):
+        assert marker in APP_JS, f"Falta estructura de pantalla: {marker}"
+    assert "@media (min-width:760px)" in APP_CSS
+    assert "@media (max-width:430px)" in APP_CSS
+    assert "@media (min-width:760px) and (orientation:landscape)" in APP_CSS
 
 
 def test_chat_and_friend_search_have_dedicated_markup():

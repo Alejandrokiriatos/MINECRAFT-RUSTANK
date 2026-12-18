@@ -1,3 +1,34 @@
+## 18-12-2026 — Pase visual por pantalla (en validación)
+
+- Rama vigente: `feat/global-mmorpg-interface`; PR #83.
+- Inicio: panel principal del héroe, salud/experiencia y atajos reorganizados con mayor separación visual.
+- Explorar: región y recuperación destacadas; enemigos presentados en tarjetas comparables y adaptables a dos columnas en pantallas amplias.
+- Combate: escenario/versus y controles se separan visualmente; las cuatro ranuras de habilidades y las reglas de combate se conservan.
+- Ajustes de pruebas: caché PWA v20 y orden de la navegación lateral.
+- **CI verde** en el commit de código `0793fdabc2c1ec141579e0eba328f01f2ad2ebcf`: 571 pruebas superadas, compilación Python, sintaxis JavaScript y simulación de 101.760 combates. La rama sigue sin fusionar y Render no está confirmado.
+- Falta comprobación visual en teléfono Android, tablet y escritorio.
+- No se modifica la base de producción ni el progreso de jugadores.
+
+
+
+## 18-12-2026 — Segunda fase de interfaz global
+
+- Añadida navegación lateral para escritorio y móvil horizontal corto; móvil vertical conserva navegación inferior.
+- La navegación lateral agrupa Mundo, Aventura y Comunidad y abre rutas existentes sin modificar contratos de API.
+- Cabecera de personaje organizada en identidad/nivel y métricas de salud/oro.
+- El lienzo de escritorio amplía el ancho disponible y mantiene la columna móvil en vertical.
+- Caché PWA actualizada a v20.
+- Pendiente: inspección visual real en teléfono, tablet y escritorio; corregir desbordes específicos que aparezcan en capturas.
+
+
+## Actualización 2026-12-18 — Barra de combate configurable (en revisión)
+
+- Se separa el ataque básico de las habilidades equipadas.
+- El jugador puede preparar exactamente cuatro habilidades desbloqueadas y cambiar la selección desde «Configurar» durante el encuentro; la selección se guarda localmente por personaje y no altera el aprendizaje ni el progreso del servidor.
+- La barra muestra recargas y efectos curativos/escudos cuando el servidor los informa. Defender y huir quedan fuera de los cuatro espacios de poder.
+- Se conserva la validación del servidor: solo se pueden ejecutar habilidades que el personaje tenga desbloqueadas.
+- **Limitación pendiente:** el catálogo actual tiene cinco técnicas por clase (desbloqueos en niveles 1, 5, 10, 20 y 30). La expansión a un repertorio de aproximadamente 15–16 habilidades por clase, con sangrado/veneno/daño periódico, curación y mitigación según rol, requiere ampliar el motor de combate y balancear cada efecto. No se considera completada con esta primera barra.
+- No se cambia la base de datos ni los datos de producción. Caché PWA actualizada a v20.
 # ACTUALIZACIÓN 2026-12-18 — Reestructuración del combate e interfaz móvil (en desarrollo)
 
 - Rama: feat/combat-rework-landscape-ui, basada en main.

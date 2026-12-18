@@ -64,5 +64,26 @@ Se toma la organización y la facilidad de uso, no se copia su paleta ni sus rec
 ## Estado
 
 - La primera entrega de interfaz (PR #74) se conserva como historial.
-- La nueva rama de trabajo es `feat/combat-rework-landscape-ui`.
-- El rediseño actual está en validación; no está fusionado ni confirmado en Render.
+- La rama de trabajo vigente es `feat/global-mmorpg-interface`, basada en la rama de habilidades de cuatro espacios.
+- La PR #83 reúne el marco global y la barra de habilidades. No se considera integrada ni desplegada hasta que CI y la fusión se confirmen.
+
+
+## Segunda fase — Marco global de interfaz (18-12-2026)
+
+- Navegación lateral completa en escritorio y en móvil horizontal de poca altura; el móvil vertical conserva la barra inferior.
+- Navegación agrupada en Mundo, Aventura y Comunidad con acceso directo a personaje/equipo, mazmorras, grupo, gremio, amigos, mercado, profesiones y eventos.
+- Cabecera de personaje organizada en identidad/nivel y métricas compactas de salud/oro.
+- El contenido se amplía en escritorio para dejar de presentar todas las páginas como una columna estrecha.
+- Caché PWA pasa a v20. No se modifican rutas API ni persistencia del jugador.
+- Validación visual real en dispositivos todavía pendiente; las pruebas automatizadas no sustituyen esa comprobación.
+
+
+## Tercera fase — Pulido por pantalla (18-12-2026)
+
+- Inicio: panel del héroe con jerarquía visual más marcada, barras de vida/experiencia, accesos táctiles elevados y panel «Hoy» separado.
+- Explorar: cabecera de región diferenciada, enemigos organizados en tarjetas consistentes y cuadrícula adaptable en escritorio.
+- Combate: arena con marco propio, retratos enfrentados, vitales reforzados y controles separados del área del encuentro.
+- Los cambios solo reorganizan presentación; no alteran fórmulas, recompensas, endpoints ni persistencia.
+- Correcciones de CI: prueba de caché alineada con v20 y navegación lateral en el mismo orden funcional que la barra inferior.
+- **CI verde** en el commit de código `0793fdabc2c1ec141579e0eba328f01f2ad2ebcf`: compilación, sintaxis JS, 571 pruebas y simulación de 101.760 combates en niveles 1–40. La actualización documental posterior no altera código.
+- Pendiente: inspección visual real en teléfono Android, tablet y escritorio. Render no confirmado.

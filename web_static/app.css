@@ -1353,3 +1353,279 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   main{max-width:none}
   .screen-title{margin-top:0}
 }
+
+
+/* Barra de habilidades estilo MMORPG: cuatro ranuras preparadas y ataque básico separado. */
+.combat-actions{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.combat-action-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.combat-action-head h2{margin:0}
+.combat-hotbar{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.combat-hotbar button{position:relative;display:flex;flex-direction:column;align-items:flex-start;
+  justify-content:center;text-align:left;gap:5px;min-height:88px;padding:12px;
+  background:linear-gradient(155deg,#303e4d,#1b2632);border:1px solid #53677a;
+  box-shadow:inset 0 1px rgba(255,255,255,.07),0 4px 10px rgba(0,0,0,.24)}
+.combat-hotbar button b{font-size:.92rem}
+.combat-hotbar button .ic{width:1.35rem;height:1.35rem;color:var(--gold2)}
+.combat-hotbar .basic-attack{background:linear-gradient(155deg,#80502a,#432b20);border-color:#b9824b}
+.combat-hotbar .battle-guard{background:linear-gradient(155deg,#254a55,#1a2e3b);border-color:#477d8a}
+.skill-slot-number{position:absolute;top:7px;right:9px;color:var(--gold2);font-weight:800;font-size:.78rem}
+.combat-utility-row{display:flex;justify-content:flex-end;margin-top:8px}
+.loadout-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.loadout-skill{display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:8px;
+  min-height:104px;background:linear-gradient(160deg,#2c3946,#1c2731);border:1px solid var(--line)}
+.loadout-skill.selected{border-color:var(--gold2);box-shadow:inset 0 0 0 1px var(--gold2),0 0 12px #b58c4b33}
+.loadout-panel .row{align-items:flex-start}
+@media(max-width:390px){.combat-hotbar,.loadout-grid{grid-template-columns:1fr 1fr}
+  .combat-hotbar button{min-height:82px;padding:9px}.combat-hotbar button b{font-size:.82rem}}
+@media(orientation:landscape) and (max-height:520px){
+  .combat-hotbar{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .combat-hotbar button{min-height:72px}
+  .versus{align-items:center}
+}
+
+
+/* Reconstrucción del marco MMORPG: navegación contextual, estado del héroe y espacio de juego. */
+#topbar{min-height:64px;padding:9px clamp(14px,3vw,30px);gap:18px;
+  background:linear-gradient(180deg,rgba(13,18,24,.98),rgba(20,27,36,.96));
+  border-bottom:1px solid #6b5939;box-shadow:0 5px 18px #0005}
+.brand{font-size:1.04rem;letter-spacing:.13em;text-shadow:0 2px 8px #000}
+.top-character{display:flex;align-items:center;gap:14px;text-align:right;font-size:.84rem}
+.top-name{font-weight:750;color:var(--ink);white-space:nowrap}
+.top-name b{margin-left:5px;color:var(--gold2);font-size:.76rem}
+.top-metrics{display:flex;gap:8px;align-items:center}
+.top-metrics>span{display:inline-flex;align-items:center;gap:4px;padding:5px 9px;
+  border:1px solid #455363;border-radius:8px;background:#111923;color:var(--ink)}
+.top-hp .ic{color:#df7770}.top-gold .ic{color:var(--gold2)}
+#sidebar[hidden]{display:none!important}
+#sidebar{position:fixed;z-index:9;left:0;top:64px;bottom:0;width:218px;overflow-y:auto;
+  padding:15px 11px calc(18px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,#17212b,#111820);
+  border-right:1px solid #536171;box-shadow:8px 0 24px #0003}
+.sidebar-caption{padding:13px 10px 5px;color:#8f9aa4;font-size:.65rem;
+  font-weight:800;letter-spacing:.16em}
+#sidebar button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;
+  min-height:46px;margin:3px 0;padding:9px 12px;border:1px solid transparent;
+  background:transparent;color:#c5cbd0;border-radius:9px;font-size:.9rem}
+#sidebar button .ic{width:19px;height:19px;color:#b8a47a}
+#sidebar button.active{background:linear-gradient(90deg,#54452d,#2c3440);
+  border-color:#80683e;color:#fff0cf;box-shadow:inset 3px 0 var(--gold2)}
+#sidebar button.active .ic{color:var(--gold2)}
+#sidebar .nav-badge{margin-left:auto}
+main{max-width:1180px;padding:24px clamp(14px,2.4vw,32px) 100px}
+body.has-character main{min-height:calc(100vh - 64px)}
+body.has-character .screen-title{display:flex;align-items:center;gap:10px;
+  padding:0 0 12px;margin:0 0 16px;border-bottom:1px solid #45515b;
+  letter-spacing:.015em}
+body.has-character .screen-title .ic{color:var(--gold2)}
+body.has-character .card{box-shadow:0 8px 22px #0003}
+body.has-character .card h2,body.has-character .card h3{letter-spacing:.01em}
+#bottomnav{max-width:none}
+@media(min-width:900px){
+  body.has-character main{margin-left:218px;margin-right:auto;width:calc(100% - 218px);
+    max-width:1420px;padding:28px clamp(22px,3vw,46px) 48px}
+  body.has-character #bottomnav{display:none}
+}
+@media(orientation:landscape) and (max-height:560px) and (max-width:899px){
+  body.has-character #sidebar{width:68px;padding:8px 6px}
+  body.has-character #sidebar .sidebar-caption{display:none}
+  body.has-character #sidebar button{justify-content:center;padding:8px 4px;font-size:0;min-height:44px}
+  body.has-character #sidebar button .ic{width:22px;height:22px}
+  body.has-character #sidebar .nav-badge{display:none}
+  body.has-character main{margin-left:68px;width:calc(100% - 68px);padding:12px 14px 20px}
+  body.has-character #bottomnav{display:none}
+  #topbar{min-height:52px;padding:5px 14px}
+  #sidebar{top:52px}
+}
+@media(max-width:899px) and (orientation:portrait){
+  #sidebar{display:none!important}
+  body.has-character main{margin:0 auto;width:100%;padding:14px 12px 94px}
+  #bottomnav{display:flex}
+}
+@media(max-width:520px){
+  #topbar{min-height:56px;padding:7px 10px}
+  .brand{font-size:.92rem}
+  .top-character{font-size:.72rem;gap:6px}
+  .top-metrics{gap:4px}
+  .top-metrics>span{padding:4px 6px}
+  main{padding-top:12px}
+}
+@media(min-width:900px){
+  body.has-character .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  body.has-character .card{padding:18px}
+}
+
+
+/* =========================================================
+   GAME ANK — Pase visual por pantalla: Inicio / Explorar
+   Estructura CSS ligera; no cambia reglas ni llamadas de juego.
+   ========================================================= */
+.home-hero{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  border-color:rgba(223,193,126,.62);
+  background:
+    radial-gradient(ellipse at 92% 8%,rgba(181,140,75,.22),transparent 38%),
+    linear-gradient(130deg,rgba(48,64,76,.98),rgba(25,36,46,.99) 68%);
+  box-shadow:0 12px 28px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.07);
+}
+.home-hero::after{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  width:180px;height:180px;
+  right:-72px;top:-92px;
+  border:1px solid rgba(223,193,126,.19);
+  border-radius:50%;
+  box-shadow:0 0 0 18px rgba(223,193,126,.035),0 0 0 38px rgba(223,193,126,.025);
+}
+.home-hero .portrait{
+  border-color:rgba(223,193,126,.6);
+  box-shadow:0 8px 18px rgba(0,0,0,.35);
+}
+.home-hero h1{margin:.05em 0 .35em;font-size:clamp(1.25rem,3vw,1.8rem)}
+.home-hero .bar{height:10px;background:rgba(8,13,18,.72);border:1px solid rgba(255,255,255,.07)}
+.home-hero .bar.xp{height:12px}
+.home-hero .chip{display:inline-flex;align-items:center;gap:5px;margin:2px 3px 2px 0}
+.home-today{
+  border-color:rgba(181,140,75,.48);
+  background:linear-gradient(145deg,rgba(43,57,67,.98),rgba(27,38,47,.99));
+}
+.home-today h2{margin:.1em 0 .65em}
+.home-today .today-row{
+  min-height:54px;
+  border-color:rgba(181,140,75,.26);
+  background:linear-gradient(110deg,rgba(15,22,29,.72),rgba(34,46,56,.82));
+}
+.home-today .today-row:focus-visible,
+.shortcut:focus-visible,
+.access-card:focus-visible{
+  outline:2px solid var(--gold2);
+  outline-offset:2px;
+}
+.shortcut{
+  min-height:82px;
+  justify-content:center;
+  border-color:rgba(181,140,75,.4);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 5px 12px rgba(0,0,0,.16);
+}
+.shortcut:active{transform:translateY(1px)}
+.access-grid{align-items:stretch}
+.access-grid .access-card{
+  min-height:104px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  border-color:rgba(181,140,75,.26);
+  background:linear-gradient(145deg,rgba(43,57,67,.96),rgba(25,35,44,.99));
+  transition:transform .14s ease,border-color .14s ease,box-shadow .14s ease;
+}
+.access-grid .access-card:hover{
+  transform:translateY(-2px);
+  border-color:rgba(223,193,126,.72);
+  box-shadow:0 10px 20px rgba(0,0,0,.22);
+}
+.explore-zone{
+  border-color:rgba(223,193,126,.52);
+  background:
+    radial-gradient(ellipse at 100% 0,rgba(181,140,75,.2),transparent 44%),
+    linear-gradient(120deg,#30404a,#1b2630 72%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 8px 18px rgba(0,0,0,.22);
+}
+.explore-zone .zone-ic{opacity:.9}
+.explore-zone .bar{height:12px;background:rgba(7,12,17,.7)}
+.explore-enemies{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:2px;
+}
+.explore-enemy-card{
+  margin:8px 0;
+  min-width:0;
+  border-color:rgba(181,140,75,.3);
+  background:linear-gradient(145deg,rgba(43,57,67,.98),rgba(25,35,44,.99));
+  box-shadow:0 7px 18px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.04);
+}
+.explore-enemy-card .enemy-thumb{
+  border-color:rgba(223,193,126,.42);
+  box-shadow:0 5px 12px rgba(0,0,0,.25);
+}
+.explore-enemy-card .btnrow{margin-top:12px}
+.explore-enemy-card .btnrow button{min-width:132px}
+.combat-arena{
+  border-color:rgba(223,193,126,.62);
+  background:
+    radial-gradient(ellipse at 50% 0,rgba(181,140,75,.16),transparent 46%),
+    linear-gradient(155deg,#263744,#18232d 78%);
+  box-shadow:0 14px 30px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.06);
+}
+.combat-arena .versus{
+  padding:12px;
+  border:1px solid rgba(181,140,75,.24);
+  border-radius:14px;
+  background:linear-gradient(90deg,rgba(12,18,24,.56),rgba(60,47,30,.28),rgba(12,18,24,.56));
+}
+.combat-arena .fighter .portrait{
+  border-color:rgba(223,193,126,.52);
+  box-shadow:0 8px 18px rgba(0,0,0,.3);
+}
+.combat-arena .fighter-name{color:#f3dfb2;font-size:1rem}
+.combat-controls{
+  margin-top:16px;
+  padding:14px;
+  border:1px solid rgba(181,140,75,.3);
+  border-radius:14px;
+  background:rgba(8,14,20,.34);
+}
+.combat-controls .combat-action-head{
+  display:flex;gap:12px;align-items:center;justify-content:space-between;
+}
+.combat-controls .combat-action-head h2{margin:.1em 0 .3em}
+.combat-hotbar{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.combat-hotbar button{
+  min-height:76px;
+  border-color:rgba(181,140,75,.42);
+  background:linear-gradient(150deg,#344957,#202e38);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 5px 12px rgba(0,0,0,.2);
+}
+.combat-hotbar button:active{transform:translateY(1px)}
+.combat-hotbar .basic-attack{
+  border-color:#c49b57;
+  background:linear-gradient(145deg,#76552a,#49351f);
+}
+.combat-hotbar .battle-guard{
+  background:linear-gradient(145deg,#3b4e56,#26353d);
+}
+@media (min-width:760px){
+  .home-hero{grid-template-columns:148px minmax(0,1fr);padding:20px}
+  .home-hero .portrait{max-height:210px}
+  .explore-enemies{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .explore-enemy-card{grid-template-columns:82px minmax(0,1fr);height:100%}
+}
+@media (max-width:430px){
+  .home-hero{grid-template-columns:78px minmax(0,1fr);gap:10px;padding:12px}
+  .home-hero .portrait{min-height:104px}
+  .home-hero p{font-size:.92rem}
+  .home-hero .small{font-size:.78rem}
+  .shortcut-row{gap:6px}
+  .shortcut{min-height:76px;padding:10px 2px;font-size:.78rem}
+  .combat-arena .versus{gap:6px;padding:8px}
+  .combat-arena .vs{padding:5px 7px;font-size:.82rem}
+  .combat-controls{padding:10px}
+  .combat-controls .combat-action-head{align-items:flex-start}
+  .combat-hotbar{gap:7px}
+  .combat-hotbar button{min-height:70px;padding:8px 5px;font-size:.88rem}
+}
+@media (max-width:350px){
+  .home-hero{grid-template-columns:68px minmax(0,1fr)}
+  .home-hero .portrait{min-height:92px}
+  .home-hero .chip{font-size:.72rem}
+  .versus .fighter-name{font-size:.84rem}
+}
+@media (min-width:760px) and (orientation:landscape){
+  .combat-arena .versus{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center}
+  .combat-arena .fighter .portrait{max-width:220px;margin:0 auto}
+}
+@media (prefers-reduced-motion:reduce){
+  .access-grid .access-card,.shortcut,.combat-hotbar button{transition:none}
+}

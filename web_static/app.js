@@ -3,6 +3,7 @@
    navegación inferior y reintentos para conexión mala. */
 const view = document.getElementById("view");
 const nav = document.getElementById("bottomnav");
+const sideNav = document.getElementById("sidebar");
 const toastEl = document.getElementById("toast");
 let account = null;
 let characterId = Number(localStorage.getItem("game_ank_character") || 0) || null;
@@ -222,10 +223,14 @@ const NO_NAV_ROUTES = ["bienvenida", "entrar", "registro", "verificar",
 function syncChrome(routeName) {
   const c = character();
   document.getElementById("top-character").innerHTML = c
-    ? `${esc(c.display_name)} · Nv ${c.level}<br>${icon("coin")} ${c.gold} · ${icon("heart")} ${c.hp}/${c.max_hp}` : "";
+    ? `<span class="top-name">${esc(c.display_name)} <b>Nv ${c.level}</b></span>
+       <span class="top-metrics"><span class="top-hp">${icon("heart")} ${c.hp}/${c.max_hp}</span>
+       <span class="top-gold">${icon("coin")} ${c.gold}</span></span>` : "";
   /* La barra inferior solo existe cuando ya hay personaje y se está
      jugando: nada de Mochila/Explorar en la portada ni creando. */
   nav.hidden = !c || NO_NAV_ROUTES.includes(routeName);
+  sideNav.hidden = !c || NO_NAV_ROUTES.includes(routeName);
+  document.body.classList.toggle("has-character", !!c && !NO_NAV_ROUTES.includes(routeName));
   document.body.classList.toggle("no-nav", nav.hidden);
   const MAS_ROUTES = ["mercado", "mazmorra", "grupo", "gremio", "amigos",
     "eventos", "configuracion", "admin", "profesiones"];
@@ -234,6 +239,8 @@ function syncChrome(routeName) {
   renderBadges();
   nav.querySelectorAll("button").forEach(b =>
     b.classList.toggle("active", b.dataset.route === active));
+  sideNav.querySelectorAll("button[data-route]").forEach(b =>
+    b.classList.toggle("active", b.dataset.route === routeName));
 }
 /* Una sola fuente de estado: cualquier página que reciba datos frescos
    del personaje (combate, mochila, detalle) actualiza la cabecera con
@@ -247,10 +254,10 @@ function updateCharacterState(patch, routeName) {
   }
   syncChrome(routeName || (location.hash.replace(/^#\//, "") || "inicio"));
 }
-nav.addEventListener("click", e => {
+[nav, sideNav].forEach(container => container.addEventListener("click", e => {
   const btn = e.target.closest("button[data-route]");
   if (btn) location.hash = "#/" + btn.dataset.route;
-});
+}));
 window.go = route => { location.hash = "#/" + route; };
 
 /* ---------- Entrada: inicio, entrar y registro, cada uno su página ---------- */
@@ -624,7 +631,7 @@ async function pageInicio() {
     ]]
   ];
   view.innerHTML = `
-    <div class="card hero-card">
+    <div class="card hero-card home-hero">
       ${portrait(detail.class_art, detail.class_name)}
       <div>
         <div class="row"><h1 class="grow">${esc(detail.display_name)}</h1>
@@ -643,7 +650,7 @@ async function pageInicio() {
            <span class="chip">${icon("shield")} Defensa ${detail.defense}</span></p>
       </div>
     </div>
-    <div class="card today-card">
+    <div class="card today-card home-today">
       <h2>${icon("sun")} Hoy</h2>
       ${todayRows.join("")}
     </div>
@@ -658,7 +665,7 @@ async function pageInicio() {
         ${items.map(([route, ic, name, sub]) => `
           <div class="card tap access-card" onclick="go('${route}')">
             <h3>${icon(ic)} ${name}</h3><p class="muted small">${sub}</p></div>`).join("")}
-      </div>`).join("")}
+      </div>`).join("")}</div>
     <div class="btnrow"><button onclick="go('personajes')">${icon("users")} Tus personajes (${account.characters.length})</button></div>
     <h2>Habilidades</h2>
     <div class="card">
@@ -1196,7 +1203,7 @@ async function pageExplorar() {
   if (data.battle) { renderBattle(data.battle); return; }
   view.innerHTML = `
     <h1 class="screen-title">${icon("swords")} Explorar</h1>
-    <div class="zone-head">
+    <div class="zone-head explore-zone">
       <span class="zone-ic">${icon("compass")}</span>
       <p>${icon("heart")} <b>${data.hp}/${data.max_hp}</b>
       <span class="muted small">· recuperas +${data.regen_per_minute} por minuto fuera de combate</span></p>
@@ -1226,8 +1233,8 @@ async function pageExplorar() {
       <button onclick="go('profesiones')">⛏️ Recolección: ${prof.nodes.filter(n => n.available).length} puntos disponibles</button></div>` : ""}
     ${battleHistory.length ? `<div class="log battle-history">${battleHistory.map(
       line => `<p>${esc(line)}</p>`).join("")}</div>` : ""}
-    ${data.enemies.map(e => `
-      <div class="card enemy-card">
+    <div class="explore-enemies">${data.enemies.map(e => `
+      <div class="card enemy-card explore-enemy-card">
         ${enemyThumb(e)}
         <div>
           <div class="row"><b class="grow">${esc(e.name)}</b>
@@ -1264,15 +1271,26 @@ function renderBattle(battle) {
   const c = character();
   updateCharacterState({ hp: battle.player_hp, max_hp: battle.player_max_hp },
     "explorar");
+  window._activeBattle = battle;
   const e = battle.enemy;
   const abilities = battle.abilities.filter(a =>
     !battle.skill || a.id !== battle.skill.id);
+  window._battleAbilityCatalog = abilities;
+  const loadoutKey = "game_ank_battle_loadout_" + (c && c.id || "default");
+  let equippedIds = [];
+  try { equippedIds = JSON.parse(localStorage.getItem(loadoutKey) || "[]"); } catch (err) {}
+  equippedIds = Array.isArray(equippedIds)
+    ? equippedIds.filter(id => abilities.some(a => a.id === id)).slice(0, 4) : [];
+  if (!equippedIds.length) equippedIds = abilities.slice(0, 4).map(a => a.id);
+  window._battleLoadoutKey = loadoutKey;
+  window._battleEquippedIds = equippedIds;
+  const equippedAbilities = equippedIds.map(id => abilities.find(a => a.id === id)).filter(Boolean);
   const floatFor = who => lastFloat && lastFloat[who]
     ? `<span class="float-dmg ${lastFloat[who] > 0 ? "heal" : ""}">${
         lastFloat[who] > 0 ? "+" : ""}${lastFloat[who]}</span>` : "";
   view.innerHTML = `
     <h1 class="screen-title">${icon("swords")} Combate · Ronda ${battle.round}</h1>
-    <div class="card">
+    <div class="card combat-arena">
       <div class="versus">
         <div class="fighter ${lastFloat && lastFloat.player < 0 ? "shake" : ""}">
           ${floatFor("player")}
@@ -1300,22 +1318,66 @@ function renderBattle(battle) {
       ${battle.enemy_gone
         ? `<p class="muted">Este enemigo ya no existe en el catálogo.</p>
            <div class="btnrow"><button class="danger" onclick="fleeFight()">Cerrar encuentro</button></div>`
-        : `<div class="ability-grid">
-             <button class="primary" onclick="fightAction('attack')">${icon("sword")} Atacar</button>
-             <button class="battle-guard" onclick="fightAction('defend')">${icon("shield")} Defender <span class="small muted">Reduce el siguiente golpe</span></button>
-             ${battle.skill ? `<button onclick="fightAction('skill')">${icon("spark")} ${esc(battle.skill.name)}</button>` : ""}
-             ${abilities.map(a => `
-               <button onclick="fightAction('${a.id}')">${icon("spark")} ${esc(a.name)}
-                 <span class="small muted">cada ${a.cooldown} rondas${a.heal ? ` · ${icon("heart")}+${a.heal}` : ""}</span>
-               </button>`).join("")}
-             <button class="ghost" onclick="fleeFight()">${icon("run")} Huir</button>
-           </div>`}
+        : `<section class="combat-actions combat-controls">
+             <div class="combat-action-head"><div><h2>Barra de combate</h2><p class="small muted">Ataque básico siempre disponible · 4 poderes preparados</p></div>
+               <button class="ghost" onclick="openBattleLoadout()">⚙ Configurar</button></div>
+             <div class="ability-grid combat-hotbar">
+               <button class="primary basic-attack" onclick="fightAction('attack')">${icon("sword")}<b>Ataque básico</b><span class="small">Sin recarga</span></button>
+               ${equippedAbilities.map((a, index) => `
+                 <button class="combat-skill-slot" onclick="fightAction('${a.id}')">
+                   <span class="skill-slot-number">${index + 1}</span>${icon("spark")}<b>${esc(a.name)}</b>
+                   <span class="small muted">${a.cooldown} rondas${a.heal ? ` · cura +${a.heal}` : ""}${a.shield ? ` · escudo +${a.shield}` : ""}</span>
+                 </button>`).join("")}
+               <button class="battle-guard" onclick="fightAction('defend')">${icon("shield")}<b>Defensa táctica</b><span class="small muted">Reduce el daño recibido</span></button>
+             </div>
+             <div class="combat-utility-row"><button class="ghost" onclick="fleeFight()">${icon("run")} Huir</button></div>
+           </section>`}
     </div>`;
   const historyEl = document.getElementById("battle-history");
   if (historyEl) historyEl.scrollTop = historyEl.scrollHeight;
   lastFloat = null;
   lastEnemyHp = battle.enemy_hp;
 }
+window.openBattleLoadout = () => {
+  const abilities = window._battleAbilityCatalog || [];
+  const selected = new Set(window._battleEquippedIds || []);
+  view.innerHTML = `
+    <h1 class="screen-title">${icon("spark")} Preparar habilidades</h1>
+    <div class="card loadout-panel">
+      <div class="row"><div><h2>Barra de combate</h2><p class="small muted">Elige hasta cuatro poderes. Los demás seguirán aprendidos.</p></div><span class="chip gold" id="loadout-count">${selected.size}/4 equipados</span></div>
+      <div class="loadout-grid">${abilities.map(a => `
+        <button class="loadout-skill ${selected.has(a.id) ? "selected" : ""}" data-skill-id="${esc(a.id)}" onclick="toggleBattleSkill('${a.id}')">
+          <span class="row"><b>${esc(a.name)}</b><span class="chip">${selected.has(a.id) ? "Equipado" : "Aprendido"}</span></span>
+          <span class="small muted">${esc(a.description || "")}</span>
+          <span class="small">${a.cooldown} rondas de recarga${a.heal ? " · Cura " + a.heal : ""}${a.shield ? " · Escudo " + a.shield : ""}</span>
+        </button>`).join("")}</div>
+      <div class="btnrow"><button class="primary" onclick="saveBattleLoadout()">Guardar barra</button><button onclick="renderBattle(window._activeBattle)">Volver al combate</button></div>
+    </div>`;
+  window._pendingBattleLoadout = selected;
+};
+window.toggleBattleSkill = id => {
+  const selected = window._pendingBattleLoadout;
+  if (!selected) return;
+  if (selected.has(id)) selected.delete(id);
+  else if (selected.size < 4) selected.add(id);
+  else { toast("Solo puedes preparar cuatro poderes."); return; }
+  document.querySelectorAll(".loadout-skill").forEach(el => {
+    const active = selected.has(el.dataset.skillId);
+    el.classList.toggle("selected", active);
+    const chip = el.querySelector(".chip");
+    if (chip) chip.textContent = active ? "Equipado" : "Aprendido";
+  });
+  const count = document.getElementById("loadout-count");
+  if (count) count.textContent = selected.size + "/4 equipados";
+};
+window.saveBattleLoadout = () => {
+  const selected = Array.from(window._pendingBattleLoadout || []);
+  if (selected.length !== 4) { toast("Equipa exactamente cuatro poderes."); return; }
+  localStorage.setItem(window._battleLoadoutKey, JSON.stringify(selected));
+  window._battleEquippedIds = selected;
+  toast("Barra de habilidades guardada.");
+  if (window._activeBattle) renderBattle(window._activeBattle);
+};
 window.startFight = async enemyId => {
   try {
     battleHistory = [];
