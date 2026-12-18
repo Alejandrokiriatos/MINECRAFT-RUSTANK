@@ -85,4 +85,5 @@ Se toma la organización y la facilidad de uso, no se copia su paleta ni sus rec
 - Combate: arena con marco propio, retratos enfrentados, vitales reforzados y controles separados del área del encuentro.
 - Los cambios solo reorganizan presentación; no alteran fórmulas, recompensas, endpoints ni persistencia.
 - Correcciones de CI: prueba de caché alineada con v20 y navegación lateral en el mismo orden funcional que la barra inferior.
-- Pendiente de CI tras estos commits y revisión visual real en el navegador de un teléfono, tablet y escritorio. Render no confirmado.
+- **CI verde** en el commit de código `0793fdabc2c1ec141579e0eba328f01f2ad2ebcf`: compilación, sintaxis JS, 571 pruebas y simulación de 101.760 combates en niveles 1–40. La actualización documental posterior no altera código.
+- Pendiente: inspección visual real en teléfono Android, tablet y escritorio. Render no confirmado.
