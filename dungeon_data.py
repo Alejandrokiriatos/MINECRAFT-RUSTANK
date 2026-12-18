@@ -172,12 +172,36 @@ DUNGEONS = {
         "min_level": 32, "max_level": 38, "zone": "bosque_vaelora", "recommended_party": 5,
         "encounters": ["runehart_stag", "bark_wraith", "moss_colossus", "ancient_rootkeeper", "rift_colossus"], "boss_id": "rift_colossus",
     },
+    "sendero_de_los_lobos": {
+        "name": "Sendero de los Lobos", "icon": "🐺",
+        "description": "Una ruta de caravanas quedó tomada por una manada que obedece a un alfa más astuto que los demás.",
+        "min_level": 1, "max_level": 3, "zone": "aster", "recommended_party": 5,
+        "encounters": ["road_wolf", "caravan_thief", "alpha_road_wolf"], "boss_id": "alpha_road_wolf",
+    },
+    "campamento_del_carro_roto": {
+        "name": "Campamento del Carro Roto", "icon": "🛞",
+        "description": "Los saqueadores levantaron un campamento junto a un carro volcado y esconden allí el botín de varias caravanas.",
+        "min_level": 2, "max_level": 4, "zone": "aster", "recommended_party": 5,
+        "encounters": ["ruin_beetle", "caravan_thief", "ash_goblin", "caravan_captain"], "boss_id": "caravan_captain",
+    },
+    "nido_de_escoria": {
+        "name": "Nido de Escoria", "icon": "🔥",
+        "description": "Los goblins de ceniza excavan bajo las ruinas y protegen a su cabecilla con trampas de fragmentos calientes.",
+        "min_level": 3, "max_level": 5, "zone": "aster", "recommended_party": 5,
+        "encounters": ["ash_goblin", "ruin_beetle", "hollow_warden", "ash_goblin_chieftain"], "boss_id": "ash_goblin_chieftain",
+    },
+    "cripta_del_vado": {
+        "name": "Cripta del Vado", "icon": "🗿",
+        "description": "Bajo el vado, los vigilantes huecos custodian una orden que nadie recuerda haber dado.",
+        "min_level": 4, "max_level": 6, "zone": "aster", "recommended_party": 5,
+        "encounters": ["hollow_warden", "cinder_hound", "shard_burrower", "hollow_warden_captain"], "boss_id": "hollow_warden_captain",
+    },
 }
 
 DUNGEON_DIFFICULTIES = {
     "normal": {
         "name": "Normal",
-        "min_level": 5,
+        "min_level": 1,
         "hp_multiplier": 1.0,
         "attack_multiplier": 1.0,
         "defense_multiplier": 1.0,
