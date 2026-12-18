@@ -1,3 +1,13 @@
+
+
+## Actualización 2026-12-18 — Barra de combate configurable (en revisión)
+
+- Se separa el ataque básico de las habilidades equipadas.
+- El jugador puede preparar exactamente cuatro habilidades desbloqueadas y cambiar la selección desde «Configurar» durante el encuentro; la selección se guarda localmente por personaje y no altera el aprendizaje ni el progreso del servidor.
+- La barra muestra recargas y efectos curativos/escudos cuando el servidor los informa. Defender y huir quedan fuera de los cuatro espacios de poder.
+- Se conserva la validación del servidor: solo se pueden ejecutar habilidades que el personaje tenga desbloqueadas.
+- **Limitación pendiente:** el catálogo actual tiene cinco técnicas por clase (desbloqueos en niveles 1, 5, 10, 20 y 30). La expansión a un repertorio de aproximadamente 15–16 habilidades por clase, con sangrado/veneno/daño periódico, curación y mitigación según rol, requiere ampliar el motor de combate y balancear cada efecto. No se considera completada con esta primera barra.
+- No se cambia la base de datos ni los datos de producción. Caché PWA actualizada a v19.
 # ACTUALIZACIÓN 2026-12-18 — Reestructuración del combate e interfaz móvil (en desarrollo)
 
 - Rama: feat/combat-rework-landscape-ui, basada en main.
