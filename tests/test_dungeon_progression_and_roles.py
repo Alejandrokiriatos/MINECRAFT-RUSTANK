@@ -8,7 +8,7 @@ from dungeon_data import (
     DUNGEONS,
     available_dungeons,
 )
-from dungeon_engine import _validate_party_roles, simulate_dungeon
+from dungeon_engine import _dps_composition_penalty, _validate_party_roles, simulate_dungeon
 
 
 def test_dungeon_catalog_covers_every_level_from_five_to_forty():
@@ -84,6 +84,7 @@ def test_party_without_dps_is_allowed_but_marked_as_missing_damage_role():
     assert counts["tank"] == 1
     assert counts["healer"] == 1
     assert counts["damage"] == 0
+    assert _dps_composition_penalty(counts) == (3, 0.58, 1.25)
 
 
 
@@ -100,3 +101,18 @@ def test_instance_bosses_are_only_available_inside_their_dungeons():
         for enemy_id, _enemy in available_enemies(level)
     }
     assert instance_bosses.isdisjoint(world_encounters)
+
+
+
+@pytest.mark.parametrize(
+    ("damage_count", "expected"),
+    [
+        (3, (0, 1.0, 1.0)),
+        (2, (1, 0.88, 1.05)),
+        (1, (2, 0.72, 1.15)),
+        (0, (3, 0.58, 1.25)),
+    ],
+)
+def test_each_missing_dps_increases_dungeon_difficulty(damage_count, expected):
+    counts = {"damage": damage_count}
+    assert _dps_composition_penalty(counts) == expected
