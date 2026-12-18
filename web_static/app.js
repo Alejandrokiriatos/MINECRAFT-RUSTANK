@@ -1667,12 +1667,29 @@ async function pageGrupo() {
   setBadge("grupo", data.invites.length);
   syncChrome("mas");
   const g = data.group;
+  const myClass = c.class_id || "";
+  const allowedRoles = {
+    tank: ["bastion", "juramentado", "sepulcral"],
+    healer: ["luminar", "guardaverde"],
+    support: ["tempestario", "vinculador", "guardaverde", "juramentado"],
+    damage: ["bastion", "juramentado", "rastreador", "duelista", "luminar", "tempestario", "arcanista", "vinculador", "guardaverde", "sepulcral"]
+  };
+  const myRoles = Object.entries(allowedRoles).filter(([, classes]) => classes.includes(myClass)).map(([role]) => role);
+  const countRole = role => (g?.members || []).filter(m => m.role === role).length;
   view.innerHTML = `<h1 class="screen-title">${icon("people")} Grupo</h1>
     ${data.invites.map(i => `<div class="card group-invite-card"><p>📩 <b>${esc(i.leader_name)}</b> te invita a su grupo.</p>
       <div class="btnrow"><button class="primary" onclick="groupAccept(${i.group_id})">Unirme</button></div></div>`).join("")}
-    ${g ? `${memberRows(g.members)}
-      <div class="card group-role-card"><h3>Tu rol</h3><div class="btnrow">
+    ${g ? `<div class="card group-composition-card">
+        <h3>Compañía · ${g.members.length}/5</h3>
+        <p class="small">🛡️ Tanque: ${countRole("tank")} · 💚 Sanador: ${countRole("healer")} · ⚔️ DPS: ${countRole("damage")} · ✨ Apoyo: ${countRole("support")}</p>
+        <p class="small muted">Para mazmorras: cinco jugadores, un Tanque y un Sanador como mínimo. El DPS aumenta mucho las probabilidades de victoria.</p>
+      </div>
+      ${memberRows(g.members)}
+      <div class="card group-role-card"><h3>Tu rol · ${esc(g.members.find(m => m.id === c.id)?.role_name || "asignado por clase")}</h3>
+        <p class="small muted">Los roles principales se asignan según tu clase. Solo puedes cambiar a una función compatible.</p>
+        <div class="btnrow">
         ${[["tank","🛡️ Tanque"],["healer","💚 Sanador"],["damage","⚔️ Daño"],["support","✨ Apoyo"]]
+          .filter(([r]) => myRoles.includes(r))
           .map(([r, label]) => `<button onclick="groupRole('${r}')">${label}</button>`).join("")}
       </div></div>
       ${g.is_leader ? `<div class="card"><h3>Invitar amigo</h3>
@@ -1927,6 +1944,11 @@ window.friendRefresh = async () => {
   try { await pageAmigos(); toast("Lista de amigos actualizada."); }
   catch (err) { toast(friendlyError(err)); }
 };
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && location.hash.includes("amigos")) {
+    pageAmigos().catch(err => fail(err));
+  }
+});
 window.copyReferral = async code => {
   if (!code) return;
   try { await navigator.clipboard.writeText(code); toast("Código copiado."); }
