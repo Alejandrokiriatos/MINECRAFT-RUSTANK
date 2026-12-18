@@ -4,14 +4,14 @@
 
 ## Actualización 2026-12-18 — Mazmorras con contenido propio por nivel (PR #80)
 
-- Rama `feat/unique-dungeon-content-levels-1-40`, basada en `main` tras PR #79.
+- PR #80 fusionada en `main` mediante squash (commit `848aa000a324da3e94a7364f60b84cf2d3cf46df`).
 - Se conserva el máximo jugable 40 y el contenido 41–60 permanece oculto.
 - Cada uno de los 40 niveles tiene una mazmorra con nombre, descripción, guardia, élite y jefe propios (120 encuentros con IDs independientes).
 - Los jefes tienen identidad y texto narrativo diferenciados, además de parámetros de ataque especial y enfurecimiento que varían por nivel.
 - La Cámara Cartográfica mantiene su identificador histórico para no romper referencias guardadas.
 - Se reutilizan tablas de botín ya existentes; no se cambia economía, inventario ni esquema SQLite.
 - Pruebas nuevas: cobertura de niveles 1–40, tres encuentros por mazmorra, identidad única de los 40 jefes y desbloqueos limitados a 40.
-- **Estado:** PR #80 abierta; CI y revisión de balance pendientes. No fusionada ni desplegada en Render.
+- **Estado:** integrada en `main`. CI del PR aprobada (compilación, sintaxis JavaScript, pruebas pytest y simulación de balance). Render todavía pendiente de confirmar.
 
 ## Estado reconciliado — 2026-12-16
 
