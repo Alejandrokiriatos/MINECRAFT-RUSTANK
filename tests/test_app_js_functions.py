@@ -138,3 +138,12 @@ def test_technical_errors_never_reach_the_player():
 
 def test_service_worker_cache_is_versioned():
     assert re.search(r'const CACHE = "game-ank-shell-v\d+"', SW_JS)
+
+
+
+def test_combat_interface_exposes_defense_and_landscape_controls():
+    css = (ROOT / "web_static" / "app.css").read_text(encoding="utf-8")
+    assert "fightAction('defend')" in APP_JS
+    assert 'body[data-page="combate"]' in css
+    assert "@media(orientation:landscape)" in css
+    assert "game-ank-shell-v18" in SW_JS
