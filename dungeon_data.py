@@ -18,7 +18,7 @@ DUNGEONS = {
         "min_level": 5,
         "zone": "aster",
         "recommended_party": 5,
-        "encounters": ["cinder_hound", "broken_herald", "chamber_sentinel"],
+        "encounters": ["cinder_hound", "shard_burrower", "broken_herald", "chamber_sentinel"],
         "boss_id": "chamber_sentinel",
     },
     "torre_del_primer_umbral": {
@@ -28,7 +28,7 @@ DUNGEONS = {
         "min_level": 10,
         "zone": "aster",
         "recommended_party": 5,
-        "encounters": ["shard_burrower", "amber_wyvern", "storm_howler", "ancient_cartographer"],
+        "encounters": ["amber_wyvern", "storm_howler", "ancient_cartographer"],
         "boss_id": "ancient_cartographer",
     },
     "cripta_de_la_bruma": {
@@ -38,7 +38,7 @@ DUNGEONS = {
         "min_level": 15,
         "zone": "cuenca_nhalor",
         "recommended_party": 5,
-        "encounters": ["rift_leaper", "dust_watchman", "obsidian_spider", "mist_sentinel"],
+        "encounters": ["rift_leaper", "dust_watchman", "echo_raider", "obsidian_spider", "mist_sentinel"],
         "boss_id": "mist_sentinel",
     },
     "archivo_de_las_campanas": {
@@ -58,7 +58,7 @@ DUNGEONS = {
         "min_level": 25,
         "zone": "salinas_orveth",
         "recommended_party": 5,
-        "encounters": ["saltcrawler", "brine_acolyte", "glass_scorpion", "mirror_knight"],
+        "encounters": ["saltcrawler", "mirror_jackal", "brine_acolyte", "glass_scorpion", "drowned_echo"],
         "boss_id": "mirror_knight",
     },
     "archivo_de_la_ruta_inversa": {
@@ -68,7 +68,7 @@ DUNGEONS = {
         "min_level": 30,
         "zone": "salinas_orveth",
         "recommended_party": 5,
-        "encounters": ["drowned_echo", "tide_watcher", "tide_cantor", "veiled_waykeeper", "inverse_archivist"],
+        "encounters": ["mirror_knight", "tide_watcher", "tide_cantor", "veiled_waykeeper", "inverse_archivist"],
         "boss_id": "inverse_archivist",
     },
     "santuario_de_la_corteza": {
@@ -78,7 +78,7 @@ DUNGEONS = {
         "min_level": 35,
         "zone": "bosque_vaelora",
         "recommended_party": 5,
-        "encounters": ["briarling", "runehart_stag", "bark_wraith", "fractured_grovekeeper"],
+        "encounters": ["briarling", "runehart_stag", "bark_wraith", "morrow_leaf_eater", "fractured_grovekeeper"],
         "boss_id": "fractured_grovekeeper",
     },
     "corazon_de_los_nombres": {
@@ -88,7 +88,7 @@ DUNGEONS = {
         "min_level": 40,
         "zone": "bosque_vaelora",
         "recommended_party": 5,
-        "encounters": ["morrow_leaf_eater", "root_maw", "moss_colossus", "sap_centipede", "ancient_rootkeeper", "heart_of_names"],
+        "encounters": ["root_maw", "moss_colossus", "sap_centipede", "ancient_rootkeeper", "heart_of_names"],
         "boss_id": "heart_of_names",
     },
 }
