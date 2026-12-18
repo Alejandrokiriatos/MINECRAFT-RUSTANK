@@ -530,6 +530,7 @@ def quest_view(db: Any, character: dict, quest_id: str, quest: dict) -> dict[str
         "objective": quest.get("objective", ""),
         "xp": int(quest["xp"]),
         "gold": int(quest["gold"]),
+        "cost_gold": int(quest.get("cost_gold", 0)),
         "items": [item_view(i) for i in quest.get("items", [])],
         "status": status,
         "progress": int(progress["progress"]) if progress else 0,
@@ -576,8 +577,11 @@ def accept_quest(db: Any, telegram_id: int, character_id: int,
     quest = _quest_or_error(quest_id)
     if not quest_is_unlocked(db, character, quest):
         raise ServiceError("Esta misión todavía está bloqueada.")
-    if not db.start_quest(character["id"], quest_id):
-        raise ServiceError("Esta misión ya está iniciada o completada.")
+    cost = int(quest.get("cost_gold", 0))
+    if int(character["gold"]) < cost:
+        raise ServiceError(f"Necesitas {cost} monedas para aceptar este contrato.")
+    if not db.start_quest(character["id"], quest_id, cost):
+        raise ServiceError("No se pudo aceptar: ya está iniciada/completada o no tienes oro suficiente.")
     return {"quest": quest_view(db, character, quest_id, quest),
             "message": quest.get("accept", "Misión aceptada.")}
 
@@ -633,6 +637,7 @@ def report_quest(db: Any, telegram_id: int, character_id: int,
         "message": quest.get("report", "Misión completada."),
         "xp_reward": int(quest["xp"]),
         "gold_reward": int(quest["gold"]),
+        "gold_spent": int(quest.get("cost_gold", 0)),
         "items": [item_view(i) for i in quest.get("items", [])],
         "level_up": int(updated["level"]) > int(character["level"]),
         "character": character_summary(db, updated, telegram_id),
