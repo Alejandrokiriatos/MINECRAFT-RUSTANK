@@ -618,5 +618,11 @@ def test_late_game_regions_have_valid_enemy_drops_and_world_bosses():
                 assert get_item(item_id), (enemy_id, item_id)
                 assert 0 < chance <= 1
     assert len(WORLD_BOSSES) == 2
-    assert activity_enemy("world_boss_crucible")["level"] == 50
-    assert activity_enemy("world_boss_eclipse")["level"] == 60
+    crucible = activity_enemy("world_boss_crucible")
+    eclipse = activity_enemy("world_boss_eclipse")
+    assert crucible["level"] == 50
+    assert eclipse["level"] == 60
+    assert crucible["drops"] == [("heart_of_the_crucible", 0.18)]
+    assert eclipse["drops"] == [("crown_of_the_last_eclipse", 0.18)]
+    assert get_item("heart_of_the_crucible")["price"] > 0
+    assert get_item("crown_of_the_last_eclipse")["price"] > 0
