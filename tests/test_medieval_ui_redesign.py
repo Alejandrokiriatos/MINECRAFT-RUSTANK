@@ -95,9 +95,18 @@ def test_page_specific_visual_sections_are_styled():
         ".enemy-card", ".today-card", ".guild-event-card", ".guild-ledger-card",
         ".group-role-card", ".dungeon-card", ".profession-card",
         ".gather-node-card", ".account-section", ".inn-card", ".character-card",
-        ".faction-card", ".race-card", ".class-card", ".hero"
+        ".faction-card", ".race-card", ".class-card", ".hero",
+        ".friend-search-result-card", ".chat-message"
     ):
         assert selector in APP_CSS, f"Falta tratamiento visual: {selector}"
+
+
+def test_chat_and_friend_search_have_dedicated_markup():
+    assert 'class="chat-message"' in APP_JS
+    assert 'class="chat-sender"' in APP_JS
+    assert "friend-search-result-card" in APP_JS
+    assert ".chat-message .chat-sender" in APP_CSS
+    assert ".friend-search-result-card" in APP_CSS
 
 
 def test_inventory_uses_type_specific_icons_and_only_real_stats():
