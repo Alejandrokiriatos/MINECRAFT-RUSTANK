@@ -4030,3 +4030,2107 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/app/sw.js").catch(() => {});
 }
 route();
+window.copyReferral = async code => {
+  if (!code) return;
+  try { await navigator.clipboard.writeText(code); toast("Código copiado."); }
+  catch (e) { toast("Tu código es " + code); }
+};
+window.friendSearch = async () => {
+  const input = document.getElementById("friend-name");
+  const results = document.getElementById("friend-search-results");
+  const query = input?.value.trim() || "";
+  if (!results) return;
+  if (query.length < 2) { toast("Escribe al menos 2 caracteres."); return; }
+  results.innerHTML = '<p class="small muted">Buscando jugadores...</p>';
+  try {
+    const data = await api("/api/friends/search?q=" + encodeURIComponent(query));
+    if (!data.results.length) {
+      results.innerHTML = '<div class="card center muted">No encontramos jugadores con ese nombre.</div>';
+      return;
+    }
+    results.innerHTML = data.results.map(p => {
+      const status = p.status;
+      const identifier = esc(p.identifier || p.character_name || "");
+      const action = status === "friends" ? '<span class="chip">✓ Ya son amigos</span>'
+        : status === "pending_sent" ? '<span class="chip">Solicitud enviada</span>'
+        : status === "pending_received"
+          ? '<button class="primary" onclick="friendAccept(\'' + identifier + '\')">✓ Aceptar</button>'
+          : '<button class="primary" onclick="friendRequest(\'' + identifier + '\')">Añadir amigo</button>';
+      return '<div class="card row between friend-search-result-card"><div><b>' + esc(p.character_name || p.display_name || "Jugador") + '</b></div><div>' + action + '</div></div>';
+    }).join("");
+  } catch (err) {
+    results.innerHTML = '<p class="small">' + esc(friendlyError(err)) + '</p>';
+  }
+};
+window.friendRequest = identifier => {
+  const value = identifier || document.getElementById("friend-name")?.value.trim();
+  if (value) act("/api/friends/request", { username: value }, async () => {
+    window.friendsTab = "list";
+    await loadAccount(); await pageAmigos();
+  });
+};
+window.friendAccept = identifier => act("/api/friends/accept", { username: identifier }, async () => {
+  window.friendsTab = "list";
+  await loadAccount(); await pageAmigos();
+});
+
+async function pageEventos() {
+  const c = character(); if (!c) { go("inicio"); return; }
+  loading();
+  const data = await api(`/api/characters/${c.id}/events`);
+  setBadge("eventos", data.events.filter(e => !e.joined).length);
+  syncChrome("mas");
+  view.innerHTML = `<h1 class="screen-title">${icon("calendar")} Eventos</h1>
+    ${data.events.length ? data.events.map(e => `<div class="card event-card">
+      <h3>${esc(e.title)}</h3>
+      ${e.description ? `<p>${esc(e.description)}</p>` : ""}
+      <p class="small muted">🗓️ ${esc(e.starts_at)} UTC · Niveles ${e.min_level}-${e.max_level} ·
+      ${e.participant_count}/${e.capacity} apuntados</p>
+      <div class="btnrow">${e.joined
+        ? `<span class="chip">✅ Apuntado</span>`
+        : `<button class="primary" onclick="eventJoin(${e.id})">Apuntarme</button>`}
+      ${e.mine ? `<button class="danger" onclick="eventClose(${e.id})">Cerrar inscripciones</button>` : ""}
+      </div></div>`).join("")
+      : emptyState("calendar", "Sin eventos por ahora",
+          "Cuando la administración publique uno, aparecerá aquí y verás el aviso en Más.",
+          "explorar", "Mientras tanto, a explorar")}
+    ${data.can_manage ? `<div class="card event-create-card"><h3>Publicar evento (administración)</h3>
+      <input id="ev-title" maxlength="60" placeholder="Título">
+      <input id="ev-desc" maxlength="500" placeholder="Descripción">
+      <input id="ev-when" placeholder="2026-12-20T20:00:00-05:00">
+      <div class="row"><input id="ev-min" type="number" value="1" min="1" max="60">
+      <input id="ev-max" type="number" value="60" min="1" max="60">
+      <input id="ev-cap" type="number" value="100" min="1" max="500"></div>
+      <p class="small muted">Nivel mínimo · máximo · plazas. Fecha con zona horaria.</p>
+      <div class="btnrow"><button class="primary" onclick="eventCreate()">Publicar</button></div></div>` : ""}`;
+}
+window.eventJoin = eventId =>
+  act(`/api/characters/${character().id}/events/join`, { event_id: eventId });
+window.eventClose = eventId => act("/api/events/close", { event_id: eventId });
+window.eventCreate = () => act("/api/events", {
+  title: document.getElementById("ev-title").value.trim(),
+  description: document.getElementById("ev-desc").value.trim(),
+  starts_at: document.getElementById("ev-when").value.trim(),
+  min_level: Number(document.getElementById("ev-min").value || 1),
+  max_level: Number(document.getElementById("ev-max").value || 60),
+  capacity: Number(document.getElementById("ev-cap").value || 100)
+});
+
+function adminKey() {
+  return (crypto.randomUUID ? crypto.randomUUID()
+    : "web-" + Date.now() + "-" + Math.random().toString(16).slice(2));
+}
+async function pageAdmin() {
+  loading();
+  const data = await api("/api/admin");
+  syncChrome("mas");
+  const can = p => data.permissions.includes(p);
+  view.innerHTML = `<h1 class="screen-title">${icon("shield")} Administración</h1>
+    <p class="muted">Tu rango: <b>${esc(data.rank)}</b> · ${data.accounts.length} cuentas.
+    Toda acción pide motivo y queda auditada, igual que en el bot.</p>
+    ${data.accounts.map(a => `<details class="item">
+      <summary><span><b>${a.username ? "@" + esc(a.username) : esc(a.first_name || "Sin username")}</b>
+        ${a.rank ? `<span class="chip gold">${esc(a.rank)}</span>` : ""}
+        ${a.suspended ? `<span class="chip">⛔ suspendida</span>` : ""}</span>
+        <span class="chip">${a.characters.length} pers.</span></summary>
+      <div class="body">
+        <p class="small muted">ID Telegram: ${a.telegram_id}</p>
+        ${a.characters.map(ch => `<p class="small">🧙 <b>${esc(ch.name)}</b> (ID ${ch.id}) ·
+          Nv ${ch.level} · XP ${ch.xp} · 🪙 ${ch.gold}</p>
+          ${can("economy") ? `<div class="btnrow">
+            <button onclick="adminEconomy(${ch.id},'gold')">🪙 Oro ±</button>
+            <button onclick="adminEconomy(${ch.id},'xp')">✨ XP +</button>
+            <button onclick="adminItem(${ch.id})">🎁 Objeto ±</button></div>` : ""}`).join("")
+          || `<p class="small muted">Sin personajes.</p>`}
+        <div class="btnrow">
+          ${can("suspend") ? (a.suspended
+            ? `<button class="primary" onclick="adminSuspension(${a.telegram_id},false)">Reactivar cuenta</button>`
+            : `<button class="danger" onclick="adminSuspension(${a.telegram_id},true)">Suspender cuenta</button>`) : ""}
+          ${can("ranks") ? `<button onclick="adminRank(${a.telegram_id})">Cambiar rango</button>` : ""}
+        </div>
+      </div></details>`).join("")}
+    ${data.audit.length ? `<h2>${icon("history")} Auditoría reciente</h2><div class="card">
+      ${data.audit.map(e => `<p class="small muted">${esc(e.created_at || "")} ·
+        <b>${esc(e.action)}</b> · ${esc(e.reason || "")}</p>`).join("")}</div>` : ""}`;
+  window._adminItems = data.items;
+  window._adminRanks = data.ranks;
+}
+function adminReason() {
+  const reason = prompt("Motivo (queda en la auditoría):");
+  return reason && reason.trim() ? reason.trim() : null;
+}
+window.adminSuspension = (targetId, suspended) => {
+  const reason = adminReason(); if (!reason) return;
+  act("/api/admin/suspension",
+      { target_id: targetId, suspended, reason, key: adminKey() });
+};
+window.adminRank = targetId => {
+  const rank = prompt(`Rango nuevo (${(window._adminRanks || []).join(", ")}); vacío = quitar rango:`);
+  if (rank === null) return;
+  const reason = adminReason(); if (!reason) return;
+  act("/api/admin/rank",
+      { target_id: targetId, rank: rank.trim() || null, reason, key: adminKey() });
+};
+window.adminEconomy = (characterId, kind) => {
+  const amount = prompt(kind === "gold"
+    ? "Oro: positivo = recompensa, negativo = retiro:"
+    : "XP a entregar (positivo):");
+  if (amount === null || !Number(amount)) return;
+  const reason = adminReason(); if (!reason) return;
+  act("/api/admin/" + kind, kind === "gold"
+    ? { character_id: characterId, delta: Number(amount), reason, key: adminKey() }
+    : { character_id: characterId, amount: Number(amount), reason, key: adminKey() });
+};
+window.adminItem = characterId => {
+  const itemId = prompt("ID del objeto (ej. " +
+    ((window._adminItems || [])[0] || {}).id + "):");
+  if (!itemId) return;
+  const delta = prompt("Cantidad: positivo = entregar, negativo = retirar:");
+  if (delta === null || !Number(delta)) return;
+  const reason = adminReason(); if (!reason) return;
+  act("/api/admin/item", { character_id: characterId, item_id: itemId.trim(),
+    delta: Number(delta), reason, key: adminKey(), location: "inventory" });
+};
+
+
+/* ---------- Configuración / gestión de cuenta ---------- */
+function sessionLabel(ua) {
+  if (/Android/i.test(ua)) return "📱 Android";
+  if (/iPhone|iPad/i.test(ua)) return "📱 iPhone/iPad";
+  if (/Windows/i.test(ua)) return "💻 Windows";
+  if (/Mac/i.test(ua)) return "💻 Mac";
+  return "📱 Dispositivo";
+}
+async function pageConfiguracion() {
+  loading();
+  const st = await api("/api/settings");
+  syncChrome("mas");
+  const gmailReady = st.email_registration;
+  const when = ts => new Date(ts * 1000).toLocaleString("es", {
+    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  view.innerHTML = `
+    <h1 class="screen-title">${icon("gear")} Configuración</h1>
+    <div class="card account-section account-email-section">
+      <h3>${icon("book")} Correo de la cuenta</h3>
+      ${st.email ? `<p><b>${esc(st.email)}</b>
+        <span class="chip">🧪 Beta</span>
+        ${st.google_linked ? `<span class="chip">G Google enlazado</span>` : ""}</p>`
+        : `<p class="muted">Todavía no tienes correo enlazado.</p>`}
+
+      ${gmailReady && !st.email ? `
+        <label>Tu correo</label>
+        <input id="set-email" type="email" autocomplete="email" placeholder="tu.correo@ejemplo.com">
+        <label>Crea una contraseña para entrar con correo</label>
+        <input id="set-password" type="password" autocomplete="new-password">
+        <div class="btnrow"><button class="primary" id="link-email">Enlazar mi correo</button></div>` : ""}
+      ${gmailReady && st.email ? `
+        <details><summary>Cambiar correo</summary>
+          <label>Correo nuevo</label>
+          <input id="new-email" type="email" autocomplete="email">
+          <label>Tu contraseña actual</label>
+          <input id="change-password" type="password" autocomplete="current-password">
+          <div class="btnrow"><button class="primary" id="change-email">Cambiar correo</button></div>
+        </details>
+        <details><summary>Desvincular correo</summary>
+          <p class="small muted">Dejarás de entrar con correo y contraseña.</p>
+          <label>Tu contraseña</label>
+          <input id="unlink-password" type="password" autocomplete="current-password">
+          <div class="btnrow"><button class="danger" id="unlink-email">Desvincular correo</button></div>
+        </details>` : ""}
+    </div>
+    <div class="card account-section account-password-section">
+      <h3>${icon("lock")} Contraseña</h3>
+      ${st.has_password ? `
+        <label>Contraseña actual</label>
+        <input id="current-password" type="password" autocomplete="current-password">
+        <label>Contraseña nueva</label>
+        <input id="new-password" type="password" autocomplete="new-password">
+        <div class="btnrow"><button class="primary" id="change-pass">Cambiar contraseña</button></div>
+        <p class="small muted">Al cambiarla se cierran las demás sesiones.</p>`
+        : st.email ? `
+        <p class="muted">Aún no tienes contraseña. Crea una para entrar con tu correo.</p>
+        <label>Contraseña nueva (mínimo 8 caracteres)</label>
+        <input id="new-password" type="password" autocomplete="new-password">
+        <div class="btnrow"><button class="primary" id="change-pass">Crear contraseña</button></div>`
+        : `<p class="muted">Aún no tienes contraseña: se crea al enlazar tu correo.</p>`}
+    </div>
+    ${st.telegram_linked ? `<div class="card account-section account-telegram-section">
+      <h3>${icon("chat")} Telegram</h3>
+      <p>Enlazado${st.telegram_username ? ` como <b>@${esc(st.telegram_username)}</b>` : ""}.
+      La entrada por Telegram ya se retiró de la app: entras con tu correo.</p>
+      <details><summary>Desvincular Telegram</summary>
+        <p class="small muted">Tu cuenta seguirá en la app con tu correo y el bot dejará de reconocerla.</p>
+        <label>Tu contraseña</label>
+        <input id="tg-unlink-password" type="password" autocomplete="current-password">
+        <div class="btnrow"><button class="danger" id="unlink-telegram">Desvincular Telegram</button></div>
+      </details>
+    </div>` : ""}
+    ${account && account.rank ? "" : `<details class="card more">
+      <summary>${icon("crown")} Propietario</summary>
+      <p class="small muted">Solo para el dueño del juego: escribe el código
+      privado de propietario para reclamar el rango Owner en esta cuenta.</p>
+      <label>Código de propietario</label>
+      <input id="owner-claim-code" type="password" autocomplete="off">
+      <div class="btnrow"><button id="claim-owner">Reclamar Owner</button></div>
+    </details>`}
+    <div class="card account-section account-sessions-section">
+      <h3>${icon("shield")} Sesiones activas</h3>
+      ${st.sessions.map(ses => `
+        <div class="row"><div class="grow">
+          <b>${sessionLabel(ses.user_agent)}</b>${ses.current ? " · este dispositivo" : ""}
+          <div class="muted small">Desde el ${when(ses.created_at)} ·
+            última vez ${when(ses.last_seen_at)}</div>
+        </div>${ses.current ? "" :
+          `<button class="danger" onclick="closeSession('${ses.id}')">Cerrar</button>`}
+        </div>`).join("") || `<p class="muted">Sin sesiones.</p>`}
+      ${st.sessions.length > 1 ? `<div class="btnrow">
+        <button id="close-others">Cerrar las demás sesiones</button></div>` : ""}
+    </div>`;
+  const val = id => (document.getElementById(id) || {}).value || "";
+  const wire = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  const act2 = async (path, body, reload = true) => {
+    try {
+      const res = await api(path, { method: "POST", body }, 0);
+      toast(res.message || "Hecho.");
+      if (reload) route();
+    } catch (err) { toast(friendlyError(err)); }
+  };
+  wire("link-email", () => act2("/api/settings/email/link",
+    { email: val("set-email"), password: val("set-password") }));
+  wire("change-email", () => act2("/api/settings/email/change",
+    { email: val("new-email"), password: val("change-password") }));
+  wire("unlink-email", () => {
+    if (confirm("¿Seguro que quieres desvincular tu correo?"))
+      act2("/api/settings/email/unlink", { password: val("unlink-password") });
+  });
+  wire("change-pass", () => act2("/api/settings/password",
+    { current_password: val("current-password"),
+      new_password: val("new-password") }));
+  wire("unlink-telegram", () => {
+    if (confirm("¿Seguro que quieres desvincular Telegram de tu cuenta?"))
+      act2("/api/settings/telegram/unlink",
+        { password: val("tg-unlink-password") });
+  });
+  wire("claim-owner", () => act2("/api/settings/claim-owner",
+    { code: val("owner-claim-code") }));
+  wire("close-others", () => act2("/api/settings/sessions/revoke-others", {}));
+}
+window.closeSession = async id => {
+  try {
+    const res = await api("/api/settings/sessions/revoke",
+      { method: "POST", body: { session_id: id } }, 0);
+    toast(res.message);
+    route();
+  } catch (err) { toast(friendlyError(err)); }
+};
+
+/* ---------- Más ---------- */
+async function pageProfesiones() {
+  const c = character(); if (!c) { go("inicio"); return; }
+  loading();
+  const data = await api(`/api/characters/${c.id}/professions`);
+  updateCharacterState(data.character, "mas");
+  const productLine = r => {
+    const pr = r.product || {};
+    const bits = [];
+    if (pr.kind === "weapon" || pr.kind === "armor" || pr.kind === "accessory") {
+      bits.push(`⚔️ +${pr.attack} ataque · 🛡️ +${pr.defense} defensa`);
+    }
+    if (pr.effect) bits.push(pr.effect);
+    return bits.join(" · ");
+  };
+  const gainText = { naranja: "sube casi siempre", amarillo: "sube a veces",
+    verde: "sube rara vez", gris: "ya no sube", bloqueado: "bloqueado" };
+  const profCard = p => {
+    if (!p.learned) return `<div class="card profession-card profession-unlearned">
+      <h3>${p.icon} ${esc(p.name)}</h3>
+      <p class="small">${esc(p.description)}</p>
+      <p class="muted small">${esc(p.feeds)}${p.kind === "secondary"
+        ? " · Secundaria gratuita, no ocupa hueco."
+        : " · Ocupa uno de tus dos huecos."}</p>
+      <div class="btnrow"><button class="primary"
+        onclick="profAction('learn','${p.id}')">Aprender gratis</button></div></div>`;
+    const canRank = p.next_rank_cost && p.skill >= p.cap;
+    const nextRankHint = !p.next_rank_cost
+      ? "Rango máximo alcanzado (Maestro)."
+      : canRank ? ""
+        : `Llega a ${p.cap} de habilidad para subir de rango (cuesta ${p.next_rank_cost} oro).`;
+    return `<div class="card profession-card profession-learned">
+      <div class="row"><h3 class="grow">${p.icon} ${esc(p.name)}</h3>
+        <span class="chip">${esc(p.rank)} · ${p.skill}/${p.cap}</span></div>
+      ${bar(p.skill, p.cap, "xp")}
+      ${nextRankHint ? `<p class="muted small">${nextRankHint}</p>` : ""}
+      <div class="btnrow">
+        ${canRank ? `<button class="primary" onclick="profAction('rank','${p.id}')">Subir de rango · ${p.next_rank_cost} oro</button>` : ""}
+        ${p.kind === "gathering" && p.tool_cost
+          ? `<button onclick="profAction('tool','${p.id}')">Mejorar herramienta · ${p.tool_cost} oro</button>` : ""}
+        <button class="ghost danger-text" onclick="forgetProfession('${p.id}','${esc(p.name)}')">Olvidar</button>
+      </div>
+      ${p.kind === "gathering" ? `<p class="muted small">${esc(p.tool_name)} (nivel ${p.tool_tier}/3):
+        cada nivel mejora la calidad y la posibilidad de recursos raros${p.tool_maxed ? " · al máximo" : ""}.</p>` : ""}
+      ${(p.recipes || []).length ? `<h4>Recetas</h4>
+        <p class="muted small">Fabricar con color cálido sube más la habilidad. 🟠 casi siempre · 🟡 a veces · 🟢 rara vez · ⚪ ya no sube.</p>
+        ${p.recipes.filter(r => r.color !== "bloqueado").map(r => `
+          <div class="row recipe-row"><div class="grow"><b>${r.color_icon} ${esc(r.name)}</b>
+            <span class="muted small">· habilidad ${r.skill_required}</span>
+            ${productLine(r) ? `<div class="small">${esc(productLine(r))}</div>` : ""}
+            <div class="muted small">${r.materials.map(m =>
+              `${m.owned >= m.needed ? "" : "⚠️ "}${esc(m.name)} ${m.owned}/${m.needed}`).join(" · ")}</div></div>
+            <button ${r.can_craft ? "" : "disabled"}
+              onclick="craftRecipe('${r.id}',1)">Fabricar</button>
+            <button ${r.can_craft ? "" : "disabled"}
+              onclick="craftRecipe('${r.id}',5)">×5</button></div>`).join("")}
+        ${p.recipes.some(r => r.color === "bloqueado")
+          ? `<p class="muted small">🔒 ${p.recipes.filter(r => r.color === "bloqueado").length} recetas por desbloquear subiendo habilidad.</p>` : ""}` : ""}
+    </div>`;
+  };
+  view.innerHTML = `<h1 class="screen-title">${icon("hammer")} Profesiones</h1>
+    <div class="card profession-guide-card">
+      <h3>Cómo funciona</h3>
+      <p class="small"><b>1.</b> Aprende <b>hasta dos</b> profesiones gratis; Cocina no ocupa hueco.</p>
+      <p class="small"><b>2.</b> Recolecta en los puntos de tu profesión (cada intento puede dar material y subir habilidad). Con Desuello, derrota bestias en Explorar y pulsa <b>Despellejar</b>.</p>
+      <p class="small"><b>3.</b> Fabrica recetas: el equipo se equipa en la Mochila, los consumibles se usan desde la Mochila (curan o dan bonos) y los materiales se venden en el Mercado.</p>
+      <p class="muted small">Colores de habilidad: 🟠 sube casi siempre · 🟡 a veces · 🟢 rara vez · ⚪ ya no sube.</p>
+    </div>
+    ${data.active_buffs ? `<div class="card"><p>✨ <b>Bonos activos</b> · +${data.active_buffs.attack_bonus} ataque · +${data.active_buffs.defense_bonus} defensa
+      <span class="muted small">· quedan ${data.active_buffs.minutes_left} min</span></p></div>` : ""}
+    ${data.can_skin ? `<div class="card"><p>🐾 Cadáver reciente${data.skinning_pending
+      ? `: <b>${esc(data.skinning_pending.enemy_name)}</b> · da ${esc(data.skinning_pending.resource)} (Desuello ${data.skinning_pending.skill_required})` : ""}.</p>
+      <div class="btnrow"><button class="primary" onclick="skinCorpse()">Despellejar</button></div></div>`
+    : data.skinning_pending ? `<div class="card"><p>🐾 Derrotaste a
+      <b>${esc(data.skinning_pending.enemy_name)}</b> y su piel se pierde sin Desuello.
+      Aprende Desuello para despellejar bestias: da ${esc(data.skinning_pending.resource)} (habilidad ${data.skinning_pending.skill_required}).</p>
+      <div class="btnrow"><button class="primary" onclick="profAction('learn','desuello')">Aprender Desuello gratis</button></div></div>` : ""}
+    ${data.professions.map(profCard).join("")}
+    ${(data.skinning_guide || []).length ? `<h2>${icon("paw")} Guía de Desuello</h2>
+      <p class="muted small">Qué animal da qué recurso. Al derrotar una bestia
+      aparece Despellejar en Explorar; las de fin de región piden más habilidad.
+      Además del recurso propio sale el material común de la región, a veces
+      el raro y carne para Cocina si el animal es comestible.</p>
+      ${data.skinning_guide.map(g => `<div class="card skinning-region-card">
+        <h3>${esc(g.region_name)}</h3>
+        ${g.beasts.map(b => `<div class="row"><div class="grow">
+          <b>${b.icon} ${esc(b.name)}</b> <span class="muted small">Nv ${b.level}</span>
+          <div class="muted small">Da <b>${esc(b.resource)}</b> + ${esc(b.common)}
+          · raro: ${esc(b.rare)}${b.meat ? " · carne 🍖" : ""}</div></div>
+          <span class="chip">Desuello ${b.skill_required}</span></div>`).join("")}
+      </div>`).join("")}` : ""}
+    ${data.nodes.length ? `<h2>${icon("hammer")} Puntos de recolección</h2>
+      <p class="muted small">Cada personaje tiene sus propias cargas. La recolección básica siempre entrega materiales; mejorar herramienta y habilidad aumenta la posibilidad de recursos raros.</p>
+      ${data.nodes.map(n => `<div class="card gather-node-card">
+        <div class="row"><b class="grow">${esc(n.name)}</b>
+          <span class="chip">${esc(n.region_name)}</span></div>
+        <p class="muted small">${esc(n.profession_name)} ${n.skill_required}
+          ${n.color_icon} ${gainText[n.color] || ""}
+          · cargas ${n.charges_left}/${n.charges}${n.danger ? " · ⚠️ zona con enemigos" : ""}</p>
+        <div class="btnrow"><button class="${n.available ? "primary" : ""}"
+          ${n.available ? "" : "disabled"} onclick="gatherNode('${n.id}')">
+          ${n.locked ? `🔒 Necesitas ${n.skill_required} de habilidad`
+            : n.available ? `Recolectar (${n.charges_left}/${n.charges})`
+            : n.seconds_to_respawn ? `Agotado · vuelve en ${n.respawn_minutes} min`
+            : "Agotado, vuelve en unos minutos"}
+        </button></div></div>`).join("")}` : ""}`;
+}
+window.profAction = async (kind, professionId) => {
+  try {
+    const res = await api(`/api/characters/${character().id}/professions/${kind}`,
+      { method: "POST", body: { profession_id: professionId } }, 0);
+    toast(res.message); route();
+  } catch (err) { toast(friendlyError(err)); }
+};
+window.forgetProfession = async (professionId, name) => {
+  if (!confirm(`¿Olvidar ${name}? Pierdes toda la habilidad subida.`)) return;
+  window.profAction("forget", professionId);
+};
+window.gatherNode = async nodeId => {
+  try {
+    const res = await api(`/api/characters/${character().id}/professions/gather`,
+      { method: "POST", body: { node_id: nodeId } }, 0);
+    toast(res.message + (res.skill_up ? ` Habilidad ${res.skill}.` : ""));
+    route();
+  } catch (err) { toast(friendlyError(err)); }
+};
+window.craftRecipe = async (recipeId, quantity) => {
+  try {
+    const res = await api(`/api/characters/${character().id}/professions/craft`,
+      { method: "POST", body: { recipe_id: recipeId, quantity } }, 0);
+    toast(res.message + (res.skill_up ? ` Habilidad ${res.skill}.` : ""));
+    route();
+  } catch (err) { toast(friendlyError(err)); }
+};
+
+async function pageMas() {
+  syncChrome("mas");
+  const rank = account && account.rank;
+  const card = (route, ic, title, sub, badge) => `
+    <div class="card tap access-card" onclick="go('${route}')">
+      <h3>${icon(ic)} ${title} ${badgePill(badge || 0)}</h3>
+      <p class="muted small">${sub}</p></div>`;
+  view.innerHTML = `
+    <h1 class="screen-title">Más</h1>
+    <h2>Aventura</h2>
+    <div class="access-grid">
+      ${card("mazmorra", "castle", "Mazmorra", "Expediciones y jefe.")}
+      ${card("eventos", "calendar", "Eventos", "Agenda e inscripción.", badges.eventos)}
+      ${card("mercado", "market", "Mercado", "Compra y vende objetos.")}
+      ${card("explorar", "swords", "Explorar", "Combate por turnos.")}
+      ${card("profesiones", "gear", "Profesiones", "2 oficios + Cocina: recolecta, despelleja y fabrica.")}
+      ${card("mochila", "bag", "Mochila", "Equipo, materiales y pociones.")}
+    </div>
+    <h2>Comunidad</h2>
+    <div class="access-grid">
+      ${card("grupo", "people", "Grupo", "Equipo de hasta 5 y su chat.", badges.grupo)}
+      ${card("gremio", "shield", "Gremio", "Hasta 30, rangos y chat.", badges.gremio)}
+      ${card("amigos", "people", "Amigos", "Solicitudes y referidos.", badges.amigos)}
+      ${card("misiones", "scroll", "Misiones", "Campaña y contrato diario.", badges.misiones)}
+    </div>
+    <h2>Tu cuenta</h2>
+    <div class="access-grid">
+      ${card("configuracion", "gear", "Configuración", "Correo, contraseña y sesiones.")}
+      ${rank ? card("admin", "crown", "Administración", "Tu rango: " + esc(rank) + ".")
+        : card("inicio", "home", "Inicio", "Tu héroe y lo de hoy.")}
+    </div>
+    <p class="center small muted">Tu cuenta y tus personajes viven en la app,
+    con tu correo.</p>
+    <div class="btnrow"><button class="ghost danger-text" onclick="logout()">Cerrar sesión en este teléfono</button></div>`;
+}
+window.logout = async () => {
+  try { await api("/api/auth/logout", { method: "POST", body: {} }, 0); } catch (e) {}
+  account = null;
+  location.hash = "#/bienvenida";
+  route();
+};
+
+/* ---------- Router ---------- */
+const PAGES = {
+  "": pageInicio, "inicio": pageInicio,
+  "mochila": pageMochila, "equipo": pageEquipo, "explorar": pageExplorar,
+  "misiones": pageMisiones, "mercado": pageMercado, "mas": pageMas,
+  "mazmorra": pageMazmorra, "grupo": pageGrupo, "gremio": pageGremio,
+  "amigos": pageAmigos, "eventos": pageEventos, "admin": pageAdmin,
+  "configuracion": pageConfiguracion, "personajes": pagePersonajes,
+  "profesiones": pageProfesiones
+};
+const PUBLIC_PAGES = {
+  "bienvenida": pageBienvenida, "entrar": pageEntrar,
+  "registro": pageRegistro,
+  "verificar": pageEntrar,
+  "recuperar": () => pageCodigo("reset")
+};
+const CREATION_STEPS = { "crear": 1, "crear/raza": 2, "crear/clase": 3,
+                         "crear/nombre": 4 };
+window.route = async function route() {
+  const name = (location.hash.replace(/^#\//, "") || "inicio").split("?")[0];
+  document.body.dataset.page = (name || "inicio").replace(/\//g, "-");
+  view.dataset.page = document.body.dataset.page;
+  if (!account) {
+    try { await loadAccount(); } catch (err) { account = null; }
+  }
+  if (!account) {
+    try { authStatus = await api("/api/auth/status", {}, 0); } catch (e) {}
+    const page = PUBLIC_PAGES[name] || pageBienvenida;
+    try { page(); } catch (err) { fail(err); }
+    window.scrollTo(0, 0);
+    return;
+  }
+  if (PUBLIC_PAGES[name]) { location.hash = "#/inicio"; return; }
+  try {
+    if (CREATION_STEPS[name]) await pageCrear(CREATION_STEPS[name]);
+    else await (PAGES[name] || pageInicio)();
+  } catch (err) { fail(err); }
+  window.scrollTo(0, 0);
+};
+const NOTICE_MESSAGES = {
+  "cuenta-suspendida": "Esta cuenta está suspendida.",
+  "demasiados-intentos": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo."
+};
+(function readNoticeCookie() {
+  const match = document.cookie.match(/(?:^|; )game_ank_notice=([^;]*)/);
+  if (!match) return;
+  document.cookie = "game_ank_notice=; Max-Age=0; Path=/";
+  const message = NOTICE_MESSAGES[decodeURIComponent(match[1])];
+  if (message) { authNotice = message; location.hash = "#/entrar"; }
+})();
+window.addEventListener("hashchange", route);
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/app/sw.js").catch(() => {});
+}
+route();
+window.copyReferral = async code => {
+  if (!code) return;
+  try { await navigator.clipboard.writeText(code); toast("Código copiado."); }
+  catch (e) { toast("Tu código es " + code); }
+};
+window.friendSearch = async () => {
+  const input = document.getElementById("friend-name");
+  const results = document.getElementById("friend-search-results");
+  const query = input?.value.trim() || "";
+  if (!results) return;
+  if (query.length < 2) { toast("Escribe al menos 2 caracteres."); return; }
+  results.innerHTML = '<p class="small muted">Buscando jugadores...</p>';
+  try {
+    const data = await api("/api/friends/search?q=" + encodeURIComponent(query));
+    if (!data.results.length) {
+      results.innerHTML = '<div class="card center muted">No encontramos jugadores con ese nombre.</div>';
+      return;
+    }
+    results.innerHTML = data.results.map(p => {
+      const status = p.status;
+      const identifier = esc(p.identifier || p.character_name || "");
+      const action = status === "friends" ? '<span class="chip">✓ Ya son amigos</span>'
+        : status === "pending_sent" ? '<span class="chip">Solicitud enviada</span>'
+        : status === "pending_received"
+          ? '<button class="primary" onclick="friendAccept(\'' + identifier + '\')">✓ Aceptar</button>'
+          : '<button class="primary" onclick="friendRequest(\'' + identifier + '\')">Añadir amigo</button>';
+      return '<div class="card row between friend-search-result-card"><div><b>' + esc(p.character_name || p.display_name || "Jugador") + '</b></div><div>' + action + '</div></div>';
+    }).join("");
+  } catch (err) {
+    results.innerHTML = '<p class="small">' + esc(friendlyError(err)) + '</p>';
+  }
+};
+window.friendRequest = identifier => {
+  const value = identifier || document.getElementById("friend-name")?.value.trim();
+  if (value) act("/api/friends/request", { username: value }, async () => {
+    window.friendsTab = "list";
+    await loadAccount(); await pageAmigos();
+  });
+};
+window.friendAccept = identifier => act("/api/friends/accept", { username: identifier }, async () => {
+  window.friendsTab = "list";
+  await loadAccount(); await pageAmigos();
+});
+
+async function pageEventos() {
+  const c = character(); if (!c) { go("inicio"); return; }
+  loading();
+  const data = await api(`/api/characters/${c.id}/events`);
+  setBadge("eventos", data.events.filter(e => !e.joined).length);
+  syncChrome("mas");
+  view.innerHTML = `<h1 class="screen-title">${icon("calendar")} Eventos</h1>
+    ${data.events.length ? data.events.map(e => `<div class="card event-card">
+      <h3>${esc(e.title)}</h3>
+      ${e.description ? `<p>${esc(e.description)}</p>` : ""}
+      <p class="small muted">🗓️ ${esc(e.starts_at)} UTC · Niveles ${e.min_level}-${e.max_level} ·
+      ${e.participant_count}/${e.capacity} apuntados</p>
+      <div class="btnrow">${e.joined
+        ? `<span class="chip">✅ Apuntado</span>`
+        : `<button class="primary" onclick="eventJoin(${e.id})">Apuntarme</button>`}
+      ${e.mine ? `<button class="danger" onclick="eventClose(${e.id})">Cerrar inscripciones</button>` : ""}
+      </div></div>`).join("")
+      : emptyState("calendar", "Sin eventos por ahora",
+          "Cuando la administración publique uno, aparecerá aquí y verás el aviso en Más.",
+          "explorar", "Mientras tanto, a explorar")}
+    ${data.can_manage ? `<div class="card event-create-card"><h3>Publicar evento (administración)</h3>
+      <input id="ev-title" maxlength="60" placeholder="Título">
+      <input id="ev-desc" maxlength="500" placeholder="Descripción">
+      <input id="ev-when" placeholder="2026-12-20T20:00:00-05:00">
+      <div class="row"><input id="ev-min" type="number" value="1" min="1" max="60">
+      <input id="ev-max" type="number" value="40" min="1" max="60">
+      <input id="ev-cap" type="number" value="100" min="1" max="500"></div>
+      <p class="small muted">Nivel mínimo · máximo · plazas. Fecha con zona horaria.</p>
+      <div class="btnrow"><button class="primary" onclick="eventCreate()">Publicar</button></div></div>` : ""}`;
+}
+window.eventJoin = eventId =>
+  act(`/api/characters/${character().id}/events/join`, { event_id: eventId });
+window.eventClose = eventId => act("/api/events/close", { event_id: eventId });
+window.eventCreate = () => act("/api/events", {
+  title: document.getElementById("ev-title").value.trim(),
+  description: document.getElementById("ev-desc").value.trim(),
+  starts_at: document.getElementById("ev-when").value.trim(),
+  min_level: Number(document.getElementById("ev-min").value || 1),
+  max_level: Number(document.getElementById("ev-max").value || 40),
+  capacity: Number(document.getElementById("ev-cap").value || 100)
+});
+
+function adminKey() {
+  return (crypto.randomUUID ? crypto.randomUUID()
+    : "web-" + Date.now() + "-" + Math.random().toString(16).slice(2));
+}
+async function pageAdmin() {
+  loading();
+  const data = await api("/api/admin");
+  syncChrome("mas");
+  const can = p => data.permissions.includes(p);
+  view.innerHTML = `<h1 class="screen-title">${icon("shield")} Administración</h1>
+    <p class="muted">Tu rango: <b>${esc(data.rank)}</b> · ${data.accounts.length} cuentas.
+    Toda acción pide motivo y queda auditada, igual que en el bot.</p>
+    ${data.accounts.map(a => `<details class="item">
+      <summary><span><b>${a.username ? "@" + esc(a.username) : esc(a.first_name || "Sin username")}</b>
+        ${a.rank ? `<span class="chip gold">${esc(a.rank)}</span>` : ""}
+        ${a.suspended ? `<span class="chip">⛔ suspendida</span>` : ""}</span>
+        <span class="chip">${a.characters.length} pers.</span></summary>
+      <div class="body">
+        <p class="small muted">ID Telegram: ${a.telegram_id}</p>
+        ${a.characters.map(ch => `<p class="small">🧙 <b>${esc(ch.name)}</b> (ID ${ch.id}) ·
+          Nv ${ch.level} · XP ${ch.xp} · 🪙 ${ch.gold}</p>
+          ${can("economy") ? `<div class="btnrow">
+            <button onclick="adminEconomy(${ch.id},'gold')">🪙 Oro ±</button>
+            <button onclick="adminEconomy(${ch.id},'xp')">✨ XP +</button>
+            <button onclick="adminItem(${ch.id})">🎁 Objeto ±</button></div>` : ""}`).join("")
+          || `<p class="small muted">Sin personajes.</p>`}
+        <div class="btnrow">
+          ${can("suspend") ? (a.suspended
+            ? `<button class="primary" onclick="adminSuspension(${a.telegram_id},false)">Reactivar cuenta</button>`
+            : `<button class="danger" onclick="adminSuspension(${a.telegram_id},true)">Suspender cuenta</button>`) : ""}
+          ${can("ranks") ? `<button onclick="adminRank(${a.telegram_id})">Cambiar rango</button>` : ""}
+        </div>
+      </div></details>`).join("")}
+    ${data.audit.length ? `<h2>${icon("history")} Auditoría reciente</h2><div class="card">
+      ${data.audit.map(e => `<p class="small muted">${esc(e.created_at || "")} ·
+        <b>${esc(e.action)}</b> · ${esc(e.reason || "")}</p>`).join("")}</div>` : ""}`;
+  window._adminItems = data.items;
+  window._adminRanks = data.ranks;
+}
+function adminReason() {
+  const reason = prompt("Motivo (queda en la auditoría):");
+  return reason && reason.trim() ? reason.trim() : null;
+}
+window.adminSuspension = (targetId, suspended) => {
+  const reason = adminReason(); if (!reason) return;
+  act("/api/admin/suspension",
+      { target_id: targetId, suspended, reason, key: adminKey() });
+};
+window.adminRank = targetId => {
+  const rank = prompt(`Rango nuevo (${(window._adminRanks || []).join(", ")}); vacío = quitar rango:`);
+  if (rank === null) return;
+  const reason = adminReason(); if (!reason) return;
+  act("/api/admin/rank",
+      { target_id: targetId, rank: rank.trim() || null, reason, key: adminKey() });
+};
+window.adminEconomy = (characterId, kind) => {
+  const amount = prompt(kind === "gold"
+    ? "Oro: positivo = recompensa, negativo = retiro:"
+    : "XP a entregar (positivo):");
+  if (amount === null || !Number(amount)) return;
+  const reason = adminReason(); if (!reason) return;
+  act("/api/admin/" + kind, kind === "gold"
+    ? { character_id: characterId, delta: Number(amount), reason, key: adminKey() }
+    : { character_id: characterId, amount: Number(amount), reason, key: adminKey() });
+};
+window.adminItem = characterId => {
+  const itemId = prompt("ID del objeto (ej. " +
+    ((window._adminItems || [])[0] || {}).id + "):");
+  if (!itemId) return;
+  const delta = prompt("Cantidad: positivo = entregar, negativo = retirar:");
+  if (delta === null || !Number(delta)) return;
+  const reason = adminReason(); if (!reason) return;
+  act("/api/admin/item", { character_id: characterId, item_id: itemId.trim(),
+    delta: Number(delta), reason, key: adminKey(), location: "inventory" });
+};
+
+
+/* ---------- Configuración / gestión de cuenta ---------- */
+function sessionLabel(ua) {
+  if (/Android/i.test(ua)) return "📱 Android";
+  if (/iPhone|iPad/i.test(ua)) return "📱 iPhone/iPad";
+  if (/Windows/i.test(ua)) return "💻 Windows";
+  if (/Mac/i.test(ua)) return "💻 Mac";
+  return "📱 Dispositivo";
+}
+async function pageConfiguracion() {
+  loading();
+  const st = await api("/api/settings");
+  syncChrome("mas");
+  const gmailReady = st.email_registration;
+  const when = ts => new Date(ts * 1000).toLocaleString("es", {
+    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  view.innerHTML = `
+    <h1 class="screen-title">${icon("gear")} Configuración</h1>
+    <div class="card account-section account-email-section">
+      <h3>${icon("book")} Correo de la cuenta</h3>
+      ${st.email ? `<p><b>${esc(st.email)}</b>
+        <span class="chip">🧪 Beta</span>
+        ${st.google_linked ? `<span class="chip">G Google enlazado</span>` : ""}</p>`
+        : `<p class="muted">Todavía no tienes correo enlazado.</p>`}
+
+      ${gmailReady && !st.email ? `
+        <label>Tu correo</label>
+        <input id="set-email" type="email" autocomplete="email" placeholder="tu.correo@ejemplo.com">
+        <label>Crea una contraseña para entrar con correo</label>
+        <input id="set-password" type="password" autocomplete="new-password">
+        <div class="btnrow"><button class="primary" id="link-email">Enlazar mi correo</button></div>` : ""}
+      ${gmailReady && st.email ? `
+        <details><summary>Cambiar correo</summary>
+          <label>Correo nuevo</label>
+          <input id="new-email" type="email" autocomplete="email">
+          <label>Tu contraseña actual</label>
+          <input id="change-password" type="password" autocomplete="current-password">
+          <div class="btnrow"><button class="primary" id="change-email">Cambiar correo</button></div>
+        </details>
+        <details><summary>Desvincular correo</summary>
+          <p class="small muted">Dejarás de entrar con correo y contraseña.</p>
+          <label>Tu contraseña</label>
+          <input id="unlink-password" type="password" autocomplete="current-password">
+          <div class="btnrow"><button class="danger" id="unlink-email">Desvincular correo</button></div>
+        </details>` : ""}
+    </div>
+    <div class="card account-section account-password-section">
+      <h3>${icon("lock")} Contraseña</h3>
+      ${st.has_password ? `
+        <label>Contraseña actual</label>
+        <input id="current-password" type="password" autocomplete="current-password">
+        <label>Contraseña nueva</label>
+        <input id="new-password" type="password" autocomplete="new-password">
+        <div class="btnrow"><button class="primary" id="change-pass">Cambiar contraseña</button></div>
+        <p class="small muted">Al cambiarla se cierran las demás sesiones.</p>`
+        : st.email ? `
+        <p class="muted">Aún no tienes contraseña. Crea una para entrar con tu correo.</p>
+        <label>Contraseña nueva (mínimo 8 caracteres)</label>
+        <input id="new-password" type="password" autocomplete="new-password">
+        <div class="btnrow"><button class="primary" id="change-pass">Crear contraseña</button></div>`
+        : `<p class="muted">Aún no tienes contraseña: se crea al enlazar tu correo.</p>`}
+    </div>
+    ${st.telegram_linked ? `<div class="card account-section account-telegram-section">
+      <h3>${icon("chat")} Telegram</h3>
+      <p>Enlazado${st.telegram_username ? ` como <b>@${esc(st.telegram_username)}</b>` : ""}.
+      La entrada por Telegram ya se retiró de la app: entras con tu correo.</p>
+      <details><summary>Desvincular Telegram</summary>
+        <p class="small muted">Tu cuenta seguirá en la app con tu correo y el bot dejará de reconocerla.</p>
+        <label>Tu contraseña</label>
+        <input id="tg-unlink-password" type="password" autocomplete="current-password">
+        <div class="btnrow"><button class="danger" id="unlink-telegram">Desvincular Telegram</button></div>
+      </details>
+    </div>` : ""}
+    ${account && account.rank ? "" : `<details class="card more">
+      <summary>${icon("crown")} Propietario</summary>
+      <p class="small muted">Solo para el dueño del juego: escribe el código
+      privado de propietario para reclamar el rango Owner en esta cuenta.</p>
+      <label>Código de propietario</label>
+      <input id="owner-claim-code" type="password" autocomplete="off">
+      <div class="btnrow"><button id="claim-owner">Reclamar Owner</button></div>
+    </details>`}
+    <div class="card account-section account-sessions-section">
+      <h3>${icon("shield")} Sesiones activas</h3>
+      ${st.sessions.map(ses => `
+        <div class="row"><div class="grow">
+          <b>${sessionLabel(ses.user_agent)}</b>${ses.current ? " · este dispositivo" : ""}
+          <div class="muted small">Desde el ${when(ses.created_at)} ·
+            última vez ${when(ses.last_seen_at)}</div>
+        </div>${ses.current ? "" :
+          `<button class="danger" onclick="closeSession('${ses.id}')">Cerrar</button>`}
+        </div>`).join("") || `<p class="muted">Sin sesiones.</p>`}
+      ${st.sessions.length > 1 ? `<div class="btnrow">
+        <button id="close-others">Cerrar las demás sesiones</button></div>` : ""}
+    </div>`;
+  const val = id => (document.getElementById(id) || {}).value || "";
+  const wire = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  const act2 = async (path, body, reload = true) => {
+    try {
+      const res = await api(path, { method: "POST", body }, 0);
+      toast(res.message || "Hecho.");
+      if (reload) route();
+    } catch (err) { toast(friendlyError(err)); }
+  };
+  wire("link-email", () => act2("/api/settings/email/link",
+    { email: val("set-email"), password: val("set-password") }));
+  wire("change-email", () => act2("/api/settings/email/change",
+    { email: val("new-email"), password: val("change-password") }));
+  wire("unlink-email", () => {
+    if (confirm("¿Seguro que quieres desvincular tu correo?"))
+      act2("/api/settings/email/unlink", { password: val("unlink-password") });
+  });
+  wire("change-pass", () => act2("/api/settings/password",
+    { current_password: val("current-password"),
+      new_password: val("new-password") }));
+  wire("unlink-telegram", () => {
+    if (confirm("¿Seguro que quieres desvincular Telegram de tu cuenta?"))
+      act2("/api/settings/telegram/unlink",
+        { password: val("tg-unlink-password") });
+  });
+  wire("claim-owner", () => act2("/api/settings/claim-owner",
+    { code: val("owner-claim-code") }));
+  wire("close-others", () => act2("/api/settings/sessions/revoke-others", {}));
+}
+window.closeSession = async id => {
+  try {
+    const res = await api("/api/settings/sessions/revoke",
+      { method: "POST", body: { session_id: id } }, 0);
+    toast(res.message);
+    route();
+  } catch (err) { toast(friendlyError(err)); }
+};
+
+/* ---------- Más ---------- */
+async function pageProfesiones() {
+  const c = character(); if (!c) { go("inicio"); return; }
+  loading();
+  const data = await api(`/api/characters/${c.id}/professions`);
+  updateCharacterState(data.character, "mas");
+  const productLine = r => {
+    const pr = r.product || {};
+    const bits = [];
+    if (pr.kind === "weapon" || pr.kind === "armor" || pr.kind === "accessory") {
+      bits.push(`⚔️ +${pr.attack} ataque · 🛡️ +${pr.defense} defensa`);
+    }
+    if (pr.effect) bits.push(pr.effect);
+    return bits.join(" · ");
+  };
+  const gainText = { naranja: "sube casi siempre", amarillo: "sube a veces",
+    verde: "sube rara vez", gris: "ya no sube", bloqueado: "bloqueado" };
+  const profCard = p => {
+    if (!p.learned) return `<div class="card profession-card profession-unlearned">
+      <h3>${p.icon} ${esc(p.name)}</h3>
+      <p class="small">${esc(p.description)}</p>
+      <p class="muted small">${esc(p.feeds)}${p.kind === "secondary"
+        ? " · Secundaria gratuita, no ocupa hueco."
+        : " · Ocupa uno de tus dos huecos."}</p>
+      <div class="btnrow"><button class="primary"
+        onclick="profAction('learn','${p.id}')">Aprender gratis</button></div></div>`;
+    const canRank = p.next_rank_cost && p.skill >= p.cap;
+    const nextRankHint = !p.next_rank_cost
+      ? "Rango máximo alcanzado (Maestro)."
+      : canRank ? ""
+        : `Llega a ${p.cap} de habilidad para subir de rango (cuesta ${p.next_rank_cost} oro).`;
+    return `<div class="card profession-card profession-learned">
+      <div class="row"><h3 class="grow">${p.icon} ${esc(p.name)}</h3>
+        <span class="chip">${esc(p.rank)} · ${p.skill}/${p.cap}</span></div>
+      ${bar(p.skill, p.cap, "xp")}
+      ${nextRankHint ? `<p class="muted small">${nextRankHint}</p>` : ""}
+      <div class="btnrow">
+        ${canRank ? `<button class="primary" onclick="profAction('rank','${p.id}')">Subir de rango · ${p.next_rank_cost} oro</button>` : ""}
+        ${p.kind === "gathering" && p.tool_cost
+          ? `<button onclick="profAction('tool','${p.id}')">Mejorar herramienta · ${p.tool_cost} oro</button>` : ""}
+        <button class="ghost danger-text" onclick="forgetProfession('${p.id}','${esc(p.name)}')">Olvidar</button>
+      </div>
+      ${p.kind === "gathering" ? `<p class="muted small">${esc(p.tool_name)} (nivel ${p.tool_tier}/3):
+        cada nivel mejora la calidad y la posibilidad de recursos raros${p.tool_maxed ? " · al máximo" : ""}.</p>` : ""}
+      ${(p.recipes || []).length ? `<h4>Recetas</h4>
+        <p class="muted small">Fabricar con color cálido sube más la habilidad. 🟠 casi siempre · 🟡 a veces · 🟢 rara vez · ⚪ ya no sube.</p>
+        ${p.recipes.filter(r => r.color !== "bloqueado").map(r => `
+          <div class="row recipe-row"><div class="grow"><b>${r.color_icon} ${esc(r.name)}</b>
+            <span class="muted small">· habilidad ${r.skill_required}</span>
+            ${productLine(r) ? `<div class="small">${esc(productLine(r))}</div>` : ""}
+            <div class="muted small">${r.materials.map(m =>
+              `${m.owned >= m.needed ? "" : "⚠️ "}${esc(m.name)} ${m.owned}/${m.needed}`).join(" · ")}</div></div>
+            <button ${r.can_craft ? "" : "disabled"}
+              onclick="craftRecipe('${r.id}',1)">Fabricar</button>
+            <button ${r.can_craft ? "" : "disabled"}
+              onclick="craftRecipe('${r.id}',5)">×5</button></div>`).join("")}
+        ${p.recipes.some(r => r.color === "bloqueado")
+          ? `<p class="muted small">🔒 ${p.recipes.filter(r => r.color === "bloqueado").length} recetas por desbloquear subiendo habilidad.</p>` : ""}` : ""}
+    </div>`;
+  };
+  view.innerHTML = `<h1 class="screen-title">${icon("hammer")} Profesiones</h1>
+    <div class="card profession-guide-card">
+      <h3>Cómo funciona</h3>
+      <p class="small"><b>1.</b> Aprende <b>hasta dos</b> profesiones gratis; Cocina no ocupa hueco.</p>
+      <p class="small"><b>2.</b> Recolecta en los puntos de tu profesión (cada intento puede dar material y subir habilidad). Con Desuello, derrota bestias en Explorar y pulsa <b>Despellejar</b>.</p>
+      <p class="small"><b>3.</b> Fabrica recetas: el equipo se equipa en la Mochila, los consumibles se usan desde la Mochila (curan o dan bonos) y los materiales se venden en el Mercado.</p>
+      <p class="muted small">Colores de habilidad: 🟠 sube casi siempre · 🟡 a veces · 🟢 rara vez · ⚪ ya no sube.</p>
+    </div>
+    ${data.active_buffs ? `<div class="card"><p>✨ <b>Bonos activos</b> · +${data.active_buffs.attack_bonus} ataque · +${data.active_buffs.defense_bonus} defensa
+      <span class="muted small">· quedan ${data.active_buffs.minutes_left} min</span></p></div>` : ""}
+    ${data.can_skin ? `<div class="card"><p>🐾 Cadáver reciente${data.skinning_pending
+      ? `: <b>${esc(data.skinning_pending.enemy_name)}</b> · da ${esc(data.skinning_pending.resource)} (Desuello ${data.skinning_pending.skill_required})` : ""}.</p>
+      <div class="btnrow"><button class="primary" onclick="skinCorpse()">Despellejar</button></div></div>`
+    : data.skinning_pending ? `<div class="card"><p>🐾 Derrotaste a
+      <b>${esc(data.skinning_pending.enemy_name)}</b> y su piel se pierde sin Desuello.
+      Aprende Desuello para despellejar bestias: da ${esc(data.skinning_pending.resource)} (habilidad ${data.skinning_pending.skill_required}).</p>
+      <div class="btnrow"><button class="primary" onclick="profAction('learn','desuello')">Aprender Desuello gratis</button></div></div>` : ""}
+    ${data.professions.map(profCard).join("")}
+    ${(data.skinning_guide || []).length ? `<h2>${icon("paw")} Guía de Desuello</h2>
+      <p class="muted small">Qué animal da qué recurso. Al derrotar una bestia
+      aparece Despellejar en Explorar; las de fin de región piden más habilidad.
+      Además del recurso propio sale el material común de la región, a veces
+      el raro y carne para Cocina si el animal es comestible.</p>
+      ${data.skinning_guide.map(g => `<div class="card skinning-region-card">
+        <h3>${esc(g.region_name)}</h3>
+        ${g.beasts.map(b => `<div class="row"><div class="grow">
+          <b>${b.icon} ${esc(b.name)}</b> <span class="muted small">Nv ${b.level}</span>
+          <div class="muted small">Da <b>${esc(b.resource)}</b> + ${esc(b.common)}
+          · raro: ${esc(b.rare)}${b.meat ? " · carne 🍖" : ""}</div></div>
+          <span class="chip">Desuello ${b.skill_required}</span></div>`).join("")}
+      </div>`).join("")}` : ""}
+    ${data.nodes.length ? `<h2>${icon("hammer")} Puntos de recolección</h2>
+      <p class="muted small">Cada personaje tiene sus propias cargas. La recolección básica siempre entrega materiales; mejorar herramienta y habilidad aumenta la posibilidad de recursos raros.</p>
+      ${data.nodes.map(n => `<div class="card gather-node-card">
+        <div class="row"><b class="grow">${esc(n.name)}</b>
+          <span class="chip">${esc(n.region_name)}</span></div>
+        <p class="muted small">${esc(n.profession_name)} ${n.skill_required}
+          ${n.color_icon} ${gainText[n.color] || ""}
+          · cargas ${n.charges_left}/${n.charges}${n.danger ? " · ⚠️ zona con enemigos" : ""}</p>
+        <div class="btnrow"><button class="${n.available ? "primary" : ""}"
+          ${n.available ? "" : "disabled"} onclick="gatherNode('${n.id}')">
+          ${n.locked ? `🔒 Necesitas ${n.skill_required} de habilidad`
+            : n.available ? `Recolectar (${n.charges_left}/${n.charges})`
+            : n.seconds_to_respawn ? `Agotado · vuelve en ${n.respawn_minutes} min`
+            : "Agotado, vuelve en unos minutos"}
+        </button></div></div>`).join("")}` : ""}`;
+}
+window.profAction = async (kind, professionId) => {
+  try {
+    const res = await api(`/api/characters/${character().id}/professions/${kind}`,
+      { method: "POST", body: { profession_id: professionId } }, 0);
+    toast(res.message); route();
+  } catch (err) { toast(friendlyError(err)); }
+};
+window.forgetProfession = async (professionId, name) => {
+  if (!confirm(`¿Olvidar ${name}? Pierdes toda la habilidad subida.`)) return;
+  window.profAction("forget", professionId);
+};
+window.gatherNode = async nodeId => {
+  try {
+    const res = await api(`/api/characters/${character().id}/professions/gather`,
+      { method: "POST", body: { node_id: nodeId } }, 0);
+    toast(res.message + (res.skill_up ? ` Habilidad ${res.skill}.` : ""));
+    route();
+  } catch (err) { toast(friendlyError(err)); }
+};
+window.craftRecipe = async (recipeId, quantity) => {
+  try {
+    const res = await api(`/api/characters/${character().id}/professions/craft`,
+      { method: "POST", body: { recipe_id: recipeId, quantity } }, 0);
+    toast(res.message + (res.skill_up ? ` Habilidad ${res.skill}.` : ""));
+    route();
+  } catch (err) { toast(friendlyError(err)); }
+};
+
+async function pageMas() {
+  syncChrome("mas");
+  const rank = account && account.rank;
+  const card = (route, ic, title, sub, badge) => `
+    <div class="card tap access-card" onclick="go('${route}')">
+      <h3>${icon(ic)} ${title} ${badgePill(badge || 0)}</h3>
+      <p class="muted small">${sub}</p></div>`;
+  view.innerHTML = `
+    <h1 class="screen-title">Más</h1>
+    <h2>Aventura</h2>
+    <div class="access-grid">
+      ${card("mazmorra", "castle", "Mazmorra", "Expediciones y jefe.")}
+      ${card("eventos", "calendar", "Eventos", "Agenda e inscripción.", badges.eventos)}
+      ${card("mercado", "market", "Mercado", "Compra y vende objetos.")}
+      ${card("explorar", "swords", "Explorar", "Combate por turnos.")}
+      ${card("profesiones", "gear", "Profesiones", "2 oficios + Cocina: recolecta, despelleja y fabrica.")}
+      ${card("mochila", "bag", "Mochila", "Equipo, materiales y pociones.")}
+    </div>
+    <h2>Comunidad</h2>
+    <div class="access-grid">
+      ${card("grupo", "people", "Grupo", "Equipo de hasta 5 y su chat.", badges.grupo)}
+      ${card("gremio", "shield", "Gremio", "Hasta 30, rangos y chat.", badges.gremio)}
+      ${card("amigos", "people", "Amigos", "Solicitudes y referidos.", badges.amigos)}
+      ${card("misiones", "scroll", "Misiones", "Campaña y contrato diario.", badges.misiones)}
+    </div>
+    <h2>Tu cuenta</h2>
+    <div class="access-grid">
+      ${card("configuracion", "gear", "Configuración", "Correo, contraseña y sesiones.")}
+      ${rank ? card("admin", "crown", "Administración", "Tu rango: " + esc(rank) + ".")
+        : card("inicio", "home", "Inicio", "Tu héroe y lo de hoy.")}
+    </div>
+    <p class="center small muted">Tu cuenta y tus personajes viven en la app,
+    con tu correo.</p>
+    <div class="btnrow"><button class="ghost danger-text" onclick="logout()">Cerrar sesión en este teléfono</button></div>`;
+}
+window.logout = async () => {
+  try { await api("/api/auth/logout", { method: "POST", body: {} }, 0); } catch (e) {}
+  account = null;
+  location.hash = "#/bienvenida";
+  route();
+};
+
+/* ---------- Router ---------- */
+const PAGES = {
+  "": pageInicio, "inicio": pageInicio,
+  "mochila": pageMochila, "equipo": pageEquipo, "explorar": pageExplorar,
+  "misiones": pageMisiones, "mercado": pageMercado, "mas": pageMas,
+  "mazmorra": pageMazmorra, "grupo": pageGrupo, "gremio": pageGremio,
+  "amigos": pageAmigos, "eventos": pageEventos, "admin": pageAdmin,
+  "configuracion": pageConfiguracion, "personajes": pagePersonajes,
+  "profesiones": pageProfesiones
+};
+const PUBLIC_PAGES = {
+  "bienvenida": pageBienvenida, "entrar": pageEntrar,
+  "registro": pageRegistro,
+  "verificar": pageEntrar,
+  "recuperar": () => pageCodigo("reset")
+};
+const CREATION_STEPS = { "crear": 1, "crear/raza": 2, "crear/clase": 3,
+                         "crear/nombre": 4 };
+window.route = async function route() {
+  const name = (location.hash.replace(/^#\//, "") || "inicio").split("?")[0];
+  document.body.dataset.page = (name || "inicio").replace(/\//g, "-");
+  view.dataset.page = document.body.dataset.page;
+  if (!account) {
+    try { await loadAccount(); } catch (err) { account = null; }
+  }
+  if (!account) {
+    try { authStatus = await api("/api/auth/status", {}, 0); } catch (e) {}
+    const page = PUBLIC_PAGES[name] || pageBienvenida;
+    try { page(); } catch (err) { fail(err); }
+    window.scrollTo(0, 0);
+    return;
+  }
+  if (PUBLIC_PAGES[name]) { location.hash = "#/inicio"; return; }
+  try {
+    if (CREATION_STEPS[name]) await pageCrear(CREATION_STEPS[name]);
+    else await (PAGES[name] || pageInicio)();
+  } catch (err) { fail(err); }
+  window.scrollTo(0, 0);
+};
+const NOTICE_MESSAGES = {
+  "cuenta-suspendida": "Esta cuenta está suspendida.",
+  "demasiados-intentos": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo."
+};
+(function readNoticeCookie() {
+  const match = document.cookie.match(/(?:^|; )game_ank_notice=([^;]*)/);
+  if (!match) return;
+  document.cookie = "game_ank_notice=; Max-Age=0; Path=/";
+  const message = NOTICE_MESSAGES[decodeURIComponent(match[1])];
+  if (message) { authNotice = message; location.hash = "#/entrar"; }
+})();
+window.addEventListener("hashchange", route);
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/app/sw.js").catch(() => {});
+}
+route();
+window.copyReferral = async code => {
+  if (!code) return;
+  try { await navigator.clipboard.writeText(code); toast("Código copiado."); }
+  catch (e) { toast("Tu código es " + code); }
+};
+window.friendSearch = async () => {
+  const input = document.getElementById("friend-name");
+  const results = document.getElementById("friend-search-results");
+  const query = input?.value.trim() || "";
+  if (!results) return;
+  if (query.length < 2) { toast("Escribe al menos 2 caracteres."); return; }
+  results.innerHTML = '<p class="small muted">Buscando jugadores...</p>';
+  try {
+    const data = await api("/api/friends/search?q=" + encodeURIComponent(query));
+    if (!data.results.length) {
+      results.innerHTML = '<div class="card center muted">No encontramos jugadores con ese nombre.</div>';
+      return;
+    }
+    results.innerHTML = data.results.map(p => {
+      const status = p.status;
+      const identifier = esc(p.identifier || p.character_name || "");
+      const action = status === "friends" ? '<span class="chip">✓ Ya son amigos</span>'
+        : status === "pending_sent" ? '<span class="chip">Solicitud enviada</span>'
+        : status === "pending_received"
+          ? '<button class="primary" onclick="friendAccept(\'' + identifier + '\')">✓ Aceptar</button>'
+          : '<button class="primary" onclick="friendRequest(\'' + identifier + '\')">Añadir amigo</button>';
+      return '<div class="card row between friend-search-result-card"><div><b>' + esc(p.character_name || p.display_name || "Jugador") + '</b></div><div>' + action + '</div></div>';
+    }).join("");
+  } catch (err) {
+    results.innerHTML = '<p class="small">' + esc(friendlyError(err)) + '</p>';
+  }
+};
+window.friendRequest = identifier => {
+  const value = identifier || document.getElementById("friend-name")?.value.trim();
+  if (value) act("/api/friends/request", { username: value }, async () => {
+    window.friendsTab = "list";
+    await loadAccount(); await pageAmigos();
+  });
+};
+window.friendAccept = identifier => act("/api/friends/accept", { username: identifier }, async () => {
+  window.friendsTab = "list";
+  await loadAccount(); await pageAmigos();
+});
+
+async function pageEventos() {
+  const c = character(); if (!c) { go("inicio"); return; }
+  loading();
+  const data = await api(`/api/characters/${c.id}/events`);
+  setBadge("eventos", data.events.filter(e => !e.joined).length);
+  syncChrome("mas");
+  view.innerHTML = `<h1 class="screen-title">${icon("calendar")} Eventos</h1>
+    ${data.events.length ? data.events.map(e => `<div class="card event-card">
+      <h3>${esc(e.title)}</h3>
+      ${e.description ? `<p>${esc(e.description)}</p>` : ""}
+      <p class="small muted">🗓️ ${esc(e.starts_at)} UTC · Niveles ${e.min_level}-${e.max_level} ·
+      ${e.participant_count}/${e.capacity} apuntados</p>
+      <div class="btnrow">${e.joined
+        ? `<span class="chip">✅ Apuntado</span>`
+        : `<button class="primary" onclick="eventJoin(${e.id})">Apuntarme</button>`}
+      ${e.mine ? `<button class="danger" onclick="eventClose(${e.id})">Cerrar inscripciones</button>` : ""}
+      </div></div>`).join("")
+      : emptyState("calendar", "Sin eventos por ahora",
+          "Cuando la administración publique uno, aparecerá aquí y verás el aviso en Más.",
+          "explorar", "Mientras tanto, a explorar")}
+    ${data.can_manage ? `<div class="card event-create-card"><h3>Publicar evento (administración)</h3>
+      <input id="ev-title" maxlength="60" placeholder="Título">
+      <input id="ev-desc" maxlength="500" placeholder="Descripción">
+      <input id="ev-when" placeholder="2026-12-20T20:00:00-05:00">
+      <div class="row"><input id="ev-min" type="number" value="1" min="1" max="60">
+      <input id="ev-max" type="number" value="60" min="1" max="60">
+      <input id="ev-cap" type="number" value="100" min="1" max="500"></div>
+      <p class="small muted">Nivel mínimo · máximo · plazas. Fecha con zona horaria.</p>
+      <div class="btnrow"><button class="primary" onclick="eventCreate()">Publicar</button></div></div>` : ""}`;
+}
+window.eventJoin = eventId =>
+  act(`/api/characters/${character().id}/events/join`, { event_id: eventId });
+window.eventClose = eventId => act("/api/events/close", { event_id: eventId });
+window.eventCreate = () => act("/api/events", {
+  title: document.getElementById("ev-title").value.trim(),
+  description: document.getElementById("ev-desc").value.trim(),
+  starts_at: document.getElementById("ev-when").value.trim(),
+  min_level: Number(document.getElementById("ev-min").value || 1),
+  max_level: Number(document.getElementById("ev-max").value || 60),
+  capacity: Number(document.getElementById("ev-cap").value || 100)
+});
+
+function adminKey() {
+  return (crypto.randomUUID ? crypto.randomUUID()
+    : "web-" + Date.now() + "-" + Math.random().toString(16).slice(2));
+}
+async function pageAdmin() {
+  loading();
+  const data = await api("/api/admin");
+  syncChrome("mas");
+  const can = p => data.permissions.includes(p);
+  view.innerHTML = `<h1 class="screen-title">${icon("shield")} Administración</h1>
+    <p class="muted">Tu rango: <b>${esc(data.rank)}</b> · ${data.accounts.length} cuentas.
+    Toda acción pide motivo y queda auditada, igual que en el bot.</p>
+    ${data.accounts.map(a => `<details class="item">
+      <summary><span><b>${a.username ? "@" + esc(a.username) : esc(a.first_name || "Sin username")}</b>
+        ${a.rank ? `<span class="chip gold">${esc(a.rank)}</span>` : ""}
+        ${a.suspended ? `<span class="chip">⛔ suspendida</span>` : ""}</span>
+        <span class="chip">${a.characters.length} pers.</span></summary>
+      <div class="body">
+        <p class="small muted">ID Telegram: ${a.telegram_id}</p>
+        ${a.characters.map(ch => `<p class="small">🧙 <b>${esc(ch.name)}</b> (ID ${ch.id}) ·
+          Nv ${ch.level} · XP ${ch.xp} · 🪙 ${ch.gold}</p>
+          ${can("economy") ? `<div class="btnrow">
+            <button onclick="adminEconomy(${ch.id},'gold')">🪙 Oro ±</button>
+            <button onclick="adminEconomy(${ch.id},'xp')">✨ XP +</button>
+            <button onclick="adminItem(${ch.id})">🎁 Objeto ±</button></div>` : ""}`).join("")
+          || `<p class="small muted">Sin personajes.</p>`}
+        <div class="btnrow">
+          ${can("suspend") ? (a.suspended
+            ? `<button class="primary" onclick="adminSuspension(${a.telegram_id},false)">Reactivar cuenta</button>`
+            : `<button class="danger" onclick="adminSuspension(${a.telegram_id},true)">Suspender cuenta</button>`) : ""}
+          ${can("ranks") ? `<button onclick="adminRank(${a.telegram_id})">Cambiar rango</button>` : ""}
+        </div>
+      </div></details>`).join("")}
+    ${data.audit.length ? `<h2>${icon("history")} Auditoría reciente</h2><div class="card">
+      ${data.audit.map(e => `<p class="small muted">${esc(e.created_at || "")} ·
+        <b>${esc(e.action)}</b> · ${esc(e.reason || "")}</p>`).join("")}</div>` : ""}`;
+  window._adminItems = data.items;
+  window._adminRanks = data.ranks;
+}
+function adminReason() {
+  const reason = prompt("Motivo (queda en la auditoría):");
+  return reason && reason.trim() ? reason.trim() : null;
+}
+window.adminSuspension = (targetId, suspended) => {
+  const reason = adminReason(); if (!reason) return;
+  act("/api/admin/suspension",
+      { target_id: targetId, suspended, reason, key: adminKey() });
+};
+window.adminRank = targetId => {
+  const rank = prompt(`Rango nuevo (${(window._adminRanks || []).join(", ")}); vacío = quitar rango:`);
+  if (rank === null) return;
+  const reason = adminReason(); if (!reason) return;
+  act("/api/admin/rank",
+      { target_id: targetId, rank: rank.trim() || null, reason, key: adminKey() });
+};
+window.adminEconomy = (characterId, kind) => {
+  const amount = prompt(kind === "gold"
+    ? "Oro: positivo = recompensa, negativo = retiro:"
+    : "XP a entregar (positivo):");
+  if (amount === null || !Number(amount)) return;
+  const reason = adminReason(); if (!reason) return;
+  act("/api/admin/" + kind, kind === "gold"
+    ? { character_id: characterId, delta: Number(amount), reason, key: adminKey() }
+    : { character_id: characterId, amount: Number(amount), reason, key: adminKey() });
+};
+window.adminItem = characterId => {
+  const itemId = prompt("ID del objeto (ej. " +
+    ((window._adminItems || [])[0] || {}).id + "):");
+  if (!itemId) return;
+  const delta = prompt("Cantidad: positivo = entregar, negativo = retirar:");
+  if (delta === null || !Number(delta)) return;
+  const reason = adminReason(); if (!reason) return;
+  act("/api/admin/item", { character_id: characterId, item_id: itemId.trim(),
+    delta: Number(delta), reason, key: adminKey(), location: "inventory" });
+};
+
+
+/* ---------- Configuración / gestión de cuenta ---------- */
+function sessionLabel(ua) {
+  if (/Android/i.test(ua)) return "📱 Android";
+  if (/iPhone|iPad/i.test(ua)) return "📱 iPhone/iPad";
+  if (/Windows/i.test(ua)) return "💻 Windows";
+  if (/Mac/i.test(ua)) return "💻 Mac";
+  return "📱 Dispositivo";
+}
+async function pageConfiguracion() {
+  loading();
+  const st = await api("/api/settings");
+  syncChrome("mas");
+  const gmailReady = st.email_registration;
+  const when = ts => new Date(ts * 1000).toLocaleString("es", {
+    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  view.innerHTML = `
+    <h1 class="screen-title">${icon("gear")} Configuración</h1>
+    <div class="card account-section account-email-section">
+      <h3>${icon("book")} Correo de la cuenta</h3>
+      ${st.email ? `<p><b>${esc(st.email)}</b>
+        <span class="chip">🧪 Beta</span>
+        ${st.google_linked ? `<span class="chip">G Google enlazado</span>` : ""}</p>`
+        : `<p class="muted">Todavía no tienes correo enlazado.</p>`}
+
+      ${gmailReady && !st.email ? `
+        <label>Tu correo</label>
+        <input id="set-email" type="email" autocomplete="email" placeholder="tu.correo@ejemplo.com">
+        <label>Crea una contraseña para entrar con correo</label>
+        <input id="set-password" type="password" autocomplete="new-password">
+        <div class="btnrow"><button class="primary" id="link-email">Enlazar mi correo</button></div>` : ""}
+      ${gmailReady && st.email ? `
+        <details><summary>Cambiar correo</summary>
+          <label>Correo nuevo</label>
+          <input id="new-email" type="email" autocomplete="email">
+          <label>Tu contraseña actual</label>
+          <input id="change-password" type="password" autocomplete="current-password">
+          <div class="btnrow"><button class="primary" id="change-email">Cambiar correo</button></div>
+        </details>
+        <details><summary>Desvincular correo</summary>
+          <p class="small muted">Dejarás de entrar con correo y contraseña.</p>
+          <label>Tu contraseña</label>
+          <input id="unlink-password" type="password" autocomplete="current-password">
+          <div class="btnrow"><button class="danger" id="unlink-email">Desvincular correo</button></div>
+        </details>` : ""}
+    </div>
+    <div class="card account-section account-password-section">
+      <h3>${icon("lock")} Contraseña</h3>
+      ${st.has_password ? `
+        <label>Contraseña actual</label>
+        <input id="current-password" type="password" autocomplete="current-password">
+        <label>Contraseña nueva</label>
+        <input id="new-password" type="password" autocomplete="new-password">
+        <div class="btnrow"><button class="primary" id="change-pass">Cambiar contraseña</button></div>
+        <p class="small muted">Al cambiarla se cierran las demás sesiones.</p>`
+        : st.email ? `
+        <p class="muted">Aún no tienes contraseña. Crea una para entrar con tu correo.</p>
+        <label>Contraseña nueva (mínimo 8 caracteres)</label>
+        <input id="new-password" type="password" autocomplete="new-password">
+        <div class="btnrow"><button class="primary" id="change-pass">Crear contraseña</button></div>`
+        : `<p class="muted">Aún no tienes contraseña: se crea al enlazar tu correo.</p>`}
+    </div>
+    ${st.telegram_linked ? `<div class="card account-section account-telegram-section">
+      <h3>${icon("chat")} Telegram</h3>
+      <p>Enlazado${st.telegram_username ? ` como <b>@${esc(st.telegram_username)}</b>` : ""}.
+      La entrada por Telegram ya se retiró de la app: entras con tu correo.</p>
+      <details><summary>Desvincular Telegram</summary>
+        <p class="small muted">Tu cuenta seguirá en la app con tu correo y el bot dejará de reconocerla.</p>
+        <label>Tu contraseña</label>
+        <input id="tg-unlink-password" type="password" autocomplete="current-password">
+        <div class="btnrow"><button class="danger" id="unlink-telegram">Desvincular Telegram</button></div>
+      </details>
+    </div>` : ""}
+    ${account && account.rank ? "" : `<details class="card more">
+      <summary>${icon("crown")} Propietario</summary>
+      <p class="small muted">Solo para el dueño del juego: escribe el código
+      privado de propietario para reclamar el rango Owner en esta cuenta.</p>
+      <label>Código de propietario</label>
+      <input id="owner-claim-code" type="password" autocomplete="off">
+      <div class="btnrow"><button id="claim-owner">Reclamar Owner</button></div>
+    </details>`}
+    <div class="card account-section account-sessions-section">
+      <h3>${icon("shield")} Sesiones activas</h3>
+      ${st.sessions.map(ses => `
+        <div class="row"><div class="grow">
+          <b>${sessionLabel(ses.user_agent)}</b>${ses.current ? " · este dispositivo" : ""}
+          <div class="muted small">Desde el ${when(ses.created_at)} ·
+            última vez ${when(ses.last_seen_at)}</div>
+        </div>${ses.current ? "" :
+          `<button class="danger" onclick="closeSession('${ses.id}')">Cerrar</button>`}
+        </div>`).join("") || `<p class="muted">Sin sesiones.</p>`}
+      ${st.sessions.length > 1 ? `<div class="btnrow">
+        <button id="close-others">Cerrar las demás sesiones</button></div>` : ""}
+    </div>`;
+  const val = id => (document.getElementById(id) || {}).value || "";
+  const wire = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  const act2 = async (path, body, reload = true) => {
+    try {
+      const res = await api(path, { method: "POST", body }, 0);
+      toast(res.message || "Hecho.");
+      if (reload) route();
+    } catch (err) { toast(friendlyError(err)); }
+  };
+  wire("link-email", () => act2("/api/settings/email/link",
+    { email: val("set-email"), password: val("set-password") }));
+  wire("change-email", () => act2("/api/settings/email/change",
+    { email: val("new-email"), password: val("change-password") }));
+  wire("unlink-email", () => {
+    if (confirm("¿Seguro que quieres desvincular tu correo?"))
+      act2("/api/settings/email/unlink", { password: val("unlink-password") });
+  });
+  wire("change-pass", () => act2("/api/settings/password",
+    { current_password: val("current-password"),
+      new_password: val("new-password") }));
+  wire("unlink-telegram", () => {
+    if (confirm("¿Seguro que quieres desvincular Telegram de tu cuenta?"))
+      act2("/api/settings/telegram/unlink",
+        { password: val("tg-unlink-password") });
+  });
+  wire("claim-owner", () => act2("/api/settings/claim-owner",
+    { code: val("owner-claim-code") }));
+  wire("close-others", () => act2("/api/settings/sessions/revoke-others", {}));
+}
+window.closeSession = async id => {
+  try {
+    const res = await api("/api/settings/sessions/revoke",
+      { method: "POST", body: { session_id: id } }, 0);
+    toast(res.message);
+    route();
+  } catch (err) { toast(friendlyError(err)); }
+};
+
+/* ---------- Más ---------- */
+async function pageProfesiones() {
+  const c = character(); if (!c) { go("inicio"); return; }
+  loading();
+  const data = await api(`/api/characters/${c.id}/professions`);
+  updateCharacterState(data.character, "mas");
+  const productLine = r => {
+    const pr = r.product || {};
+    const bits = [];
+    if (pr.kind === "weapon" || pr.kind === "armor" || pr.kind === "accessory") {
+      bits.push(`⚔️ +${pr.attack} ataque · 🛡️ +${pr.defense} defensa`);
+    }
+    if (pr.effect) bits.push(pr.effect);
+    return bits.join(" · ");
+  };
+  const gainText = { naranja: "sube casi siempre", amarillo: "sube a veces",
+    verde: "sube rara vez", gris: "ya no sube", bloqueado: "bloqueado" };
+  const profCard = p => {
+    if (!p.learned) return `<div class="card profession-card profession-unlearned">
+      <h3>${p.icon} ${esc(p.name)}</h3>
+      <p class="small">${esc(p.description)}</p>
+      <p class="muted small">${esc(p.feeds)}${p.kind === "secondary"
+        ? " · Secundaria gratuita, no ocupa hueco."
+        : " · Ocupa uno de tus dos huecos."}</p>
+      <div class="btnrow"><button class="primary"
+        onclick="profAction('learn','${p.id}')">Aprender gratis</button></div></div>`;
+    const canRank = p.next_rank_cost && p.skill >= p.cap;
+    const nextRankHint = !p.next_rank_cost
+      ? "Rango máximo alcanzado (Maestro)."
+      : canRank ? ""
+        : `Llega a ${p.cap} de habilidad para subir de rango (cuesta ${p.next_rank_cost} oro).`;
+    return `<div class="card profession-card profession-learned">
+      <div class="row"><h3 class="grow">${p.icon} ${esc(p.name)}</h3>
+        <span class="chip">${esc(p.rank)} · ${p.skill}/${p.cap}</span></div>
+      ${bar(p.skill, p.cap, "xp")}
+      ${nextRankHint ? `<p class="muted small">${nextRankHint}</p>` : ""}
+      <div class="btnrow">
+        ${canRank ? `<button class="primary" onclick="profAction('rank','${p.id}')">Subir de rango · ${p.next_rank_cost} oro</button>` : ""}
+        ${p.kind === "gathering" && p.tool_cost
+          ? `<button onclick="profAction('tool','${p.id}')">Mejorar herramienta · ${p.tool_cost} oro</button>` : ""}
+        <button class="ghost danger-text" onclick="forgetProfession('${p.id}','${esc(p.name)}')">Olvidar</button>
+      </div>
+      ${p.kind === "gathering" ? `<p class="muted small">${esc(p.tool_name)} (nivel ${p.tool_tier}/3):
+        cada nivel mejora la calidad y la posibilidad de recursos raros${p.tool_maxed ? " · al máximo" : ""}.</p>` : ""}
+      ${(p.recipes || []).length ? `<h4>Recetas</h4>
+        <p class="muted small">Fabricar con color cálido sube más la habilidad. 🟠 casi siempre · 🟡 a veces · 🟢 rara vez · ⚪ ya no sube.</p>
+        ${p.recipes.filter(r => r.color !== "bloqueado").map(r => `
+          <div class="row recipe-row"><div class="grow"><b>${r.color_icon} ${esc(r.name)}</b>
+            <span class="muted small">· habilidad ${r.skill_required}</span>
+            ${productLine(r) ? `<div class="small">${esc(productLine(r))}</div>` : ""}
+            <div class="muted small">${r.materials.map(m =>
+              `${m.owned >= m.needed ? "" : "⚠️ "}${esc(m.name)} ${m.owned}/${m.needed}`).join(" · ")}</div></div>
+            <button ${r.can_craft ? "" : "disabled"}
+              onclick="craftRecipe('${r.id}',1)">Fabricar</button>
+            <button ${r.can_craft ? "" : "disabled"}
+              onclick="craftRecipe('${r.id}',5)">×5</button></div>`).join("")}
+        ${p.recipes.some(r => r.color === "bloqueado")
+          ? `<p class="muted small">🔒 ${p.recipes.filter(r => r.color === "bloqueado").length} recetas por desbloquear subiendo habilidad.</p>` : ""}` : ""}
+    </div>`;
+  };
+  view.innerHTML = `<h1 class="screen-title">${icon("hammer")} Profesiones</h1>
+    <div class="card profession-guide-card">
+      <h3>Cómo funciona</h3>
+      <p class="small"><b>1.</b> Aprende <b>hasta dos</b> profesiones gratis; Cocina no ocupa hueco.</p>
+      <p class="small"><b>2.</b> Recolecta en los puntos de tu profesión (cada intento puede dar material y subir habilidad). Con Desuello, derrota bestias en Explorar y pulsa <b>Despellejar</b>.</p>
+      <p class="small"><b>3.</b> Fabrica recetas: el equipo se equipa en la Mochila, los consumibles se usan desde la Mochila (curan o dan bonos) y los materiales se venden en el Mercado.</p>
+      <p class="muted small">Colores de habilidad: 🟠 sube casi siempre · 🟡 a veces · 🟢 rara vez · ⚪ ya no sube.</p>
+    </div>
+    ${data.active_buffs ? `<div class="card"><p>✨ <b>Bonos activos</b> · +${data.active_buffs.attack_bonus} ataque · +${data.active_buffs.defense_bonus} defensa
+      <span class="muted small">· quedan ${data.active_buffs.minutes_left} min</span></p></div>` : ""}
+    ${data.can_skin ? `<div class="card"><p>🐾 Cadáver reciente${data.skinning_pending
+      ? `: <b>${esc(data.skinning_pending.enemy_name)}</b> · da ${esc(data.skinning_pending.resource)} (Desuello ${data.skinning_pending.skill_required})` : ""}.</p>
+      <div class="btnrow"><button class="primary" onclick="skinCorpse()">Despellejar</button></div></div>`
+    : data.skinning_pending ? `<div class="card"><p>🐾 Derrotaste a
+      <b>${esc(data.skinning_pending.enemy_name)}</b> y su piel se pierde sin Desuello.
+      Aprende Desuello para despellejar bestias: da ${esc(data.skinning_pending.resource)} (habilidad ${data.skinning_pending.skill_required}).</p>
+      <div class="btnrow"><button class="primary" onclick="profAction('learn','desuello')">Aprender Desuello gratis</button></div></div>` : ""}
+    ${data.professions.map(profCard).join("")}
+    ${(data.skinning_guide || []).length ? `<h2>${icon("paw")} Guía de Desuello</h2>
+      <p class="muted small">Qué animal da qué recurso. Al derrotar una bestia
+      aparece Despellejar en Explorar; las de fin de región piden más habilidad.
+      Además del recurso propio sale el material común de la región, a veces
+      el raro y carne para Cocina si el animal es comestible.</p>
+      ${data.skinning_guide.map(g => `<div class="card skinning-region-card">
+        <h3>${esc(g.region_name)}</h3>
+        ${g.beasts.map(b => `<div class="row"><div class="grow">
+          <b>${b.icon} ${esc(b.name)}</b> <span class="muted small">Nv ${b.level}</span>
+          <div class="muted small">Da <b>${esc(b.resource)}</b> + ${esc(b.common)}
+          · raro: ${esc(b.rare)}${b.meat ? " · carne 🍖" : ""}</div></div>
+          <span class="chip">Desuello ${b.skill_required}</span></div>`).join("")}
+      </div>`).join("")}` : ""}
+    ${data.nodes.length ? `<h2>${icon("hammer")} Puntos de recolección</h2>
+      <p class="muted small">Cada personaje tiene sus propias cargas. La recolección básica siempre entrega materiales; mejorar herramienta y habilidad aumenta la posibilidad de recursos raros.</p>
+      ${data.nodes.map(n => `<div class="card gather-node-card">
+        <div class="row"><b class="grow">${esc(n.name)}</b>
+          <span class="chip">${esc(n.region_name)}</span></div>
+        <p class="muted small">${esc(n.profession_name)} ${n.skill_required}
+          ${n.color_icon} ${gainText[n.color] || ""}
+          · cargas ${n.charges_left}/${n.charges}${n.danger ? " · ⚠️ zona con enemigos" : ""}</p>
+        <div class="btnrow"><button class="${n.available ? "primary" : ""}"
+          ${n.available ? "" : "disabled"} onclick="gatherNode('${n.id}')">
+          ${n.locked ? `🔒 Necesitas ${n.skill_required} de habilidad`
+            : n.available ? `Recolectar (${n.charges_left}/${n.charges})`
+            : n.seconds_to_respawn ? `Agotado · vuelve en ${n.respawn_minutes} min`
+            : "Agotado, vuelve en unos minutos"}
+        </button></div></div>`).join("")}` : ""}`;
+}
+window.profAction = async (kind, professionId) => {
+  try {
+    const res = await api(`/api/characters/${character().id}/professions/${kind}`,
+      { method: "POST", body: { profession_id: professionId } }, 0);
+    toast(res.message); route();
+  } catch (err) { toast(friendlyError(err)); }
+};
+window.forgetProfession = async (professionId, name) => {
+  if (!confirm(`¿Olvidar ${name}? Pierdes toda la habilidad subida.`)) return;
+  window.profAction("forget", professionId);
+};
+window.gatherNode = async nodeId => {
+  try {
+    const res = await api(`/api/characters/${character().id}/professions/gather`,
+      { method: "POST", body: { node_id: nodeId } }, 0);
+    toast(res.message + (res.skill_up ? ` Habilidad ${res.skill}.` : ""));
+    route();
+  } catch (err) { toast(friendlyError(err)); }
+};
+window.craftRecipe = async (recipeId, quantity) => {
+  try {
+    const res = await api(`/api/characters/${character().id}/professions/craft`,
+      { method: "POST", body: { recipe_id: recipeId, quantity } }, 0);
+    toast(res.message + (res.skill_up ? ` Habilidad ${res.skill}.` : ""));
+    route();
+  } catch (err) { toast(friendlyError(err)); }
+};
+
+async function pageMas() {
+  syncChrome("mas");
+  const rank = account && account.rank;
+  const card = (route, ic, title, sub, badge) => `
+    <div class="card tap access-card" onclick="go('${route}')">
+      <h3>${icon(ic)} ${title} ${badgePill(badge || 0)}</h3>
+      <p class="muted small">${sub}</p></div>`;
+  view.innerHTML = `
+    <h1 class="screen-title">Más</h1>
+    <h2>Aventura</h2>
+    <div class="access-grid">
+      ${card("mazmorra", "castle", "Mazmorra", "Expediciones y jefe.")}
+      ${card("eventos", "calendar", "Eventos", "Agenda e inscripción.", badges.eventos)}
+      ${card("mercado", "market", "Mercado", "Compra y vende objetos.")}
+      ${card("explorar", "swords", "Explorar", "Combate por turnos.")}
+      ${card("profesiones", "gear", "Profesiones", "2 oficios + Cocina: recolecta, despelleja y fabrica.")}
+      ${card("mochila", "bag", "Mochila", "Equipo, materiales y pociones.")}
+    </div>
+    <h2>Comunidad</h2>
+    <div class="access-grid">
+      ${card("grupo", "people", "Grupo", "Equipo de hasta 5 y su chat.", badges.grupo)}
+      ${card("gremio", "shield", "Gremio", "Hasta 30, rangos y chat.", badges.gremio)}
+      ${card("amigos", "people", "Amigos", "Solicitudes y referidos.", badges.amigos)}
+      ${card("misiones", "scroll", "Misiones", "Campaña y contrato diario.", badges.misiones)}
+    </div>
+    <h2>Tu cuenta</h2>
+    <div class="access-grid">
+      ${card("configuracion", "gear", "Configuración", "Correo, contraseña y sesiones.")}
+      ${rank ? card("admin", "crown", "Administración", "Tu rango: " + esc(rank) + ".")
+        : card("inicio", "home", "Inicio", "Tu héroe y lo de hoy.")}
+    </div>
+    <p class="center small muted">Tu cuenta y tus personajes viven en la app,
+    con tu correo.</p>
+    <div class="btnrow"><button class="ghost danger-text" onclick="logout()">Cerrar sesión en este teléfono</button></div>`;
+}
+window.logout = async () => {
+  try { await api("/api/auth/logout", { method: "POST", body: {} }, 0); } catch (e) {}
+  account = null;
+  location.hash = "#/bienvenida";
+  route();
+};
+
+/* ---------- Router ---------- */
+const PAGES = {
+  "": pageInicio, "inicio": pageInicio,
+  "mochila": pageMochila, "equipo": pageEquipo, "explorar": pageExplorar,
+  "misiones": pageMisiones, "mercado": pageMercado, "mas": pageMas,
+  "mazmorra": pageMazmorra, "grupo": pageGrupo, "gremio": pageGremio,
+  "amigos": pageAmigos, "eventos": pageEventos, "admin": pageAdmin,
+  "configuracion": pageConfiguracion, "personajes": pagePersonajes,
+  "profesiones": pageProfesiones
+};
+const PUBLIC_PAGES = {
+  "bienvenida": pageBienvenida, "entrar": pageEntrar,
+  "registro": pageRegistro,
+  "verificar": pageEntrar,
+  "recuperar": () => pageCodigo("reset")
+};
+const CREATION_STEPS = { "crear": 1, "crear/raza": 2, "crear/clase": 3,
+                         "crear/nombre": 4 };
+window.route = async function route() {
+  const name = (location.hash.replace(/^#\//, "") || "inicio").split("?")[0];
+  document.body.dataset.page = (name || "inicio").replace(/\//g, "-");
+  view.dataset.page = document.body.dataset.page;
+  if (!account) {
+    try { await loadAccount(); } catch (err) { account = null; }
+  }
+  if (!account) {
+    try { authStatus = await api("/api/auth/status", {}, 0); } catch (e) {}
+    const page = PUBLIC_PAGES[name] || pageBienvenida;
+    try { page(); } catch (err) { fail(err); }
+    window.scrollTo(0, 0);
+    return;
+  }
+  if (PUBLIC_PAGES[name]) { location.hash = "#/inicio"; return; }
+  try {
+    if (CREATION_STEPS[name]) await pageCrear(CREATION_STEPS[name]);
+    else await (PAGES[name] || pageInicio)();
+  } catch (err) { fail(err); }
+  window.scrollTo(0, 0);
+};
+const NOTICE_MESSAGES = {
+  "cuenta-suspendida": "Esta cuenta está suspendida.",
+  "demasiados-intentos": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo."
+};
+(function readNoticeCookie() {
+  const match = document.cookie.match(/(?:^|; )game_ank_notice=([^;]*)/);
+  if (!match) return;
+  document.cookie = "game_ank_notice=; Max-Age=0; Path=/";
+  const message = NOTICE_MESSAGES[decodeURIComponent(match[1])];
+  if (message) { authNotice = message; location.hash = "#/entrar"; }
+})();
+window.addEventListener("hashchange", route);
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/app/sw.js").catch(() => {});
+}
+route();
+window.copyReferral = async code => {
+  if (!code) return;
+  try { await navigator.clipboard.writeText(code); toast("Código copiado."); }
+  catch (e) { toast("Tu código es " + code); }
+};
+window.friendSearch = async () => {
+  const input = document.getElementById("friend-name");
+  const results = document.getElementById("friend-search-results");
+  const query = input?.value.trim() || "";
+  if (!results) return;
+  if (query.length < 2) { toast("Escribe al menos 2 caracteres."); return; }
+  results.innerHTML = '<p class="small muted">Buscando jugadores...</p>';
+  try {
+    const data = await api("/api/friends/search?q=" + encodeURIComponent(query));
+    if (!data.results.length) {
+      results.innerHTML = '<div class="card center muted">No encontramos jugadores con ese nombre.</div>';
+      return;
+    }
+    results.innerHTML = data.results.map(p => {
+      const status = p.status;
+      const identifier = esc(p.identifier || p.character_name || "");
+      const action = status === "friends" ? '<span class="chip">✓ Ya son amigos</span>'
+        : status === "pending_sent" ? '<span class="chip">Solicitud enviada</span>'
+        : status === "pending_received"
+          ? '<button class="primary" onclick="friendAccept(\'' + identifier + '\')">✓ Aceptar</button>'
+          : '<button class="primary" onclick="friendRequest(\'' + identifier + '\')">Añadir amigo</button>';
+      return '<div class="card row between friend-search-result-card"><div><b>' + esc(p.character_name || p.display_name || "Jugador") + '</b></div><div>' + action + '</div></div>';
+    }).join("");
+  } catch (err) {
+    results.innerHTML = '<p class="small">' + esc(friendlyError(err)) + '</p>';
+  }
+};
+window.friendRequest = identifier => {
+  const value = identifier || document.getElementById("friend-name")?.value.trim();
+  if (value) act("/api/friends/request", { username: value }, async () => {
+    window.friendsTab = "list";
+    await loadAccount(); await pageAmigos();
+  });
+};
+window.friendAccept = identifier => act("/api/friends/accept", { username: identifier }, async () => {
+  window.friendsTab = "list";
+  await loadAccount(); await pageAmigos();
+});
+
+async function pageEventos() {
+  const c = character(); if (!c) { go("inicio"); return; }
+  loading();
+  const data = await api(`/api/characters/${c.id}/events`);
+  setBadge("eventos", data.events.filter(e => !e.joined).length);
+  syncChrome("mas");
+  view.innerHTML = `<h1 class="screen-title">${icon("calendar")} Eventos</h1>
+    ${data.events.length ? data.events.map(e => `<div class="card event-card">
+      <h3>${esc(e.title)}</h3>
+      ${e.description ? `<p>${esc(e.description)}</p>` : ""}
+      <p class="small muted">🗓️ ${esc(e.starts_at)} UTC · Niveles ${e.min_level}-${e.max_level} ·
+      ${e.participant_count}/${e.capacity} apuntados</p>
+      <div class="btnrow">${e.joined
+        ? `<span class="chip">✅ Apuntado</span>`
+        : `<button class="primary" onclick="eventJoin(${e.id})">Apuntarme</button>`}
+      ${e.mine ? `<button class="danger" onclick="eventClose(${e.id})">Cerrar inscripciones</button>` : ""}
+      </div></div>`).join("")
+      : emptyState("calendar", "Sin eventos por ahora",
+          "Cuando la administración publique uno, aparecerá aquí y verás el aviso en Más.",
+          "explorar", "Mientras tanto, a explorar")}
+    ${data.can_manage ? `<div class="card event-create-card"><h3>Publicar evento (administración)</h3>
+      <input id="ev-title" maxlength="60" placeholder="Título">
+      <input id="ev-desc" maxlength="500" placeholder="Descripción">
+      <input id="ev-when" placeholder="2026-12-20T20:00:00-05:00">
+      <div class="row"><input id="ev-min" type="number" value="1" min="1" max="60">
+      <input id="ev-max" type="number" value="40" min="1" max="60">
+      <input id="ev-cap" type="number" value="100" min="1" max="500"></div>
+      <p class="small muted">Nivel mínimo · máximo · plazas. Fecha con zona horaria.</p>
+      <div class="btnrow"><button class="primary" onclick="eventCreate()">Publicar</button></div></div>` : ""}`;
+}
+window.eventJoin = eventId =>
+  act(`/api/characters/${character().id}/events/join`, { event_id: eventId });
+window.eventClose = eventId => act("/api/events/close", { event_id: eventId });
+window.eventCreate = () => act("/api/events", {
+  title: document.getElementById("ev-title").value.trim(),
+  description: document.getElementById("ev-desc").value.trim(),
+  starts_at: document.getElementById("ev-when").value.trim(),
+  min_level: Number(document.getElementById("ev-min").value || 1),
+  max_level: Number(document.getElementById("ev-max").value || 40),
+  capacity: Number(document.getElementById("ev-cap").value || 100)
+});
+
+function adminKey() {
+  return (crypto.randomUUID ? crypto.randomUUID()
+    : "web-" + Date.now() + "-" + Math.random().toString(16).slice(2));
+}
+async function pageAdmin() {
+  loading();
+  const data = await api("/api/admin");
+  syncChrome("mas");
+  const can = p => data.permissions.includes(p);
+  view.innerHTML = `<h1 class="screen-title">${icon("shield")} Administración</h1>
+    <p class="muted">Tu rango: <b>${esc(data.rank)}</b> · ${data.accounts.length} cuentas.
+    Toda acción pide motivo y queda auditada, igual que en el bot.</p>
+    ${data.accounts.map(a => `<details class="item">
+      <summary><span><b>${a.username ? "@" + esc(a.username) : esc(a.first_name || "Sin username")}</b>
+        ${a.rank ? `<span class="chip gold">${esc(a.rank)}</span>` : ""}
+        ${a.suspended ? `<span class="chip">⛔ suspendida</span>` : ""}</span>
+        <span class="chip">${a.characters.length} pers.</span></summary>
+      <div class="body">
+        <p class="small muted">ID Telegram: ${a.telegram_id}</p>
+        ${a.characters.map(ch => `<p class="small">🧙 <b>${esc(ch.name)}</b> (ID ${ch.id}) ·
+          Nv ${ch.level} · XP ${ch.xp} · 🪙 ${ch.gold}</p>
+          ${can("economy") ? `<div class="btnrow">
+            <button onclick="adminEconomy(${ch.id},'gold')">🪙 Oro ±</button>
+            <button onclick="adminEconomy(${ch.id},'xp')">✨ XP +</button>
+            <button onclick="adminItem(${ch.id})">🎁 Objeto ±</button></div>` : ""}`).join("")
+          || `<p class="small muted">Sin personajes.</p>`}
+        <div class="btnrow">
+          ${can("suspend") ? (a.suspended
+            ? `<button class="primary" onclick="adminSuspension(${a.telegram_id},false)">Reactivar cuenta</button>`
+            : `<button class="danger" onclick="adminSuspension(${a.telegram_id},true)">Suspender cuenta</button>`) : ""}
+          ${can("ranks") ? `<button onclick="adminRank(${a.telegram_id})">Cambiar rango</button>` : ""}
+        </div>
+      </div></details>`).join("")}
+    ${data.audit.length ? `<h2>${icon("history")} Auditoría reciente</h2><div class="card">
+      ${data.audit.map(e => `<p class="small muted">${esc(e.created_at || "")} ·
+        <b>${esc(e.action)}</b> · ${esc(e.reason || "")}</p>`).join("")}</div>` : ""}`;
+  window._adminItems = data.items;
+  window._adminRanks = data.ranks;
+}
+function adminReason() {
+  const reason = prompt("Motivo (queda en la auditoría):");
+  return reason && reason.trim() ? reason.trim() : null;
+}
+window.adminSuspension = (targetId, suspended) => {
+  const reason = adminReason(); if (!reason) return;
+  act("/api/admin/suspension",
+      { target_id: targetId, suspended, reason, key: adminKey() });
+};
+window.adminRank = targetId => {
+  const rank = prompt(`Rango nuevo (${(window._adminRanks || []).join(", ")}); vacío = quitar rango:`);
+  if (rank === null) return;
+  const reason = adminReason(); if (!reason) return;
+  act("/api/admin/rank",
+      { target_id: targetId, rank: rank.trim() || null, reason, key: adminKey() });
+};
+window.adminEconomy = (characterId, kind) => {
+  const amount = prompt(kind === "gold"
+    ? "Oro: positivo = recompensa, negativo = retiro:"
+    : "XP a entregar (positivo):");
+  if (amount === null || !Number(amount)) return;
+  const reason = adminReason(); if (!reason) return;
+  act("/api/admin/" + kind, kind === "gold"
+    ? { character_id: characterId, delta: Number(amount), reason, key: adminKey() }
+    : { character_id: characterId, amount: Number(amount), reason, key: adminKey() });
+};
+window.adminItem = characterId => {
+  const itemId = prompt("ID del objeto (ej. " +
+    ((window._adminItems || [])[0] || {}).id + "):");
+  if (!itemId) return;
+  const delta = prompt("Cantidad: positivo = entregar, negativo = retirar:");
+  if (delta === null || !Number(delta)) return;
+  const reason = adminReason(); if (!reason) return;
+  act("/api/admin/item", { character_id: characterId, item_id: itemId.trim(),
+    delta: Number(delta), reason, key: adminKey(), location: "inventory" });
+};
+
+
+/* ---------- Configuración / gestión de cuenta ---------- */
+function sessionLabel(ua) {
+  if (/Android/i.test(ua)) return "📱 Android";
+  if (/iPhone|iPad/i.test(ua)) return "📱 iPhone/iPad";
+  if (/Windows/i.test(ua)) return "💻 Windows";
+  if (/Mac/i.test(ua)) return "💻 Mac";
+  return "📱 Dispositivo";
+}
+async function pageConfiguracion() {
+  loading();
+  const st = await api("/api/settings");
+  syncChrome("mas");
+  const gmailReady = st.email_registration;
+  const when = ts => new Date(ts * 1000).toLocaleString("es", {
+    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  view.innerHTML = `
+    <h1 class="screen-title">${icon("gear")} Configuración</h1>
+    <div class="card account-section account-email-section">
+      <h3>${icon("book")} Correo de la cuenta</h3>
+      ${st.email ? `<p><b>${esc(st.email)}</b>
+        <span class="chip">🧪 Beta</span>
+        ${st.google_linked ? `<span class="chip">G Google enlazado</span>` : ""}</p>`
+        : `<p class="muted">Todavía no tienes correo enlazado.</p>`}
+
+      ${gmailReady && !st.email ? `
+        <label>Tu correo</label>
+        <input id="set-email" type="email" autocomplete="email" placeholder="tu.correo@ejemplo.com">
+        <label>Crea una contraseña para entrar con correo</label>
+        <input id="set-password" type="password" autocomplete="new-password">
+        <div class="btnrow"><button class="primary" id="link-email">Enlazar mi correo</button></div>` : ""}
+      ${gmailReady && st.email ? `
+        <details><summary>Cambiar correo</summary>
+          <label>Correo nuevo</label>
+          <input id="new-email" type="email" autocomplete="email">
+          <label>Tu contraseña actual</label>
+          <input id="change-password" type="password" autocomplete="current-password">
+          <div class="btnrow"><button class="primary" id="change-email">Cambiar correo</button></div>
+        </details>
+        <details><summary>Desvincular correo</summary>
+          <p class="small muted">Dejarás de entrar con correo y contraseña.</p>
+          <label>Tu contraseña</label>
+          <input id="unlink-password" type="password" autocomplete="current-password">
+          <div class="btnrow"><button class="danger" id="unlink-email">Desvincular correo</button></div>
+        </details>` : ""}
+    </div>
+    <div class="card account-section account-password-section">
+      <h3>${icon("lock")} Contraseña</h3>
+      ${st.has_password ? `
+        <label>Contraseña actual</label>
+        <input id="current-password" type="password" autocomplete="current-password">
+        <label>Contraseña nueva</label>
+        <input id="new-password" type="password" autocomplete="new-password">
+        <div class="btnrow"><button class="primary" id="change-pass">Cambiar contraseña</button></div>
+        <p class="small muted">Al cambiarla se cierran las demás sesiones.</p>`
+        : st.email ? `
+        <p class="muted">Aún no tienes contraseña. Crea una para entrar con tu correo.</p>
+        <label>Contraseña nueva (mínimo 8 caracteres)</label>
+        <input id="new-password" type="password" autocomplete="new-password">
+        <div class="btnrow"><button class="primary" id="change-pass">Crear contraseña</button></div>`
+        : `<p class="muted">Aún no tienes contraseña: se crea al enlazar tu correo.</p>`}
+    </div>
+    ${st.telegram_linked ? `<div class="card account-section account-telegram-section">
+      <h3>${icon("chat")} Telegram</h3>
+      <p>Enlazado${st.telegram_username ? ` como <b>@${esc(st.telegram_username)}</b>` : ""}.
+      La entrada por Telegram ya se retiró de la app: entras con tu correo.</p>
+      <details><summary>Desvincular Telegram</summary>
+        <p class="small muted">Tu cuenta seguirá en la app con tu correo y el bot dejará de reconocerla.</p>
+        <label>Tu contraseña</label>
+        <input id="tg-unlink-password" type="password" autocomplete="current-password">
+        <div class="btnrow"><button class="danger" id="unlink-telegram">Desvincular Telegram</button></div>
+      </details>
+    </div>` : ""}
+    ${account && account.rank ? "" : `<details class="card more">
+      <summary>${icon("crown")} Propietario</summary>
+      <p class="small muted">Solo para el dueño del juego: escribe el código
+      privado de propietario para reclamar el rango Owner en esta cuenta.</p>
+      <label>Código de propietario</label>
+      <input id="owner-claim-code" type="password" autocomplete="off">
+      <div class="btnrow"><button id="claim-owner">Reclamar Owner</button></div>
+    </details>`}
+    <div class="card account-section account-sessions-section">
+      <h3>${icon("shield")} Sesiones activas</h3>
+      ${st.sessions.map(ses => `
+        <div class="row"><div class="grow">
+          <b>${sessionLabel(ses.user_agent)}</b>${ses.current ? " · este dispositivo" : ""}
+          <div class="muted small">Desde el ${when(ses.created_at)} ·
+            última vez ${when(ses.last_seen_at)}</div>
+        </div>${ses.current ? "" :
+          `<button class="danger" onclick="closeSession('${ses.id}')">Cerrar</button>`}
+        </div>`).join("") || `<p class="muted">Sin sesiones.</p>`}
+      ${st.sessions.length > 1 ? `<div class="btnrow">
+        <button id="close-others">Cerrar las demás sesiones</button></div>` : ""}
+    </div>`;
+  const val = id => (document.getElementById(id) || {}).value || "";
+  const wire = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  const act2 = async (path, body, reload = true) => {
+    try {
+      const res = await api(path, { method: "POST", body }, 0);
+      toast(res.message || "Hecho.");
+      if (reload) route();
+    } catch (err) { toast(friendlyError(err)); }
+  };
+  wire("link-email", () => act2("/api/settings/email/link",
+    { email: val("set-email"), password: val("set-password") }));
+  wire("change-email", () => act2("/api/settings/email/change",
+    { email: val("new-email"), password: val("change-password") }));
+  wire("unlink-email", () => {
+    if (confirm("¿Seguro que quieres desvincular tu correo?"))
+      act2("/api/settings/email/unlink", { password: val("unlink-password") });
+  });
+  wire("change-pass", () => act2("/api/settings/password",
+    { current_password: val("current-password"),
+      new_password: val("new-password") }));
+  wire("unlink-telegram", () => {
+    if (confirm("¿Seguro que quieres desvincular Telegram de tu cuenta?"))
+      act2("/api/settings/telegram/unlink",
+        { password: val("tg-unlink-password") });
+  });
+  wire("claim-owner", () => act2("/api/settings/claim-owner",
+    { code: val("owner-claim-code") }));
+  wire("close-others", () => act2("/api/settings/sessions/revoke-others", {}));
+}
+window.closeSession = async id => {
+  try {
+    const res = await api("/api/settings/sessions/revoke",
+      { method: "POST", body: { session_id: id } }, 0);
+    toast(res.message);
+    route();
+  } catch (err) { toast(friendlyError(err)); }
+};
+
+/* ---------- Más ---------- */
+async function pageProfesiones() {
+  const c = character(); if (!c) { go("inicio"); return; }
+  loading();
+  const data = await api(`/api/characters/${c.id}/professions`);
+  updateCharacterState(data.character, "mas");
+  const productLine = r => {
+    const pr = r.product || {};
+    const bits = [];
+    if (pr.kind === "weapon" || pr.kind === "armor" || pr.kind === "accessory") {
+      bits.push(`⚔️ +${pr.attack} ataque · 🛡️ +${pr.defense} defensa`);
+    }
+    if (pr.effect) bits.push(pr.effect);
+    return bits.join(" · ");
+  };
+  const gainText = { naranja: "sube casi siempre", amarillo: "sube a veces",
+    verde: "sube rara vez", gris: "ya no sube", bloqueado: "bloqueado" };
+  const profCard = p => {
+    if (!p.learned) return `<div class="card profession-card profession-unlearned">
+      <h3>${p.icon} ${esc(p.name)}</h3>
+      <p class="small">${esc(p.description)}</p>
+      <p class="muted small">${esc(p.feeds)}${p.kind === "secondary"
+        ? " · Secundaria gratuita, no ocupa hueco."
+        : " · Ocupa uno de tus dos huecos."}</p>
+      <div class="btnrow"><button class="primary"
+        onclick="profAction('learn','${p.id}')">Aprender gratis</button></div></div>`;
+    const canRank = p.next_rank_cost && p.skill >= p.cap;
+    const nextRankHint = !p.next_rank_cost
+      ? "Rango máximo alcanzado (Maestro)."
+      : canRank ? ""
+        : `Llega a ${p.cap} de habilidad para subir de rango (cuesta ${p.next_rank_cost} oro).`;
+    return `<div class="card profession-card profession-learned">
+      <div class="row"><h3 class="grow">${p.icon} ${esc(p.name)}</h3>
+        <span class="chip">${esc(p.rank)} · ${p.skill}/${p.cap}</span></div>
+      ${bar(p.skill, p.cap, "xp")}
+      ${nextRankHint ? `<p class="muted small">${nextRankHint}</p>` : ""}
+      <div class="btnrow">
+        ${canRank ? `<button class="primary" onclick="profAction('rank','${p.id}')">Subir de rango · ${p.next_rank_cost} oro</button>` : ""}
+        ${p.kind === "gathering" && p.tool_cost
+          ? `<button onclick="profAction('tool','${p.id}')">Mejorar herramienta · ${p.tool_cost} oro</button>` : ""}
+        <button class="ghost danger-text" onclick="forgetProfession('${p.id}','${esc(p.name)}')">Olvidar</button>
+      </div>
+      ${p.kind === "gathering" ? `<p class="muted small">${esc(p.tool_name)} (nivel ${p.tool_tier}/3):
+        cada nivel mejora la calidad y la posibilidad de recursos raros${p.tool_maxed ? " · al máximo" : ""}.</p>` : ""}
+      ${(p.recipes || []).length ? `<h4>Recetas</h4>
+        <p class="muted small">Fabricar con color cálido sube más la habilidad. 🟠 casi siempre · 🟡 a veces · 🟢 rara vez · ⚪ ya no sube.</p>
+        ${p.recipes.filter(r => r.color !== "bloqueado").map(r => `
+          <div class="row recipe-row"><div class="grow"><b>${r.color_icon} ${esc(r.name)}</b>
+            <span class="muted small">· habilidad ${r.skill_required}</span>
+            ${productLine(r) ? `<div class="small">${esc(productLine(r))}</div>` : ""}
+            <div class="muted small">${r.materials.map(m =>
+              `${m.owned >= m.needed ? "" : "⚠️ "}${esc(m.name)} ${m.owned}/${m.needed}`).join(" · ")}</div></div>
+            <button ${r.can_craft ? "" : "disabled"}
+              onclick="craftRecipe('${r.id}',1)">Fabricar</button>
+            <button ${r.can_craft ? "" : "disabled"}
+              onclick="craftRecipe('${r.id}',5)">×5</button></div>`).join("")}
+        ${p.recipes.some(r => r.color === "bloqueado")
+          ? `<p class="muted small">🔒 ${p.recipes.filter(r => r.color === "bloqueado").length} recetas por desbloquear subiendo habilidad.</p>` : ""}` : ""}
+    </div>`;
+  };
+  view.innerHTML = `<h1 class="screen-title">${icon("hammer")} Profesiones</h1>
+    <div class="card profession-guide-card">
+      <h3>Cómo funciona</h3>
+      <p class="small"><b>1.</b> Aprende <b>hasta dos</b> profesiones gratis; Cocina no ocupa hueco.</p>
+      <p class="small"><b>2.</b> Recolecta en los puntos de tu profesión (cada intento puede dar material y subir habilidad). Con Desuello, derrota bestias en Explorar y pulsa <b>Despellejar</b>.</p>
+      <p class="small"><b>3.</b> Fabrica recetas: el equipo se equipa en la Mochila, los consumibles se usan desde la Mochila (curan o dan bonos) y los materiales se venden en el Mercado.</p>
+      <p class="muted small">Colores de habilidad: 🟠 sube casi siempre · 🟡 a veces · 🟢 rara vez · ⚪ ya no sube.</p>
+    </div>
+    ${data.active_buffs ? `<div class="card"><p>✨ <b>Bonos activos</b> · +${data.active_buffs.attack_bonus} ataque · +${data.active_buffs.defense_bonus} defensa
+      <span class="muted small">· quedan ${data.active_buffs.minutes_left} min</span></p></div>` : ""}
+    ${data.can_skin ? `<div class="card"><p>🐾 Cadáver reciente${data.skinning_pending
+      ? `: <b>${esc(data.skinning_pending.enemy_name)}</b> · da ${esc(data.skinning_pending.resource)} (Desuello ${data.skinning_pending.skill_required})` : ""}.</p>
+      <div class="btnrow"><button class="primary" onclick="skinCorpse()">Despellejar</button></div></div>`
+    : data.skinning_pending ? `<div class="card"><p>🐾 Derrotaste a
+      <b>${esc(data.skinning_pending.enemy_name)}</b> y su piel se pierde sin Desuello.
+      Aprende Desuello para despellejar bestias: da ${esc(data.skinning_pending.resource)} (habilidad ${data.skinning_pending.skill_required}).</p>
+      <div class="btnrow"><button class="primary" onclick="profAction('learn','desuello')">Aprender Desuello gratis</button></div></div>` : ""}
+    ${data.professions.map(profCard).join("")}
+    ${(data.skinning_guide || []).length ? `<h2>${icon("paw")} Guía de Desuello</h2>
+      <p class="muted small">Qué animal da qué recurso. Al derrotar una bestia
+      aparece Despellejar en Explorar; las de fin de región piden más habilidad.
+      Además del recurso propio sale el material común de la región, a veces
+      el raro y carne para Cocina si el animal es comestible.</p>
+      ${data.skinning_guide.map(g => `<div class="card skinning-region-card">
+        <h3>${esc(g.region_name)}</h3>
+        ${g.beasts.map(b => `<div class="row"><div class="grow">
+          <b>${b.icon} ${esc(b.name)}</b> <span class="muted small">Nv ${b.level}</span>
+          <div class="muted small">Da <b>${esc(b.resource)}</b> + ${esc(b.common)}
+          · raro: ${esc(b.rare)}${b.meat ? " · carne 🍖" : ""}</div></div>
+          <span class="chip">Desuello ${b.skill_required}</span></div>`).join("")}
+      </div>`).join("")}` : ""}
+    ${data.nodes.length ? `<h2>${icon("hammer")} Puntos de recolección</h2>
+      <p class="muted small">Cada personaje tiene sus propias cargas. La recolección básica siempre entrega materiales; mejorar herramienta y habilidad aumenta la posibilidad de recursos raros.</p>
+      ${data.nodes.map(n => `<div class="card gather-node-card">
+        <div class="row"><b class="grow">${esc(n.name)}</b>
+          <span class="chip">${esc(n.region_name)}</span></div>
+        <p class="muted small">${esc(n.profession_name)} ${n.skill_required}
+          ${n.color_icon} ${gainText[n.color] || ""}
+          · cargas ${n.charges_left}/${n.charges}${n.danger ? " · ⚠️ zona con enemigos" : ""}</p>
+        <div class="btnrow"><button class="${n.available ? "primary" : ""}"
+          ${n.available ? "" : "disabled"} onclick="gatherNode('${n.id}')">
+          ${n.locked ? `🔒 Necesitas ${n.skill_required} de habilidad`
+            : n.available ? `Recolectar (${n.charges_left}/${n.charges})`
+            : n.seconds_to_respawn ? `Agotado · vuelve en ${n.respawn_minutes} min`
+            : "Agotado, vuelve en unos minutos"}
+        </button></div></div>`).join("")}` : ""}`;
+}
+window.profAction = async (kind, professionId) => {
+  try {
+    const res = await api(`/api/characters/${character().id}/professions/${kind}`,
+      { method: "POST", body: { profession_id: professionId } }, 0);
+    toast(res.message); route();
+  } catch (err) { toast(friendlyError(err)); }
+};
+window.forgetProfession = async (professionId, name) => {
+  if (!confirm(`¿Olvidar ${name}? Pierdes toda la habilidad subida.`)) return;
+  window.profAction("forget", professionId);
+};
+window.gatherNode = async nodeId => {
+  try {
+    const res = await api(`/api/characters/${character().id}/professions/gather`,
+      { method: "POST", body: { node_id: nodeId } }, 0);
+    toast(res.message + (res.skill_up ? ` Habilidad ${res.skill}.` : ""));
+    route();
+  } catch (err) { toast(friendlyError(err)); }
+};
+window.craftRecipe = async (recipeId, quantity) => {
+  try {
+    const res = await api(`/api/characters/${character().id}/professions/craft`,
+      { method: "POST", body: { recipe_id: recipeId, quantity } }, 0);
+    toast(res.message + (res.skill_up ? ` Habilidad ${res.skill}.` : ""));
+    route();
+  } catch (err) { toast(friendlyError(err)); }
+};
+
+async function pageMas() {
+  syncChrome("mas");
+  const rank = account && account.rank;
+  const card = (route, ic, title, sub, badge) => `
+    <div class="card tap access-card" onclick="go('${route}')">
+      <h3>${icon(ic)} ${title} ${badgePill(badge || 0)}</h3>
+      <p class="muted small">${sub}</p></div>`;
+  view.innerHTML = `
+    <h1 class="screen-title">Más</h1>
+    <h2>Aventura</h2>
+    <div class="access-grid">
+      ${card("mazmorra", "castle", "Mazmorra", "Expediciones y jefe.")}
+      ${card("eventos", "calendar", "Eventos", "Agenda e inscripción.", badges.eventos)}
+      ${card("mercado", "market", "Mercado", "Compra y vende objetos.")}
+      ${card("explorar", "swords", "Explorar", "Combate por turnos.")}
+      ${card("profesiones", "gear", "Profesiones", "2 oficios + Cocina: recolecta, despelleja y fabrica.")}
+      ${card("mochila", "bag", "Mochila", "Equipo, materiales y pociones.")}
+    </div>
+    <h2>Comunidad</h2>
+    <div class="access-grid">
+      ${card("grupo", "people", "Grupo", "Equipo de hasta 5 y su chat.", badges.grupo)}
+      ${card("gremio", "shield", "Gremio", "Hasta 30, rangos y chat.", badges.gremio)}
+      ${card("amigos", "people", "Amigos", "Solicitudes y referidos.", badges.amigos)}
+      ${card("misiones", "scroll", "Misiones", "Campaña y contrato diario.", badges.misiones)}
+    </div>
+    <h2>Tu cuenta</h2>
+    <div class="access-grid">
+      ${card("configuracion", "gear", "Configuración", "Correo, contraseña y sesiones.")}
+      ${rank ? card("admin", "crown", "Administración", "Tu rango: " + esc(rank) + ".")
+        : card("inicio", "home", "Inicio", "Tu héroe y lo de hoy.")}
+    </div>
+    <p class="center small muted">Tu cuenta y tus personajes viven en la app,
+    con tu correo.</p>
+    <div class="btnrow"><button class="ghost danger-text" onclick="logout()">Cerrar sesión en este teléfono</button></div>`;
+}
+window.logout = async () => {
+  try { await api("/api/auth/logout", { method: "POST", body: {} }, 0); } catch (e) {}
+  account = null;
+  location.hash = "#/bienvenida";
+  route();
+};
+
+/* ---------- Router ---------- */
+const PAGES = {
+  "": pageInicio, "inicio": pageInicio,
+  "mochila": pageMochila, "equipo": pageEquipo, "explorar": pageExplorar,
+  "misiones": pageMisiones, "mercado": pageMercado, "mas": pageMas,
+  "mazmorra": pageMazmorra, "grupo": pageGrupo, "gremio": pageGremio,
+  "amigos": pageAmigos, "eventos": pageEventos, "admin": pageAdmin,
+  "configuracion": pageConfiguracion, "personajes": pagePersonajes,
+  "profesiones": pageProfesiones
+};
+const PUBLIC_PAGES = {
+  "bienvenida": pageBienvenida, "entrar": pageEntrar,
+  "registro": pageRegistro,
+  "verificar": pageEntrar,
+  "recuperar": () => pageCodigo("reset")
+};
+const CREATION_STEPS = { "crear": 1, "crear/raza": 2, "crear/clase": 3,
+                         "crear/nombre": 4 };
+window.route = async function route() {
+  const name = (location.hash.replace(/^#\//, "") || "inicio").split("?")[0];
+  document.body.dataset.page = (name || "inicio").replace(/\//g, "-");
+  view.dataset.page = document.body.dataset.page;
+  if (!account) {
+    try { await loadAccount(); } catch (err) { account = null; }
+  }
+  if (!account) {
+    try { authStatus = await api("/api/auth/status", {}, 0); } catch (e) {}
+    const page = PUBLIC_PAGES[name] || pageBienvenida;
+    try { page(); } catch (err) { fail(err); }
+    window.scrollTo(0, 0);
+    return;
+  }
+  if (PUBLIC_PAGES[name]) { location.hash = "#/inicio"; return; }
+  try {
+    if (CREATION_STEPS[name]) await pageCrear(CREATION_STEPS[name]);
+    else await (PAGES[name] || pageInicio)();
+  } catch (err) { fail(err); }
+  window.scrollTo(0, 0);
+};
+const NOTICE_MESSAGES = {
+  "cuenta-suspendida": "Esta cuenta está suspendida.",
+  "demasiados-intentos": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo."
+};
+(function readNoticeCookie() {
+  const match = document.cookie.match(/(?:^|; )game_ank_notice=([^;]*)/);
+  if (!match) return;
+  document.cookie = "game_ank_notice=; Max-Age=0; Path=/";
+  const message = NOTICE_MESSAGES[decodeURIComponent(match[1])];
+  if (message) { authNotice = message; location.hash = "#/entrar"; }
+})();
+window.addEventListener("hashchange", route);
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/app/sw.js").catch(() => {});
+}
+route();
