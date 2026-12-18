@@ -4,7 +4,8 @@
 - Se conserva el diseño vertical móvil, navegación inferior y modo horizontal/escritorio con barra lateral.
 - No se han cambiado endpoints, lógica de recompensas, combate ni datos persistentes.
 - Caché PWA: v20.
-- La integración depende de CI verde y revisión visual en equipos reales; Render aún no está confirmado.
+- **CI verde** en el commit de código `0793fdabc2c1ec141579e0eba328f01f2ad2ebcf`: compilación Python, sintaxis JS, 571 pruebas y simulación de 101.760 combates.
+- Pendiente la revisión visual en equipos reales y la confirmación de Render; la PR #83 continúa abierta.
 
 
 
