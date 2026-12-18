@@ -5294,7 +5294,7 @@ async def dungeon_confirm_callback(callback: CallbackQuery, db: GameDatabase) ->
         await callback.answer("Ese personaje no te pertenece.", show_alert=True)
         return
     from dungeon_data import ALL_DUNGEON_ACTIVITIES, DUNGEON_DIFFICULTIES
-    from party_roles import analyze_party, ROLE_NAMES
+    from party_roles import analyze_party, ROLE_NAMES, role_for_class
 
     activity = ALL_DUNGEON_ACTIVITIES.get(activity_id)
     mode = DUNGEON_DIFFICULTIES.get(difficulty)
@@ -5382,17 +5382,30 @@ async def dungeon_start_callback(callback: CallbackQuery, db: GameDatabase) -> N
     else:
         await callback.answer("Solicitud inválida.", show_alert=True)
         return
+    from dungeon_data import ALL_DUNGEON_ACTIVITIES
+    from party_roles import analyze_party
+
+    if dungeon_id not in ALL_DUNGEON_ACTIVITIES:
+        await callback.answer("Mazmorra o jefe de mundo inexistente.", show_alert=True)
+        return
     group = get_group_for_character(db, character["id"])
     if not group:
-        group_id = create_group(db, character["id"])
-        group = get_group_for_character(db, character["id"]) if group_id else None
-    if not group:
-        await callback.answer("No se pudo preparar el grupo.", show_alert=True)
+        await callback.answer("No puedes entrar en solitario. Crea un grupo e invita a cuatro jugadores.", show_alert=True)
         return
     if int(group["leader_character_id"]) != int(character["id"]):
         await callback.answer("Solo el líder del grupo puede iniciar la expedición.", show_alert=True)
         return
     member_ids = [int(member["id"]) for member in group["members"]]
+    if len(member_ids) != 5:
+        await callback.answer(
+            f"El grupo debe tener exactamente cinco jugadores. Ahora tiene {len(member_ids)}.",
+            show_alert=True,
+        )
+        return
+    composition = analyze_party(group["members"])
+    if not composition["ready"]:
+        await callback.answer("Composición insuficiente: " + " ".join(composition["issues"]), show_alert=True)
+        return
     for member_id in member_ids:
         battle = db.get_battle(member_id)
         if battle and battle.get("status") == "active":
