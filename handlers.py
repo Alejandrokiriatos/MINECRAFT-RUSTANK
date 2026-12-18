@@ -1592,6 +1592,10 @@ def _quest_is_unlocked(db: GameDatabase, character: dict, quest: dict) -> bool:
     return True
 
 
+def _quest_is_current(quest: dict | None) -> bool:
+    return bool(quest) and int(quest.get("level", 1)) <= MAX_CHARACTER_LEVEL
+
+
 @router.callback_query(F.data.startswith("quest:board:"))
 async def quest_board(callback: CallbackQuery, db: GameDatabase) -> None:
     if not callback.message:
@@ -1611,7 +1615,7 @@ async def quest_board(callback: CallbackQuery, db: GameDatabase) -> None:
     if not character:
         await callback.answer("Ese personaje no te pertenece.", show_alert=True)
         return
-    quest_ids = list(QUESTS)
+    quest_ids = [quest_id for quest_id, quest in QUESTS.items() if _quest_is_current(quest)]
     page_size = 8
     page_count = max(1, (len(quest_ids) + page_size - 1) // page_size)
     if page >= page_count:
@@ -1688,7 +1692,7 @@ async def quest_accept(callback: CallbackQuery, db: GameDatabase) -> None:
     quest_id = parts[3]
     character = db.get_character(character_id, callback.from_user.id)
     quest = QUESTS.get(quest_id)
-    if not character or not quest or not _quest_is_unlocked(db, character, quest):
+    if not character or not _quest_is_current(quest) or not _quest_is_unlocked(db, character, quest):
         await callback.answer("Esta misión todavía está bloqueada.", show_alert=True)
         return
     if not db.start_quest(character_id, quest_id):
@@ -1724,7 +1728,7 @@ async def quest_hunt(callback: CallbackQuery, db: GameDatabase) -> None:
     character = db.get_character(character_id, callback.from_user.id)
     progress = db.get_quest(character_id, quest_id)
     quest = QUESTS.get(quest_id)
-    if not character or not quest or quest["type"] != "hunt" or not progress or progress["status"] != "active":
+    if not character or not _quest_is_current(quest) or quest["type"] != "hunt" or not progress or progress["status"] != "active":
         await callback.answer("No tienes ese encargo de caza activo.", show_alert=True)
         return
     await callback.answer()
@@ -1752,7 +1756,7 @@ async def quest_investigate(callback: CallbackQuery, db: GameDatabase) -> None:
     character = db.get_character(character_id, callback.from_user.id)
     quest = QUESTS.get(quest_id)
     progress = db.get_quest(character_id, quest_id)
-    if not character or not quest or quest["type"] != "investigate" or not progress or progress["status"] != "active" or progress["stage"] != 0:
+    if not character or not _quest_is_current(quest) or quest["type"] != "investigate" or not progress or progress["status"] != "active" or progress["stage"] != 0:
         await callback.answer("No puedes avanzar esa investigación ahora.", show_alert=True)
         return
     if not db.set_quest_stage(character_id, quest_id, 1, expected_stage=0):
@@ -1782,7 +1786,7 @@ async def quest_continue(callback: CallbackQuery, db: GameDatabase) -> None:
     character = db.get_character(character_id, callback.from_user.id)
     quest = QUESTS.get(quest_id)
     progress = db.get_quest(character_id, quest_id)
-    if not character or not quest or quest["type"] != "investigate" or not progress or progress["status"] != "active" or progress["stage"] != 1:
+    if not character or not _quest_is_current(quest) or quest["type"] != "investigate" or not progress or progress["status"] != "active" or progress["stage"] != 1:
         await callback.answer("No tienes una decisión pendiente.", show_alert=True)
         return
     await callback.answer()
@@ -1808,7 +1812,7 @@ async def quest_choice(callback: CallbackQuery, db: GameDatabase) -> None:
     character = db.get_character(character_id, callback.from_user.id)
     quest = QUESTS.get(quest_id)
     progress = db.get_quest(character_id, quest_id)
-    if (not character or not quest or quest["type"] != "investigate"
+    if (not character or not _quest_is_current(quest) or quest["type"] != "investigate"
             or choice_id not in quest.get("choices", {})
             or not progress or progress["status"] != "active" or progress["stage"] != 1):
         await callback.answer("Esa elección ya no está disponible.", show_alert=True)
@@ -1855,7 +1859,7 @@ async def quest_report(callback: CallbackQuery, db: GameDatabase) -> None:
     character = db.get_character(character_id, callback.from_user.id)
     quest = QUESTS.get(quest_id)
     progress = db.get_quest(character_id, quest_id)
-    if not character or not quest or not progress or progress["status"] != "active":
+    if not character or not _quest_is_current(quest) or not progress or progress["status"] != "active":
         await callback.answer("No tienes esa misión activa.", show_alert=True)
         return
     if quest["type"] == "investigate" and progress["stage"] != 2:
