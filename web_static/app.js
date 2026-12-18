@@ -34,7 +34,7 @@ async function api(path, options = {}, retries = 2) {
   let lastError;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const res = await fetch(path, opts);
+      const res = await fetch(path, { ...opts, cache: "no-store" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const err = new Error(data.error || "Algo falló. Inténtalo de nuevo.");
@@ -1854,41 +1854,52 @@ window.friendsTabSet = tab => {
   pageAmigos();
 };
 
-async function pageAmigos() {
-  loading();
-  const data = await api("/api/friends");
+async function pageAmigos(silent = false) {
+  if (!silent) loading();
+  // El emisor ve la aceptación del otro sin salir y volver a entrar.
+  const data = await api("/api/friends?refresh=" + Date.now());
   setBadge("amigos", data.requests.length);
   syncChrome("mas");
   const playerName = p => esc(p.character_name || p.display_name || p.first_name || p.username || "Jugador");
-  const tabButtons = `<div class="btnrow friends-tabs">
-    <button class="${window.friendsTab === "list" ? "primary" : ""}" onclick="friendsTabSet('list')">👥 Mis amigos (${data.friends.length})</button>
-    <button class="${window.friendsTab === "search" ? "primary" : ""}" onclick="friendsTabSet('search')">🔎 Buscar amigos</button>
-  </div>`;
-  const requests = data.requests.length ? `<h2>${icon("book")} Solicitudes recibidas</h2>
-    ${data.requests.map(r => `<div class="card row between friend-request-card">
-      <div><b>${playerName(r)}</b><p class="small muted">Quiere agregarte a sus amigos.</p></div>
-      <button class="primary" onclick="friendAccept('${esc(r.identifier)}')">✓ Aceptar</button>
-    </div>`).join("")}` : "";
-  const friends = data.friends.length ? data.friends.map(f => `<div class="card row between friend-card">
-      <div><b>${playerName(f)}</b><p class="small muted">Amigo</p></div>
-      <span class="chip">✓ Conectados como amigos</span>
-    </div>`).join("") : `<div class="card center muted">Todavía no tienes amigos. Entra en «Buscar amigos» para encontrar jugadores.</div>`;
-  const search = `<div class="card friend-search-panel">
-      <p class="small muted">Busca por nombre del personaje. También puedes buscar por username.</p>
-      <div class="btnrow">
-        <input id="friend-name" maxlength="40" placeholder="Nombre del jugador..." onkeydown="if(event.key==='Enter') friendSearch()">
-        <button class="primary" onclick="friendSearch()" aria-label="Buscar amigos">${icon("search")} Buscar</button>
-      </div>
-      <div id="friend-search-results" class="stack"></div>
-    </div>`;
-  view.innerHTML = `<h1 class="screen-title">${icon("people")} Amigos</h1>${tabButtons}
-    ${window.friendsTab === "list" ? requests + `<h2>${icon("people")} Mis amigos</h2>` + friends
-      + `<div class="card referral-card"><h3>${icon("gem")} Tu código de referido</h3>
-        <div class="code-box"><b>${esc(data.referral_code || "—")}</b>
-          <button onclick="copyReferral('${esc(data.referral_code || "")}')">Copiar</button></div>
-        <p class="small muted">Comparte tu código. Si alguien se registra con él y llega al nivel 5, ambos reciben 100 monedas.</p></div>`
-      : `<h2>${icon("search")} Encontrar jugadores</h2>` + search}`;
+  const tabButtons = '<div class="btnrow friends-tabs">'
+    + '<button class="' + (window.friendsTab === "list" ? "primary" : "") + '" onclick="friendsTabSet(\\'list\\')">👥 Mis amigos (' + data.friends.length + ')</button>'
+    + '<button class="' + (window.friendsTab === "search" ? "primary" : "") + '" onclick="friendsTabSet(\\'search\\')">🔎 Buscar amigos</button>'
+    + (window.friendsTab === "list" ? '<button onclick="friendsRefresh()">↻ Actualizar</button>' : "")
+    + '</div>';
+  const requests = data.requests.length ? '<h2>' + icon("book") + ' Solicitudes recibidas</h2>'
+    + data.requests.map(r => '<div class="card row between friend-request-card">'
+      + '<div><b>' + playerName(r) + '</b><p class="small muted">Quiere agregarte a sus amigos.</p></div>'
+      + '<button class="primary" onclick="friendAccept(\\'' + esc(r.identifier) + '\\')">✓ Aceptar</button>'
+      + '</div>').join("") : "";
+  const friends = data.friends.length ? data.friends.map(f => '<div class="card row between friend-card">'
+      + '<div><b>' + playerName(f) + '</b><p class="small muted">Amigo</p></div>'
+      + '<span class="chip">✓ Conectados como amigos</span></div>').join("")
+    : '<div class="card center muted">Todavía no tienes amigos. Entra en «Buscar amigos» para encontrar jugadores.</div>';
+  const search = '<div class="card friend-search-panel">'
+      + '<p class="small muted">Busca por nombre del personaje. También puedes buscar por username.</p>'
+      + '<div class="btnrow"><input id="friend-name" maxlength="40" placeholder="Nombre del jugador..." onkeydown="if(event.key===\\'Enter\\') friendSearch()">'
+      + '<button class="primary" onclick="friendSearch()" aria-label="Buscar amigos">' + icon("search") + ' Buscar</button></div>'
+      + '<div id="friend-search-results" class="stack"></div></div>';
+  view.innerHTML = '<h1 class="screen-title">' + icon("people") + ' Amigos</h1>' + tabButtons
+    + (window.friendsTab === "list"
+      ? requests + '<h2>' + icon("people") + ' Mis amigos</h2>' + friends
+        + '<div class="card referral-card"><h3>' + icon("gem") + ' Tu código de referido</h3>'
+        + '<div class="code-box"><b>' + esc(data.referral_code || "—") + '</b>'
+        + '<button onclick="copyReferral(\\'' + esc(data.referral_code || "") + '\\')">Copiar</button></div>'
+        + '<p class="small muted">Comparte tu código. Si alguien se registra con él y llega al nivel 5, ambos reciben 100 monedas.</p></div>'
+      : '<h2>' + icon("search") + ' Encontrar jugadores</h2>' + search);
+  if (!window.friendsPollTimer) {
+    window.friendsPollTimer = setInterval(() => {
+      if (document.visibilityState === "visible"
+          && document.body.dataset.page === "amigos"
+          && window.friendsTab !== "search") {
+        pageAmigos(true).catch(() => {});
+      }
+    }, 15000);
+  }
 }
+window.friendsRefresh = () => pageAmigos(true);
+
 window.copyReferral = async code => {
   if (!code) return;
   try { await navigator.clipboard.writeText(code); toast("Código copiado."); }
