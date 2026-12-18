@@ -1,4 +1,4 @@
-"""Cinco técnicas activas provisionales por clase; el balance definitivo sigue pendiente."""
+"""Ocho técnicas activas progresivas por clase hasta nivel 60; balance en evolución."""
 from __future__ import annotations
 
 CLASS_ABILITIES = {
