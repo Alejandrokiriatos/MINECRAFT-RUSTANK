@@ -5180,48 +5180,68 @@ async def community_guild_menu_callback(
 
 
 async def _show_dungeons(message: Message, db: GameDatabase, character: dict, *, edit: bool = False) -> None:
-    from dungeon_data import DUNGEON_DIFFICULTIES, available_dungeons
+    from dungeon_data import (
+        DUNGEON_DIFFICULTIES, available_dungeons, available_world_bosses,
+    )
+    from party_roles import analyze_party
 
     back = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text="↩️ Volver al personaje", callback_data=f"char:{character['id']}")
     ]])
-    available = available_dungeons(int(character["level"]))
-    if not available:
-        await _render_screen(
-            message,
-            "🏰 <b>Mazmorras</b>\n"
-            f"Personaje: <b>{html.escape(character['name'])}</b> · Nivel {character['level']}\n\n"
-            "Las mazmorras se desbloquean al alcanzar el nivel 5. "
-            "Sigue con misiones y combate para subir de nivel.",
-            back, edit=edit,
-        )
-        return
-    lines = [
-        "🏰 <b>Mazmorras disponibles</b>",
-        f"Personaje: <b>{html.escape(character['name'])}</b> · Nivel {character['level']}",
+    level = int(character["level"])
+    # En Telegram se muestran las cinco expediciones más recientes para no
+    # superar el límite de botones; la web conserva el catálogo completo.
+    available = [
+        row for row in available_dungeons(level)
+        if int(row["min_level"]) >= max(1, level - 4)
     ]
-    buttons = []
-    for dungeon in available:
+    bosses = available_world_bosses(level)
+    group = get_group_for_character(db, int(character["id"]))
+    composition = analyze_party(group["members"] if group else [])
+    lines = [
+        "🏰 <b>Mazmorras y jefes de mundo</b>",
+        f"Personaje: <b>{html.escape(character['name'])}</b> · Nivel {level}",
+        "",
+        "<b>Grupo obligatorio de cinco:</b> 1 Tanque + 1 Sanador + 3 DPS recomendados.",
+        f"Grupo actual: {len(group['members']) if group else 0}/5",
+    ]
+    if composition["issues"]:
+        lines.extend("⚠️ " + html.escape(issue) for issue in composition["issues"])
+    elif not composition["ideal"]:
         lines.append(
-            f"\n<b>{html.escape(dungeon['name'])}</b> · Nivel mínimo {dungeon['min_level']}"
-            f"\n{html.escape(dungeon['description'])}"
+            f"⚠️ Daño del grupo reducido a {round(composition['damage_multiplier'] * 100)}% por falta de DPS."
         )
+    else:
+        lines.append("✅ Composición equilibrada.")
+    buttons = []
+
+    for activity in available + bosses:
+        title = activity["name"]
+        if activity.get("world_boss"):
+            lines.append(f"\n🌋 <b>Jefe de mundo: {html.escape(title)}</b> · Nivel {activity['min_level']}")
+        else:
+            lines.append(f"\n🏰 <b>{html.escape(title)}</b> · Nivel {activity['min_level']}")
+        lines.append(html.escape(activity["description"]))
         for difficulty_id, mode in DUNGEON_DIFFICULTIES.items():
-            required = max(int(dungeon["min_level"]), int(mode["min_level"]))
-            if int(character["level"]) >= required:
+            required = max(int(activity["min_level"]), int(mode["min_level"]))
+            if level >= required:
                 buttons.append([InlineKeyboardButton(
-                    text=f"{dungeon['name']} · {mode['name']}",
-                    callback_data=f"dungeon:confirm:{character['id']}:{dungeon['id']}:{difficulty_id}",
+                    text=f"{'🌋' if activity.get('world_boss') else '⚔️'} {title} · {mode['name']}",
+                    callback_data=f"dungeon:confirm:{character['id']}:{activity['id']}:{difficulty_id}",
                 )])
             else:
                 lines.append(f"   • {mode['name']}: se desbloquea en nivel {required}.")
-    lines.append("\nPuedes entrar solo o con un grupo de hasta cinco personajes. "
-                 "Al pulsar una dificultad verás un resumen antes de entrar.")
+    lines.append(
+        "\nSin cinco miembros, un Tanque y un Sanador no se puede iniciar. "
+        "Si falta daño, la expedición se alarga y aumenta el riesgo de derrota."
+    )
     buttons.append([InlineKeyboardButton(
         text="↩️ Volver al personaje", callback_data=f"char:{character['id']}"
     )])
-    await _render_screen(message, "\n".join(lines),
-                         InlineKeyboardMarkup(inline_keyboard=buttons), edit=edit)
+    await _render_screen(
+        message, "\n".join(lines),
+        InlineKeyboardMarkup(inline_keyboard=buttons), edit=edit,
+    )
 
 
 @router.message(Command("mazmorras"))
