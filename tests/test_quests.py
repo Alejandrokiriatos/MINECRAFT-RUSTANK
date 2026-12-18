@@ -307,3 +307,47 @@ def test_investigation_stage_rejects_invalid_or_skipped_transitions(tmp_path):
     assert not db.set_quest_stage(cid, "caravana_01", 3)
     assert not db.set_quest_stage(cid, "caravana_01", 2)
     assert db.get_quest(cid, "caravana_01")["stage"] == 0
+
+
+def test_paid_contract_spends_gold_once_and_keeps_non_gold_rewards(tmp_path):
+    db = GameDatabase(tmp_path / "paid-contract.sqlite3")
+    db.initialize()
+    character_id = make_character(db, 901)
+    with db.connection() as conn:
+        conn.execute("UPDATE characters SET gold=100 WHERE id=?", (character_id,))
+    assert db.start_quest(character_id, "commission_aster_01", 60) is True
+    assert db.get_character(character_id, 901)["gold"] == 40
+    assert db.start_quest(character_id, "commission_aster_01", 60) is False
+    assert db.get_character(character_id, 901)["gold"] == 40
+    with db.connection() as conn:
+        ledger = conn.execute(
+            "SELECT amount,category,reference_id FROM gold_transactions WHERE character_id=?",
+            (character_id,),
+        ).fetchall()
+    assert [tuple(row) for row in ledger] == [(-60, "paid_quest", "commission_aster_01")]
+
+
+def test_paid_contract_rejects_insufficient_gold_without_starting_or_charging(tmp_path):
+    db = GameDatabase(tmp_path / "paid-contract-poor.sqlite3")
+    db.initialize()
+    character_id = make_character(db, 902)
+    with db.connection() as conn:
+        conn.execute("UPDATE characters SET gold=20 WHERE id=?", (character_id,))
+    assert db.start_quest(character_id, "commission_aster_01", 60) is False
+    assert db.get_character(character_id, 902)["gold"] == 20
+    assert db.get_quest(character_id, "commission_aster_01") is None
+
+
+def test_paid_contracts_have_valid_prerequisites_and_non_gold_rewards():
+    from combat_data import ENEMIES
+    from item_data import get_item
+    ids = set(QUESTS)
+    paid = [quest for quest in QUESTS.values() if quest.get("cost_gold", 0) > 0]
+    assert len(paid) == 4
+    for quest in paid:
+        assert quest["gold"] == 0
+        assert quest["xp"] > 0
+        assert quest["enemy_id"] in ENEMIES
+        assert all(required in ids for required in quest.get("prerequisites", []))
+        assert quest.get("items")
+        assert all(get_item(item_id) for item_id in quest["items"])
