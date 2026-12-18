@@ -50,8 +50,12 @@ def _base_enemy_for_level(level: int) -> tuple[str, dict]:
 
 for level, fallback_name in enumerate(LATE_GAME_DUNGEON_NAMES[:MAX_DUNGEON_LEVEL], start=1):
     base_id, base = _base_enemy_for_level(level)
-    dungeon_name, normal_name, elite_name, boss_name, description, boss_description = (
+    dungeon_name, normal_name, elite_name, boss_name, boss_description = (
         DUNGEON_CONTENT_BY_LEVEL[level]
+    )
+    description = (
+        f"{dungeon_name}: supera sus defensas, descubre el origen de la amenaza "
+        f"y abre el camino hacia el jefe final. {boss_description}"
     )
     normal_id = f"dungeon_guard_{level:02d}"
     elite_id = f"dungeon_elite_{level:02d}"
