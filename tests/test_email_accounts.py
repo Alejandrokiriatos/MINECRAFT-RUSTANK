@@ -64,6 +64,42 @@ def test_register_any_email_and_play_without_telegram(db, mailer):
     assert session_account(db, again["token"]) == account_id
 
 
+def test_optional_referral_is_attached_during_signup_and_rewards_at_level_five(db):
+    from community_systems import get_referral_code, apply_referral_milestone
+    import game_service as svc
+
+    referrer = email_auth.register(db, "inviter@example.com", PASSWORD, None)
+    referrer_id = session_account(db, referrer["token"])
+    referrer_character = svc.create_character(
+        db, referrer_id, "InviterHero", "pacto", "auralis", "bastion")
+    code = get_referral_code(db, referrer_id)
+
+    referred = email_auth.register(
+        db, "newplayer@example.com", PASSWORD, None,
+        referral_code=code.lower())
+    referred_id = session_account(db, referred["token"])
+    assert referred["referral_registered"] is True
+    assert referred_id != referrer_id
+
+    referred_character = svc.create_character(
+        db, referred_id, "NewHero", "pacto", "auralis", "bastion")
+    with db.connection() as conn:
+        assert apply_referral_milestone(conn, referred_character, 5) is True
+        assert apply_referral_milestone(conn, referred_character, 6) is False
+    assert db.get_character(referrer_character, referrer_id)["gold"] == 100
+    assert db.get_character(referred_character, referred_id)["gold"] == 100
+
+
+def test_invalid_optional_referral_does_not_create_account(db):
+    before = db.count_users()
+    with pytest.raises(email_auth.AuthError) as exc:
+        email_auth.register(
+            db, "invalid-ref@example.com", PASSWORD, None,
+            referral_code="NOTREAL")
+    assert exc.value.status == 400
+    assert db.count_users() == before
+
+
 def test_duplicate_variants_rejected_any_domain_allowed(db, mailer):
     register_verified(db, mailer, "dueno@gmail.com")
     for variant in ("dueno@gmail.com", "d.u.e.n.o@gmail.com",
