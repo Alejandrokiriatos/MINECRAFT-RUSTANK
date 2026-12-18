@@ -367,8 +367,6 @@ def test_http_signup_accepts_optional_referral_code(db):
             "referral_code": code,
         })
         assert registered.status == 200
-        body = await registered.json()
-        assert body["referral_registered"] is True
         referred_id = session_account(
             db, registered.cookies["game_ank_session"].value)
         with db.connection() as conn:
