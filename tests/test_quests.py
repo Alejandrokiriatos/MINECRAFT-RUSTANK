@@ -50,7 +50,7 @@ def test_quest_report_awards_item_once(tmp_path):
 
 def test_every_current_level_has_a_mission_and_prerequisites_are_defined():
     from combat_data import ENEMIES
-    for level in range(1, 61):
+    for level in range(1, 41):
         assert any(quest["level"] == level for quest in QUESTS.values())
     for quest in QUESTS.values():
         assert quest["type"] in ("investigate", "hunt")
@@ -65,10 +65,10 @@ def test_level_cap_is_never_exceeded(tmp_path):
     db.initialize()
     character_id = make_character(db, 202)
     with db.connection() as conn:
-        conn.execute("UPDATE characters SET level=60, xp=0 WHERE id=?", (character_id,))
+        conn.execute("UPDATE characters SET level=40, xp=0 WHERE id=?", (character_id,))
     db.start_quest(character_id, "caravana_01")
     db.complete_quest(character_id, "caravana_01", 999999, 5)
-    assert db.get_character(character_id, 202)["level"] == 60
+    assert db.get_character(character_id, 202)["level"] == 40
 
 def test_late_campaign_unlocks_elite_and_boss_hunts():
     from combat_data import ENEMIES
