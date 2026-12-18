@@ -53,7 +53,7 @@ def test_pwa_theme_and_install_icon_match_the_medieval_palette():
 
 
 def test_service_worker_shell_uses_the_current_visual_cache():
-    assert 'const CACHE = "game-ank-shell-v17"' in SW
+    assert 'const CACHE = "game-ank-shell-v18"' in SW
     for asset in ("/app", "/app/app.css", "/app/app.js", "/app/icon.svg",
                   "/app/manifest.webmanifest"):
         assert asset in SW
