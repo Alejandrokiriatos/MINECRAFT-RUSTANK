@@ -1594,7 +1594,8 @@ async function pageMazmorra() {
   const tanks = countRole("tank"), healers = countRole("healer");
   const dps = countRole("damage"), support = countRole("support");
   const ready = members.length === 5 && tanks >= 1 && healers >= 1;
-  window.dungeonPartyReady = ready;
+  const canLaunch = ready && Boolean(data.group?.is_leader);
+  window.dungeonPartyReady = canLaunch;
   const groupSummary = data.group
     ? `<div class="card dungeon-party-card">
         <h3>Composición de la compañía · ${members.length}/5</h3>
@@ -1605,7 +1606,7 @@ async function pageMazmorra() {
           <span>✨ Apoyo: <b>${support}</b></span>
         </div>
         <p class="small ${ready ? "ok-text" : "muted"}">${ready
-          ? (dps === 0 ? "Sin DPS: podéis entrar, pero el daño baja al 62% y el jefe tendrá más salud." : dps === 1 ? "Solo hay un DPS: el daño baja al 82% y la pelea será bastante más larga." : "Composición válida. El líder puede iniciar.")
+          ? (dps === 0 ? "Sin DPS: podéis entrar, pero el daño baja al 62% y el jefe tendrá más salud." : dps === 1 ? "Solo hay un DPS: el daño baja al 82% y la pelea será bastante más larga." : data.group.is_leader ? "Composición válida. El líder puede iniciar." : "Composición válida. Espera a que el líder inicie.")
           : "Para iniciar hacen falta exactamente cinco jugadores, al menos un Tanque y un Sanador."}</p>
         <p class="small muted">${members.map(m => esc(m.name) + " · " + esc(m.role_name || m.role)).join(" · ")}</p>
         ${data.group.is_leader ? "<p class='small muted'>Eres el líder: puedes iniciar cuando la compañía esté preparada.</p>" : "<p class='small muted'>Solo el líder puede iniciar la expedición.</p>"}
