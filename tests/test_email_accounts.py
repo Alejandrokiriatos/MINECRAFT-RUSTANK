@@ -71,7 +71,7 @@ def test_optional_referral_is_attached_during_signup_and_rewards_at_level_five(d
     referrer = email_auth.register(db, "inviter@example.com", PASSWORD, None)
     referrer_id = session_account(db, referrer["token"])
     referrer_character = svc.create_character(
-        db, referrer_id, "InviterHero", "pacto", "auralis", "bastion")
+        db, referrer_id, "InviterHero", "pacto", "auralis", "bastion")["id"]
     code = get_referral_code(db, referrer_id)
 
     referred = email_auth.register(
@@ -82,7 +82,7 @@ def test_optional_referral_is_attached_during_signup_and_rewards_at_level_five(d
     assert referred_id != referrer_id
 
     referred_character = svc.create_character(
-        db, referred_id, "NewHero", "pacto", "auralis", "bastion")
+        db, referred_id, "NewHero", "pacto", "auralis", "bastion")["id"]
     with db.connection() as conn:
         assert apply_referral_milestone(conn, referred_character, 5) is True
         assert apply_referral_milestone(conn, referred_character, 6) is False
