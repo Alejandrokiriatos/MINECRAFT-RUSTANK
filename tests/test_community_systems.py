@@ -295,6 +295,16 @@ def test_dungeon_requires_level_and_rejects_duplicate_or_oversized_party(tmp_pat
     high = make_level_five_hero(db, 6102, "dungeon_high", "DungeonHigh")
     with pytest.raises(ValueError, match="distintos"):
         simulate_dungeon(db, [high, high], "camera_cartografica", "normal", seed=1)
+    for party_size in range(1, 5):
+        incomplete = [
+            make_level_five_hero(
+                db, 6120 + party_size * 10 + index,
+                f"incomplete_{party_size}_{index}", f"Incomplete{party_size}{index}",
+            )
+            for index in range(party_size)
+        ]
+        with pytest.raises(ValueError, match="exactamente cinco"):
+            simulate_dungeon(db, incomplete, "camera_cartografica", "normal", seed=1)
     oversized = [
         make_level_five_hero(db, 6110 + index, f"dungeon_party_{index}", f"DungeonParty{index}")
         for index in range(6)
