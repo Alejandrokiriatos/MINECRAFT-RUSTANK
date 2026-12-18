@@ -1882,6 +1882,7 @@ window.friendsTabSet = tab => {
 };
 
 async function pageAmigos(silent = false) {
+  const previousScroll = silent ? window.scrollY : 0;
   if (!silent) loading();
   const data = await api("/api/friends?refresh=" + Date.now());
   const signature = JSON.stringify({
@@ -1920,6 +1921,7 @@ async function pageAmigos(silent = false) {
         + '<button onclick="copyReferral(&#39;' + esc(data.referral_code || "") + '&#39;)">Copiar</button></div>'
         + '<p class="small muted">Comparte tu código. Si alguien se registra con él y llega al nivel 5, ambos reciben 100 monedas.</p></div>'
       : '<h2>' + icon("search") + ' Encontrar jugadores</h2>' + search);
+  if (silent) window.scrollTo(0, previousScroll);
   if (!window.friendsPollTimer) {
     window.friendsPollTimer = setInterval(() => {
       if (document.visibilityState === "visible"
