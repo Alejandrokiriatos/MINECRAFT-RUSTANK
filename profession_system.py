@@ -48,18 +48,6 @@ def initialize_profession_schema(conn) -> None:
             PRIMARY KEY(character_id, node_id),
             FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
         );
-        # Conserva el estado global previo como punto de partida para los
-        # personajes que ya tenían aprendida la profesión. Después, cada uno
-        # progresa con sus propias cargas independientes.
-        for node_id, node in NODES.items():
-            conn.execute(
-                """INSERT OR IGNORE INTO character_profession_node_state(
-                       character_id,node_id,charges,respawn_at)
-                   SELECT cp.character_id, ?, pns.charges, pns.respawn_at
-                   FROM character_professions cp
-                   JOIN profession_node_state pns ON pns.node_id=?
-                   WHERE cp.profession_id=?""",
-                (node_id, node_id, node["profession"]))
         CREATE TABLE IF NOT EXISTS character_buffs (
             character_id INTEGER NOT NULL,
             buff_key TEXT NOT NULL,
@@ -78,6 +66,19 @@ def initialize_profession_schema(conn) -> None:
             FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
         );
     """)
+
+    # Conserva el estado global previo como punto de partida para los
+    # personajes que ya tenían aprendida la profesión. Después, cada uno
+    # progresa con sus propias cargas independientes.
+    for node_id, node in NODES.items():
+        conn.execute(
+            """INSERT OR IGNORE INTO character_profession_node_state(
+                   character_id,node_id,charges,respawn_at)
+               SELECT cp.character_id, ?, pns.charges, pns.respawn_at
+               FROM character_professions cp
+               JOIN profession_node_state pns ON pns.node_id=?
+               WHERE cp.profession_id=?""",
+            (node_id, node_id, node["profession"]))
 
 class ProfessionError(ValueError):
     def __init__(self, message: str, status: int = 400):
