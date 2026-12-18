@@ -2868,3 +2868,334 @@ def guild_leaderboard(db: Any, limit: int = 10) -> list[dict[str, Any]]:
             item["member_limit"] = guild_member_limit(item.get("level", 1))
             result.append(item)
         return result
+
+
+# --- Bandas de diez jugadores (abiertas a personajes con o sin gremio) ------
+
+def create_raid_group(db: Any, character_id: int, raid_id: str) -> int | str:
+    from raid_data import RAIDS, RAID_PARTY_SIZE
+    if raid_id not in RAIDS:
+        return "invalid_raid"
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        active = conn.execute(
+            """SELECT 1 FROM game_raid_members m JOIN game_raid_groups g ON g.id=m.raid_group_id
+               WHERE m.character_id=? AND g.status IN ('forming','ready')""",
+            (character_id,),
+        ).fetchone()
+        if active:
+            return "already_in_raid"
+        cursor = conn.execute(
+            "INSERT INTO game_raid_groups(leader_character_id,raid_id,status) VALUES(?,?,'forming')",
+            (character_id, raid_id),
+        )
+        group_id = int(cursor.lastrowid)
+        conn.execute(
+            "INSERT INTO game_raid_members(raid_group_id,character_id,role) VALUES(?,?,'damage')",
+            (group_id, character_id),
+        )
+        conn.execute(
+            "INSERT INTO audit_log(event,details) VALUES('raid_group_created',?)",
+            (f"group={group_id};character={character_id};raid={raid_id}",),
+        )
+        return group_id
+
+
+def invite_raid_member(db: Any, leader_character_id: int, target_username: str) -> str:
+    clean = str(target_username or "").strip().lstrip("@").casefold()
+    if not clean:
+        return "invalid"
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        group = conn.execute(
+            """SELECT g.id,g.raid_id FROM game_raid_groups g
+               JOIN game_raid_members m ON m.raid_group_id=g.id
+               WHERE m.character_id=? AND g.leader_character_id=?
+                 AND g.status='forming'""",
+            (leader_character_id, leader_character_id),
+        ).fetchone()
+        if not group:
+            return "not_leader"
+        count = int(conn.execute(
+            "SELECT COUNT(*) FROM game_raid_members WHERE raid_group_id=?", (group["id"],)
+        ).fetchone()[0])
+        if count >= 10:
+            return "full"
+        target = conn.execute(
+            """SELECT u.telegram_id FROM users u
+               WHERE lower(COALESCE(u.username,''))=?
+                  OR EXISTS (SELECT 1 FROM characters c WHERE c.telegram_id=u.telegram_id
+                             AND lower(c.name)=?)
+               ORDER BY CASE WHEN lower(COALESCE(u.username,''))=? THEN 0 ELSE 1 END
+               LIMIT 1""",
+            (clean, clean, clean),
+        ).fetchone()
+        if not target:
+            return "not_found"
+        target_id = int(target["telegram_id"])
+        if target_id == _character_owner_id(conn, leader_character_id):
+            return "self"
+        active = conn.execute(
+            """SELECT 1 FROM game_raid_members m JOIN characters c ON c.id=m.character_id
+               JOIN game_raid_groups g ON g.id=m.raid_group_id
+               WHERE c.telegram_id=? AND g.status IN ('forming','ready')""",
+            (target_id,),
+        ).fetchone()
+        if active:
+            return "already_in_raid"
+        conn.execute(
+            """INSERT INTO game_raid_invites(raid_group_id,invited_telegram_id,invited_by_character_id,status)
+               VALUES(?,?,?,'pending')
+               ON CONFLICT(raid_group_id,invited_telegram_id)
+               DO UPDATE SET invited_by_character_id=excluded.invited_by_character_id,
+                             status='pending',created_at=CURRENT_TIMESTAMP""",
+            (group["id"], target_id, leader_character_id),
+        )
+        return "sent"
+
+
+def _character_owner_id(conn: sqlite3.Connection, character_id: int) -> int:
+    row = conn.execute("SELECT telegram_id FROM characters WHERE id=?", (character_id,)).fetchone()
+    return int(row["telegram_id"]) if row else 0
+
+
+def accept_raid_invite(db: Any, telegram_id: int, character_id: int) -> str:
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        character = conn.execute(
+            "SELECT telegram_id FROM characters WHERE id=?", (character_id,)
+        ).fetchone()
+        if not character or int(character["telegram_id"]) != int(telegram_id):
+            return "not_owner"
+        active = conn.execute(
+            """SELECT 1 FROM game_raid_members m JOIN game_raid_groups g ON g.id=m.raid_group_id
+               WHERE m.character_id=? AND g.status IN ('forming','ready')""",
+            (character_id,),
+        ).fetchone()
+        if active:
+            return "already_in_raid"
+        invite = conn.execute(
+            """SELECT i.id,i.raid_group_id FROM game_raid_invites i
+               JOIN game_raid_groups g ON g.id=i.raid_group_id
+               WHERE i.invited_telegram_id=? AND i.status='pending' AND g.status='forming'
+               ORDER BY i.id DESC LIMIT 1""",
+            (telegram_id,),
+        ).fetchone()
+        if not invite:
+            return "no_invite"
+        count = int(conn.execute(
+            "SELECT COUNT(*) FROM game_raid_members WHERE raid_group_id=?",
+            (invite["raid_group_id"],),
+        ).fetchone()[0])
+        if count >= 10:
+            return "full"
+        conn.execute(
+            "INSERT INTO game_raid_members(raid_group_id,character_id,role) VALUES(?,?,'damage')",
+            (invite["raid_group_id"], character_id),
+        )
+        conn.execute("UPDATE game_raid_invites SET status='accepted' WHERE id=?", (invite["id"],))
+        if count + 1 == 10:
+            conn.execute("UPDATE game_raid_groups SET status='ready' WHERE id=?",
+                         (invite["raid_group_id"],))
+        return "joined"
+
+
+def get_raid_group_for_character(db: Any, character_id: int) -> dict[str, Any] | None:
+    with db.connection() as conn:
+        group = conn.execute(
+            """SELECT g.* FROM game_raid_groups g JOIN game_raid_members m ON m.raid_group_id=g.id
+               WHERE m.character_id=? AND g.status IN ('forming','ready')""",
+            (character_id,),
+        ).fetchone()
+        if not group:
+            return None
+        members = conn.execute(
+            """SELECT c.id,c.name,c.level,c.class_id,c.telegram_id,m.role,
+                      m.healing_assignment,m.tank_assignment
+               FROM game_raid_members m JOIN characters c ON c.id=m.character_id
+               WHERE m.raid_group_id=? ORDER BY m.joined_at,c.id""",
+            (group["id"],),
+        ).fetchall()
+        result = dict(group)
+        result["members"] = [dict(row) for row in members]
+        return result
+
+
+def raid_invites_for_user(db: Any, telegram_id: int) -> list[dict[str, Any]]:
+    with db.connection() as conn:
+        rows = conn.execute(
+            """SELECT i.id,i.raid_group_id,g.raid_id,c.name AS leader_name
+               FROM game_raid_invites i
+               JOIN game_raid_groups g ON g.id=i.raid_group_id
+               JOIN characters c ON c.id=g.leader_character_id
+               WHERE i.invited_telegram_id=? AND i.status='pending' AND g.status='forming'
+               ORDER BY i.id DESC""",
+            (telegram_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def set_raid_member_role(db: Any, character_id: int, role: str,
+                         healing_assignment: str = "", tank_assignment: str = "") -> bool:
+    if role not in ("tank", "healer", "damage", "support"):
+        return False
+    if role == "healer" and healing_assignment not in ("tank", "raid"):
+        return False
+    if role == "tank" and tank_assignment not in ("main", "off"):
+        return False
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            """SELECT c.class_id FROM characters c JOIN game_raid_members m ON m.character_id=c.id
+               JOIN game_raid_groups g ON g.id=m.raid_group_id
+               WHERE c.id=? AND g.status IN ('forming','ready')""",
+            (character_id,),
+        ).fetchone()
+        if not row or role not in get_class_group_roles(str(row["class_id"])):
+            return False
+        cursor = conn.execute(
+            """UPDATE game_raid_members SET role=?,healing_assignment=?,tank_assignment=?
+               WHERE character_id=?""",
+            (role, healing_assignment if role == "healer" else None,
+             tank_assignment if role == "tank" else None, character_id),
+        )
+        return cursor.rowcount == 1
+
+
+def leave_raid_group(db: Any, character_id: int) -> bool:
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        group = conn.execute(
+            """SELECT g.id,g.leader_character_id FROM game_raid_groups g
+               JOIN game_raid_members m ON m.raid_group_id=g.id
+               WHERE m.character_id=? AND g.status IN ('forming','ready')""",
+            (character_id,),
+        ).fetchone()
+        if not group:
+            return False
+        if int(group["leader_character_id"]) == int(character_id):
+            conn.execute("UPDATE game_raid_groups SET status='closed' WHERE id=?", (group["id"],))
+            conn.execute("DELETE FROM game_raid_invites WHERE raid_group_id=?", (group["id"],))
+            conn.execute("DELETE FROM game_raid_members WHERE raid_group_id=?", (group["id"],))
+        else:
+            conn.execute("DELETE FROM game_raid_members WHERE raid_group_id=? AND character_id=?",
+                         (group["id"], character_id))
+            conn.execute("UPDATE game_raid_groups SET status='forming' WHERE id=?", (group["id"],))
+        return True
+
+
+def save_raid_run(db: Any, raid_group_id: int, raid_id: str,
+                  seed: int, result: dict[str, Any]) -> int | None:
+    from raid_data import RAIDS, RAID_PARTY_SIZE
+    if raid_id not in RAIDS or not isinstance(result.get("rewards"), list):
+        return None
+    rewards = result["rewards"]
+    if len(rewards) != RAID_PARTY_SIZE:
+        return None
+    if any(not isinstance(r, dict) or int(r.get("character_id", 0)) <= 0
+           or min(int(r.get("xp", 0)), int(r.get("gold", 0)),
+                  int(r.get("hp_remaining", 0))) < 0
+           or (r.get("item_id") and not get_item(str(r["item_id"])))
+           for r in rewards):
+        return None
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        group = conn.execute(
+            "SELECT status,raid_id FROM game_raid_groups WHERE id=?", (raid_group_id,)
+        ).fetchone()
+        if not group or group["status"] != "ready" or group["raid_id"] != raid_id:
+            return None
+        members = conn.execute(
+            """SELECT character_id,role,healing_assignment,tank_assignment
+               FROM game_raid_members WHERE raid_group_id=?""", (raid_group_id,)
+        ).fetchall()
+        if len(members) != RAID_PARTY_SIZE:
+            return None
+        ids = {int(r["character_id"]) for r in members}
+        if ids != {int(r["character_id"]) for r in rewards}:
+            return None
+        roles = {"tank":0,"healer":0,"damage":0,"support":0}
+        for row in members:
+            roles[str(row["role"])] += 1
+        heal_assign = {str(r["healing_assignment"]) for r in members if r["role"]=="healer"}
+        tank_assign = {str(r["tank_assignment"]) for r in members if r["role"]=="tank"}
+        if roles["tank"] < 2 or roles["healer"] < 2 or roles["damage"] < 4:
+            return None
+        if not {"tank","raid"}.issubset(heal_assign) or not {"main","off"}.issubset(tank_assign):
+            return None
+        recent = conn.execute(
+            """SELECT 1 FROM game_raid_runs WHERE raid_group_id=?
+               AND created_at>=datetime('now','-5 minutes') LIMIT 1""", (raid_group_id,)
+        ).fetchone()
+        if recent:
+            return None
+        cursor = conn.execute(
+            """INSERT INTO game_raid_runs(raid_group_id,raid_id,status,seed,report_json)
+               VALUES(?,?,?,?,?)""",
+            (raid_group_id,raid_id,"completed" if result.get("success") else "failed",
+             int(seed),json.dumps(result,ensure_ascii=False,sort_keys=True)),
+        )
+        run_id = int(cursor.lastrowid)
+        for reward in rewards:
+            conn.execute(
+                """INSERT INTO game_raid_run_members(
+                       run_id,character_id,role,result_hp,xp_reward,gold_reward,item_reward
+                   ) VALUES(?,?,?,?,?,?,?)""",
+                (run_id,int(reward["character_id"]),str(reward.get("role","damage")),
+                 int(reward["hp_remaining"]),int(reward["xp"]) if result.get("success") else 0,
+                 int(reward["gold"]) if result.get("success") else 0,
+                 reward.get("item_id") if result.get("success") else None),
+            )
+        conn.execute(
+            "INSERT INTO audit_log(event,details) VALUES('raid_completed',?)",
+            (f"run={run_id};group={raid_group_id};raid={raid_id};success={int(bool(result.get('success')))}",),
+        )
+        return run_id
+
+
+def claim_raid_rewards(db: Any, run_id: int, character_id: int) -> dict[str, Any] | None:
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            """SELECT m.*,r.status FROM game_raid_run_members m
+               JOIN game_raid_runs r ON r.id=m.run_id
+               WHERE m.run_id=? AND m.character_id=? AND m.claimed=0""",
+            (run_id,character_id),
+        ).fetchone()
+        if not row:
+            return None
+        xp = int(row["xp_reward"]) if row["status"]=="completed" else 0
+        gold = int(row["gold_reward"]) if row["status"]=="completed" else 0
+        item_id = row["item_reward"] if row["status"]=="completed" else None
+        if item_id and not get_item(str(item_id)):
+            return None
+        char = conn.execute("SELECT level,xp FROM characters WHERE id=?", (character_id,)).fetchone()
+        if not char:
+            return None
+        level,new_xp = apply_experience(int(char["level"]),int(char["xp"]),xp)
+        conn.execute("UPDATE characters SET level=?,xp=?,gold=gold+? WHERE id=?",
+                     (level,new_xp,gold,character_id))
+        db._apply_level_growth(conn,character_id,level)
+        stats = conn.execute("SELECT max_hp FROM character_stats WHERE character_id=?",
+                             (character_id,)).fetchone()
+        if stats:
+            conn.execute("UPDATE character_stats SET hp=?,health_regen_at=? WHERE character_id=?",
+                         (min(int(row["result_hp"]),int(stats["max_hp"])),time.time(),character_id))
+        if item_id:
+            conn.execute(
+                """INSERT INTO inventory(character_id,item_id,quantity) VALUES(?,?,1)
+                   ON CONFLICT(character_id,item_id) DO UPDATE SET quantity=quantity+1""",
+                (character_id,item_id),
+            )
+        changed = conn.execute(
+            "UPDATE game_raid_run_members SET claimed=1 WHERE run_id=? AND character_id=? AND claimed=0",
+            (run_id,character_id),
+        )
+        if changed.rowcount != 1:
+            return None
+        conn.execute(
+            "INSERT INTO audit_log(event,details) VALUES('raid_reward_claimed',?)",
+            (f"run={run_id};character={character_id};xp={xp};gold={gold};item={item_id or ''}",),
+        )
+        return {"run_id":run_id,"xp":xp,"gold":gold,"item_id":item_id,
+                "hp_remaining":int(row["result_hp"])}
