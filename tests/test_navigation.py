@@ -306,7 +306,7 @@ def test_character_screen_explains_the_current_level_cap():
 
     rendered = _character_text(character)
 
-    assert "Límite actual alcanzado (40)" in rendered
+    assert "Límite actual alcanzado (60)" in rendered
     assert "12500 XP acumulada para futuras expansiones" in rendered
 
 
