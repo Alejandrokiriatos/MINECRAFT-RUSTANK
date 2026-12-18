@@ -693,3 +693,6 @@ QUESTS = {
         "xp": 6400, "gold": 1680, "items": ["name_without_shadow"],
     },
 }
+
+from late_game_content import LATE_GAME_QUESTS
+QUESTS.update(LATE_GAME_QUESTS)
