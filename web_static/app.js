@@ -1201,7 +1201,7 @@ async function pageExplorar() {
       <p>${icon("heart")} <b>${data.hp}/${data.max_hp}</b>
       <span class="muted small">· recuperas +${data.regen_per_minute} por minuto fuera de combate</span></p>
       ${bar(data.hp, data.max_hp)}
-      <p><b>${esc(data.zone_name || "Aster")}</b> · Región de nivel ${data.character.level <= 10 ? "1–10" : data.character.level <= 20 ? "11–20" : data.character.level <= 30 ? "21–30" : data.character.level <= 40 ? "31–40" : data.character.level <= 50 ? "41–50" : "51–60"}</p>
+      <p><b>${esc(data.zone_name || "Aster")}</b> · Región de nivel ${Math.min(40, Number(data.character.level) || 1) <= 10 ? "1–10" : Math.min(40, Number(data.character.level) || 1) <= 20 ? "11–20" : Math.min(40, Number(data.character.level) || 1) <= 30 ? "21–30" : "31–40"}</p>
       <p class="small muted">Enemigos de tu región y tu rango de nivel.
       Nivel recomendado: el de cada enemigo; si te supera, pega más fuerte.</p>
     </div>
@@ -1583,7 +1583,8 @@ async function pageMazmorra() {
     { id: "salinas", name: "Salinas de Orveth", min: 21, max: 30 },
     { id: "vaelora", name: "Bosque de Vaelora", min: 31, max: 40 },
   ];
-  const currentRegion = dungeonRegions.find(r => data.character.level >= r.min && data.character.level <= r.max) || dungeonRegions[0];
+  const currentLevel = Math.min(40, Math.max(1, Number(data.character.level) || 1));
+  const currentRegion = dungeonRegions.find(r => currentLevel >= r.min && currentLevel <= r.max) || dungeonRegions[0];
   if (!dungeonRegions.some(r => r.id === window.dungeonRegion)) window.dungeonRegion = currentRegion.id;
   const shownDungeons = window.dungeonRegion === "all" ? data.dungeons
     : data.dungeons.filter(d => {
@@ -2022,8 +2023,8 @@ async function pageEventos() {
       <input id="ev-title" maxlength="60" placeholder="Título">
       <input id="ev-desc" maxlength="500" placeholder="Descripción">
       <input id="ev-when" placeholder="2026-12-20T20:00:00-05:00">
-      <div class="row"><input id="ev-min" type="number" value="1" min="1" max="60">
-      <input id="ev-max" type="number" value="60" min="1" max="60">
+      <div class="row"><input id="ev-min" type="number" value="1" min="1" max="40">
+      <input id="ev-max" type="number" value="40" min="1" max="40">
       <input id="ev-cap" type="number" value="100" min="1" max="500"></div>
       <p class="small muted">Nivel mínimo · máximo · plazas. Fecha con zona horaria.</p>
       <div class="btnrow"><button class="primary" onclick="eventCreate()">Publicar</button></div></div>` : ""}`;
@@ -2036,7 +2037,7 @@ window.eventCreate = () => act("/api/events", {
   description: document.getElementById("ev-desc").value.trim(),
   starts_at: document.getElementById("ev-when").value.trim(),
   min_level: Number(document.getElementById("ev-min").value || 1),
-  max_level: Number(document.getElementById("ev-max").value || 60),
+  max_level: Number(document.getElementById("ev-max").value || 40),
   capacity: Number(document.getElementById("ev-cap").value || 100)
 });
 
