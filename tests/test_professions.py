@@ -272,3 +272,29 @@ def test_resumen_telegram_de_profesiones_explica_donde_jugar(tmp_path):
     assert "Profesiones" in text and "Cocina" in text
     assert "Alquimia" in text and "Aprendiz" in text
     assert "Más → Profesiones" in text
+
+def test_gather_nodes_are_individual_and_always_give_basic_material(tmp_path):
+    from database import GameDatabase
+    db = GameDatabase(tmp_path / "p.sqlite3"); db.initialize()
+    first = make_hero(db, 9191)
+    second = make_hero(db, 9192)
+    learn_profession(db, first, "mineria")
+    learn_profession(db, second, "mineria")
+    node = next(n for n in NODES.values()
+                if n["profession"] == "mineria" and n["tier"] == 0
+                and n["skill_required"] == 1)
+
+    # El mismo nodo no debe agotarse globalmente para el segundo jugador.
+    first_result = gather(db, first, node["id"], rng=random.Random(7))
+    second_result = gather(db, second, node["id"], rng=random.Random(7))
+    assert first_result["items"]
+    assert second_result["items"]
+
+    item_id = material_id("mineria", 0, 0)
+    first_inventory = {r["item_id"]: r["quantity"]
+                       for r in db.get_items(first["id"], "inventory")}
+    second_inventory = {r["item_id"]: r["quantity"]
+                        for r in db.get_items(second["id"], "inventory")}
+    assert first_inventory.get(item_id, 0) > 0
+    assert second_inventory.get(item_id, 0) > 0
+
