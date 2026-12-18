@@ -8,7 +8,7 @@ Esta sección resume el estado vigente y prevalece sobre cualquier referencia hi
 
 - **Referencia revisada:** `main` en el commit `2204de6` (PR #41).
 - **Pruebas automáticas:** 354 pruebas superadas localmente (340 hasta la PR #41, CI verde en #39–#41) (2026-12-16).
-- **`main` actual:** núcleo jugable 1–40 con el rediseño visual ya integrado. **PR #77 (rama aislada):** propuesta de progresión 1–60, 66 misiones, seis regiones, 60 mazmorras de cinco jugadores y dos jefes de mundo; no está en producción hasta superar CI y revisión.
+- **`main` actual:** PR #77 ya está integrado, pero el límite jugable vuelve a 40 por instrucción del propietario. Se conservan las misiones y enemigos 41–60 como expansión futura oculta. La rama `fix/keep-current-cap-40` limita el catálogo activo a 40 mazmorras y dos jefes de mundo de nivel 30/40.
 - **No confirmado todavía:** que Render esté ejecutando exactamente este `main`, qué esquema tiene hoy la base de producción, que `ADMIN_TELEGRAM_IDS` esté configurado en producción y el comportamiento completo con cuentas reales en Telegram.
 - **Pendiente crítico antes de ampliar sistemas:** verificar producción sin tocar datos, ejecutar sincronización/migración en un staging privado con credenciales separadas y hacer una ronda formal de pruebas reales en Telegram.
 - **PR #39, #40 y #41 fusionadas** el 2026-12-16; las antiguas #17 y #22 quedaron cerradas como sustituidas tras rescatar lo que faltaba. Sin PR abiertas al cerrar esa fase.
@@ -28,7 +28,7 @@ Esta sección resume el estado vigente y prevalece sobre cualquier referencia hi
 - **Arreglos de fiabilidad (2026-12-16):** el nombre de un personaje en creación ya no lo captura una entrada social pendiente; `/evento` sin argumentos muestra la agenda a cualquier jugador (crear/cerrar sigue siendo de administración); handler global de errores que registra el fallo y responde al jugador en vez de dejar silencio. 361 pruebas locales superadas.
 - **Staging privado real:** intento de crear `GAME-ANK-STAGING-DATA` privado con el conector rechazado por GitHub con 403 (la App no puede crear repositorios); no existe aún y `GAME-ANK-DATA` no se tocó. La ruta del bot seguirá exigiendo `GH_STAGING_TOKEN` separado creado por el propietario por flujo seguro.
 - **Balance medido (simulación, sin cambiar valores):** 28.800 combates, victoria global sin equipo 43,46%, kit inicial 48,90%, recompensas de misión 100%, 3 mejores piezas 92,25%. XP a nivel 40: 202.919; las 46 misiones aportan 60.455 XP (29,79%). Nivel 10 sin enemigos normales disponibles. Sin datos reales no se ajustan valores provisionales.
-- **Provisional, aunque esté implementado:** nombres y catálogo de razas/clases, matriz raza-clase, técnicas, talentos, curva XP, valores de combate, recompensas y balance. El límite jugable ya se amplía a nivel 60; la nueva progresión y el balance de mazmorras siguen pendientes de CI y prueba real.
+- **Provisional, aunque esté implementado:** nombres y catálogo de razas/clases, matriz raza-clase, técnicas, talentos, curva XP, valores de combate, recompensas y balance. El límite jugable actual es 40; el contenido 41–60 está guardado pero no se ofrece al jugador.
 
 Estados que deben distinguirse siempre: **implementado**, **probado automáticamente**, **integrado en `main`**, **desplegado en Render** y **validado con cuentas reales en Telegram**.
 
