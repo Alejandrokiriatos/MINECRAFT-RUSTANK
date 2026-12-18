@@ -867,3 +867,27 @@ def test_guild_dungeon_event_advances_on_completed_dungeon_run(tmp_path):
     events = list_guild_events(db, guild_id, leader, 5)
     assert events[0]["goal_progress"] == 2
     assert events[0]["status"] == "completed"
+
+
+def test_market_purchase_is_recorded_as_buyer_expense_and_seller_income(tmp_path):
+    from database import GameDatabase
+    db = GameDatabase(tmp_path / "market-ledger.sqlite3")
+    db.initialize()
+    seller = make_hero(db, 8801, "ledger_seller", "LedgerSeller")
+    buyer = make_hero(db, 8802, "ledger_buyer", "LedgerBuyer")
+    assert db.add_item(seller, "aster_blade", 1)
+    set_gold(db, buyer, 1000)
+    listing = create_market_listing(db, seller, "aster_blade", 1, 200)
+    assert listing is not None
+    assert buy_market_listing(db, buyer, listing)
+    with db.connection() as conn:
+        buyer_entry = conn.execute(
+            "SELECT amount,category FROM gold_transactions WHERE character_id=?",
+            (buyer,),
+        ).fetchone()
+        seller_entry = conn.execute(
+            "SELECT amount,category FROM gold_transactions WHERE character_id=?",
+            (seller,),
+        ).fetchone()
+    assert tuple(buyer_entry) == (-200, "market_purchase")
+    assert tuple(seller_entry) == (190, "market_sale")
