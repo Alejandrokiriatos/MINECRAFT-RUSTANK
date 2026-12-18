@@ -3478,7 +3478,7 @@ async def market_callback(callback: CallbackQuery, db: GameDatabase) -> None:
     await callback.answer("Acción de mercado inválida.", show_alert=True)
 
 
-ROLE_LABELS = {"tank": "tanque", "healer": "sanador", "damage": "daño", "support": "apoyo"}
+from party_roles import ROLE_NAMES as ROLE_LABELS, role_for_class
 
 
 async def _show_group(message: Message, db: GameDatabase, character: dict, telegram_id: int, *, edit: bool = False) -> None:
@@ -3519,10 +3519,10 @@ async def _show_group(message: Message, db: GameDatabase, character: dict, teleg
         lines.append(
             f"• {html.escape(member['name'])} · Nv. {member['level']} · "
             f"{html.escape(class_info.get('name', member['class_id']))} · "
-            f"{ROLE_LABELS.get(member['role'], member['role'])}"
+            f"{ROLE_LABELS.get(role_for_class(member['class_id']), 'DPS')}"
         )
     lines.append("Invita a un amigo con <code>/invitar @usuario</code> (solo el líder).")
-    lines.append("Rol: <code>/rolgrupo tanque|sanador|daño|apoyo</code>")
+    lines.append("El rol de mazmorra lo determina la clase: tanque, sanador, DPS o apoyo.")
     rows = [
         [InlineKeyboardButton(text="💬 Chat del grupo", callback_data=f"group:chatinfo:{character['id']}"),
          InlineKeyboardButton(text="📜 Historial", callback_data=f"group:history:{character['id']}")],
@@ -3704,15 +3704,15 @@ async def group_role_command(message: Message, db: GameDatabase) -> None:
     if not message.from_user or message.chat.type != "private":
         return
     character = _first_character_for_user(db, message.from_user.id)
-    role = (message.text or "").partition(" ")[2].strip().casefold()
-    labels = {"tanque": "tank", "sanador": "healer", "daño": "damage", "apoyo": "support"}
-    normalized = labels.get(role, role)
     if not character:
         await message.answer("No tienes personajes.")
-    elif set_group_role(db, character["id"], normalized):
-        await message.answer(f"Tu función de grupo ahora es <b>{html.escape(role)}</b>.")
-    else:
-        await message.answer("Rol inválido o no perteneces a un grupo. Usa tanque, sanador, daño o apoyo.")
+        return
+    from party_roles import ROLE_NAMES, role_for_class
+    role = role_for_class(character["class_id"])
+    await message.answer(
+        f"El rol de mazmorra de tu clase es <b>{html.escape(ROLE_NAMES[role])}</b>. "
+        "No se puede cambiar manualmente: para cubrir Tanque o Sanador necesitas una clase de ese rol."
+    )
 
 
 @router.message(Command("chatgrupo"))
