@@ -1077,3 +1077,13 @@ Secuencia reconciliada el 2026-12-16:
 - **Pase de detalle por módulo:** tarjetas propias para miembros, invitaciones, roles de grupo, sala/eventos/banco/libro/ranking/creación/búsqueda de gremio, mazmorras/recompensas, eventos públicos, profesiones/recetas/zonas/nodos, secciones de cuenta, Posada y selección de personajes. Solo clases de presentación; handlers y endpoints se mantienen.
 - Se añadieron pruebas `tests/test_medieval_ui_redesign.py` para iconos SVG, encabezados, tema PWA, caché, breakpoints, metadatos por pantalla y selectores específicos. La primera ejecución detectó un desajuste en el tono dorado del icono PWA; se alineó con `#dfc17e` y se vuelve a ejecutar CI.
 - **Mochila y comunidad:** iconos específicos por familia de objeto, resumen de inventario sin estadísticas vacías, mensajes de chat como burbujas con emisor y resultados de búsqueda de amigos diferenciados. Pruebas visuales para esos componentes y contraste accesible añadidas.
+
+
+## 2026-12-18 — Autorización de primera entrega visual a producción
+
+- El propietario pidió terminar la primera pasada del rediseño medieval e integrarla en producción para evaluarla directamente como jugador.
+- Rama: `ui/medieval-redesign`; PR #74. Se mantiene el alcance en interfaz web/PWA, estilos, icono, manifiesto, caché, documentación y pruebas.
+- La paleta base quedó alineada con la paleta medieval desde la primera regla CSS. Se añadieron controles de CI para la sintaxis de `web_static/app.js` y `web_static/sw.js`.
+- Se reforzaron las pruebas para verificar que el arte WebP de portada existe en Base64, se puede decodificar y coincide con la ruta de entrega del servidor; además se contrasta que la vista de inventario consume campos existentes en `game_service.item_view`.
+- **CI del commit 9909c8148ff21dd37293638e316d1915d1b38c87:** 539 pruebas superadas; compilación Python, sintaxis JavaScript/service worker y simulación de combate superadas.
+- La validación visual manual en teléfonos se realizará sobre la entrega de producción con el propietario. No se cambia ni migra la base de datos; se conservan cuentas, personajes y progreso.
