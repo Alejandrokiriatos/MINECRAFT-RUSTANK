@@ -1614,10 +1614,11 @@ window.dungeonRun = async (dungeonId, difficulty, modeName) => {
   await loadAccount(); syncChrome("mas");
   document.getElementById("dungeon-result").innerHTML = `<div class="card">
     <h2>${res.success ? icon("crown") : icon("skull")} ${res.success ? "Victoria" : "Derrota"} · ${esc(res.dungeon_name)} (${esc(res.difficulty_name)})</h2>
-    ${res.encounters.map(e => `<p>${e.rank === "boss" ? "👑" : "⚔️"} ${esc(e.enemy_name)}:
+    ${res.composition_warning ? `<p class="small muted">⚠️ ${esc(res.composition_warning)}</p>` : ""}
+    ${res.encounters.map(e => `<p>${e.is_boss ? "👑" : "⚔️"} ${esc(e.enemy_name)}:
       ${e.outcome === "won" ? "superado" : "no superado"} (${e.rounds} rondas)</p>`).join("")}
     ${res.rewards.map(r => `<p class="small">• <b>${esc(r.name)}</b>${r.mine ? " (tú)" : ""} ·
-      ❤️ ${r.hp_remaining} · +${r.xp} XP · +${r.gold} oro${r.item ? ` · 🎁 ${esc(r.item.name)}` : ""}</p>`).join("")}
+      ❤️ ${r.hp_remaining}${r.healing_done ? ` · 💚 ${r.healing_done} sanación` : ""} · +${r.xp} XP · +${r.gold} oro${r.item ? ` · 🎁 ${esc(r.item.name)}` : ""}</p>`).join("")}
     ${res.success ? "" : `<p class="muted small">Sin botín ni experiencia en derrota.</p>`}
     ${res.success ? `<p class="muted small">Las primeras cuatro victorias del día dan recompensa completa; después, la mitad de experiencia y oro.</p>` : ""}
     <div class="btnrow"><button onclick="route()">Volver a mazmorras</button>
