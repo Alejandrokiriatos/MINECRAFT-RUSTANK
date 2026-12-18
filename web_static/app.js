@@ -25,7 +25,8 @@ async function api(path, options = {}, retries = 2) {
   const opts = {
     method: options.method || "GET",
     headers: { "X-Game-Ank": "1" },
-    credentials: "same-origin"
+    credentials: "same-origin",
+    cache: "no-store"
   };
   if (options.body !== undefined) {
     opts.headers["Content-Type"] = "application/json";
@@ -1881,7 +1882,8 @@ async function pageAmigos() {
       </div>
       <div id="friend-search-results" class="stack"></div>
     </div>`;
-  view.innerHTML = `<h1 class="screen-title">${icon("people")} Amigos</h1>${tabButtons}
+  view.innerHTML = `<h1 class="screen-title">${icon("people")} Amigos</h1>
+    <div class="btnrow friends-refresh-row"><button onclick="friendRefresh()">↻ Actualizar lista</button></div>${tabButtons}
     ${window.friendsTab === "list" ? requests + `<h2>${icon("people")} Mis amigos</h2>` + friends
       + `<div class="card referral-card"><h3>${icon("gem")} Tu código de referido</h3>
         <div class="code-box"><b>${esc(data.referral_code || "—")}</b>
@@ -1889,6 +1891,10 @@ async function pageAmigos() {
         <p class="small muted">Comparte tu código. Si alguien se registra con él y llega al nivel 5, ambos reciben 100 monedas.</p></div>`
       : `<h2>${icon("search")} Encontrar jugadores</h2>` + search}`;
 }
+window.friendRefresh = async () => {
+  try { await pageAmigos(); toast("Lista de amigos actualizada."); }
+  catch (err) { toast(friendlyError(err)); }
+};
 window.copyReferral = async code => {
   if (!code) return;
   try { await navigator.clipboard.writeText(code); toast("Código copiado."); }
