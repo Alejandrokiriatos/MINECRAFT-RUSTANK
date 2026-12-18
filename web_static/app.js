@@ -1727,7 +1727,7 @@ window.raidRun = async () => {
   if (!confirm("¿Iniciar los tres encuentros? Todos necesitan diez jugadores, roles y equipo normal del tramo.")) return;
   try {
     const res = await api(`/api/characters/${character().id}/raids/run`,{method:"POST",body:{}},0);
-    await loadAccount(); route();
+    await loadAccount(); await route();
     const target = document.getElementById("raid-result");
     if (target) target.innerHTML = `<div class="card"><h2>${res.success?"🏆 Victoria":"💀 Derrota"} · ${esc(res.raid_name)}</h2>
       ${res.encounters.map(b=>`<p>${b.outcome==="won"?"✅":"❌"} ${esc(b.boss_name)} · ${b.rounds} rondas · fases: ${b.phases.map(esc).join(", ")}</p>`).join("")}
