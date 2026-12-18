@@ -170,6 +170,8 @@ def simulate_dungeon(
                     if enemy_hp <= 0:
                         break
                     profile = dict(member["profile"])
+                    if damage_modifier < 1.0:
+                        profile["attack"] = max(1, int(profile["attack"] * damage_modifier))
                     if is_boss and profile.get("expedition_boss_pct"):
                         profile["attack"] = int(
                             profile["attack"] * (1 + float(profile["expedition_boss_pct"]))
