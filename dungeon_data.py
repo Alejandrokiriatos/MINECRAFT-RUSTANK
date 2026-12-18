@@ -16,6 +16,7 @@ DUNGEONS = {
         "icon": "🗺️",
         "description": "Bajo Aster, la Hermandad dejó una cámara que todavía intenta expulsar a cualquiera que conozca sus rutas.",
         "min_level": 5,
+        "max_level": 10,
         "zone": "aster",
         "recommended_party": 5,
         "encounters": ["cinder_hound", "shard_burrower", "broken_herald", "chamber_sentinel"],
@@ -26,6 +27,7 @@ DUNGEONS = {
         "icon": "🌌",
         "description": "Una torre de señales conecta los riscos de Aster con el mapa anterior a la fractura. El Cartógrafo no permitirá que nadie lea su última ruta.",
         "min_level": 10,
+        "max_level": 16,
         "zone": "aster",
         "recommended_party": 5,
         "encounters": ["amber_wyvern", "storm_howler", "ancient_cartographer"],
@@ -36,6 +38,7 @@ DUNGEONS = {
         "icon": "🌫️",
         "description": "En las galerías de Nhalor, las campanas despiertan guardianes que confunden a los vivos con recuerdos extraviados.",
         "min_level": 15,
+        "max_level": 21,
         "zone": "cuenca_nhalor",
         "recommended_party": 5,
         "encounters": ["rift_leaper", "dust_watchman", "echo_raider", "obsidian_spider", "mist_sentinel"],
@@ -46,6 +49,7 @@ DUNGEONS = {
         "icon": "🔔",
         "description": "El archivo profundo conserva los nombres borrados de Nhalor. Su Cronista castiga a quien intente sacar una página.",
         "min_level": 20,
+        "max_level": 26,
         "zone": "cuenca_nhalor",
         "recommended_party": 5,
         "encounters": ["faceless_halberdier", "crystal_wolf", "bell_warden", "glass_serpent", "cuenca_chronicler"],
@@ -56,6 +60,7 @@ DUNGEONS = {
         "icon": "🪞",
         "description": "Las salinas de Orveth esconden una cámara de reflejos. El Caballero del Espejo convierte cada error del grupo en una oportunidad para contraatacar.",
         "min_level": 25,
+        "max_level": 31,
         "zone": "salinas_orveth",
         "recommended_party": 5,
         "encounters": ["saltcrawler", "mirror_jackal", "brine_acolyte", "glass_scorpion", "drowned_echo", "mirror_knight"],
@@ -66,6 +71,7 @@ DUNGEONS = {
         "icon": "📚",
         "description": "En el corazón de Orveth, el Archivista escribe caminos que invierten el espacio y separan a quienes no avanzan coordinados.",
         "min_level": 30,
+        "max_level": 36,
         "zone": "salinas_orveth",
         "recommended_party": 5,
         "encounters": ["tide_watcher", "tide_cantor", "veiled_waykeeper", "inverse_archivist"],
@@ -76,6 +82,7 @@ DUNGEONS = {
         "icon": "🌿",
         "description": "Vaelora protege su primer archivo bajo raíces vivas. El Guardabosques fracturado cambia de objetivo para romper las defensas del grupo.",
         "min_level": 35,
+        "max_level": 40,
         "zone": "bosque_vaelora",
         "recommended_party": 5,
         "encounters": ["briarling", "runehart_stag", "bark_wraith", "morrow_leaf_eater", "fractured_grovekeeper"],
@@ -85,11 +92,85 @@ DUNGEONS = {
         "name": "Corazón de los Nombres",
         "icon": "💠",
         "description": "La última cámara de Vaelora guarda los nombres que Ankara intentó borrar. El Corazón pondrá a prueba la resistencia, la sanación y el daño de toda la expedición.",
-        "min_level": 40,
+        "min_level": 38,
+        "max_level": 40,
         "zone": "bosque_vaelora",
         "recommended_party": 5,
         "encounters": ["root_maw", "moss_colossus", "sap_centipede", "ancient_rootkeeper", "heart_of_names"],
         "boss_id": "heart_of_names",
+    },
+
+    "ruinas_del_viento": {
+        "name": "Ruinas del Viento", "icon": "🌬️",
+        "description": "Un antiguo observatorio quedó suspendido sobre los riscos. Sus vigías de tormenta aún defienden el mecanismo que mantenía unido el cielo.",
+        "min_level": 6, "max_level": 12, "zone": "aster", "recommended_party": 5,
+        "encounters": ["cinder_hound", "storm_howler", "amber_wyvern", "broken_herald"], "boss_id": "amber_wyvern",
+    },
+    "galeria_de_ceniza": {
+        "name": "Galería de Ceniza", "icon": "🔥",
+        "description": "Los túneles mineros de Aster se sellaron cuando la ceniza comenzó a moverse contra el viento. Algo sigue alimentando los hornos.",
+        "min_level": 8, "max_level": 14, "zone": "aster", "recommended_party": 5,
+        "encounters": ["shard_burrower", "cinder_hound", "broken_herald", "chamber_sentinel"], "boss_id": "chamber_sentinel",
+    },
+    "puente_de_cristal": {
+        "name": "Puente de Cristal", "icon": "💎",
+        "description": "El paso elevado de Nhalor se recompone y se rompe bajo los pies de los intrusos. El guardián conoce cada grieta.",
+        "min_level": 12, "max_level": 18, "zone": "aster", "recommended_party": 5,
+        "encounters": ["amber_wyvern", "rift_leaper", "crystal_wolf", "mist_sentinel"], "boss_id": "mist_sentinel",
+    },
+    "jardin_de_las_lapidas": {
+        "name": "Jardín de las Lápidas", "icon": "🪦",
+        "description": "En este cementerio nadie está realmente enterrado. Las lápidas cambian de sitio para separar a los grupos.",
+        "min_level": 14, "max_level": 20, "zone": "cuenca_nhalor", "recommended_party": 5,
+        "encounters": ["dust_watchman", "echo_raider", "obsidian_spider", "mist_sentinel"], "boss_id": "mist_sentinel",
+    },
+    "observatorio_sin_luna": {
+        "name": "Observatorio sin Luna", "icon": "🌑",
+        "description": "Los astrónomos de Nhalor dejaron de mirar las estrellas cuando una de ellas empezó a responderles.",
+        "min_level": 17, "max_level": 23, "zone": "cuenca_nhalor", "recommended_party": 5,
+        "encounters": ["rift_leaper", "faceless_halberdier", "bell_warden", "cuenca_chronicler"], "boss_id": "cuenca_chronicler",
+    },
+    "catacumbas_del_eco": {
+        "name": "Catacumbas del Eco", "icon": "🕯️",
+        "description": "Cada palabra pronunciada en las catacumbas vuelve convertida en una criatura hostil. Avanzar exige coordinación.",
+        "min_level": 18, "max_level": 24, "zone": "cuenca_nhalor", "recommended_party": 5,
+        "encounters": ["echo_raider", "obsidian_spider", "glass_serpent", "cuenca_chronicler"], "boss_id": "cuenca_chronicler",
+    },
+    "jardin_de_sal": {
+        "name": "Jardín de Sal", "icon": "🧂",
+        "description": "Las estatuas de sal de Orveth se alimentan de la humedad de los viajeros. Su custodio no abandona el jardín.",
+        "min_level": 22, "max_level": 28, "zone": "salinas_orveth", "recommended_party": 5,
+        "encounters": ["saltcrawler", "brine_acolyte", "glass_scorpion", "drowned_echo"], "boss_id": "drowned_echo",
+    },
+    "nido_de_los_espejos": {
+        "name": "Nido de los Espejos", "icon": "🪞",
+        "description": "Un laberinto de espejos reproduce copias imperfectas de la expedición y castiga a quien pierda de vista a sus compañeros.",
+        "min_level": 23, "max_level": 29, "zone": "salinas_orveth", "recommended_party": 5,
+        "encounters": ["mirror_jackal", "brine_acolyte", "drowned_echo", "mirror_knight"], "boss_id": "mirror_knight",
+    },
+    "bastion_de_las_mareas": {
+        "name": "Bastión de las Mareas", "icon": "🌊",
+        "description": "La fortaleza costera se inunda siguiendo un ritmo imposible. El comandante cambia el campo de batalla en cada avance.",
+        "min_level": 26, "max_level": 32, "zone": "salinas_orveth", "recommended_party": 5,
+        "encounters": ["tide_watcher", "tide_cantor", "veiled_waykeeper", "inverse_archivist"], "boss_id": "inverse_archivist",
+    },
+    "biblioteca_sumergida": {
+        "name": "Biblioteca Sumergida", "icon": "📖",
+        "description": "Los libros de esta biblioteca respiran bajo el agua y guardan hechizos que no deberían volver a pronunciarse.",
+        "min_level": 27, "max_level": 33, "zone": "salinas_orveth", "recommended_party": 5,
+        "encounters": ["brine_acolyte", "glass_serpent", "tide_cantor", "inverse_archivist"], "boss_id": "inverse_archivist",
+    },
+    "bosque_de_las_raices_negras": {
+        "name": "Bosque de las Raíces Negras", "icon": "🌳",
+        "description": "Las raíces de Vaelora han cubierto un asentamiento entero. Bajo la corteza se oyen voces de expediciones desaparecidas.",
+        "min_level": 29, "max_level": 35, "zone": "bosque_vaelora", "recommended_party": 5,
+        "encounters": ["briarling", "bark_wraith", "morrow_leaf_eater", "fractured_grovekeeper"], "boss_id": "fractured_grovekeeper",
+    },
+    "sima_del_coloso": {
+        "name": "Sima del Coloso", "icon": "🪨",
+        "description": "Una grieta atraviesa el corazón del bosque. El coloso que duerme en el fondo despierta cuando detecta pasos sobre sus raíces.",
+        "min_level": 32, "max_level": 38, "zone": "bosque_vaelora", "recommended_party": 5,
+        "encounters": ["runehart_stag", "bark_wraith", "moss_colossus", "ancient_rootkeeper"], "boss_id": "ancient_rootkeeper",
     },
 }
 
@@ -126,5 +207,5 @@ def available_dungeons(character_level: int) -> list[dict]:
     return [
         {"id": dungeon_id, **dungeon}
         for dungeon_id, dungeon in DUNGEONS.items()
-        if level >= int(dungeon["min_level"])
+        if int(dungeon["min_level"]) <= level <= int(dungeon["max_level"])
     ]
