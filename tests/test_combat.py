@@ -1,7 +1,7 @@
 import pytest
 from concurrent.futures import ThreadPoolExecutor
 from database import GameDatabase
-from combat_data import CLASS_SKILLS, ENEMIES, available_enemies
+from combat_data import CLASS_SKILLS, ENEMIES, ZONE_NAMES, available_enemies, zone_for_level
 from combat_engine import player_profile, resolve_turn, scaled_rewards, roll_drop
 from item_data import ITEMS, RARITIES, get_item
 from ability_data import CLASS_ABILITIES
@@ -601,6 +601,20 @@ def test_equipment_replacement_and_unequip_never_stack_old_stats(tmp_path):
     assert unequipped["equipment_defense_bonus"] == 0
     assert unequipped["attack"] == base["attack"]
     assert unequipped["defense"] == base["defense"]
+
+
+def test_all_six_region_names_cover_the_level_brackets():
+    assert zone_for_level(1) == "aster"
+    assert zone_for_level(10) == "aster"
+    assert zone_for_level(11) == "cuenca_nhalor"
+    assert zone_for_level(21) == "salinas_orveth"
+    assert zone_for_level(31) == "bosque_vaelora"
+    assert zone_for_level(41) == "cumbres_ceniza"
+    assert zone_for_level(50) == "cumbres_ceniza"
+    assert zone_for_level(51) == "trono_eclipse"
+    assert zone_for_level(60) == "trono_eclipse"
+    assert ZONE_NAMES["cumbres_ceniza"] == "Cumbres de Ceniza"
+    assert ZONE_NAMES["trono_eclipse"] == "Trono del Eclipse"
 
 
 def test_late_game_regions_have_valid_enemy_drops_and_world_bosses():
