@@ -136,10 +136,11 @@ def test_router_only_adds_visual_page_metadata():
         assert route in APP_JS
 
 
+
 def test_base_palette_is_medieval_from_the_first_style_rule():
-    root = re.search(r":root\\s*\\{([^}]*)\\}", APP_CSS, re.S)
+    root = re.search(r":root\s*\{([^}]*)\}", APP_CSS, re.S)
     assert root, "Falta la paleta base"
-    variables = dict(re.findall(r"--([a-z0-9-]+):\\s*(#[0-9a-fA-F]{6})", root.group(1)))
+    variables = dict(re.findall(r"--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})", root.group(1)))
     assert variables["bg"] == "#151b24"
     assert variables["card"] == "#222e39"
     assert variables["ink"] == "#eee6d4"
@@ -159,7 +160,7 @@ def test_cover_art_is_packaged_and_served_by_the_existing_asset_route():
 
 def test_inventory_row_uses_fields_returned_by_the_item_view():
     item_view = GAME_SERVICE.split("def item_view(", 1)[1].split(
-        "\\ndef equipment_view(", 1
+        "\ndef equipment_view(", 1
     )[0]
     for field in ('"slot_name"', '"level"', '"attack"', '"defense"', '"kind"'):
         assert field in item_view
