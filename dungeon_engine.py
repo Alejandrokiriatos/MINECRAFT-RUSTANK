@@ -6,7 +6,8 @@ from typing import Any
 
 from combat_data import ENEMIES
 from combat_engine import player_profile, resolve_turn, roll_drop
-from dungeon_data import (DUNGEONS, DUNGEON_DIFFICULTIES, DUNGEON_PARTY_SIZE,\n                          DUNGEON_REQUIRED_ROLES)
+from dungeon_data import (DUNGEONS, DUNGEON_DIFFICULTIES, DUNGEON_PARTY_SIZE,
+                          DUNGEON_REQUIRED_ROLES)
 from talent_data import calculate_expedition_talent_effects
 from game_data import get_class_group_roles
 
