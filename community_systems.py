@@ -24,7 +24,24 @@ MARKET_LISTING_HOURS = 72
 REFERRAL_LEVEL_MILESTONE = 5
 REFERRAL_GOLD_REWARD = 100
 MAX_GROUP_MEMBERS = 5
+
 DAILY_DUNGEON_REWARD_LIMIT = 4
+
+
+def _record_gold_transaction(conn: sqlite3.Connection, character_id: int,
+                             amount: int, category: str, description: str,
+                             reference_id: str | None = None) -> None:
+    if int(amount) == 0:
+        return
+    row = conn.execute("SELECT gold FROM characters WHERE id=?", (character_id,)).fetchone()
+    if not row:
+        return
+    conn.execute(
+        """INSERT INTO gold_transactions(character_id,amount,balance_after,category,description,reference_id)
+           VALUES(?,?,?,?,?,?)""",
+        (int(character_id), int(amount), int(row["gold"]), str(category),
+         str(description), str(reference_id) if reference_id is not None else None),
+    )
 
 # --- Mercado NPC -----------------------------------------------------------
 # Cada comerciante compra cualquier objeto vendible de la mochila. Su tasa base
@@ -1032,6 +1049,10 @@ def buy_market_listing(db: Any, buyer_character_id: int, listing_id: int) -> dic
             "UPDATE characters SET gold=gold+? WHERE id=?",
             (seller_receives, listing["seller_character_id"]),
         )
+        _record_gold_transaction(conn, buyer_character_id, -int(listing["price"]),
+                                 "market_purchase", "Compra en mercado", str(listing_id))
+        _record_gold_transaction(conn, int(listing["seller_character_id"]), seller_receives,
+                                 "market_sale", "Venta en mercado", str(listing_id))
         conn.execute(
             """INSERT INTO inventory(character_id,item_id,quantity) VALUES(?,?,?)
                ON CONFLICT(character_id,item_id) DO UPDATE
@@ -1298,6 +1319,8 @@ def sell_to_npc(
         conn.execute(
             "UPDATE characters SET gold=gold+? WHERE id=?", (total, int(character_id))
         )
+        _record_gold_transaction(conn, int(character_id), total,
+                                 "npc_sale", f"Venta a {merchant['name']}", item_id)
         conn.execute(
             """INSERT INTO market_npc_sales(
                    character_id,npc_id,order_id,item_id,quantity,unit_price,total
@@ -2475,6 +2498,8 @@ def guild_contribute_gold(db: Any, character_id: int, amount: int) -> dict[str, 
             "UPDATE characters SET gold=gold-? WHERE id=? AND gold>=?",
             (amount, int(character_id), amount),
         )
+        _record_gold_transaction(conn, int(character_id), -amount,
+                                 "guild_donation", "Donación al banco del gremio", str(guild_id))
         conn.execute(
             "UPDATE game_guilds SET bank_gold=bank_gold+? WHERE id=?", (amount, guild_id)
         )
@@ -2597,6 +2622,8 @@ def guild_withdraw_gold(db: Any, character_id: int, amount: int) -> dict[str, An
         conn.execute(
             "UPDATE characters SET gold=gold+? WHERE id=?", (amount, int(character_id))
         )
+        _record_gold_transaction(conn, int(character_id), amount,
+                                 "guild_withdrawal", "Retiro del banco del gremio", str(guild_id))
         conn.execute(
             """INSERT INTO game_guild_bank_log(
                    guild_id,character_id,action,kind,item_id,amount
