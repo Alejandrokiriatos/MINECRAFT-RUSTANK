@@ -966,7 +966,9 @@ def _friend_view(row: dict) -> dict[str, Any]:
             "character_name": character_name,
             # Las acciones se resuelven por nombre de personaje primero;
             # el username solo queda como alternativa para cuentas sin personaje.
-            "identifier": character_name or row.get("username") or "",
+            # El username es el identificador estable para aceptar/invitar.
+            # El nombre del personaje es solo presentación y puede repetirse.
+            "identifier": row.get("username") or character_name,
             "display_name": character_name or row.get("first_name") or row.get("username") or "Jugador",
             "first_name": row.get("first_name") or ""}
 
