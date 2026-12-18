@@ -1,3 +1,15 @@
+# ACTUALIZACIÓN 2026-12-18 — Contenido propio para mazmorras 1–40 (PR #80)
+
+- **Estado:** implementado en la rama `feat/unique-dungeon-content-levels-1-40`; PR #80 abierta. No integrado en `main` ni desplegado en Render.
+- Cada nivel del 1 al 40 tiene una mazmorra con nombre y descripción propios, tres encuentros diferenciados (guardia, élite y jefe) y un jefe con identidad narrativa propia.
+- Los 40 jefes tienen parámetros individuales de ataque especial y enfurecimiento; los encuentros usan IDs independientes por nivel.
+- La Cámara Cartográfica conserva el ID histórico `camera_cartografica`.
+- El botín continúa usando IDs regionales existentes; no se crean referencias a objetos inexistentes ni se modifican inventarios o economía.
+- Se añadió `tests/test_dungeon_content_levels.py` para comprobar los 40 niveles, los 120 encuentros, identidad de jefes y desbloqueos hasta nivel 40.
+- **Pendiente:** CI completa y revisión del simulador de combate. Mantener el límite 40. No tocar SQLite, personajes, oro, inventarios ni progreso. No desplegar hasta validar.
+
+---
+
 # ACTUALIZACIÓN 2026-12-18 — Límite jugable restaurado a nivel 40
 
 - El propietario indicó expresamente que el juego debe quedarse en nivel 40 por ahora. No se debe habilitar la progresión 41–60.
