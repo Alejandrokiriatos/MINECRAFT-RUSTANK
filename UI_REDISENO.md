@@ -66,3 +66,13 @@ Se toma la organización y la facilidad de uso, no se copia su paleta ni sus rec
 - La primera entrega de interfaz (PR #74) se conserva como historial.
 - La nueva rama de trabajo es `feat/combat-rework-landscape-ui`.
 - El rediseño actual está en validación; no está fusionado ni confirmado en Render.
+
+
+## Segunda fase — Marco global de interfaz (18-12-2026)
+
+- Navegación lateral completa en escritorio y en móvil horizontal de poca altura; el móvil vertical conserva la barra inferior.
+- Navegación agrupada en Mundo, Aventura y Comunidad con acceso directo a personaje/equipo, mazmorras, grupo, gremio, amigos, mercado, profesiones y eventos.
+- Cabecera de personaje organizada en identidad/nivel y métricas compactas de salud/oro.
+- El contenido se amplía en escritorio para dejar de presentar todas las páginas como una columna estrecha.
+- Caché PWA pasa a v20. No se modifican rutas API ni persistencia del jugador.
+- Validación visual real en dispositivos todavía pendiente; las pruebas automatizadas no sustituyen esa comprobación.
