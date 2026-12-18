@@ -58,7 +58,7 @@ DUNGEONS = {
         "min_level": 25,
         "zone": "salinas_orveth",
         "recommended_party": 5,
-        "encounters": ["saltcrawler", "mirror_jackal", "brine_acolyte", "glass_scorpion", "drowned_echo"],
+        "encounters": ["saltcrawler", "mirror_jackal", "brine_acolyte", "glass_scorpion", "drowned_echo", "mirror_knight"],
         "boss_id": "mirror_knight",
     },
     "archivo_de_la_ruta_inversa": {
@@ -68,7 +68,7 @@ DUNGEONS = {
         "min_level": 30,
         "zone": "salinas_orveth",
         "recommended_party": 5,
-        "encounters": ["mirror_knight", "tide_watcher", "tide_cantor", "veiled_waykeeper", "inverse_archivist"],
+        "encounters": ["tide_watcher", "tide_cantor", "veiled_waykeeper", "inverse_archivist"],
         "boss_id": "inverse_archivist",
     },
     "santuario_de_la_corteza": {
