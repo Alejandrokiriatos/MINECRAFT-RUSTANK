@@ -176,7 +176,8 @@ RAID_GEAR_ITEMS = {
     "raid_4_feet": {"name":"Botas del Coloso","slot":"feet","rarity":"epic","level":40,"attack":6,"defense":51,"price":8800,"kind":"armor","raid_tier":4,"description":"Pieza de élite de la banda 4; recompensa del asalto de nivel 40."},
     "raid_4_offhand": {"name":"Escudo del Último Árbol","slot":"offhand","rarity":"epic","level":40,"attack":5,"defense":66,"price":8800,"kind":"armor","raid_tier":4,"description":"Pieza de élite de la banda 4; recompensa del asalto de nivel 40."},
 
-}ITEMS.update(RAID_GEAR_ITEMS)
+}
+ITEMS.update(RAID_GEAR_ITEMS)
 
 
 # Materiales, consumibles y equipo fabricado por profesiones.
