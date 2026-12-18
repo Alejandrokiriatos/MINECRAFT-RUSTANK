@@ -1577,6 +1577,26 @@ async function pageMazmorra() {
   syncChrome("mas");
   const comp = data.party_composition || { counts: { tank: 0, healer: 0, damage: 0, support: 0 }, issues: [] };
   const counts = comp.counts || {};
+  const dungeonRegions = [
+    { id: "aster", name: "Aster", min: 1, max: 10 },
+    { id: "cuenca", name: "Cuenca de Nhalor", min: 11, max: 20 },
+    { id: "salinas", name: "Salinas de Orveth", min: 21, max: 30 },
+    { id: "vaelora", name: "Bosque de Vaelora", min: 31, max: 40 },
+    { id: "cumbres", name: "Cumbres de Ceniza", min: 41, max: 50 },
+    { id: "eclipse", name: "Trono del Eclipse", min: 51, max: 60 },
+  ];
+  const currentRegion = dungeonRegions.find(r => data.character.level >= r.min && data.character.level <= r.max) || dungeonRegions[0];
+  if (!window.dungeonRegion) window.dungeonRegion = currentRegion.id;
+  const shownDungeons = window.dungeonRegion === "all" ? data.dungeons
+    : data.dungeons.filter(d => {
+      const region = dungeonRegions.find(r => r.id === window.dungeonRegion);
+      return region && d.min_level >= region.min && d.min_level <= region.max;
+    });
+  const regionButtons = '<div class="btnrow dungeon-region-tabs">'
+    + '<button class="' + (window.dungeonRegion === "all" ? "primary" : "") + '" onclick="dungeonRegionSet(&#39;all&#39;)">Todas</button>'
+    + dungeonRegions.map(r => '<button class="' + (window.dungeonRegion === r.id ? "primary" : "")
+      + '" onclick="dungeonRegionSet(&#39;' + r.id + '&#39;)">' + esc(r.name) + '</button>').join("")
+    + '</div>';
   const partyStatus = data.party_ready
     ? (comp.ideal ? "Composición equilibrada" : "Grupo válido, pero falta daño recomendado")
     : "Grupo todavía no preparado";
@@ -1625,12 +1645,14 @@ async function pageMazmorra() {
       + '</p><div class="btnrow"><button class="primary" onclick="dungeonClaim(' + r.run_id + ')">Reclamar</button></div></div>').join("")
     + '<h2>🏰 Mazmorras por nivel (1–60)</h2>'
     + '<p class="small muted">Cada nivel tiene su propia expedición con enemigos normales, un élite y un guardián final.</p>'
-    + data.dungeons.map(d => renderActivity(d, false)).join("")
+    + regionButtons
+    + shownDungeons.map(d => renderActivity(d, false)).join("")
     + '<h2>🌋 Jefes de mundo</h2>'
     + '<p class="small muted">Encuentros de alto nivel. Exigen la misma composición de cinco y castigan los grupos sin tanque, sanador o daño suficiente.</p>'
     + (data.world_bosses || []).map(d => renderActivity(d, true)).join("")
     + '<div id="dungeon-result"></div>';
 }
+window.dungeonRegionSet = region => { window.dungeonRegion = region; pageMazmorra(); };
 
 window.dungeonRun = async (dungeonId, difficulty, modeName) => {
   if (!confirm(`¿Entrar en dificultad ${modeName}? La expedición consume salud.`)) return;
