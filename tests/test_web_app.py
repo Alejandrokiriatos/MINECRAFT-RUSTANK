@@ -362,19 +362,18 @@ def test_email_only_players_can_search_and_add_friends_in_web_service(db):
     assert svc.friends_view(db, -501)["friends"][0]["character_name"] == "DragonWeb"
 
 
-def test_dungeon_view_and_run_solo(db):
+def test_dungeon_view_and_run_require_five_player_group(db):
     hero = make_hero(db)
     _set_level(db, hero, 5)
     view = svc.dungeon_view(db, PLAYER, hero)
-    assert view["dungeons"][0]["name"] == "Cámara Cartográfica"
-    assert view["dungeons"][0]["art"].endswith("chamber_sentinel.webp")
-    assert view["dungeons"][0]["difficulties"][0]["unlocked"]
-    result = svc.run_dungeon(db, PLAYER, hero,
-                             "camera_cartografica", "normal")
-    assert result["run_id"] > 0 and result["encounters"]
-    assert result["rewards"][0]["mine"]
-    # Repetir al instante no duplica la expedición (espera de 5 minutos).
-    with pytest.raises(svc.ServiceError):
+    assert len(view["dungeons"]) == 60
+    camera = next(row for row in view["dungeons"] if row["id"] == "camera_cartografica")
+    assert camera["name"] == "Cámara Cartográfica"
+    assert camera["art"].endswith("chamber_sentinel.webp")
+    assert camera["difficulties"][0]["unlocked"]
+    assert view["party_ready"] is False
+    assert view["group"] is None
+    with pytest.raises(svc.ServiceError, match="No puedes entrar en solitario"):
         svc.run_dungeon(db, PLAYER, hero, "camera_cartografica", "normal")
 
 
