@@ -3712,7 +3712,7 @@ async def group_role_command(message: Message, db: GameDatabase) -> None:
     elif set_group_role(db, character["id"], normalized):
         await message.answer(f"Tu función de grupo ahora es <b>{html.escape(role)}</b>.")
     else:
-        await message.answer("Rol inválido o no perteneces a un grupo. Usa tanque, sanador, daño o apoyo.")
+        await message.answer("No perteneces a un grupo o tu clase no puede desempeñar ese rol. Elige una función compatible con tu clase: tanque, sanador, daño o apoyo.")
 
 
 @router.message(Command("chatgrupo"))
