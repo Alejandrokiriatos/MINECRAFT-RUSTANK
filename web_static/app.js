@@ -1579,7 +1579,7 @@ async function pageMazmorra() {
     <p class="muted">${esc(data.character.display_name)} · Nivel ${data.character.level} ·
     ❤️ ${data.character.hp}/${data.character.max_hp}</p>
     ${data.group ? `<p class="small">Grupo de ${data.group.members.length}:
-      ${data.group.members.map(m => esc(m.name)).join(", ")}
+      ${data.group.members.map(m => `${esc(m.name)} (${esc(m.role_name || "sin rol")})`).join(", ")}
       ${data.group.is_leader ? "(tú lideras)" : "(solo el líder inicia)"}</p>`
       : `<p class="small muted">Sin grupo: las mazmorras requieren cinco jugadores. Forma un grupo e invita a tus amigos.</p>`}
     <div class="card"><p>🎁 Recompensas de mazmorra de hoy:
