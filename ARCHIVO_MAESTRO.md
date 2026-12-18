@@ -8,7 +8,7 @@
 - Grupo obligatorio de cinco personajes exactos. Tanque y Sanador obligatorios. Sin DPS dedicado se permite entrar con penalización (72% de daño del grupo y +15% de salud enemiga).
 - Los roles seleccionados en el grupo se validan contra las funciones que puede desempeñar cada clase. La curación de grupo del Sanador se aplica al aliado más herido y se registra en el informe.
 - No se cambia el esquema SQLite ni se toca el progreso de cuentas.
-- Se endurece la lectura fresca de la API web y se añade actualización manual en Amigos, junto a una prueba de aceptación/listado.
+- Se endurece la lectura fresca de la API web, se añade actualización manual y automática cada 20 segundos en Amigos, y se prioriza el nombre del personaje en las solicitudes; hay prueba de aceptación/listado.
 - El repositorio aún no tiene un sistema independiente de jefes de mundo; queda pendiente como sistema distinto, no se confunde con los jefes finales de mazmorra.
 
 La implementación no se considera terminada hasta que pase CI, se revise la ejecución de los combates y se confirme el despliegue real.
