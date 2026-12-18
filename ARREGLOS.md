@@ -1,3 +1,24 @@
+# ACTUALIZACIÓN 2026-12-18 — Contenido de mazmorras y composición de grupo (rama feat/dungeons-levels-1-40)
+
+**Estado: IMPLEMENTADO EN RAMA / PENDIENTE DE CI Y VALIDACIÓN REAL.** No se ha fusionado ni desplegado esta fase.
+
+- Se mantiene el límite de personaje en nivel 40. Los niveles 41–60 no se habilitan.
+- La cadena inicial de niveles 1–4 sigue siendo contenido de aprendizaje y misiones. Las mazmorras comienzan en nivel 5.
+- Se añadieron ocho instancias escalonadas en niveles 5, 10, 15, 20, 25, 30, 35 y 40. Sus encuentros reutilizan los enemigos existentes y cubren cada nivel de enemigo del 5 al 40; cada instancia termina con su jefe/encuentro final.
+- Todas las mazmorras exigen exactamente cinco personajes. No se puede iniciar con uno, dos, tres o cuatro.
+- La composición exige al menos un Tanque y un Sanador. Si falta cualquiera, se rechaza la entrada antes de simular.
+- El DPS es recomendado, no obligatorio: si no hay ningún personaje configurado como Daño, el daño del grupo se reduce al 72% y la salud de los enemigos aumenta un 15%. El grupo puede intentarlo, pero los encuentros duran más y la probabilidad de fracaso sube.
+- Los roles se eligen en Grupo, pero solo se permiten roles compatibles con la clase. El simulador consume el rol válido guardado en el grupo.
+- El Sanador ahora puede aplicar curación al aliado más herido durante la expedición; el informe devuelve la sanación realizada.
+- La pantalla de mazmorras explica la composición exigida y muestra los roles de los cinco integrantes.
+- La API web usa lecturas `no-store`; la página Amigos incluye un botón para actualizar la lista. Se añadió una prueba de regresión que verifica que, al aceptar una solicitud, ambos jugadores aparecen en sus respectivas listas. Esto cubre la consulta de amistades aceptadas; falta comprobar la cuenta afectada en producción.
+- No se añadió esquema ni migración SQLite. No se modifican personajes, inventarios, oro, XP ni progreso existente.
+- **Jefes de mundo:** el repositorio todavía no contiene un sistema independiente de jefes de mundo/raids públicos. Las reglas de cinco jugadores y roles están implementadas para mazmorras; el contenido de jefes de mundo queda pendiente y no se debe dar por completado.
+
+Pruebas nuevas: catálogo completo de niveles 5–40, ocho instancias, desbloqueos por nivel, grupos incompletos, ausencia de tanque/sanador y amistad aceptada visible. Pendiente ejecutar CI completo y revisar el resultado antes de fusionar.
+
+---
+
 # ARREGLOS — GAME ANK
 
 
