@@ -1261,3 +1261,22 @@ main,.card,.row,.grow,.access-grid,.shortcut-row,.equip-stage{min-width:0}
   .btnrow button{padding-left:9px;padding-right:9px}
   .card{overflow-wrap:anywhere}
 }
+
+
+/* Mochila: silueta del objeto por familia, sin mezclar iconos aleatorios. */
+.item-kind-weapon .ic{color:#e4c17b}
+.item-kind-armor .ic{color:#a8c0cc}
+.item-kind-accessory .ic{color:#c7a6d8}
+.item-kind-material .ic{color:#9cb987}
+.item-kind-consumable .ic{color:#d98d80}
+.item-kind-other .ic{color:var(--gold2)}
+.item-row-sub{
+  display:block;
+  white-space:normal;
+  line-height:1.35;
+}
+.item-row-main{min-width:0}
+.item-row-icon{
+  box-shadow:inset 0 1px rgba(255,255,255,.06),0 3px 8px rgba(0,0,0,.2);
+}
+.item-row:active .item-row-icon{filter:brightness(1.12)}
