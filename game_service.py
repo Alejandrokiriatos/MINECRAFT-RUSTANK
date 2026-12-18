@@ -872,10 +872,12 @@ def run_dungeon(db: Any, telegram_id: int, character_id: int,
         raise ServiceError("Esa mazmorra o dificultad no existe.")
     group = get_group_for_character(db, character["id"])
     if not group:
-        group_id = create_group(db, character["id"])
-        group = get_group_for_character(db, character["id"]) if group_id else None
-    if not group:
-        raise ServiceError("No se pudo preparar el grupo.")
+        raise ServiceError("Debes formar un grupo de cinco jugadores antes de entrar en una mazmorra.")
+    if len(group["members"]) != DUNGEON_PARTY_SIZE:
+        raise ServiceError(
+            f"El grupo está incompleto: {len(group['members'])}/{DUNGEON_PARTY_SIZE}. "
+            "Necesitas cinco jugadores para iniciar."
+        )
     if int(group["leader_character_id"]) != int(character["id"]):
         raise ServiceError("Solo el líder del grupo puede iniciar la expedición.")
     member_ids = [int(m["id"]) for m in group["members"]]
@@ -905,6 +907,7 @@ def run_dungeon(db: Any, telegram_id: int, character_id: int,
                 "character_id": member_id, "name": names.get(member_id, ""),
                 "mine": member_id == int(character["id"]),
                 "hp_remaining": int(reward["hp_remaining"]),
+                "healing_done": int(reward.get("healing_done", 0)),
                 "xp": int(reward["xp"]), "gold": int(reward["gold"]),
                 "item": item_view(reward["item_id"]) if reward.get("item_id") else None,
             })
@@ -912,6 +915,9 @@ def run_dungeon(db: Any, telegram_id: int, character_id: int,
         "run_id": run_id, "success": bool(result.get("success")),
         "dungeon_name": result.get("dungeon_name"),
         "difficulty_name": result.get("difficulty_name"),
+        "party_roles": result.get("party_roles", {}),
+        "missing_dps": bool(result.get("missing_dps")),
+        "composition_warning": result.get("composition_warning"),
         "art": dungeon_art(dungeon_id),
         "encounters": [
             {"enemy_name": e.get("enemy_name"), "rank": e.get("rank"),
