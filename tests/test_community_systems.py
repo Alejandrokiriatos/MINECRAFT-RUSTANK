@@ -337,17 +337,10 @@ def test_dungeon_run_rewards_are_persisted_and_claimed_once(tmp_path):
 
     db = GameDatabase(tmp_path / "dungeon-claim.sqlite3")
     db.initialize()
-    leader = make_level_five_hero(db, 6301, "dungeon_leader", "DungeonLeader")
-    member = make_level_five_hero(db, 6302, "dungeon_member", "DungeonMember")
-    group_id = create_group(db, leader)
-    # Simula una invitación ya aceptada: el flujo social tiene sus propias pruebas.
-    with db.connection() as conn:
-        conn.execute(
-            "INSERT INTO game_group_members(group_id,character_id,role) VALUES(?,?,'healer')",
-            (group_id, member),
-        )
+    party, group_id = make_dungeon_party(db, 6301, "claim")
+    leader = party[0]
     result = simulate_dungeon(
-        db, [leader, member], "camera_cartografica", "normal", seed=123
+        db, party, "camera_cartografica", "normal", seed=123
     )
     run_id = save_dungeon_run(
         db, group_id, "camera_cartografica", "normal", 123, result
@@ -397,25 +390,17 @@ def test_dungeon_progress_rewards_full_four_then_half_per_day(tmp_path):
 
     db = GameDatabase(tmp_path / "dungeon-daily-limit.sqlite3")
     db.initialize()
-    characters = [
-        make_level_five_hero(db, 7201 + index, f"daily_dungeon_{index}", f"DailyDungeon{index}")
-        for index in range(3)
-    ]
-    group_id = create_group(db, characters[0])
-    with db.connection() as conn:
-        for character_id in characters[1:]:
-            conn.execute(
-                "INSERT INTO game_group_members(group_id,character_id) VALUES(?,?)",
-                (group_id, character_id),
-            )
+    characters, group_id = make_dungeon_party(db, 7201, "daily")
     result = {
         "success": True,
+        "party_roles": {"tank": 1, "healer": 1, "damage": 3, "support": 0},
         "rewards": [
             {
-                "character_id": character_id, "role": "damage", "hp_remaining": 100,
-                "xp": 100, "gold": 50, "item_id": None,
+                "character_id": character_id,
+                "role": ("tank" if index == 0 else "healer" if index == 1 else "damage"),
+                "hp_remaining": 100, "xp": 100, "gold": 50, "item_id": None,
             }
-            for character_id in characters
+            for index, character_id in enumerate(characters)
         ],
     }
     run_ids = []
