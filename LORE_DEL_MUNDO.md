@@ -117,7 +117,31 @@ En el centro del bosque se encuentra el **Corazón de los nombres**, un archivo 
 
 El Pacto quiere impedir que el archivo vuelva a utilizarse sin control; la Legión cree que sus conocimientos podrían explicar cómo se modificaron las rutas. Ninguna facción conoce toda la historia.
 
-## 13. ✍️ Reglas para escribir la historia dentro del juego
+## 13. 🔥 La Ciudadela de Ceniza
+
+> Quinta región, niveles 41–50. Borrador de expansión: su canon definitivo queda sujeto a aprobación.
+
+Más allá del Bosque de Vaelora, la ruta viva termina en una cadena de montañas oscuras. Allí se levanta la **Ciudadela de Ceniza**, una antigua ciudad-fundición construida alrededor de talleres y conductos que la Hermandad utilizaba para reparar balizas, puentes y mecanismos de navegación. No fue una capital ni una fortaleza de una sola facción: sus talleres abastecían a pueblos muy distintos.
+
+El crisol central ha vuelto a encenderse sin que nadie lo active. Las criaturas de las galerías se acercan a las fraguas y las defensas antiguas confunden a los viajeros con saqueadores. Los restos de los talleres muestran que la Hermandad intentó contener una energía que llegaba desde rutas superiores, pero los registros no explican qué la provocó.
+
+Los exploradores del Pacto quieren apagar el crisol antes de que la ciudad colapse. Los investigadores de la Legión creen que los conductos podrían reparar las rutas dañadas. Ambos necesitan las mismas piezas y ninguno conoce el funcionamiento completo de la instalación.
+
+El arco termina cuando el **Guardián del Cenit** abre una vía hacia el cielo. Su derrota no resuelve el misterio: revela que la Ciudadela solo era una estación de paso.
+
+## 14. 🌌 El Firmamento Quebrado
+
+> Sexta región, niveles 51–60. Borrador de expansión: no confirma los secretos mayores de Ankara.
+
+La vía abierta desde la Ciudadela conduce al **Firmamento Quebrado**, una extensión de islas suspendidas, puentes incompletos y observatorios separados por corrientes que no siguen las leyes conocidas. Las antiguas rutas de la Hermandad atraviesan el cielo como líneas luminosas; algunas terminan en vacío y otras conducen a lugares que no aparecen dos veces en el mismo sitio.
+
+Los guardianes de esta región no parecen pertenecer a un ejército. Repiten órdenes de navegación, protegen relojes detenidos y reaccionan a los fragmentos de Ankara sin revelar si los reconocen. El **Trono del Umbral** conserva una última secuencia de rutas y una forma conocida como el **Eco del Fragmento**. Nadie puede afirmar si es una criatura, una memoria de la gema o una defensa construida por la Hermandad.
+
+El Pacto pretende impedir que el Eco altere de nuevo las rutas. La Legión quiere comprenderlo antes de que otra facción lo utilice sin control. Sus razones siguen siendo distintas y ninguna de las dos tiene todas las respuestas.
+
+La victoria sobre el Eco no debe confirmar todavía la existencia del Devorador ni explicar el origen último de Ankara. Debe cerrar la primera gran expedición del jugador y dejar pruebas suficientes para abrir una futura campaña.
+
+## 15. ✍️ Reglas para escribir la historia dentro del juego
 
 - No explicar todo el lore en `/start`; el prólogo debe abrir preguntas.
 - No escribir una facción como buena y otra como malvada por naturaleza.
