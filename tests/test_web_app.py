@@ -12,6 +12,7 @@ from database import GameDatabase
 from web_app import register_web_routes
 from web_auth import (
     create_link_code,
+    create_session,
     redeem_link_code,
     revoke_session,
     session_account,
@@ -281,6 +282,37 @@ def test_http_app_shell_and_auth_flow(db):
         assert art.headers["Content-Type"] == "image/webp"
         escape = await client.get("/app/assets/../database.py")
         assert escape.status in (400, 404)
+
+    _run_client(db, scenario)
+
+
+def test_http_friend_search_request_and_accept_for_email_accounts(db):
+    db.upsert_user(-601, None, None)
+    db.create_character(-601, "LunaHTTP", "pacto", "auralis", "bastion")
+    db.upsert_user(-602, None, None)
+    db.create_character(-602, "DragonHTTP", "pacto", "auralis", "bastion")
+    first = create_session(db, -601)
+    second = create_session(db, -602)
+
+    async def scenario(client):
+        client.session.cookie_jar.update_cookies(
+            {"game_ank_session": first["token"]})
+        search = await client.get("/api/friends/search?q=dragon")
+        assert search.status == 200
+        assert (await search.json())["results"][0]["identifier"] == "DragonHTTP"
+        sent = await client.post("/api/friends/request",
+                                 headers={"X-Game-Ank": "1"},
+                                 json={"username": "DragonHTTP"})
+        assert sent.status == 200
+        client.session.cookie_jar.update_cookies(
+            {"game_ank_session": second["token"]})
+        inbox = await client.get("/api/friends")
+        assert (await inbox.json())["requests"][0]["character_name"] == "LunaHTTP"
+        accepted = await client.post("/api/friends/accept",
+                                     headers={"X-Game-Ank": "1"},
+                                     json={"username": "LunaHTTP"})
+        assert accepted.status == 200
+        assert (await accepted.json())["friends"][0]["character_name"] == "LunaHTTP"
 
     _run_client(db, scenario)
 
