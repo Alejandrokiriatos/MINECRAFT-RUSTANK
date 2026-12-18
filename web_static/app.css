@@ -756,3 +756,98 @@ body[data-page="configuracion"],body[data-page="admin"]{--gold2:#c9b7dc}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;transition:none!important}
 }
+
+
+/* Tratamiento de pantallas concretas: cada módulo tiene una jerarquía propia. */
+.screen-title{
+  position:relative;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  padding:0 0 11px;
+  margin:2px 0 16px;
+  border-bottom:1px solid rgba(181,140,75,.28);
+}
+.screen-title::after{
+  content:"";
+  position:absolute;
+  left:0;bottom:-1px;
+  width:76px;height:2px;
+  background:linear-gradient(90deg,var(--gold2),transparent);
+}
+.screen-title .ic{width:1.55rem;height:1.55rem;color:var(--gold2)}
+.daily-contract-card{
+  border-color:#a68a55;
+  background:linear-gradient(130deg,rgba(110,86,48,.56),rgba(34,48,59,.98) 65%);
+}
+.quest-card{border-left:3px solid #667782}
+.quest-card.quest-active{border-left-color:#c8a45f}
+.quest-card.quest-ready{border-left-color:#73a984;background:linear-gradient(125deg,rgba(54,94,69,.3),rgba(34,48,59,.98) 58%)}
+.quest-card.quest-available{border-left-color:#8498a2}
+.quest-locked{opacity:.68;background:linear-gradient(130deg,#25313b,#1b2630)}
+.market-section-title{margin-top:1.45em;padding-bottom:7px;border-bottom:1px solid rgba(181,140,75,.2)}
+.npc-orders-card{
+  border-color:#a68a55;
+  background:linear-gradient(145deg,rgba(104,80,44,.32),rgba(32,45,56,.98) 55%);
+}
+.npc-merchants-card{
+  background:linear-gradient(145deg,rgba(47,65,70,.85),rgba(28,41,50,.98));
+}
+.guild-hall-card{
+  border-color:#a88b55;
+  background:
+    radial-gradient(circle at 94% 4%,rgba(210,174,104,.2),transparent 30%),
+    linear-gradient(135deg,#394957,#273640 62%,#202d37);
+}
+.guild-hall-card h2{font-size:1.35rem;color:#e8cb8a}
+.guild-notice-card{border-left:3px solid #a78c59}
+.guild-bank-card{
+  border-color:#687d7a;
+  background:linear-gradient(145deg,rgba(49,76,72,.52),rgba(29,43,51,.98) 65%);
+}
+.guild-members-title{margin-top:1.35em}
+.friends-tabs{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  padding:4px;
+  gap:5px;
+  border:1px solid #53616b;
+  border-radius:12px;
+  background:rgba(13,20,27,.5);
+}
+.friends-tabs button{
+  margin:0;
+  padding:9px 7px;
+  background:transparent;
+  border-color:transparent;
+  box-shadow:none;
+}
+.friends-tabs button.primary{
+  color:#241b10;
+  background:linear-gradient(180deg,#ead397,#c49b58);
+  border-color:#f0d99f;
+  box-shadow:0 3px 9px rgba(0,0,0,.22);
+}
+.friend-request-card{border-color:#9b8156;background:linear-gradient(130deg,rgba(112,83,43,.36),rgba(31,44,55,.98) 65%)}
+.friend-card{border-color:#536c70}
+.friend-search-panel{border-color:#687d8b}
+.referral-card{border-color:#88734d;background:linear-gradient(135deg,rgba(90,72,42,.38),rgba(31,44,54,.98) 64%)}
+.chat-section-title{margin-top:1.4em}
+.chat-panel{
+  background:linear-gradient(160deg,#1b2a35,#17222c);
+  border-color:#596b75;
+}
+.chat-panel p{
+  padding:7px 9px;
+  margin:4px 0;
+  border-bottom:1px solid rgba(138,157,163,.16);
+  overflow-wrap:anywhere;
+}
+.chat-panel input{margin-top:12px}
+body[data-page="amigos"] .screen-title .ic,
+body[data-page="grupo"] .screen-title .ic{color:#a9c5d4}
+body[data-page="gremio"] .screen-title .ic{color:#dfc17e}
+body[data-page="mercado"] .screen-title .ic{color:#c8c98e}
+@media(max-width:390px){
+  .friends-tabs button{font-size:.83rem;padding:8px 5px}
+}
