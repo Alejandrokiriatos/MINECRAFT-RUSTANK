@@ -1439,7 +1439,8 @@ def save_dungeon_run(
     seed: int, result: dict[str, Any],
 ) -> int | None:
     """Guarda un informe completo y las recompensas pendientes en una sola transacción."""
-    from dungeon_data import (DUNGEONS, DUNGEON_DIFFICULTIES, DUNGEON_PARTY_SIZE,\n                              DUNGEON_REQUIRED_ROLES)
+    from dungeon_data import (DUNGEONS, DUNGEON_DIFFICULTIES, DUNGEON_PARTY_SIZE,
+                              DUNGEON_REQUIRED_ROLES)
 
     if dungeon_id not in DUNGEONS or difficulty not in DUNGEON_DIFFICULTIES:
         return None
