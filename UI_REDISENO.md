@@ -64,8 +64,8 @@ Se toma la organización y la facilidad de uso, no se copia su paleta ni sus rec
 ## Estado
 
 - La primera entrega de interfaz (PR #74) se conserva como historial.
-- La nueva rama de trabajo es `feat/combat-rework-landscape-ui`.
-- El rediseño actual está en validación; no está fusionado ni confirmado en Render.
+- La rama de trabajo vigente es `feat/global-mmorpg-interface`, basada en la rama de habilidades de cuatro espacios.
+- La PR #83 reúne el marco global y la barra de habilidades. No se considera integrada ni desplegada hasta que CI y la fusión se confirmen.
 
 
 ## Segunda fase — Marco global de interfaz (18-12-2026)
@@ -76,3 +76,13 @@ Se toma la organización y la facilidad de uso, no se copia su paleta ni sus rec
 - El contenido se amplía en escritorio para dejar de presentar todas las páginas como una columna estrecha.
 - Caché PWA pasa a v20. No se modifican rutas API ni persistencia del jugador.
 - Validación visual real en dispositivos todavía pendiente; las pruebas automatizadas no sustituyen esa comprobación.
+
+
+## Tercera fase — Pulido por pantalla (18-12-2026)
+
+- Inicio: panel del héroe con jerarquía visual más marcada, barras de vida/experiencia, accesos táctiles elevados y panel «Hoy» separado.
+- Explorar: cabecera de región diferenciada, enemigos organizados en tarjetas consistentes y cuadrícula adaptable en escritorio.
+- Combate: arena con marco propio, retratos enfrentados, vitales reforzados y controles separados del área del encuentro.
+- Los cambios solo reorganizan presentación; no alteran fórmulas, recompensas, endpoints ni persistencia.
+- Correcciones de CI: prueba de caché alineada con v20 y navegación lateral en el mismo orden funcional que la barra inferior.
+- Pendiente de CI tras estos commits y revisión visual real en el navegador de un teléfono, tablet y escritorio. Render no confirmado.
