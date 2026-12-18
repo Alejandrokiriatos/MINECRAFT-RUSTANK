@@ -631,7 +631,7 @@ async function pageInicio() {
     ]]
   ];
   view.innerHTML = `
-    <div class="card hero-card">
+    <div class="card hero-card home-hero">
       ${portrait(detail.class_art, detail.class_name)}
       <div>
         <div class="row"><h1 class="grow">${esc(detail.display_name)}</h1>
@@ -650,7 +650,7 @@ async function pageInicio() {
            <span class="chip">${icon("shield")} Defensa ${detail.defense}</span></p>
       </div>
     </div>
-    <div class="card today-card">
+    <div class="card today-card home-today">
       <h2>${icon("sun")} Hoy</h2>
       ${todayRows.join("")}
     </div>
@@ -665,7 +665,7 @@ async function pageInicio() {
         ${items.map(([route, ic, name, sub]) => `
           <div class="card tap access-card" onclick="go('${route}')">
             <h3>${icon(ic)} ${name}</h3><p class="muted small">${sub}</p></div>`).join("")}
-      </div>`).join("")}
+      </div>`).join("")}</div>
     <div class="btnrow"><button onclick="go('personajes')">${icon("users")} Tus personajes (${account.characters.length})</button></div>
     <h2>Habilidades</h2>
     <div class="card">
@@ -1203,7 +1203,7 @@ async function pageExplorar() {
   if (data.battle) { renderBattle(data.battle); return; }
   view.innerHTML = `
     <h1 class="screen-title">${icon("swords")} Explorar</h1>
-    <div class="zone-head">
+    <div class="zone-head explore-zone">
       <span class="zone-ic">${icon("compass")}</span>
       <p>${icon("heart")} <b>${data.hp}/${data.max_hp}</b>
       <span class="muted small">· recuperas +${data.regen_per_minute} por minuto fuera de combate</span></p>
@@ -1233,8 +1233,8 @@ async function pageExplorar() {
       <button onclick="go('profesiones')">⛏️ Recolección: ${prof.nodes.filter(n => n.available).length} puntos disponibles</button></div>` : ""}
     ${battleHistory.length ? `<div class="log battle-history">${battleHistory.map(
       line => `<p>${esc(line)}</p>`).join("")}</div>` : ""}
-    ${data.enemies.map(e => `
-      <div class="card enemy-card">
+    <div class="explore-enemies">${data.enemies.map(e => `
+      <div class="card enemy-card explore-enemy-card">
         ${enemyThumb(e)}
         <div>
           <div class="row"><b class="grow">${esc(e.name)}</b>
@@ -1290,7 +1290,7 @@ function renderBattle(battle) {
         lastFloat[who] > 0 ? "+" : ""}${lastFloat[who]}</span>` : "";
   view.innerHTML = `
     <h1 class="screen-title">${icon("swords")} Combate · Ronda ${battle.round}</h1>
-    <div class="card">
+    <div class="card combat-arena">
       <div class="versus">
         <div class="fighter ${lastFloat && lastFloat.player < 0 ? "shake" : ""}">
           ${floatFor("player")}
@@ -1318,7 +1318,7 @@ function renderBattle(battle) {
       ${battle.enemy_gone
         ? `<p class="muted">Este enemigo ya no existe en el catálogo.</p>
            <div class="btnrow"><button class="danger" onclick="fleeFight()">Cerrar encuentro</button></div>`
-        : `<section class="combat-actions">
+        : `<section class="combat-actions combat-controls">
              <div class="combat-action-head"><div><h2>Barra de combate</h2><p class="small muted">Ataque básico siempre disponible · 4 poderes preparados</p></div>
                <button class="ghost" onclick="openBattleLoadout()">⚙ Configurar</button></div>
              <div class="ability-grid combat-hotbar">
