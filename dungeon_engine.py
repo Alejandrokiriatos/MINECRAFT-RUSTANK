@@ -333,6 +333,7 @@ def simulate_dungeon(
                 "item_id": item_reward,
                 "hp_remaining": max(0, int(member["hp"])),
                 "damage_done": int(member["damage_done"]),
+                "healing_done": int(member["healing_done"]),
                 "role": member["role"],
             })
     finally:
@@ -345,6 +346,9 @@ def simulate_dungeon(
         "difficulty_name": mode["name"],
         "success": success,
         "party_size": len(members),
+        "party_roles": role_counts,
+        "missing_dps": missing_dps,
+        "composition_warning": ("Sin DPS dedicado: daño reducido y encuentros más largos." if missing_dps else None),
         "encounters": report,
         "rewards": rewards,
         "seed": int(seed),
