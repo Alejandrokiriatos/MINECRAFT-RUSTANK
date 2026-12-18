@@ -3,8 +3,8 @@
 **Estado: IMPLEMENTADO EN RAMA / PENDIENTE DE CI Y VALIDACIÓN REAL.** No se ha fusionado ni desplegado esta fase.
 
 - Se mantiene el límite de personaje en nivel 40. Los niveles 41–60 no se habilitan.
-- La cadena inicial de niveles 1–4 sigue siendo contenido de aprendizaje y misiones. Las mazmorras comienzan en nivel 5.
-- Se añadieron 20 instancias con rangos de entrada solapados entre los niveles 5 y 40. Sus encuentros reutilizan los enemigos existentes y cubren cada nivel de enemigo del 5 al 40; cada instancia termina con su jefe propio; se añadieron 12 jefes únicos exclusivos de mazmorra.
+- Se añadieron cuatro mazmorras de iniciación para niveles 1–4; la progresión de mazmorras ahora cubre cada nivel del 1 al 40.
+- Se añadieron 24 instancias con rangos de entrada solapados entre los niveles 1 y 40. Sus encuentros reutilizan los enemigos existentes y cubren cada nivel de enemigo del 5 al 40; cada instancia termina con su jefe propio; se añadieron 12 jefes únicos exclusivos de mazmorra.
 - Todas las mazmorras exigen exactamente cinco personajes. No se puede iniciar con uno, dos, tres o cuatro.
 - La composición exige al menos un Tanque y un Sanador. Si falta cualquiera, se rechaza la entrada antes de simular.
 - La composición ideal es 1 Tanque + 1 Sanador + 3 DPS. El DPS no bloquea la entrada, pero cada puesto que falta aplica una penalización: con 2 DPS, daño x0.88 y salud enemiga x1.05; con 1 DPS, x0.72 y x1.15; sin DPS, x0.58 y x1.25. Cuantos menos DPS, mayor la probabilidad de fracasar.
