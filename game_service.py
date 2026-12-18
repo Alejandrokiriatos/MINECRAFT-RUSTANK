@@ -1680,3 +1680,33 @@ def use_item(db: Any, telegram_id: int, character_id: int,
     result["character"] = character_summary(
         db, owned_character(db, telegram_id, character_id), telegram_id)
     return result
+
+
+def rest_at_inn(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
+    """Servicio de posada: cura fuera de combate a cambio de oro."""
+    character = owned_character(db, telegram_id, character_id)
+    battle = db.get_battle(character["id"])
+    if battle and battle.get("status") == "active":
+        raise ServiceError("No puedes descansar en la posada durante un combate.")
+    db.regenerate_health(character["id"])
+    stats = db.get_character_stats(character["id"]) or {}
+    current_hp = int(stats.get("hp", 0))
+    max_hp = int(stats.get("max_hp", 0))
+    if current_hp >= max_hp:
+        raise ServiceError("Ya tienes toda la salud.")
+    cost = max(10, int(character["level"]) * 5)
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT gold FROM characters WHERE id=?",
+                           (character["id"],)).fetchone()
+        if not row or int(row["gold"]) < cost:
+            raise ServiceError(f"Necesitas {cost} de oro para descansar.")
+        conn.execute("UPDATE characters SET gold=gold-? WHERE id=?",
+                     (cost, character["id"]))
+        conn.execute(
+            "UPDATE character_stats SET hp=?,health_regen_at=? WHERE character_id=?",
+            (max_hp, __import__("time").time(), character["id"]))
+    updated = owned_character(db, telegram_id, character_id)
+    return {"message": f"Has descansado y recuperado toda la salud por {cost} de oro.",
+            "cost": cost, "hp": max_hp, "max_hp": max_hp,
+            "character": character_summary(db, updated, telegram_id)}
