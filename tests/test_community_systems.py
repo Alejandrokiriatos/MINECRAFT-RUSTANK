@@ -280,9 +280,12 @@ def test_dungeon_requires_level_and_rejects_duplicate_or_oversized_party(tmp_pat
 
     db = GameDatabase(tmp_path / "dungeon-validation.sqlite3")
     db.initialize()
-    hero = make_hero(db, 6101, "dungeon_low", "DungeonLow")
+    low_party = [
+        make_hero(db, 6101 + index, f"dungeon_low_{index}", f"DungeonLow{index}")
+        for index in range(5)
+    ]
     with pytest.raises(ValueError, match="requiere nivel"):
-        simulate_dungeon(db, [hero], "camera_cartografica", "normal", seed=1)
+        simulate_dungeon(db, low_party, "camera_cartografica", "normal", seed=1)
     high = make_level_five_hero(db, 6102, "dungeon_high", "DungeonHigh")
     with pytest.raises(ValueError, match="distintos"):
         simulate_dungeon(db, [high, high], "camera_cartografica", "normal", seed=1)
@@ -292,6 +295,67 @@ def test_dungeon_requires_level_and_rejects_duplicate_or_oversized_party(tmp_pat
     ]
     with pytest.raises(ValueError, match="exactamente cinco"):
         simulate_dungeon(db, oversized, "camera_cartografica", "normal", seed=1)
+
+
+def test_dungeon_requires_tank_and_healer_but_allows_missing_dps_with_penalty(tmp_path):
+    import pytest
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "dungeon-role-composition.sqlite3")
+    db.initialize()
+
+    no_healer = [
+        make_level_five_hero(db, 6150 + i, f"no_healer_{i}", f"NoHealer{i}", "bastion")
+        for i in range(5)
+    ]
+    with pytest.raises(ValueError, match="Sanador"):
+        simulate_dungeon(db, no_healer, "camera_cartografica", "normal", seed=4)
+
+    no_tank = [
+        make_level_five_hero(db, 6160, "no_tank_heal", "NoTankHeal", "luminar"),
+        make_level_five_hero(db, 6161, "no_tank_dps1", "NoTankDps1", "rastreador"),
+        make_level_five_hero(db, 6162, "no_tank_dps2", "NoTankDps2", "duelista"),
+        make_level_five_hero(db, 6163, "no_tank_dps3", "NoTankDps3", "arcanista"),
+        make_level_five_hero(db, 6164, "no_tank_support", "NoTankSupport", "tempestario"),
+    ]
+    with pytest.raises(ValueError, match="Tanque"):
+        simulate_dungeon(db, no_tank, "camera_cartografica", "normal", seed=4)
+
+    no_dps = [
+        make_level_five_hero(db, 6170, "no_dps_tank", "NoDpsTank", "bastion"),
+        make_level_five_hero(db, 6171, "no_dps_heal1", "NoDpsHeal1", "luminar"),
+        make_level_five_hero(db, 6172, "no_dps_heal2", "NoDpsHeal2", "guardaverde"),
+        make_level_five_hero(db, 6173, "no_dps_support1", "NoDpsSupport1", "tempestario"),
+        make_level_five_hero(db, 6174, "no_dps_support2", "NoDpsSupport2", "vinculador"),
+    ]
+    result = simulate_dungeon(db, no_dps, "camera_cartografica", "normal", seed=5)
+    assert result["party_size"] == 5
+    assert result["party_roles"]["tank"] >= 1
+    assert result["party_roles"]["healer"] >= 1
+    assert result["party_roles"]["damage"] == 0
+    assert result["damage_modifier"] == 0.62
+
+
+def test_healer_contributes_party_healing_during_dungeon(tmp_path):
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "dungeon-party-healing.sqlite3")
+    db.initialize()
+    heroes = [
+        make_level_five_hero(db, 6180, "healing_tank", "HealingTank", "bastion"),
+        make_level_five_hero(db, 6181, "healing_healer", "HealingHealer", "luminar"),
+        make_level_five_hero(db, 6182, "healing_dps1", "HealingDps1", "rastreador"),
+        make_level_five_hero(db, 6183, "healing_dps2", "HealingDps2", "duelista"),
+        make_level_five_hero(db, 6184, "healing_dps3", "HealingDps3", "arcanista"),
+    ]
+    with db.connection() as conn:
+        conn.execute(
+            "UPDATE character_stats SET hp=60 WHERE character_id=?",
+            (heroes[0],),
+        )
+    result = simulate_dungeon(db, heroes, "camera_cartografica", "normal", seed=6)
+    healer_reward = next(row for row in result["rewards"] if row["character_id"] == heroes[1])
+    assert healer_reward["healing_done"] > 0
 
 
 def test_expedition_talents_change_the_simulation_profile(tmp_path):
