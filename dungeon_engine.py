@@ -6,12 +6,12 @@ from typing import Any
 
 from combat_data import ENEMIES
 from combat_engine import player_profile, resolve_turn, roll_drop
-from dungeon_data import DUNGEONS, DUNGEON_DIFFICULTIES
+from dungeon_data import (DUNGEONS, DUNGEON_DIFFICULTIES, DUNGEON_PARTY_SIZE,\n                          DUNGEON_REQUIRED_ROLES)
 from talent_data import calculate_expedition_talent_effects
 
 MAX_DUNGEON_PARTY = 5
 MAX_ENCOUNTER_ROUNDS = 35
-PARTY_XP_SHARES = {1: 1.0, 2: 0.9, 3: 0.8, 4: 0.7, 5: 0.6}
+PARTY_XP_SHARES = {5: 0.6}
 
 
 def _role_for_class(class_id: str) -> str:
@@ -22,6 +22,24 @@ def _role_for_class(class_id: str) -> str:
     if class_id in {"tempestario", "vinculador"}:
         return "support"
     return "damage"
+
+
+def _validate_party_roles(members: list[dict]) -> dict[str, int]:
+    """Exige cinco aventureros, al menos un tanque y un sanador."""
+    if len(members) != DUNGEON_PARTY_SIZE:
+        raise ValueError(
+            f"Esta mazmorra requiere exactamente {DUNGEON_PARTY_SIZE} jugadores. "
+            "Un grupo incompleto no puede iniciar la expedición."
+        )
+    counts = {
+        role: sum(1 for member in members if member["role"] == role)
+        for role in ("tank", "healer", "damage", "support")
+    }
+    if counts["tank"] < DUNGEON_REQUIRED_ROLES["tank"]:
+        raise ValueError("Falta un Tanque. Sin alguien que sostenga la amenaza, los enemigos acabarán con el grupo.")
+    if counts["healer"] < DUNGEON_REQUIRED_ROLES["healer"]:
+        raise ValueError("Falta un Sanador. La expedición exige curación para mantener vivo al grupo.")
+    return counts
 
 
 def _profile_for_expedition(db: Any, character: dict) -> dict:
@@ -100,6 +118,13 @@ def simulate_dungeon(
             "knocked_out": False,
         })
 
+    role_counts = _validate_party_roles(members)
+    # Sin ningún DPS dedicado la expedición sigue siendo posible, pero el
+    # daño cae y los encuentros duran más: el grupo tiene una probabilidad
+    # considerablemente mayor de agotar sus recursos antes del jefe.
+    missing_dps = role_counts["damage"] == 0
+    party_damage_multiplier = 0.72 if missing_dps else 1.0
+
     rng_state = random.getstate()
     random.seed(int(seed))
     report = []
@@ -111,10 +136,10 @@ def simulate_dungeon(
             if not base_enemy:
                 raise ValueError(f"El encuentro {enemy_id} no existe.")
             enemy = dict(base_enemy)
-            enemy["hp"] = max(1, int(int(enemy["hp"]) * float(mode["hp_multiplier"])))
+            enemy["hp"] = max(1, int(int(enemy["hp"]) * float(mode["hp_multiplier"]) * (1.15 if missing_dps else 1.0)))
             enemy["attack"] = max(1, int(int(enemy["attack"]) * float(mode["attack_multiplier"])))
             enemy["defense"] = max(0, int(int(enemy["defense"]) * float(mode["defense_multiplier"])))
-            is_boss = enemy.get("rank") == "boss"
+            is_boss = enemy.get("rank") == "boss" or enemy_id == dungeon["boss_id"]
             encounter_log = []
             enemy_hp = int(enemy["hp"])
             defeated = False
@@ -138,10 +163,18 @@ def simulate_dungeon(
                         ability for ability in abilities
                         if (round_number - 1) % max(1, int(ability.get("cooldown", 3))) == 0
                     ]
+                    lowest_ally = min(
+                        alive,
+                        key=lambda candidate: candidate["hp"] / max(1, candidate["max_hp"]),
+                    )
                     usable = [
                         ability for ability in ready_abilities
                         if ability.get("heal", 0) > 0
-                        and member["hp"] < member["max_hp"] * 0.65
+                        and (
+                            (member["role"] == "healer"
+                             and lowest_ally["hp"] < lowest_ally["max_hp"] * 0.82)
+                            or member["hp"] < member["max_hp"] * 0.65
+                        )
                     ]
                     if usable:
                         action = max(usable, key=lambda ability: ability.get("heal", 0))["id"]
@@ -150,8 +183,19 @@ def simulate_dungeon(
                     else:
                         action = "attack"
                     ability_by_id = {ability["id"]: ability for ability in abilities}
-                    if action in ability_by_id and profile.get("expedition_healing_pct"):
-                        profile["abilities"] = [
+                    selected_ability = ability_by_id.get(action)
+                    turn_profile = dict(profile)
+                    turn_profile["attack"] = max(
+                        1, int(round(int(profile["attack"]) * party_damage_multiplier))
+                    )
+                    if member["role"] == "healer" and selected_ability and selected_ability.get("heal", 0) > 0:
+                        # El sanador transfiere la curación al aliado más herido
+                        # en vez de consumirla solo sobre sí mismo.
+                        turn_profile["abilities"] = [
+                            {**ability, "heal": 0} for ability in abilities
+                        ]
+                    elif profile.get("expedition_healing_pct"):
+                        turn_profile["abilities"] = [
                             {
                                 **ability,
                                 "heal": int(
@@ -180,6 +224,33 @@ def simulate_dungeon(
                     member["damage_done"] += damage
                     member["hp"] = int(turn["player_hp"])
                     enemy_hp = int(turn["enemy_hp"])
+                    if member["role"] == "healer" and selected_ability and selected_ability.get("heal", 0) > 0:
+                        wounded = [
+                            candidate for candidate in members if candidate["hp"] > 0
+                        ]
+                        if wounded:
+                            target_ally = min(
+                                wounded,
+                                key=lambda candidate: candidate["hp"] / max(1, candidate["max_hp"]),
+                            )
+                            talent_effects = profile.get("talent_effects", {})
+                            racial_effects = profile.get("racial_effects", {})
+                            heal = int(
+                                int(selected_ability.get("heal", 0))
+                                * (
+                                    1
+                                    + float(talent_effects.get("healing_pct", 0))
+                                    + float(racial_effects.get("healing_bonus_pct", 0))
+                                    + float(profile.get("expedition_healing_pct", 0))
+                                )
+                                + float(talent_effects.get("healing_flat", 0))
+                            )
+                            actual_heal = min(
+                                max(0, target_ally["max_hp"] - target_ally["hp"]),
+                                max(0, heal),
+                            )
+                            target_ally["hp"] += actual_heal
+                            member["healing_done"] += actual_heal
                     if member["hp"] <= 0:
                         member["knocked_out"] = True
                     if enemy_hp <= 0:
