@@ -1626,7 +1626,7 @@ async function pageMazmorra() {
     }).join("");
     return '<div class="card dungeon-card' + (worldBoss ? ' world-boss-card' : '') + '">'
       + (d.art ? '<img class="art" src="' + esc(d.art) + '" alt="' + esc(d.boss_name) + '" loading="lazy">' : "")
-      + '<h2>' + esc(d.icon || "🏰") + ' ' + esc(d.name) + '</h2>'
+      + '<h2>' + icon(worldBoss ? "shield" : "castle") + ' ' + esc(d.name) + '</h2>'
       + '<p>' + esc(d.description) + '</p>'
       + '<p class="small muted">Jefe: <b>' + esc(d.boss_name) + '</b> · desde nivel ' + d.min_level
       + ' · grupo obligatorio de 5.</p><div class="btnrow">' + buttons + '</div></div>';
@@ -1643,11 +1643,11 @@ async function pageMazmorra() {
     + data.pending_rewards.map(r => '<div class="card dungeon-reward-card"><p>🎁 <b>' + esc(r.dungeon_name)
       + '</b> · +' + r.xp + ' XP · +' + r.gold + ' oro' + (r.item ? ' · ' + esc(r.item.name) : '')
       + '</p><div class="btnrow"><button class="primary" onclick="dungeonClaim(' + r.run_id + ')">Reclamar</button></div></div>').join("")
-    + '<h2>🏰 Mazmorras por nivel (1–60)</h2>'
+    + '<h2>' + icon("castle") + ' Mazmorras por nivel (1–60)</h2>'
     + '<p class="small muted">Cada nivel tiene su propia expedición con enemigos normales, un élite y un guardián final.</p>'
     + regionButtons
     + shownDungeons.map(d => renderActivity(d, false)).join("")
-    + '<h2>🌋 Jefes de mundo</h2>'
+    + '<h2>' + icon("shield") + ' Jefes de mundo</h2>'
     + '<p class="small muted">Encuentros de alto nivel. Exigen la misma composición de cinco y castigan los grupos sin tanque, sanador o daño suficiente.</p>'
     + (data.world_bosses || []).map(d => renderActivity(d, true)).join("")
     + '<div id="dungeon-result"></div>';
