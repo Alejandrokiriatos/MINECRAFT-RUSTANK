@@ -131,6 +131,10 @@ const ICON_PATHS = {
   search: '<circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 5 5"/>',
   users: '<circle cx="8" cy="9" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M2.5 20c.4-3.5 2.2-5.3 5.5-5.3s5.1 1.8 5.5 5.3M14 15.1c2.6-.5 5.8.9 6.2 4.9"/>',
   chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/>',
+  bed: '<path d="M3 19V6M3 15h18v4M3 11h18v4M7 11V8a2 2 0 0 1 4 0v3M13 11V9a2 2 0 0 1 4 0v2"/>',
+  box: '<path d="m4 8 8-4 8 4v10l-8 4-8-4z"/><path d="m4 8 8 4 8-4M12 12v10M8 6l8 4"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
   eye: '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="3"/>'
 };
 function icon(name, cls = "") {
@@ -1183,7 +1187,7 @@ async function pageExplorar() {
       Nivel recomendado: el de cada enemigo; si te supera, pega más fuerte.</p>
     </div>
     <div class="card">
-      <h3>🛏️ Posada del Refugio</h3>
+      <h3>${icon("bed")} Posada del Refugio</h3>
       <p class="small muted">Recupera toda tu salud fuera de combate. Cuesta 5 oro por nivel de personaje (mínimo 10).</p>
       <div class="btnrow"><button ${data.hp >= data.max_hp ? "disabled" : ""}
         class="primary" onclick="restAtInn()">Descansar · ${Math.max(10, (c.level || 1) * 5)} oro</button></div>
@@ -1366,7 +1370,7 @@ async function pageMisiones() {
         : daily.enemy ? `<div class="btnrow"><button onclick="startFight('${daily.enemy.enemy_id}');go('explorar')">⚔️ Cazar objetivo</button></div>` : ""}
     </div>` : ""}
     ${visible.map(q => questCard(q)).join("")}
-    ${locked.length ? `<h2>🔒 Próximas</h2>${locked.slice(0, 6).map(q => `
+    ${locked.length ? `<h2>${icon("lock")} Próximas</h2>${locked.slice(0, 6).map(q => `
       <div class="card"><b>${esc(q.title)}</b>
       <span class="muted small">· requiere nivel ${q.level} o completar la anterior</span></div>`).join("")}` : ""}
     ${done.length ? `<p class="muted center">✅ ${done.length} misiones completadas</p>` : ""}`;
@@ -1590,7 +1594,7 @@ window.dungeonRun = async (dungeonId, difficulty, modeName) => {
   if (!res) return;
   await loadAccount(); syncChrome("mas");
   document.getElementById("dungeon-result").innerHTML = `<div class="card">
-    <h2>${res.success ? "🏆 Victoria" : "💀 Derrota"} · ${esc(res.dungeon_name)} (${esc(res.difficulty_name)})</h2>
+    <h2>${res.success ? icon("crown") : icon("skull")} ${res.success ? "Victoria" : "Derrota"} · ${esc(res.dungeon_name)} (${esc(res.difficulty_name)})</h2>
     ${res.encounters.map(e => `<p>${e.rank === "boss" ? "👑" : "⚔️"} ${esc(e.enemy_name)}:
       ${e.outcome === "won" ? "superado" : "no superado"} (${e.rounds} rondas)</p>`).join("")}
     ${res.rewards.map(r => `<p class="small">• <b>${esc(r.name)}</b>${r.mine ? " (tú)" : ""} ·
@@ -1679,7 +1683,7 @@ async function pageGremio() {
         <div class="btnrow"><button onclick="guildSaveNotice()">Guardar aviso</button></div>` : ""}</div>
       <h2>${icon("swords")} Eventos de gremio</h2>
       ${events.length ? events.map(e => `<div class="card">
-        <h3>${e.status === "active" ? "⚔️" : e.status === "completed" ? "🏆" : "✖️"} ${esc(e.title)}</h3>
+        <h3>${e.status === "active" ? icon("swords") : e.status === "completed" ? icon("crown") : icon("close")} ${esc(e.title)}</h3>
         ${e.description ? `<p class="small">${esc(e.description)}</p>` : ""}
         <p class="small muted">${esc(e.goal_type_name)} · ${e.goal_progress}/${e.goal_target} ·
           ${e.participant_count} apuntado(s) · termina ${esc((e.ends_at || "").slice(0, 16))} UTC</p>
@@ -1692,7 +1696,7 @@ async function pageGremio() {
           ${e.can_cancel ? `<button class="danger" onclick="guildEventCancel(${e.id})">Cancelar evento</button>` : ""}
         </div></div>`).join("")
         : `<div class="card muted small">Sin eventos de gremio todavía.${officer ? " Crea uno abajo." : " El líder o un oficial puede crear uno."}</div>`}
-      ${officer ? `<div class="card"><h3>➕ Crear evento de gremio</h3>
+      ${officer ? `<div class="card"><h3>${icon("plus")} Crear evento de gremio</h3>
         <input id="gev-title" maxlength="60" placeholder="Título (3-60)">
         <input id="gev-desc" maxlength="500" placeholder="Descripción">
         <div class="row"><select id="gev-type">
@@ -1708,7 +1712,7 @@ async function pageGremio() {
         <div class="btnrow"><button class="primary" onclick="guildDonateGold()">💰 Donar oro</button>
         ${officer ? `<button onclick="guildTakeGold()">Retirar oro</button>` : ""}</div>
         <p class="small muted">Cada 10 de oro donado da 1 XP de gremio y avanza los eventos de donación.</p>
-        <h3>📦 Objetos en el banco</h3>
+        <h3>${icon("box")} Objetos en el banco</h3>
         ${bankItems.length ? bankItems.map(b => `<div class="row"><div class="grow"><b>${esc(b.item.name)}</b> ×${b.quantity}</div>
           ${officer ? `<button onclick="guildTakeItem('${esc(b.item.item_id)}',${b.quantity})">Retirar</button>` : ""}</div>`).join("")
           : `<p class="muted small">El banco de objetos está vacío.</p>`}
@@ -1986,7 +1990,7 @@ async function pageAdmin() {
           ${can("ranks") ? `<button onclick="adminRank(${a.telegram_id})">Cambiar rango</button>` : ""}
         </div>
       </div></details>`).join("")}
-    ${data.audit.length ? `<h2>📋 Auditoría reciente</h2><div class="card">
+    ${data.audit.length ? `<h2>${icon("history")} Auditoría reciente</h2><div class="card">
       ${data.audit.map(e => `<p class="small muted">${esc(e.created_at || "")} ·
         <b>${esc(e.action)}</b> · ${esc(e.reason || "")}</p>`).join("")}</div>` : ""}`;
   window._adminItems = data.items;
@@ -2092,7 +2096,7 @@ async function pageConfiguracion() {
         : `<p class="muted">Aún no tienes contraseña: se crea al enlazar tu correo.</p>`}
     </div>
     ${st.telegram_linked ? `<div class="card">
-      <h3>✈️ Telegram</h3>
+      <h3>${icon("chat")} Telegram</h3>
       <p>Enlazado${st.telegram_username ? ` como <b>@${esc(st.telegram_username)}</b>` : ""}.
       La entrada por Telegram ya se retiró de la app: entras con tu correo.</p>
       <details><summary>Desvincular Telegram</summary>
@@ -2111,7 +2115,7 @@ async function pageConfiguracion() {
       <div class="btnrow"><button id="claim-owner">Reclamar Owner</button></div>
     </details>`}
     <div class="card">
-      <h3>📱 Sesiones activas</h3>
+      <h3>${icon("shield")} Sesiones activas</h3>
       ${st.sessions.map(ses => `
         <div class="row"><div class="grow">
           <b>${sessionLabel(ses.user_agent)}</b>${ses.current ? " · este dispositivo" : ""}
