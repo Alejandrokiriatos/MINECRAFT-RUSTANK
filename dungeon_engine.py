@@ -61,8 +61,10 @@ def simulate_dungeon(
     if dungeon_id not in DUNGEONS or difficulty not in DUNGEON_DIFFICULTIES:
         raise ValueError("Mazmorra o dificultad inexistente.")
     ids = [int(value) for value in character_ids]
-    if not ids or len(ids) > MAX_DUNGEON_PARTY or len(set(ids)) != len(ids):
-        raise ValueError("El grupo debe tener entre uno y cinco personajes distintos.")
+    if not ids or len(set(ids)) != len(ids):
+        raise ValueError("La compañía debe tener cinco personajes distintos.")
+    if len(ids) != MAX_DUNGEON_PARTY:
+        raise ValueError("La mazmorra exige exactamente cinco jugadores; no se puede entrar con menos.")
     dungeon = DUNGEONS[dungeon_id]
     mode = DUNGEON_DIFFICULTIES[difficulty]
     members = []
@@ -71,6 +73,13 @@ def simulate_dungeon(
             int(row["id"]): dict(row)
             for row in conn.execute(
                 f"SELECT * FROM characters WHERE id IN ({','.join('?' for _ in ids)})",
+                ids,
+            ).fetchall()
+        }
+        group_roles = {
+            int(row["character_id"]): str(row["role"])
+            for row in conn.execute(
+                f"SELECT character_id,role FROM game_group_members WHERE character_id IN ({','.join('?' for _ in ids)})",
                 ids,
             ).fetchall()
         }
@@ -92,13 +101,24 @@ def simulate_dungeon(
             "name": character["name"],
             "level": int(character["level"]),
             "class_id": character["class_id"],
-            "role": _role_for_class(character["class_id"]),
+            "role": group_roles.get(character_id) or _role_for_class(character["class_id"]),
             "hp": int(stats["hp"]),
             "max_hp": int(profile["max_hp"]),
             "profile": profile,
             "damage_done": 0,
             "knocked_out": False,
         })
+
+    role_counts = {
+        role: sum(1 for member in members if member["role"] == role)
+        for role in ("tank", "healer", "damage", "support")
+    }
+    if role_counts["tank"] < 1:
+        raise ValueError("Falta un Tanque. Sin alguien que aguante la amenaza, el grupo no puede iniciar.")
+    if role_counts["healer"] < 1:
+        raise ValueError("Falta un Sanador. La compañía necesita curación para sobrevivir.")
+    damage_count = role_counts["damage"]
+    damage_modifier = 0.62 if damage_count == 0 else 0.82 if damage_count == 1 else 1.0
 
     rng_state = random.getstate()
     random.seed(int(seed))
@@ -114,6 +134,15 @@ def simulate_dungeon(
             enemy["hp"] = max(1, int(int(enemy["hp"]) * float(mode["hp_multiplier"])))
             enemy["attack"] = max(1, int(int(enemy["attack"]) * float(mode["attack_multiplier"])))
             enemy["defense"] = max(0, int(int(enemy["defense"]) * float(mode["defense_multiplier"])))
+            if dungeon.get("type") == "world_boss":
+                enemy["hp"] = int(enemy["hp"] * 2.2)
+                enemy["attack"] = int(enemy["attack"] * 1.25)
+                enemy["defense"] = int(enemy["defense"] * 1.15)
+            if damage_count == 0:
+                enemy["hp"] = int(enemy["hp"] * 1.25)
+                enemy["attack"] = int(enemy["attack"] * 1.10)
+            elif damage_count == 1:
+                enemy["hp"] = int(enemy["hp"] * 1.10)
             is_boss = enemy.get("rank") == "boss"
             encounter_log = []
             enemy_hp = int(enemy["hp"])
@@ -138,11 +167,22 @@ def simulate_dungeon(
                         ability for ability in abilities
                         if (round_number - 1) % max(1, int(ability.get("cooldown", 3))) == 0
                     ]
-                    usable = [
-                        ability for ability in ready_abilities
-                        if ability.get("heal", 0) > 0
-                        and member["hp"] < member["max_hp"] * 0.65
-                    ]
+                    healing_target = min(
+                        alive,
+                        key=lambda candidate: candidate["hp"] / max(1, candidate["max_hp"]),
+                    )
+                    if member["role"] == "healer":
+                        usable = [
+                            ability for ability in ready_abilities
+                            if ability.get("heal", 0) > 0
+                            and healing_target["hp"] < healing_target["max_hp"] * 0.90
+                        ]
+                    else:
+                        usable = [
+                            ability for ability in ready_abilities
+                            if ability.get("heal", 0) > 0
+                            and member["hp"] < member["max_hp"] * 0.65
+                        ]
                     if usable:
                         action = max(usable, key=lambda ability: ability.get("heal", 0))["id"]
                     elif ready_abilities:
@@ -150,7 +190,22 @@ def simulate_dungeon(
                     else:
                         action = "attack"
                     ability_by_id = {ability["id"]: ability for ability in abilities}
-                    if action in ability_by_id and profile.get("expedition_healing_pct"):
+                    ally_heal = 0
+                    ally_heal_target = None
+                    if member["role"] == "healer" and action in ability_by_id:
+                        selected = ability_by_id[action]
+                        if int(selected.get("heal", 0)) > 0 and healing_target["hp"] < healing_target["max_hp"] * 0.90:
+                            ally_heal_target = healing_target
+                            ally_heal = int(
+                                int(selected.get("heal", 0))
+                                * (1 + float(profile.get("expedition_healing_pct", 0.0)))
+                            )
+                            # La curación se aplica al aliado elegido, no se duplica sobre el sanador.
+                            profile["abilities"] = [
+                                {**ability, "heal": 0} if ability["id"] == action else ability
+                                for ability in abilities
+                            ]
+                    elif action in ability_by_id and profile.get("expedition_healing_pct"):
                         profile["abilities"] = [
                             {
                                 **ability,
@@ -166,6 +221,8 @@ def simulate_dungeon(
                     enemy_for_turn = dict(enemy)
                     if member["character_id"] != target["character_id"]:
                         enemy_for_turn["attack"] = 0
+                    elif member["role"] == "tank":
+                        profile["defense"] = max(0, int(profile["defense"] * 1.25))
                     turn = resolve_turn(
                         {
                             "round": round_number,
@@ -179,6 +236,13 @@ def simulate_dungeon(
                     damage = max(0, enemy_hp - int(turn["enemy_hp"]))
                     member["damage_done"] += damage
                     member["hp"] = int(turn["player_hp"])
+                    if ally_heal_target is not None and ally_heal > 0:
+                        healed = min(
+                            ally_heal,
+                            max(0, int(ally_heal_target["max_hp"]) - int(ally_heal_target["hp"])),
+                        )
+                        ally_heal_target["hp"] += healed
+                        member["healing_done"] = int(member.get("healing_done", 0)) + healed
                     enemy_hp = int(turn["enemy_hp"])
                     if member["hp"] <= 0:
                         member["knocked_out"] = True
@@ -256,6 +320,9 @@ def simulate_dungeon(
         "difficulty_name": mode["name"],
         "success": success,
         "party_size": len(members),
+        "party_roles": role_counts,
+        "damage_modifier": damage_modifier,
+        "dungeon_type": dungeon.get("type", "dungeon"),
         "encounters": report,
         "rewards": rewards,
         "seed": int(seed),
