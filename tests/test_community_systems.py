@@ -833,19 +833,13 @@ def test_guild_dungeon_event_advances_on_completed_dungeon_run(tmp_path):
 
     db = GameDatabase(tmp_path / "guild-dungeon.sqlite3")
     db.initialize()
-    leader = make_level_five_hero(db, 7401, "dng_leader", "DngLeader")
-    member = make_level_five_hero(db, 7402, "dng_member", "DngMember")
+    party, group_id = make_dungeon_party(db, 7401, "guilddungeon")
+    leader, member = party[0], party[1]
     guild_id = create_guild(db, leader, "Expedicionarios")
     with db.connection() as conn:
         conn.execute(
             "INSERT INTO game_guild_members(guild_id,character_id,role) VALUES(?,?,'member')",
             (guild_id, member),
-        )
-    group_id = create_group(db, leader)
-    with db.connection() as conn:
-        conn.execute(
-            "INSERT INTO game_group_members(group_id,character_id,role) VALUES(?,?,'healer')",
-            (group_id, member),
         )
     event_id = create_guild_event(db, leader, "Mazmorra semanal", "", "dungeon", 2, 48)
     assert isinstance(event_id, int)
@@ -855,9 +849,14 @@ def test_guild_dungeon_event_advances_on_completed_dungeon_run(tmp_path):
         ).fetchone()["xp"])
     result = {
         "success": True,
+        "party_roles": {"tank": 1, "healer": 1, "damage": 3, "support": 0},
         "rewards": [
-            {"character_id": leader, "xp": 10, "gold": 10, "hp_remaining": 40, "item_id": None},
-            {"character_id": member, "xp": 10, "gold": 10, "hp_remaining": 40, "item_id": None},
+            {
+                "character_id": character_id,
+                "role": ("tank" if index == 0 else "healer" if index == 1 else "damage"),
+                "xp": 10, "gold": 10, "hp_remaining": 40, "item_id": None,
+            }
+            for index, character_id in enumerate(party)
         ],
     }
     run_id = save_dungeon_run(db, group_id, "camera_cartografica", "normal", 7, result)
