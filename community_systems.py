@@ -2907,6 +2907,14 @@ def guild_leaderboard(db: Any, limit: int = 10) -> list[dict[str, Any]]:
 
 # --- Bandas de diez jugadores (abiertas a personajes con o sin gremio) ------
 
+def _default_raid_role(class_id: str) -> str:
+    allowed = get_class_group_roles(class_id)
+    for role in ("damage", "support", "tank", "healer"):
+        if role in allowed:
+            return role
+    return "damage"
+
+
 def create_raid_group(db: Any, character_id: int, raid_id: str) -> int | str:
     from raid_data import RAIDS, RAID_PARTY_SIZE
     if raid_id not in RAIDS:
@@ -2921,14 +2929,18 @@ def create_raid_group(db: Any, character_id: int, raid_id: str) -> int | str:
         ).fetchone()
         if active:
             return "already_in_raid"
+        leader = conn.execute("SELECT class_id FROM characters WHERE id=?", (character_id,)).fetchone()
+        if not leader:
+            return "invalid_character"
+        default_role = _default_raid_role(str(leader["class_id"]))
         cursor = conn.execute(
             "INSERT INTO game_raid_groups(leader_character_id,raid_id,status) VALUES(?,?,'forming')",
             (character_id, raid_id),
         )
         group_id = int(cursor.lastrowid)
         conn.execute(
-            "INSERT INTO game_raid_members(raid_group_id,character_id,role) VALUES(?,?,'damage')",
-            (group_id, character_id),
+            "INSERT INTO game_raid_members(raid_group_id,character_id,role) VALUES(?,?,?)",
+            (group_id, character_id, default_role),
         )
         conn.execute(
             "INSERT INTO audit_log(event,details) VALUES('raid_group_created',?)",
@@ -3001,7 +3013,7 @@ def accept_raid_invite(db: Any, telegram_id: int, character_id: int) -> str:
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
         character = conn.execute(
-            "SELECT telegram_id FROM characters WHERE id=?", (character_id,)
+            "SELECT telegram_id,class_id FROM characters WHERE id=?", (character_id,)
         ).fetchone()
         if not character or int(character["telegram_id"]) != int(telegram_id):
             return "not_owner"
@@ -3028,9 +3040,10 @@ def accept_raid_invite(db: Any, telegram_id: int, character_id: int) -> str:
         ).fetchone()[0])
         if count >= 10:
             return "full"
+        default_role = _default_raid_role(str(character["class_id"]))
         conn.execute(
-            "INSERT INTO game_raid_members(raid_group_id,character_id,role) VALUES(?,?,'damage')",
-            (invite["raid_group_id"], character_id),
+            "INSERT INTO game_raid_members(raid_group_id,character_id,role) VALUES(?,?,?)",
+            (invite["raid_group_id"], character_id, default_role),
         )
         conn.execute("UPDATE game_raid_invites SET status='accepted' WHERE id=?", (invite["id"],))
         if count + 1 == 10:
