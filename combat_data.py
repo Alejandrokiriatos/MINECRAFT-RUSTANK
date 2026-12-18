@@ -268,6 +268,7 @@ def _make_dungeon_boss(template_id, name, level, zone, description,
         "name": name,
         "level": level,
         "rank": "boss",
+        "instance_only": True,
         "zone": zone,
         "description": description,
         "hp": hp,
@@ -364,6 +365,7 @@ def available_enemies(level: int) -> list[tuple[str, dict]]:
     encounters = [
         (enemy_id, enemy) for enemy_id, enemy in ENEMIES.items()
         if enemy.get("zone", "aster") == zone
+        and not enemy.get("instance_only", False)
         and minimum <= enemy["level"] <= maximum
         and level >= enemy.get("min_player_level", 1)
     ]
@@ -374,6 +376,7 @@ def available_enemies(level: int) -> list[tuple[str, dict]]:
         normals_below = [
             (enemy_id, enemy) for enemy_id, enemy in ENEMIES.items()
             if enemy.get("zone", "aster") == zone
+            and not enemy.get("instance_only", False)
             and enemy.get("rank", "normal") == "normal"
             and enemy["level"] < minimum
             and level >= enemy.get("min_player_level", 1)
