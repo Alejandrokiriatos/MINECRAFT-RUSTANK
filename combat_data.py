@@ -256,7 +256,6 @@ ENEMIES = {
         "description":"La cazadora silenciosa del Bosque de Vaelora; solo se la oye cuando ya atacó.",
         "hp":3050,"attack":128,"defense":53,"xp":3300,"gold":900,
         "drops":[("veil_of_names",0.14),("vaelora_walker_cloak",0.22)]},
-}
 
 
     # Expansión de contenido 41–60: Ciudadela de Ceniza y Firmamento de Ankara.
@@ -352,6 +351,8 @@ ENEMIES = {
         "description":"La voluntad de Ankara adopta una forma viva para decidir quién merece alterar el destino del mundo.","hp":16800,"attack":245,"defense":112,"xp":22000,"gold":5600,
         "enrage_below":0.38,"enrage_bonus":24,"special_attack_every":3,"special_attack_bonus":22,
         "drops":[("ankara_soul",0.12),("riftbreaker",0.14),("chronal_mantle",0.12),("endwatcher_shield",0.1)]},
+}
+
 CLASS_SKILLS = {
     "bastion":{"name":"Golpe de muralla","multiplier":1.55,"heal":0},
     "juramentado":{"name":"Voto luminoso","multiplier":1.40,"heal":12},
