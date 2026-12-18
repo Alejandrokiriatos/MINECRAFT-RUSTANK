@@ -145,7 +145,7 @@ for level, enemy_id, enemy_name, icon, description, item_id, item_name, slot, ki
         "defense": enemy_defense,
         "xp": xp,
         "gold": gold,
-        "drops": [(item_id, 0.18)],
+        "drops": [(item_id, 0.34)],
     }
 
     quest_id = f"late_campaign_{level}"
@@ -214,7 +214,7 @@ for level in (45, 50, 55, 60):
         "defense": int(base["defense"] * 1.12),
         "xp": int(base["xp"] * 1.45),
         "gold": int(base["gold"] * 1.35),
-        "drops": [(item_id, 0.24)],
+        "drops": [(item_id, 0.40)],
     }
 
 WORLD_BOSS_ENEMIES = {
