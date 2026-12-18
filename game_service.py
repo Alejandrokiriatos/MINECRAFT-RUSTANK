@@ -855,7 +855,7 @@ def dungeon_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]
         "character": character_summary(db, character, telegram_id),
         "dungeons": [d for d in dungeons if d.get("type") != "world_boss"],
         "world_bosses": [d for d in dungeons if d.get("type") == "world_boss"],
-        "party_requirements": {"players": 5, "tank": 1, "healer": 1, "damage_recommended": 1},
+        "party_requirements": {"players": 5, "tank": 1, "healer": 1, "damage_recommended": 2},
 
         "group": _group_view(group, character["id"]) if group else None,
         "pending_rewards": pending,
@@ -866,18 +866,18 @@ def dungeon_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]
 
 def run_dungeon(db: Any, telegram_id: int, character_id: int,
                 dungeon_id: str, difficulty: str) -> dict[str, Any]:
-    """Expedición igual que en el bot: grupo (o solo), líder, informe y botín."""
+    """Expedición de cinco jugadores: roles obligatorios, líder, informe y botín."""
     character = owned_character(db, telegram_id, character_id)
     if dungeon_id not in DUNGEONS or difficulty not in DUNGEON_DIFFICULTIES:
         raise ServiceError("Esa mazmorra o dificultad no existe.")
     group = get_group_for_character(db, character["id"])
     if not group:
-        raise ServiceError("Forma un grupo de cinco jugadores antes de entrar en una mazmorra.")
+        raise ServiceError("Forma un grupo de cinco jugadores antes de iniciar este encuentro.")
     if int(group["leader_character_id"]) != int(character["id"]):
         raise ServiceError("Solo el líder del grupo puede iniciar la expedición.")
     member_ids = [int(m["id"]) for m in group["members"]]
     if len(member_ids) != 5:
-        raise ServiceError(f"La mazmorra exige 5 jugadores. Ahora mismo sois {len(member_ids)}/5.")
+        raise ServiceError(f"El encuentro exige 5 jugadores. Ahora mismo sois {len(member_ids)}/5.")
     for member_id in member_ids:
         battle = db.get_battle(member_id)
         if battle and battle.get("status") == "active":
