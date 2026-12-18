@@ -1,3 +1,13 @@
+# ACTUALIZACIÓN 2026-12-18 — Límite jugable restaurado a nivel 40
+
+- El propietario indicó expresamente que el juego debe quedarse en nivel 40 por ahora. No se debe habilitar la progresión 41–60.
+- Se conserva el contenido futuro 41–60 en los catálogos, pero no se genera en el catálogo activo de mazmorras, no se muestra en el tablón ni se permite aceptar esas misiones.
+- Se mantienen 40 mazmorras, una por nivel, con grupo obligatorio de cinco y roles de clase.
+- Se añaden dos jefes de mundo jugables para el contenido actual: nivel 30 y nivel 40. Los jefes de nivel 50 y 60 permanecen ocultos.
+- No se cambia el esquema SQLite ni se rebajan personajes existentes por encima del límite. Los personajes legados superiores a 40 conservan su nivel, pero usan la región y el contenido de nivel 40 y no progresan más.
+
+---
+
 # ARREGLOS — GAME ANK
 
 
@@ -66,7 +76,7 @@ Esta sección es la foto vigente. Las secciones históricas se conservan para no
 - **Arreglos de fiabilidad (2026-12-16):** el nombre de un personaje en creación ya no lo captura una entrada social pendiente; `/evento` sin argumentos muestra la agenda a cualquier jugador (crear/cerrar sigue siendo de administración); handler global de errores que registra el fallo y responde al jugador en vez de dejar silencio. 361 pruebas locales superadas.
 - **Staging privado real:** crear `GAME-ANK-STAGING-DATA` con el conector fue rechazado por GitHub con 403 (la App no puede crear repositorios); sigue pendiente del propietario por flujo seguro, con `GH_STAGING_TOKEN` separado. `GAME-ANK-DATA` intacto.
 - **Balance medido (sin cambiar valores):** 28.800 combates; sin equipo 43,46%, kit inicial 48,90%, recompensas de misión 100%, 3 mejores piezas 92,25%; XP nivel 40 = 202.919, misiones = 60.455 XP (29,79%); nivel 10 sin enemigos normales.
-- **No ampliar todavía** profesiones, PvP/arena, subasta avanzada ni contenido 41–60 hasta cerrar validación de datos, despliegue y Telegram real.
+- **No activar todavía** contenido 41–60, profesiones avanzadas, PvP/arena ni subasta avanzada hasta nueva autorización del propietario y validación de balance.
 
 ---
 
@@ -264,7 +274,7 @@ Ejecución: https://github.com/Alejandrokiriatos/MINECRAFT-RUSTANK/actions/runs/
 
 **Pruebas:** se añadieron pruebas de progresión de XP y presentación del límite en el menú. GitHub Actions pasó compilación y suite completa en el commit `c93135b99a8b6ed750786af538647461fd29f55e`.
 
-**Pendiente:** confirmar en Telegram que la curva y el límite se muestran de forma clara. No crear contenido 41–60 hasta que existan regiones, enemigos, misiones y recompensas para esos niveles.
+**Pendiente:** confirmar en Telegram que la curva y el límite se muestran de forma clara. El contenido 41–60 ya está almacenado como expansión futura; no debe mostrarse ni activarse mientras el límite solicitado siga en 40.
 ---
 
 ### 3.6 Regeneración periódica de salud
@@ -609,7 +619,7 @@ Las mazmorras automáticas son una de las características centrales del proyect
 - El multiplicador desciende de forma gradual entre niveles 16–20 para evitar un salto brusco al terminar el tramo lento.
 - Combate, misiones y contratos diarios ya usan el mismo servicio; la XP sobrante se conserva y el límite jugable actual sigue en nivel 40.
 - Se añadieron pruebas para la curva, el arrastre de XP, el límite y valores negativos.
-- El máximo de diseño 60 del documento maestro no se activa todavía: faltan regiones y contenido para niveles 41–60.
+- El máximo de diseño 60 del documento maestro no se activa todavía: el propietario pidió mantener el límite jugable en 40.
 
 **Validación:** GitHub Actions run `49780013773` (commit `b2e7b94`): 320 pruebas aprobadas, compilación y simulación de balance correctas. **Pendiente:** calibrar tiempo de progresión con datos reales de testers.
 
