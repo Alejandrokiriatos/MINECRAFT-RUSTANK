@@ -2880,8 +2880,9 @@ def create_raid_group(db: Any, character_id: int, raid_id: str) -> int | str:
         conn.execute("BEGIN IMMEDIATE")
         active = conn.execute(
             """SELECT 1 FROM game_raid_members m JOIN game_raid_groups g ON g.id=m.raid_group_id
-               WHERE m.character_id=? AND g.status IN ('forming','ready')""",
-            (character_id,),
+               JOIN characters c ON c.id=m.character_id
+               WHERE c.telegram_id=? AND g.status IN ('forming','ready')""",
+            (_character_owner_id(conn, character_id),),
         ).fetchone()
         if active:
             return "already_in_raid"
@@ -2969,8 +2970,9 @@ def accept_raid_invite(db: Any, telegram_id: int, character_id: int) -> str:
             return "not_owner"
         active = conn.execute(
             """SELECT 1 FROM game_raid_members m JOIN game_raid_groups g ON g.id=m.raid_group_id
-               WHERE m.character_id=? AND g.status IN ('forming','ready')""",
-            (character_id,),
+               JOIN characters c ON c.id=m.character_id
+               WHERE c.telegram_id=? AND g.status IN ('forming','ready')""",
+            (telegram_id,),
         ).fetchone()
         if active:
             return "already_in_raid"
@@ -3106,10 +3108,11 @@ def save_raid_run(db: Any, raid_group_id: int, raid_id: str,
         if not group or group["status"] != "ready" or group["raid_id"] != raid_id:
             return None
         members = conn.execute(
-            """SELECT character_id,role,healing_assignment,tank_assignment
-               FROM game_raid_members WHERE raid_group_id=?""", (raid_group_id,)
+            """SELECT m.character_id,m.role,m.healing_assignment,m.tank_assignment,c.telegram_id
+               FROM game_raid_members m JOIN characters c ON c.id=m.character_id
+               WHERE m.raid_group_id=?""", (raid_group_id,)
         ).fetchall()
-        if len(members) != RAID_PARTY_SIZE:
+        if len(members) != RAID_PARTY_SIZE or len({int(r["telegram_id"]) for r in members}) != RAID_PARTY_SIZE:
             return None
         ids = {int(r["character_id"]) for r in members}
         if ids != {int(r["character_id"]) for r in rewards}:
