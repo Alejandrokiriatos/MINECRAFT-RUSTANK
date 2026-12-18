@@ -20,20 +20,20 @@ ICON = (ROOT / "web_static" / "icon.svg").read_text(encoding="utf-8")
 
 def _icon_names():
     block = APP_JS.split("const ICON_PATHS = {", 1)[1].split("\n};", 1)[0]
-    return set(re.findall(r"^\\s*([A-Za-z_]\\w*):", block, re.M))
+    return set(re.findall(r"^\s*([A-Za-z_]\w*):", block, re.M))
 
 
 def test_all_direct_svg_icon_calls_have_a_path():
-    calls = set(re.findall(r'icon\\(["\\']([A-Za-z_]\\w*)["\\']', APP_JS))
+    calls = set(re.findall(r"icon\((?:'|")([A-Za-z_]\w*)(?:'|")", APP_JS))
     missing = calls - _icon_names()
     assert not missing, f"Iconos SVG sin definir: {sorted(missing)}"
 
 
 def test_headings_use_a_shared_screen_title_and_no_emoji_heading_icons():
-    headings = re.findall(r"<h[123]\\b[^>]*>[\\s\\S]*?</h[123]>", APP_JS)
+    headings = re.findall(r"<h[123]\b[^>]*>[\s\S]*?</h[123]>", APP_JS)
     emoji_heading = [
         heading for heading in headings
-        if re.search(r"[\\U0001F300-\\U0001FAFF\\u2600-\\u27BF]", heading)
+        if re.search(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]", heading)
     ]
     assert not emoji_heading, f"Encabezados con emoji mezclado: {emoji_heading}"
     assert "screen-title" in APP_CSS
