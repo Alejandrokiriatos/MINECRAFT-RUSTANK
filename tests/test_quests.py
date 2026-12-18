@@ -65,10 +65,10 @@ def test_level_cap_is_never_exceeded(tmp_path):
     db.initialize()
     character_id = make_character(db, 202)
     with db.connection() as conn:
-        conn.execute("UPDATE characters SET level=40, xp=0 WHERE id=?", (character_id,))
+        conn.execute("UPDATE characters SET level=60, xp=0 WHERE id=?", (character_id,))
     db.start_quest(character_id, "caravana_01")
     db.complete_quest(character_id, "caravana_01", 999999, 5)
-    assert db.get_character(character_id, 202)["level"] == 40
+    assert db.get_character(character_id, 202)["level"] == 60
 
 def test_late_campaign_unlocks_elite_and_boss_hunts():
     from combat_data import ENEMIES
@@ -268,7 +268,9 @@ def test_every_campaign_hunt_target_and_item_reward_exists():
                 "aster" if quest["level"] <= 10 else
                 "cuenca_nhalor" if quest["level"] <= 20 else
                 "salinas_orveth" if quest["level"] <= 30 else
-                "bosque_vaelora"
+                "bosque_vaelora" if quest["level"] <= 40 else
+                "cumbres_ceniza" if quest["level"] <= 50 else
+                "trono_eclipse"
             )
             assert enemy.get("zone", "aster") == expected_zone, quest_id
         else:
