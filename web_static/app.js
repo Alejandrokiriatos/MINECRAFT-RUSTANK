@@ -1807,36 +1807,46 @@ window.guildEventJoin = eventId =>
 window.guildEventCancel = eventId => { if (confirm("¿Cancelar este evento de gremio?"))
   act(`/api/characters/${character().id}/guild/events/cancel`, { event_id: eventId }); };
 
+window.friendsTab = window.friendsTab || "list";
+window.friendsTabSet = tab => {
+  window.friendsTab = tab === "search" ? "search" : "list";
+  pageAmigos();
+};
+
 async function pageAmigos() {
   loading();
   const data = await api("/api/friends");
   setBadge("amigos", data.requests.length);
   syncChrome("mas");
-  const label = f => f.username ? "@" + esc(f.username)
-    : esc(f.character_name || f.first_name || "Aventurero");
-  view.innerHTML = `<h1>🤝 Amigos</h1>
-    ${data.requests.map(r => `<div class="card"><p>📩 <b>${label(r)}</b> quiere ser tu amigo.</p>
-      ${(r.identifier || r.username || r.character_name) ? `<div class="btnrow"><button class="primary"
-        onclick="friendAccept('${esc(r.identifier || r.username || r.character_name)}')">Aceptar</button></div>` : ""}</div>`).join("")}
-    <div class="card"><h3>🔎 Buscar jugadores</h3>
-      <p class="small muted">Busca por nombre de personaje o username. No necesitas compartir tu correo.</p>
+  const playerName = p => esc(p.character_name || p.display_name || p.first_name || p.username || "Jugador");
+  const tabButtons = `<div class="btnrow">
+    <button class="${window.friendsTab === "list" ? "primary" : ""}" onclick="friendsTabSet('list')">👥 Mis amigos (${data.friends.length})</button>
+    <button class="${window.friendsTab === "search" ? "primary" : ""}" onclick="friendsTabSet('search')">🔎 Buscar amigos</button>
+  </div>`;
+  const requests = data.requests.length ? `<h2>📩 Solicitudes recibidas</h2>
+    ${data.requests.map(r => `<div class="card row between">
+      <div><b>${playerName(r)}</b><p class="small muted">Quiere agregarte a sus amigos.</p></div>
+      <button class="primary" onclick="friendAccept('${esc(r.identifier)}')">✓ Aceptar</button>
+    </div>`).join("")}` : "";
+  const friends = data.friends.length ? data.friends.map(f => `<div class="card row between">
+      <div><b>${playerName(f)}</b><p class="small muted">Amigo</p></div>
+      <span class="chip">✓ Conectados como amigos</span>
+    </div>`).join("") : `<div class="card center muted">Todavía no tienes amigos. Entra en «Buscar amigos» para encontrar jugadores.</div>`;
+  const search = `<div class="card">
+      <p class="small muted">Busca por nombre del personaje. También puedes buscar por username.</p>
       <div class="btnrow">
-        <input id="friend-name" maxlength="40" placeholder="Escribe un nombre..." onkeydown="if(event.key==='Enter') friendSearch()">
+        <input id="friend-name" maxlength="40" placeholder="Nombre del jugador..." onkeydown="if(event.key==='Enter') friendSearch()">
         <button class="primary" onclick="friendSearch()" aria-label="Buscar amigos">${icon("search")} Buscar</button>
       </div>
       <div id="friend-search-results" class="stack"></div>
-    </div>
-    ${data.friends.length ? data.friends.map(f =>
-      `<div class="card"><b>${label(f)}</b>${f.first_name && f.username
-        ? ` <span class="muted small">${esc(f.first_name)}</span>` : ""}</div>`).join("")
-      : `<div class="card center muted">Todavía no tienes amigos en el juego.</div>`}
-    <div class="card"><h3>${icon("gem")} Tu código de referido</h3>
-      <div class="code-box"><b>${esc(data.referral_code || "—")}</b>
-        <button onclick="copyReferral('${esc(data.referral_code || "")}')">Copiar</button></div>
-      <p class="small muted">Quien se registre con tu código y llegue a nivel 5
-      os da oro a los dos.</p>
-      <p class="small muted">Comparte este código con tus amigos. Si se registran con él
-      y alcanzan el nivel 5, ambos reciben 100 monedas.</p></div>`;
+    </div>`;
+  view.innerHTML = `<h1>🤝 Amigos</h1>${tabButtons}
+    ${window.friendsTab === "list" ? requests + `<h2>👥 Mis amigos</h2>` + friends
+      + `<div class="card"><h3>${icon("gem")} Tu código de referido</h3>
+        <div class="code-box"><b>${esc(data.referral_code || "—")}</b>
+          <button onclick="copyReferral('${esc(data.referral_code || "")}')">Copiar</button></div>
+        <p class="small muted">Comparte tu código. Si alguien se registra con él y llega al nivel 5, ambos reciben 100 monedas.</p></div>`
+      : `<h2>🔎 Encontrar jugadores</h2>` + search}`;
 }
 window.copyReferral = async code => {
   if (!code) return;
@@ -1847,6 +1857,7 @@ window.friendSearch = async () => {
   const input = document.getElementById("friend-name");
   const results = document.getElementById("friend-search-results");
   const query = input?.value.trim() || "";
+  if (!results) return;
   if (query.length < 2) { toast("Escribe al menos 2 caracteres."); return; }
   results.innerHTML = '<p class="small muted">Buscando jugadores...</p>';
   try {
@@ -1857,16 +1868,13 @@ window.friendSearch = async () => {
     }
     results.innerHTML = data.results.map(p => {
       const status = p.status;
+      const identifier = esc(p.identifier || p.character_name || "");
       const action = status === "friends" ? '<span class="chip">✓ Ya son amigos</span>'
         : status === "pending_sent" ? '<span class="chip">Solicitud enviada</span>'
         : status === "pending_received"
-          ? '<button class="primary" onclick="friendAccept(\'' + esc(p.identifier) + '\')">Aceptar solicitud</button>'
-          : status === "unavailable" ? '<span class="muted small">No disponible</span>'
-          : '<button class="primary" onclick="friendRequest(\'' + esc(p.identifier) + '\')">Añadir amigo</button>';
-      return '<div class="card row between"><div><b>' + esc(p.display_name) + '</b>'
-        + (p.username ? '<p class="small muted">@' + esc(p.username) + '</p>'
-          : '<p class="small muted">Personaje: ' + esc(p.character_name || "Aventurero") + '</p>')
-        + '</div><div>' + action + '</div></div>';
+          ? '<button class="primary" onclick="friendAccept(\'' + identifier + '\')">✓ Aceptar</button>'
+          : '<button class="primary" onclick="friendRequest(\'' + identifier + '\')">Añadir amigo</button>';
+      return '<div class="card row between"><div><b>' + esc(p.character_name || p.display_name || "Jugador") + '</b></div><div>' + action + '</div></div>';
     }).join("");
   } catch (err) {
     results.innerHTML = '<p class="small">' + esc(friendlyError(err)) + '</p>';
@@ -1875,10 +1883,14 @@ window.friendSearch = async () => {
 window.friendRequest = identifier => {
   const value = identifier || document.getElementById("friend-name")?.value.trim();
   if (value) act("/api/friends/request", { username: value }, async () => {
+    window.friendsTab = "list";
     await loadAccount(); await pageAmigos();
   });
 };
-window.friendAccept = username => act("/api/friends/accept", { username });
+window.friendAccept = identifier => act("/api/friends/accept", { username: identifier }, async () => {
+  window.friendsTab = "list";
+  await loadAccount(); await pageAmigos();
+});
 
 async function pageEventos() {
   const c = character(); if (!c) { go("inicio"); return; }
