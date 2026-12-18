@@ -72,7 +72,8 @@ def test_page_specific_visual_sections_are_styled():
         ".friend-request-card", ".chat-panel", ".equip-stage",
         ".enemy-card", ".today-card", ".guild-event-card", ".guild-ledger-card",
         ".group-role-card", ".dungeon-card", ".profession-card",
-        ".gather-node-card", ".account-section", ".inn-card", ".character-card"
+        ".gather-node-card", ".account-section", ".inn-card", ".character-card",
+        ".faction-card", ".race-card", ".class-card", ".hero"
     ):
         assert selector in APP_CSS, f"Falta tratamiento visual: {selector}"
 
