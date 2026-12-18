@@ -980,3 +980,14 @@ El bot valida los permisos de administración por el ID numérico de Telegram me
 - **Gremios ampliados:** nivel y XP de gremio por donaciones de oro y objetos, bonos por nivel (plazas 30 + 5/nivel hasta 60, +5% oro de eventos por nivel desde nivel 2, +5% ventas NPC desde nivel 4), aviso, banco de oro e ítems con historial y retiro para líder/oficial, aportes por miembro y ranking de gremios.
 - **Eventos de gremio:** eventos de donación o de mazmorras creados por líder/oficial (hasta 3 activos, 1-168 h), inscripción de miembros, progreso por donaciones o mazmorras completadas y reparto automático de recompensas (oro con bonus de nivel + XP de gremio). En la app y en Telegram (`/eventos_gremio`, `/evento_gremio`, `/apuntar_evento`, etc.).
 - **Esquema v11 aditivo** (columnas nuevas en `game_guilds` y tablas de mercado NPC, banco, contribuciones y eventos de gremio), respaldos v10 aceptados y v1-v10 migrables. Caché `game-ank-shell-v15`. Commit `51dff11`; CI «Tests» en verde y `/health` de Render confirmado con `schema_version: 11`.
+
+
+## Revisión de expansión 41–60 — rama de trabajo (2026-12-18)
+
+- **Rama:** `feat/level-60-party-dungeons`; todavía no integrada en `main` ni desplegada.
+- La rama eleva el límite de progresión a 60 y completa una misión principal por nivel 1–60. Para 41–60 añade dos regiones de borrador (Ciudadela de Ceniza 41–50 y Firmamento Quebrado 51–60), 20 enemigos de nivel exacto, equipo de botín 41–60 y 30 habilidades de clase desbloqueadas en 40/50/60.
+- El catálogo pasa a doce mazmorras, una cada cinco niveles desde 5 hasta 60, más cuatro jefes de mundo de niveles 45/50/55/60. Las instancias exigen cinco personajes; al menos un Tanque y un Sanador son obligatorios. El DPS es opcional, pero su ausencia reduce el daño de grupo al 62%; con un solo DPS se reduce al 82%. El Tanque recibe mitigación adicional y el Sanador cura a compañeros.
+- Los roles se asignan por clase al crear o aceptar un grupo. Se pueden cambiar solo a roles compatibles con la clase. Los grupos antiguos que tengan a todos como DPS deberán ajustar sus roles manualmente; no se reescriben sus preferencias ni los datos existentes.
+- La app fuerza la actualización de la lista de amigos al volver a primer plano y ofrece actualización manual; la aceptación de una amistad es idempotente y se resuelve por username/nombre de personaje con comparación Unicode. Esto requiere validación con la cuenta afectada en producción para confirmar que el registro real aparece.
+- **Protección:** cambios de código y pruebas únicamente; no hay migración SQLite, no se escribe en `GAME-ANK-DATA` ni se despliega a Render desde esta rama.
+- La curva XP y los valores de enemigos, equipo y habilidades siguen siendo provisionales; deben calibrarse con simulación y testers antes de integrar.
