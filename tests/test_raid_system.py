@@ -10,7 +10,14 @@ from raid_engine import _validate_composition
 
 def make_raid_hero(db, telegram_id, username, name, class_id):
     db.upsert_user(telegram_id, username, name)
-    return db.create_character(telegram_id, name, "pacto", "auralis", class_id)
+    races = {
+        "bastion":"auralis", "sepulcral":"brumarios",
+        "luminar":"auralis", "guardaverde":"auralis",
+        "rastreador":"brumarios", "duelista":"brumarios",
+        "arcanista":"auralis", "vinculador":"brumarios",
+        "tempestario":"keldran", "juramentado":"auralis",
+    }
+    return db.create_character(telegram_id, name, "pacto", races[class_id], class_id)
 
 
 def test_raid_catalog_has_four_level_bands_and_three_original_bosses_each():
