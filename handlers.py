@@ -5337,7 +5337,7 @@ async def dungeon_start_callback(callback: CallbackQuery, db: GameDatabase) -> N
     else:
         await callback.answer("Solicitud inválida.", show_alert=True)
         return
-    from dungeon_data import DUNGEON_PARTY_SIZE
+    from dungeon_data import DUNGEONS, DUNGEON_PARTY_SIZE
     group = get_group_for_character(db, character["id"])
     if not group:
         await callback.answer("Debes formar un grupo de cinco jugadores antes de entrar.", show_alert=True)
@@ -5386,6 +5386,8 @@ async def dungeon_start_callback(callback: CallbackQuery, db: GameDatabase) -> N
             f"{'superado' if encounter['outcome'] == 'won' else 'no superado'} "
             f"({encounter['rounds']} rondas)"
         )
+    if result.get("composition_warning"):
+        lines.append("⚠️ " + html.escape(result["composition_warning"]))
     lines.append("\n<b>Resultado del grupo</b>")
     for reward in claimed:
         member = next((entry for entry in group["members"] if int(entry["id"]) == reward["character_id"]), None)
@@ -5394,6 +5396,9 @@ async def dungeon_start_callback(callback: CallbackQuery, db: GameDatabase) -> N
             f"• {html.escape(name)} · {reward['hp_remaining']} salud restante"
             f" · +{reward['xp']} XP · +{reward['gold']} monedas"
         )
+        healing = next((int(row.get("healing_done", 0)) for row in result.get("rewards", []) if int(row.get("character_id", 0)) == int(reward["character_id"])), 0)
+        if healing:
+            line += f" · 💚 {healing} sanación"
         if reward.get("item_id"):
             item = get_item(reward["item_id"]) or {"name": reward["item_id"]}
             line += f" · 🎁 {html.escape(item['name'])}"
