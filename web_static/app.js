@@ -1294,7 +1294,7 @@ function renderBattle(battle) {
           ${bar(battle.enemy_hp, battle.enemy_max_hp, "enemy")}
         </div>
       </div>
-      ${battle.threat && battle.threat.special_due ? `<div class="battle-warning">${icon("alert-triangle")} El enemigo prepara un ataque especial para esta ronda.</div>` : battle.threat && battle.threat.enraged ? `<div class="battle-warning">${icon("flame")} El enemigo está enfurecido.</div>` : ""}
+      ${battle.threat && battle.threat.special_due ? `<div class="battle-warning">${icon("warn")} El enemigo prepara un ataque especial para esta ronda.</div>` : battle.threat && battle.threat.enraged ? `<div class="battle-warning">${icon("flame")} El enemigo está enfurecido.</div>` : ""}
       ${battleHistory.length ? `<div class="log battle-history" id="battle-history">${
         battleHistory.map(line => `<p>${esc(line)}</p>`).join("")}</div>` : ""}
       ${battle.enemy_gone
