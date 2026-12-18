@@ -62,6 +62,12 @@ from community_systems import (
     post_guild_message, recent_guild_messages,
     set_guild_member_role, kick_guild_member,
     set_group_role, post_group_message, recent_group_messages,
+    MARKET_NPC_MERCHANTS, NPC_DAILY_UNIT_LIMIT,
+    get_npc_orders, npc_base_quote, npc_sales_today, sell_to_npc,
+    guild_contribute_gold, guild_contribute_item, guild_withdraw_gold,
+    guild_withdraw_item, get_guild_bank, create_guild_event, join_guild_event,
+    cancel_guild_event, list_guild_events, guild_level_progress,
+    guild_member_limit, guild_xp_for_next_level, set_guild_notice,
 )
 
 router = Router()
@@ -497,8 +503,10 @@ HELP_TEXT = (
     "/combatir — explorar y combatir · /mazmorras — expediciones (nivel 5+)\n"
     "/profesiones — tus oficios (recolectar, despellejar y fabricar en la app)\n\n"
     "<b>Comunidad</b>\n"
-    "/mercado — comprar y vender · /grupo — tu grupo · /amigos — amistades\n"
-    "/gremio — tu gremio · /evento — agenda de eventos · /referido — tu código\n\n"
+    "/mercado — comprar y vender · /npc — mercado NPC de venta directa\n"
+    "/grupo — tu grupo · /amigos — amistades\n"
+    "/gremio — tu gremio · /evento — agenda de eventos · /referido — tu código\n"
+    "/eventos_gremio — eventos de tu gremio · /banco_gremio — banco del gremio\n\n"
     "<b>Otros</b>\n"
     "/app — jugar en la aplicación web · /configuracion — tu cuenta\n"
     "/lore — historia del mundo\n"
@@ -3103,6 +3111,10 @@ async def _show_market(message: Message, db: GameDatabase, character: dict, *, e
                 callback_data=f"market:confirm:{character['id']}:{listing['id']}",
             )])
     rows.append([InlineKeyboardButton(
+        text="🧙 Mercado NPC",
+        callback_data=f"npc:menu:{character['id']}",
+    )])
+    rows.append([InlineKeyboardButton(
         text="↩️ Volver al personaje", callback_data=f"char:{character['id']}"
     )])
     await _render_screen(message, "\n".join(lines),
@@ -3176,6 +3188,184 @@ async def market_cancel_command(message: Message, db: GameDatabase) -> None:
         await message.answer("Oferta retirada. El objeto volvió a tu mochila.")
     else:
         await message.answer("No se pudo retirar: la oferta no existe o no te pertenece.")
+
+
+NPC_SALE_ERRORS = {
+    "invalid_item": "Ese objeto no existe.",
+    "bound_item": "Ese objeto está ligado a su creador y no se puede vender.",
+    "invalid_quantity": "Cantidad no válida.",
+    "not_enough_items": "No tienes esa cantidad en la mochila.",
+    "daily_limit": f"Ya vendiste el máximo de {NPC_DAILY_UNIT_LIMIT} objetos a los NPC hoy.",
+    "order_unavailable": "Ese pedido ya no está disponible.",
+    "order_remaining": "El pedido no admite más unidades; usa /vender_npc sin pedido.",
+    "character_missing": "Ese personaje no existe.",
+}
+
+
+def _npc_menu(db: GameDatabase, character: dict) -> tuple[str, InlineKeyboardMarkup]:
+    sales = npc_sales_today(db, character["id"])
+    held = {row["item_id"]: int(row["quantity"]) for row in db.get_items(character["id"], "inventory")}
+    lines = [
+        "🧙 <b>Mercado NPC</b>",
+        f"Personaje: <b>{html.escape(character['name'])}</b> · Oro: <b>{character['gold']} 🪙</b>",
+        f"Ventas de hoy: <b>{sales['units']}/{NPC_DAILY_UNIT_LIMIT}</b> objetos · {sales['gold']} 🪙",
+        "",
+        "<b>Comerciantes</b> (compran cualquier objeto vendible)",
+    ]
+    for merchant in MARKET_NPC_MERCHANTS.values():
+        lines.append(
+            f"{merchant['icon']} <code>{merchant['id']}</code> · <b>{html.escape(merchant['name'])}</b> — "
+            f"{html.escape(merchant['title'])} · base {int(round(merchant['rate'] * 100))}% "
+            f"(+{int(round(merchant['bonus'] * 100))}% en {merchant['specialty']})"
+        )
+    lines.extend(["", "📢 <b>Pedidos del día</b>"])
+    orders = get_npc_orders(db, 8)
+    rows: list[list[InlineKeyboardButton]] = []
+    if not orders:
+        lines.append("Hoy no quedan pedidos activos.")
+    for order in orders:
+        have = held.get(order["item_id"], 0)
+        qty = min(have, order["remaining"])
+        lines.append(
+            f"#{order['order_id']} {order['npc_icon']} {html.escape(order['npc_name'])} busca "
+            f"<b>{html.escape(order['item_name'])}</b> ×{order['remaining']} · "
+            f"<b>{order['unit_price']} 🪙</b> c/u"
+        )
+        if qty:
+            rows.append([InlineKeyboardButton(
+                text=f"💸 Vender {qty} × {order['item_name'][:22]} ({order['unit_price'] * qty} 🪙)",
+                callback_data=f"npc:order:{character['id']}:{order['order_id']}:{qty}",
+            )])
+    rows.append([InlineKeyboardButton(
+        text="↩️ Volver al mercado", callback_data=f"market:open:{character['id']}"
+    )])
+    lines.extend([
+        "",
+        "Venta directa: <code>/vender_npc ID_OBJETO CANTIDAD [COMERCIANTE]</code>",
+    ])
+    return "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+async def _show_npc_menu(
+    message: Message, db: GameDatabase, character: dict, *, edit: bool = False
+) -> None:
+    text, markup = _npc_menu(db, character)
+    await _render_screen(message, text, markup, edit=edit)
+
+
+@router.message(Command("npc", "mercado_npc"))
+async def npc_market_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    _register_message_user(message, db)
+    character = _first_character_for_user(db, message.from_user.id)
+    if not character:
+        await message.answer("Primero crea un personaje con /start para usar el mercado NPC.")
+        return
+    await _show_npc_menu(message, db, character)
+
+
+@router.message(Command("vender_npc"))
+async def npc_sell_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user:
+        return
+    _register_message_user(message, db)
+    character = _first_character_for_user(db, message.from_user.id)
+    if not character:
+        await message.answer("Primero crea un personaje con /start.")
+        return
+    parts = (message.text or "").split()
+    if len(parts) not in (3, 4):
+        rows = []
+        for row in db.get_items(character["id"], "inventory"):
+            quote = npc_base_quote(row["item_id"])
+            if quote:
+                rows.append(
+                    f"• <code>{row['item_id']}</code> — {html.escape(get_item(row['item_id'])['name'])} "
+                    f"×{row['quantity']} · mejor: {quote['icon']} {html.escape(quote['npc_name'])} "
+                    f"({quote['npc_id']}) a {quote['unit_price']} 🪙 c/u"
+                )
+        if not rows:
+            rows.append("Tu mochila no tiene objetos vendibles.")
+        await message.answer(
+            "Uso: <code>/vender_npc ID_OBJETO CANTIDAD [COMERCIANTE]</code>\n"
+            "Comerciantes: " + ", ".join(f"<code>{k}</code>" for k in MARKET_NPC_MERCHANTS) +
+            "\n\n" + "\n".join(rows[:40])
+        )
+        return
+    item_id, raw_qty = parts[1], parts[2]
+    try:
+        quantity = int(raw_qty)
+    except ValueError:
+        await message.answer("La cantidad debe ser un número entero.")
+        return
+    npc_id = parts[3] if len(parts) == 4 else None
+    if not npc_id:
+        quote = npc_base_quote(item_id)
+        npc_id = quote["npc_id"] if quote else next(iter(MARKET_NPC_MERCHANTS))
+    if npc_id not in MARKET_NPC_MERCHANTS:
+        await message.answer("Comerciante desconocido. Usa: " + ", ".join(MARKET_NPC_MERCHANTS))
+        return
+    result = sell_to_npc(db, character["id"], item_id, quantity, npc_id)
+    if isinstance(result, str):
+        await message.answer(NPC_SALE_ERRORS.get(result, "No se pudo vender al NPC."))
+        return
+    item = get_item(result["item_id"]) or {"name": result["item_id"]}
+    await message.answer(
+        f"💸 Vendiste {result['quantity']} × {html.escape(item['name'])} a "
+        f"<b>{html.escape(result['npc_name'])}</b> por <b>{result['total']} 🪙</b> "
+        f"({result['unit_price']} c/u). Ventas de hoy: {result['sold_today']}/{result['daily_limit']}."
+    )
+
+
+@router.callback_query(F.data.startswith("npc:"))
+async def npc_market_callback(callback: CallbackQuery, db: GameDatabase) -> None:
+    if not callback.from_user or not callback.message:
+        await callback.answer()
+        return
+    parts = (callback.data or "").split(":")
+    try:
+        if parts[1] == "menu" and len(parts) == 3:
+            character_id = int(parts[2])
+            character = db.get_character(character_id, callback.from_user.id)
+            if not character:
+                await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+                return
+            await callback.answer()
+            await _show_npc_menu(callback.message, db, character, edit=True)
+            return
+        if parts[1] == "order" and len(parts) == 5:
+            character_id = int(parts[2])
+            order_id = int(parts[3])
+            requested = int(parts[4])
+        else:
+            raise ValueError
+    except (ValueError, IndexError):
+        await callback.answer("Acción de mercado NPC inválida.", show_alert=True)
+        return
+    character = db.get_character(character_id, callback.from_user.id)
+    if not character:
+        await callback.answer("Ese personaje no te pertenece.", show_alert=True)
+        return
+    order = next((o for o in get_npc_orders(db, 20) if o["order_id"] == order_id), None)
+    if not order:
+        await callback.answer("Ese pedido ya no está disponible.", show_alert=True)
+        await _show_npc_menu(callback.message, db, character, edit=True)
+        return
+    held = next((int(r["quantity"]) for r in db.get_items(character["id"], "inventory")
+                 if r["item_id"] == order["item_id"]), 0)
+    quantity = min(requested, held, order["remaining"])
+    if quantity <= 0:
+        await callback.answer("No tienes ese objeto.", show_alert=True)
+        return
+    result = sell_to_npc(
+        db, character["id"], order["item_id"], quantity, order["npc_id"], order_id)
+    if isinstance(result, str):
+        await callback.answer(NPC_SALE_ERRORS.get(result, "No se pudo vender al NPC."), show_alert=True)
+        return
+    await callback.answer(f"Vendiste {result['quantity']} por {result['total']} 🪙.")
+    fresh = db.get_character(character_id, callback.from_user.id) or character
+    await _show_npc_menu(callback.message, db, fresh, edit=True)
 
 
 @router.callback_query(F.data.startswith("market:"))
@@ -3615,16 +3805,34 @@ async def guild_command(message: Message, db: GameDatabase) -> None:
     invites = incoming_guild_invites(db, message.from_user.id)
     lines = ["🏰 <b>Gremio</b>"]
     if guild:
+        level = int(guild.get("level") or 1)
+        xp = int(guild.get("xp") or 0)
+        progress = guild_level_progress(level, xp)
+        next_xp = progress.get("next_level_xp")
         lines.append(f"<b>{html.escape(guild['name'])}</b> · ID <code>{guild['id']}</code>")
-        lines.append(f"Miembros: {len(guild['members'])}/30 · Tu rango: {guild['member_role']}")
+        lines.append(
+            f"Nivel <b>{level}</b> · XP {xp}" + (f"/{next_xp}" if next_xp else " (máx.)") +
+            f" · Miembros: {len(guild['members'])}/{guild_member_limit(level)} · "
+            f"Tu rango: {guild['member_role']}"
+        )
+        lines.append(f"Banco: <b>{int(guild.get('bank_gold') or 0)} 🪙</b> y {len(guild.get('bank_items') or [])} tipo(s) de objeto")
+        if guild.get("notice"):
+            lines.append(f"📌 Aviso: {html.escape(str(guild['notice']))}")
         for member in guild["members"]:
             lines.append(
                 f"• {html.escape(member['name'])} · Nv. {member['level']} · "
-                f"{html.escape(member['class_id'])} · {member['role']}"
+                f"{html.escape(member['class_id'])} · {member['role']} · "
+                f"{int(member.get('contribution_xp') or 0)} XP aportados"
             )
         lines.append("\nInvitar amigos: <code>/invitar_gremio @usuario</code>")
         lines.append("Chat: <code>/gchat mensaje</code> · Historial: <code>/historialgremio</code>")
         lines.append("Rangos: <code>/rango_gremio Nombre oficial|miembro</code> · Expulsar: <code>/expulsar_gremio Nombre</code>")
+        lines.append("Banco: <code>/banco_gremio</code> · <code>/donar_gremio CANTIDAD</code> · <code>/donar_objeto ID CANTIDAD</code>")
+        lines.append("Retirar (líder/oficial): <code>/retirar_gremio CANTIDAD</code> · <code>/retirar_objeto ID CANTIDAD</code>")
+        lines.append("Aviso: <code>/aviso_gremio TEXTO</code>")
+        lines.append("Eventos: <code>/eventos_gremio</code> · crear: <code>/evento_gremio Título | donacion 500 | 72 | Descripción</code>")
+        lines.append("Apuntarse: <code>/apuntar_evento ID</code> · Cancelar: <code>/cancelar_evento ID</code>")
+        lines.append("Ranking: <code>/ranking_gremios</code>")
         lines.append("Salir: <code>/salirgremio</code>")
     else:
         lines.append("No perteneces a ningún gremio.")
@@ -3664,7 +3872,7 @@ async def guild_invite_command(message: Message, db: GameDatabase) -> None:
         "not_friend": "Primero deben ser amigos.",
         "user_missing": "La cuenta no está registrada en el bot.",
         "already_in_guild": "Esa persona ya pertenece a un gremio.",
-        "full": "El gremio alcanzó el límite de 30 miembros.",
+        "full": "El gremio alcanzó su límite de miembros.",
         "already_invited": "Ya tiene una invitación pendiente.",
     }
     await message.answer(messages.get(result, "No se pudo enviar la invitación."))
@@ -3826,6 +4034,360 @@ async def guild_history_command(message: Message, db: GameDatabase) -> None:
     await message.answer("\n".join(lines))
 
 
+# --- Gremios: banco, contribuciones y eventos de gremio ---------------------
+
+GUILD_BANK_ERRORS = {
+    "not_member": "No perteneces a ningún gremio activo.",
+    "no_permission": "Solo el líder y los oficiales pueden retirar del banco.",
+    "invalid_amount": "Cantidad no válida: el oro a donar debe ser mínimo 10.",
+    "insufficient_gold": "No tienes oro suficiente.",
+    "insufficient_bank": "El banco del gremio no tiene tantas unidades.",
+    "unknown_item": "Ese objeto no existe.",
+    "bound_item": "Ese objeto está ligado a su creador y no puede donarse.",
+    "not_enough_items": "No tienes esa cantidad en la mochila.",
+    "invalid_quantity": "Cantidad no válida.",
+}
+
+GUILD_EVENT_ERRORS = {
+    "not_member": "No perteneces a ningún gremio activo.",
+    "no_permission": "Solo el líder y los oficiales pueden gestionar eventos.",
+    "invalid_title": "El título debe tener entre 3 y 60 caracteres.",
+    "invalid_goal_type": "Tipo de objetivo no válido: usa donacion o mazmorra.",
+    "invalid_goal": "Objetivo fuera de rango: donación 100-1.000.000 de oro o 1-50 mazmorras.",
+    "invalid_duration": "La duración debe estar entre 1 y 168 horas.",
+    "too_many_active": "Ya hay 3 eventos activos en el gremio.",
+    "not_available": "Ese evento no está disponible.",
+    "expired": "Ese evento ya terminó.",
+    "already_joined": "Ya estás apuntado a ese evento.",
+}
+
+
+def _guild_event_feedback(result: dict) -> str:
+    lines = []
+    guild = result.get("guild") or {}
+    if guild.get("level_up"):
+        lines.append(f"🏆 ¡El gremio subió al nivel {guild.get('level')}!")
+    for item in result.get("completed_events") or []:
+        text = (
+            f"🎉 Evento completado: «{html.escape(str(item['title']))}» · "
+            f"+{item['reward_gold_each']} oro a {item['participants']} participante(s) · "
+            f"+{item['reward_guild_xp']} XP de gremio"
+        )
+        if item.get("guild_level_up"):
+            text += f" · ¡gremio al nivel {item['guild_level']}!"
+        lines.append(text)
+    return ("\n" + "\n".join(lines)) if lines else ""
+
+
+def _guild_bank_text(db: GameDatabase, character_id: int, notice: str = "") -> str:
+    guild = get_guild_for_character(db, character_id)
+    if not guild:
+        return "🏦 <b>Banco del gremio</b>\nNo perteneces a ningún gremio activo."
+    bank = get_guild_bank(db, int(guild["id"]))
+    lines = [
+        "🏦 <b>Banco del gremio</b>",
+        f"<b>{html.escape(str(guild['name']))}</b> · Oro: <b>{bank['gold']} 🪙</b>",
+        "",
+        "📦 <b>Objetos guardados</b>",
+    ]
+    if bank["items"]:
+        for row in bank["items"]:
+            item = get_item(row["item_id"]) or {"name": row["item_id"]}
+            lines.append(f"• <code>{row['item_id']}</code> — {html.escape(item['name'])} ×{row['quantity']}")
+    else:
+        lines.append("El banco de objetos está vacío.")
+    lines.append("")
+    lines.append("📜 <b>Últimos movimientos</b>")
+    actions = {"deposit": "donó", "withdraw": "retiró"}
+    if bank["log"]:
+        for row in bank["log"][:10]:
+            detail = (f"🪙 {row['amount']}" if row["kind"] == "gold"
+                      else f"📦 {html.escape(str(row.get('item_id') or 'objeto'))} ×{row['amount']}")
+            lines.append(
+                f"• {html.escape(str(row['character_name']))} {actions.get(row['action'], row['action'])} {detail}"
+            )
+    else:
+        lines.append("Sin movimientos todavía.")
+    lines.append("")
+    lines.append("Donar oro: <code>/donar_gremio CANTIDAD</code> (mín. 10; 10 de oro = 1 XP de gremio)")
+    lines.append("Donar objeto: <code>/donar_objeto ID_OBJETO CANTIDAD</code>")
+    lines.append("Retirar (líder/oficial): <code>/retirar_gremio CANTIDAD</code> · <code>/retirar_objeto ID CANTIDAD</code>")
+    return "\n".join(lines)
+
+
+def _guild_events_text(db: GameDatabase, character_id: int, notice: str = "") -> str:
+    guild = get_guild_for_character(db, character_id)
+    if not guild:
+        return "⚔️ <b>Eventos de gremio</b>\nNo perteneces a ningún gremio activo."
+    events = list_guild_events(db, int(guild["id"]), character_id, 12)
+    lines = ["⚔️ <b>Eventos de gremio</b>", f"<b>{html.escape(str(guild['name']))}</b>"]
+    if notice:
+        lines.extend(["", notice])
+    goal_names = {"donation": "Donar oro al banco", "dungeon": "Completar mazmorras en grupo"}
+    if not events:
+        lines.extend(["", "No hay eventos publicados todavía."])
+    for event in events:
+        icon = "⚔️" if event["status"] == "active" else ("🏆" if event["status"] == "completed" else "✖️")
+        lines.append(
+            f"\n{icon} <b>#{event['id']} · {html.escape(str(event['title']))}</b> · {event['status']}"
+        )
+        if event.get("description"):
+            lines.append(html.escape(str(event["description"])))
+        lines.append(
+            f"{goal_names.get(event['goal_type'], event['goal_type'])}: "
+            f"<b>{event['goal_progress']}/{event['goal_target']}</b> · "
+            f"{event['participant_count']} apuntado(s) · termina {html.escape(str(event['ends_at']))} UTC"
+        )
+        lines.append(
+            f"🎁 Recompensa por participante: {event['reward_gold']} 🪙 · +{event['reward_guild_xp']} XP de gremio"
+            + (f" · repartida a {event['rewarded_count']}" if event["status"] == "completed" else "")
+        )
+        if event["status"] == "active":
+            lines.append("✅ Apuntado" if event["joined"] else f"Apúntate con /apuntar_evento {event['id']}")
+    lines.append("\nCrear evento (líder/oficial):")
+    lines.append("<code>/evento_gremio Título | donacion 500 | 72 | Descripción</code>")
+    lines.append("<code>/evento_gremio Título | mazmorra 5 | 48 | Descripción</code>")
+    lines.append("Máximo 3 eventos activos. Cancelar: <code>/cancelar_evento ID</code>")
+    return "\n".join(lines)
+
+
+@router.message(Command("banco_gremio"))
+async def guild_bank_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    if not character:
+        await message.answer("Primero crea un personaje con /start.")
+        return
+    await message.answer(_guild_bank_text(db, character["id"]))
+
+
+@router.message(Command("donar_gremio"))
+async def guild_donate_gold_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    if not character:
+        await message.answer("Primero crea un personaje con /start.")
+        return
+    raw = (message.text or "").partition(" ")[2].strip()
+    try:
+        amount = int(raw)
+    except ValueError:
+        await message.answer("Uso: <code>/donar_gremio CANTIDAD</code> (mínimo 10 de oro).")
+        return
+    result = guild_contribute_gold(db, character["id"], amount)
+    if isinstance(result, str):
+        await message.answer(GUILD_BANK_ERRORS.get(result, "No se pudo donar el oro."))
+        return
+    bank = get_guild_bank(db, result["guild_id"])
+    await message.answer(
+        f"💰 Donaste <b>{result['amount']} 🪙</b> al banco del gremio "
+        f"(+{result['xp_gained']} XP de gremio). Banco: <b>{bank['gold']} 🪙</b>."
+        + _guild_event_feedback(result)
+    )
+
+
+@router.message(Command("donar_objeto"))
+async def guild_donate_item_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    parts = (message.text or "").split()
+    if not character or len(parts) != 3:
+        await message.answer("Uso: <code>/donar_objeto ID_OBJETO CANTIDAD</code>. Consulta tu mochila con /mochila.")
+        return
+    try:
+        quantity = int(parts[2])
+    except ValueError:
+        await message.answer("La cantidad debe ser un número entero.")
+        return
+    result = guild_contribute_item(db, character["id"], parts[1], quantity)
+    if isinstance(result, str):
+        await message.answer(GUILD_BANK_ERRORS.get(result, "No se pudo donar el objeto."))
+        return
+    await message.answer(
+        f"📦 Donaste <b>{result['quantity']} × {html.escape(result['item_name'])}</b> "
+        f"al banco del gremio (+{result['xp_gained']} XP de gremio)."
+        + _guild_event_feedback(result)
+    )
+
+
+@router.message(Command("retirar_gremio"))
+async def guild_withdraw_gold_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    if not character:
+        await message.answer("Primero crea un personaje con /start.")
+        return
+    raw = (message.text or "").partition(" ")[2].strip()
+    try:
+        amount = int(raw)
+    except ValueError:
+        await message.answer("Uso: <code>/retirar_gremio CANTIDAD</code> (solo líder u oficial).")
+        return
+    result = guild_withdraw_gold(db, character["id"], amount)
+    if isinstance(result, str):
+        await message.answer(GUILD_BANK_ERRORS.get(result, "No se pudo retirar el oro."))
+        return
+    await message.answer(f"🏦 Retiraste <b>{result['amount']} 🪙</b> del banco del gremio.")
+
+
+@router.message(Command("retirar_objeto"))
+async def guild_withdraw_item_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    parts = (message.text or "").split()
+    if not character or len(parts) != 3:
+        await message.answer("Uso: <code>/retirar_objeto ID_OBJETO CANTIDAD</code> (solo líder u oficial).")
+        return
+    try:
+        quantity = int(parts[2])
+    except ValueError:
+        await message.answer("La cantidad debe ser un número entero.")
+        return
+    result = guild_withdraw_item(db, character["id"], parts[1], quantity)
+    if isinstance(result, str):
+        await message.answer(GUILD_BANK_ERRORS.get(result, "No se pudo retirar el objeto."))
+        return
+    await message.answer(
+        f"📦 Retiraste <b>{result['quantity']} × {html.escape(result['item_name'])}</b> del banco del gremio."
+    )
+
+
+@router.message(Command("aviso_gremio"))
+async def guild_notice_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    raw_notice = (message.text or "").partition(" ")[2].strip()
+    if not character or not raw_notice:
+        await message.answer("Uso: <code>/aviso_gremio TEXTO</code> (máx. 200 caracteres; líder u oficial).")
+        return
+    result = set_guild_notice(db, character["id"], raw_notice)
+    if result != "updated":
+        await message.answer(GUILD_BANK_ERRORS.get(result, "No se pudo guardar el aviso."))
+        return
+    await message.answer("📌 Aviso del gremio actualizado.")
+
+
+@router.message(Command("evento_gremio", "crear_evento_gremio"))
+async def guild_event_create_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    raw = (message.text or "").partition(" ")[2].strip()
+    if not character or not raw:
+        await message.answer(
+            "Uso: <code>/evento_gremio Título | donacion 500 | 72 | Descripción</code>\n"
+            "O bien: <code>/evento_gremio Título | mazmorra 5 | 48 | Descripción</code>"
+        )
+        return
+    chunks = [chunk.strip() for chunk in raw.split("|")]
+    if len(chunks) < 2:
+        await message.answer("Falta el objetivo. Usa <code>Título | donacion 500 | 72 | Descripción</code>.")
+        return
+    title = chunks[0]
+    goal_parts = chunks[1].split()
+    type_labels = {"donacion": "donation", "donación": "donation", "donation": "donation",
+                   "mazmorra": "dungeon", "mazmorras": "dungeon", "dungeon": "dungeon"}
+    try:
+        goal_type = type_labels.get(goal_parts[0].casefold(), "")
+        goal_target = int(goal_parts[1])
+    except (IndexError, ValueError):
+        await message.answer("Objetivo inválido. Ejemplo: <code>donacion 500</code> o <code>mazmorra 5</code>.")
+        return
+    try:
+        duration = int(chunks[2]) if len(chunks) > 2 and chunks[2] else 72
+    except ValueError:
+        await message.answer("La duración debe ser un número de horas (1-168).")
+        return
+    description = chunks[3] if len(chunks) > 3 else ""
+    result = create_guild_event(
+        db, character["id"], title, description, goal_type, goal_target, duration
+    )
+    if isinstance(result, str):
+        await message.answer(GUILD_EVENT_ERRORS.get(result, "No se pudo crear el evento."))
+        return
+    await message.answer(
+        f"⚔️ Evento de gremio <b>#{result}</b> publicado. Los miembros pueden apuntarse con /apuntar_evento {result}"
+    )
+
+
+@router.message(Command("eventos_gremio"))
+async def guild_events_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    if not character:
+        await message.answer("Primero crea un personaje con /start.")
+        return
+    await message.answer(_guild_events_text(db, character["id"]))
+
+
+@router.message(Command("apuntar_evento"))
+async def guild_event_join_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    raw = (message.text or "").partition(" ")[2].strip().lstrip("#")
+    try:
+        event_id = int(raw)
+    except ValueError:
+        await message.answer("Uso: <code>/apuntar_evento ID</code>. Consulta /eventos_gremio.")
+        return
+    if not character:
+        await message.answer("Primero crea un personaje con /start.")
+        return
+    result = join_guild_event(db, character["id"], event_id)
+    await message.answer(
+        "✅ Te apuntaste al evento. Participa antes de que termine para recibir la recompensa."
+        if result == "joined" else GUILD_EVENT_ERRORS.get(result, "No se pudo completar la inscripción.")
+    )
+
+
+@router.message(Command("cancelar_evento"))
+async def guild_event_cancel_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    character = _first_character_for_user(db, message.from_user.id)
+    raw = (message.text or "").partition(" ")[2].strip().lstrip("#")
+    try:
+        event_id = int(raw)
+    except ValueError:
+        await message.answer("Uso: <code>/cancelar_evento ID</code> (líder u oficial).")
+        return
+    if not character:
+        await message.answer("Primero crea un personaje con /start.")
+        return
+    result = cancel_guild_event(db, character["id"], event_id)
+    await message.answer(
+        "✖️ Evento cancelado." if result == "cancelled"
+        else GUILD_EVENT_ERRORS.get(result, "No se pudo cancelar el evento.")
+    )
+
+
+@router.message(Command("ranking_gremios"))
+async def guild_ranking_command(message: Message, db: GameDatabase) -> None:
+    if not message.from_user or message.chat.type != "private":
+        return
+    from community_systems import guild_leaderboard
+
+    rows = guild_leaderboard(db, 10)
+    lines = ["🏆 <b>Ranking de gremios</b>"]
+    if not rows:
+        lines.append("Todavía no hay gremios activos.")
+    for row in rows:
+        lines.append(
+            f"#{row['rank']} <b>{html.escape(str(row['name']))}</b> · Nv. {row['level']} · "
+            f"{row['xp']} XP · {row['member_count']}/{row['member_limit']} miembros · "
+            f"Banco {row['bank_gold']} 🪙"
+        )
+    await message.answer("\n".join(lines))
+
+
 
 # --- Navegación de Comunidad y Gremios con botones inline ---
 
@@ -3840,17 +4402,30 @@ def _guild_screen_text(
         lines.append("Todavía no perteneces a ningún gremio.")
         lines.append("Puedes crear uno o aceptar una invitación recibida.")
     else:
-        lines.append(f"<b>{html.escape(str(guild['name']))}</b>")
+        level = int(guild.get("level") or 1)
+        xp = int(guild.get("xp") or 0)
+        progress = guild_level_progress(level, xp)
+        next_xp = progress.get("next_level_xp")
+        lines.append(f"<b>{html.escape(str(guild['name']))}</b> · Nivel <b>{level}</b>")
         lines.append(
-            f"Miembros: <b>{len(guild['members'])}/30</b> · "
+            f"XP de gremio: <b>{xp}</b>"
+            + (f"/{next_xp} ({progress['progress_percent']}%)" if next_xp else " · nivel máximo")
+            + f" · +{int(round((1 + 0.05 * min(level - 1, 10) - 1) * 100))}% oro en eventos"
+        )
+        lines.append(
+            f"Miembros: <b>{len(guild['members'])}/{guild_member_limit(level)}</b> · "
             f"Tu rango: <b>{_guild_role_label(guild.get('member_role'))}</b>"
         )
+        lines.append(f"Banco: <b>{int(guild.get('bank_gold') or 0)} 🪙</b> y {len(guild.get('bank_items') or [])} tipo(s) de objeto")
+        if guild.get("notice"):
+            lines.append(f"📌 Aviso: {html.escape(str(guild['notice']))}")
         lines.append("")
         role_labels = {"leader": "Líder", "officer": "Oficial", "member": "Miembro"}
         for member in guild["members"]:
             lines.append(
                 f"• {html.escape(str(member['name']))} · Nv. {int(member['level'])} · "
-                f"{role_labels.get(str(member['role']), 'Miembro')}"
+                f"{role_labels.get(str(member['role']), 'Miembro')} · "
+                f"{int(member.get('contribution_xp') or 0)} XP aportados"
             )
     if invites and not guild:
         lines.extend(["", f"📨 Invitaciones pendientes: <b>{len(invites)}</b>"])
@@ -3875,7 +4450,10 @@ def _guild_directory_text(
         for guild in guilds:
             name = html.escape(str(guild.get("name") or "Gremio"))
             members = int(guild.get("member_count") or 0)
-            lines.append(f"• <b>{name}</b> · {members}/30 miembros")
+            limit = int(guild.get("member_limit") or 30)
+            lines.append(
+                f"• <b>{name}</b> · Nv. {int(guild.get('level') or 1)} · {members}/{limit} miembros"
+            )
     else:
         lines.append("\nNo hay gremios disponibles que coincidan con la búsqueda.")
     if more_results:
@@ -4318,7 +4896,7 @@ async def community_guild_menu_callback(
         else:
             messages = {
                 "already_in_guild": "Ya perteneces a otro gremio.",
-                "full": "Ese gremio ya alcanzó sus 30 miembros.",
+                "full": "Ese gremio ya alcanzó su límite de miembros.",
                 "not_available": "Ese gremio ya no está disponible.",
                 "not_owner": "Ese personaje no te pertenece.",
                 "character_missing": "No se encontró tu personaje.",
@@ -4382,7 +4960,7 @@ async def community_guild_menu_callback(
             "not_friend": "Solo puedes invitar a un amigo aceptado.",
             "user_missing": "Esa cuenta todavía no ha iniciado el bot.",
             "already_in_guild": "Esa persona ya pertenece a un gremio.",
-            "full": "El gremio alcanzó el límite de 30 miembros.",
+            "full": "El gremio alcanzó su límite de miembros.",
             "already_invited": "Ya existe una invitación pendiente.",
         }
         text = _guild_screen_text(
@@ -4504,6 +5082,74 @@ async def community_guild_menu_callback(
         invites = incoming_guild_invites(db, callback.from_user.id)
         text = _guild_screen_text(guild, invites, notices.get(result, "No se pudo salir del gremio."))
         markup = guild_menu_keyboard(character_id, guild, invites)
+        await callback.answer()
+    elif action == "bank" and len(parts) == 3:
+        if not guild:
+            await callback.answer("No perteneces a un gremio.", show_alert=True)
+            return
+        text = _guild_bank_text(db, character_id)
+        markup = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="↩️ Volver al gremio", callback_data=f"guild:open:{character_id}")
+        ]])
+        await callback.answer()
+    elif action == "events" and len(parts) == 3:
+        if not guild:
+            await callback.answer("No perteneces a un gremio.", show_alert=True)
+            return
+        text = _guild_events_text(db, character_id)
+        rows: list[list[InlineKeyboardButton]] = []
+        officer = guild.get("member_role") in ("leader", "officer")
+        for event in list_guild_events(db, int(guild["id"]), character_id, 12):
+            if event["status"] != "active":
+                continue
+            if not event.get("joined"):
+                rows.append([InlineKeyboardButton(
+                    text=f"✅ Apuntarme: {str(event['title'])[:28]}",
+                    callback_data=f"guild:evjoin:{character_id}:{int(event['id'])}",
+                )])
+            if officer:
+                rows.append([InlineKeyboardButton(
+                    text=f"✖️ Cancelar: {str(event['title'])[:28]}",
+                    callback_data=f"guild:evcancel:{character_id}:{int(event['id'])}",
+                )])
+        rows.append([InlineKeyboardButton(
+            text="↩️ Volver al gremio", callback_data=f"guild:open:{character_id}"
+        )])
+        markup = InlineKeyboardMarkup(inline_keyboard=rows)
+        await callback.answer()
+    elif action == "evjoin" and len(parts) == 4:
+        if not guild:
+            await callback.answer("No perteneces a un gremio.", show_alert=True)
+            return
+        try:
+            event_id = int(parts[3])
+        except ValueError:
+            await callback.answer("Evento inválido.", show_alert=True)
+            return
+        result = join_guild_event(db, character_id, event_id)
+        notice = ("✅ Te apuntaste al evento." if result == "joined"
+                  else GUILD_EVENT_ERRORS.get(result, "No se pudo completar la inscripción."))
+        text = _guild_events_text(db, character_id, notice)
+        markup = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="↩️ Volver al gremio", callback_data=f"guild:open:{character_id}")
+        ]])
+        await callback.answer()
+    elif action == "evcancel" and len(parts) == 4:
+        if not guild:
+            await callback.answer("No perteneces a un gremio.", show_alert=True)
+            return
+        try:
+            event_id = int(parts[3])
+        except ValueError:
+            await callback.answer("Evento inválido.", show_alert=True)
+            return
+        result = cancel_guild_event(db, character_id, event_id)
+        notice = ("✖️ Evento cancelado." if result == "cancelled"
+                  else GUILD_EVENT_ERRORS.get(result, "No se pudo cancelar el evento."))
+        text = _guild_events_text(db, character_id, notice)
+        markup = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="↩️ Volver al gremio", callback_data=f"guild:open:{character_id}")
+        ]])
         await callback.answer()
     elif action == "chat" and len(parts) == 3:
         if not guild:

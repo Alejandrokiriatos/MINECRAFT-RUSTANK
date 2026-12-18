@@ -6,14 +6,16 @@ persistidos y cada transferencia económica se liquida dentro de BEGIN IMMEDIATE
 from __future__ import annotations
 
 import json
+import math
+import random
 import secrets
 import sqlite3
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from admin_system import can_use_reserved_name
-from item_data import get_item
+from item_data import ITEMS, get_item
 from progression import apply_experience
 
 MARKET_FEE_PERCENT = 5
@@ -22,6 +24,95 @@ REFERRAL_LEVEL_MILESTONE = 5
 REFERRAL_GOLD_REWARD = 100
 MAX_GROUP_MEMBERS = 5
 DAILY_DUNGEON_REWARD_LIMIT = 4
+
+# --- Mercado NPC -----------------------------------------------------------
+# Cada comerciante compra cualquier objeto vendible de la mochila. Su tasa base
+# es el porcentaje del valor de referencia que paga; si el objeto es de su
+# rareza favorita, aplica un bonus. Los pedidos diarios pagan aún más.
+NPC_DAILY_UNIT_LIMIT = 100
+NPC_ORDER_COUNT = 4
+NPC_ORDER_MIN_QUANTITY = 2
+NPC_ORDER_MAX_QUANTITY = 6
+NPC_ORDER_PREMIUM_MIN = 1.10
+NPC_ORDER_PREMIUM_MAX = 1.40
+RARITY_FALLBACK_VALUE = {
+    "common": 5, "uncommon": 15, "rare": 45, "epic": 150, "legendary": 500,
+}
+MARKET_NPC_MERCHANTS: dict[str, dict[str, Any]] = {
+    "armera": {
+        "id": "armera", "name": "Herrera Vex", "title": "Armera del Bazar",
+        "icon": "⚒️", "rate": 0.62, "specialty": "common", "bonus": 0.18,
+        "greeting": "Compro cualquier cosa que sirva para equipar o reparar.",
+    },
+    "boticario": {
+        "id": "boticario", "name": "Maese Ordo", "title": "Boticario errante",
+        "icon": "⚗️", "rate": 0.60, "specialty": "uncommon", "bonus": 0.20,
+        "greeting": "Todo lo poco común tiene interés para mis alquimias.",
+    },
+    "joyera": {
+        "id": "joyera", "name": "Dama Sable", "title": "Joyera de la ruta",
+        "icon": "💎", "rate": 0.60, "specialty": "rare", "bonus": 0.22,
+        "greeting": "Pago bien las piezas raras y acepto el resto como chatarra.",
+    },
+    "anticuario": {
+        "id": "anticuario", "name": "El Archivero", "title": "Anticuario de reliquias",
+        "icon": "📜", "rate": 0.58, "specialty": "epic", "bonus": 0.26,
+        "greeting": "Las reliquias épicas y legendarias cuentan historias que compro.",
+    },
+}
+
+# --- Gremios ---------------------------------------------------------------
+GUILD_LEVEL_XP = (0, 120, 360, 800, 1600, 3000, 5200, 8200, 12000, 17000)
+GUILD_MAX_LEVEL = len(GUILD_LEVEL_XP)
+MAX_GUILD_MEMBERS = 30
+GUILD_MEMBER_LIMIT_CAP = 60
+GUILD_EVENT_MAX_ACTIVE = 3
+GUILD_EVENT_GOAL_TYPES = ("donation", "dungeon")
+
+
+def guild_level_for_xp(xp: int) -> int:
+    safe = max(0, int(xp))
+    level = 1
+    for index, threshold in enumerate(GUILD_LEVEL_XP, start=1):
+        if safe >= threshold:
+            level = index
+    return min(level, GUILD_MAX_LEVEL)
+
+
+def guild_xp_for_next_level(level: int) -> int | None:
+    safe = max(1, int(level))
+    if safe >= GUILD_MAX_LEVEL:
+        return None
+    return int(GUILD_LEVEL_XP[safe])
+
+
+def guild_member_limit(level: int) -> int:
+    return min(GUILD_MEMBER_LIMIT_CAP, MAX_GUILD_MEMBERS + (max(1, int(level)) - 1) * 5)
+
+
+def guild_level_progress(level: int, xp: int) -> dict[str, int | None]:
+    safe_level = max(1, min(int(level), GUILD_MAX_LEVEL))
+    floor = int(GUILD_LEVEL_XP[safe_level - 1])
+    next_xp = guild_xp_for_next_level(safe_level)
+    if next_xp is None:
+        return {"current_level_xp": floor, "next_level_xp": None, "progress_percent": 100}
+    span = max(1, next_xp - floor)
+    percent = max(0, min(100, int(round((int(xp) - floor) * 100 / span))))
+    return {"current_level_xp": floor, "next_level_xp": next_xp, "progress_percent": percent}
+
+
+def guild_event_reward_bonus(level: int) -> float:
+    return 1.0 + 0.05 * min(max(1, int(level)) - 1, 10)
+
+
+def guild_perks(level: int) -> list[str]:
+    safe = max(1, int(level))
+    perks = [f"Hasta {guild_member_limit(safe)} miembros en el gremio"]
+    if safe >= 2:
+        perks.append(f"+{int(round((guild_event_reward_bonus(safe) - 1) * 100))}% oro en recompensas de eventos de gremio")
+    if safe >= 4:
+        perks.append("Los pedidos del mercado NPC pagan +5% a los miembros")
+    return perks
 
 
 def initialize_community_schema(conn: sqlite3.Connection) -> None:
@@ -147,6 +238,10 @@ def initialize_community_schema(conn: sqlite3.Connection) -> None:
             name TEXT NOT NULL COLLATE NOCASE UNIQUE,
             leader_character_id INTEGER NOT NULL,
             description TEXT NOT NULL DEFAULT '',
+            notice TEXT NOT NULL DEFAULT '',
+            level INTEGER NOT NULL DEFAULT 1,
+            xp INTEGER NOT NULL DEFAULT 0,
+            bank_gold INTEGER NOT NULL DEFAULT 0 CHECK(bank_gold >= 0),
             status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','closed')),
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY(leader_character_id) REFERENCES characters(id) ON DELETE CASCADE
@@ -259,7 +354,112 @@ def initialize_community_schema(conn: sqlite3.Connection) -> None:
             ON community_events(status,starts_at,id);
         CREATE INDEX IF NOT EXISTS idx_community_event_signups_event
             ON community_event_signups(event_id,joined_at);
+        CREATE TABLE IF NOT EXISTS market_npc_orders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            npc_id TEXT NOT NULL,
+            item_id TEXT NOT NULL,
+            quantity INTEGER NOT NULL CHECK(quantity > 0),
+            quantity_sold INTEGER NOT NULL DEFAULT 0 CHECK(quantity_sold >= 0),
+            unit_price INTEGER NOT NULL CHECK(unit_price > 0),
+            expires_at TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_npc_orders_active
+            ON market_npc_orders(expires_at,id);
+        CREATE TABLE IF NOT EXISTS market_npc_sales (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            character_id INTEGER NOT NULL,
+            npc_id TEXT NOT NULL,
+            order_id INTEGER,
+            item_id TEXT NOT NULL,
+            quantity INTEGER NOT NULL CHECK(quantity > 0),
+            unit_price INTEGER NOT NULL CHECK(unit_price > 0),
+            total INTEGER NOT NULL CHECK(total > 0),
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE,
+            FOREIGN KEY(order_id) REFERENCES market_npc_orders(id) ON DELETE SET NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_npc_sales_character_day
+            ON market_npc_sales(character_id,created_at);
+        CREATE TABLE IF NOT EXISTS game_guild_contributions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            guild_id INTEGER NOT NULL,
+            character_id INTEGER NOT NULL,
+            kind TEXT NOT NULL CHECK(kind IN ('gold','item')),
+            amount INTEGER NOT NULL DEFAULT 0 CHECK(amount >= 0),
+            item_id TEXT,
+            xp_gained INTEGER NOT NULL DEFAULT 0 CHECK(xp_gained >= 0),
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(guild_id) REFERENCES game_guilds(id) ON DELETE CASCADE,
+            FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_guild_contrib_guild
+            ON game_guild_contributions(guild_id,character_id);
+        CREATE TABLE IF NOT EXISTS game_guild_bank_items (
+            guild_id INTEGER NOT NULL,
+            item_id TEXT NOT NULL,
+            quantity INTEGER NOT NULL CHECK(quantity > 0),
+            PRIMARY KEY(guild_id,item_id),
+            FOREIGN KEY(guild_id) REFERENCES game_guilds(id) ON DELETE CASCADE
+        );
+        CREATE TABLE IF NOT EXISTS game_guild_bank_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            guild_id INTEGER NOT NULL,
+            character_id INTEGER NOT NULL,
+            action TEXT NOT NULL CHECK(action IN ('deposit','withdraw')),
+            kind TEXT NOT NULL CHECK(kind IN ('gold','item')),
+            item_id TEXT,
+            amount INTEGER NOT NULL CHECK(amount > 0),
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(guild_id) REFERENCES game_guilds(id) ON DELETE CASCADE,
+            FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_guild_bank_log_recent
+            ON game_guild_bank_log(guild_id,id DESC);
+        CREATE TABLE IF NOT EXISTS game_guild_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            guild_id INTEGER NOT NULL,
+            created_by_character_id INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
+            goal_type TEXT NOT NULL CHECK(goal_type IN ('donation','dungeon')),
+            goal_target INTEGER NOT NULL CHECK(goal_target > 0),
+            goal_progress INTEGER NOT NULL DEFAULT 0 CHECK(goal_progress >= 0),
+            reward_gold INTEGER NOT NULL DEFAULT 0 CHECK(reward_gold >= 0),
+            reward_guild_xp INTEGER NOT NULL DEFAULT 0 CHECK(reward_guild_xp >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK(status IN ('active','completed','cancelled')),
+            ends_at TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            completed_at TEXT,
+            FOREIGN KEY(guild_id) REFERENCES game_guilds(id) ON DELETE CASCADE,
+            FOREIGN KEY(created_by_character_id) REFERENCES characters(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_guild_events_guild
+            ON game_guild_events(guild_id,status,ends_at);
+        CREATE TABLE IF NOT EXISTS game_guild_event_participants (
+            event_id INTEGER NOT NULL,
+            character_id INTEGER NOT NULL,
+            joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            rewarded INTEGER NOT NULL DEFAULT 0 CHECK(rewarded IN (0,1)),
+            PRIMARY KEY(event_id,character_id),
+            FOREIGN KEY(event_id) REFERENCES game_guild_events(id) ON DELETE CASCADE,
+            FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_guild_event_participants_event
+            ON game_guild_event_participants(event_id,joined_at);
     """)
+    guild_columns = {
+        row["name"] for row in conn.execute("PRAGMA table_info(game_guilds)").fetchall()
+    }
+    for column, ddl in (
+        ("notice", "TEXT NOT NULL DEFAULT ''"),
+        ("level", "INTEGER NOT NULL DEFAULT 1"),
+        ("xp", "INTEGER NOT NULL DEFAULT 0"),
+        ("bank_gold", "INTEGER NOT NULL DEFAULT 0 CHECK(bank_gold >= 0)"),
+    ):
+        if column not in guild_columns:
+            conn.execute(f"ALTER TABLE game_guilds ADD COLUMN {column} {ddl}")
     member_columns = {
         row["name"] for row in conn.execute("PRAGMA table_info(dungeon_run_members)").fetchall()
     }
@@ -742,6 +942,247 @@ def cancel_market_listing(db: Any, seller_character_id: int, listing_id: int) ->
         return True
 
 
+# --- Mercado NPC: comerciantes que compran cualquier objeto vendible --------
+
+def item_reference_value(item: dict[str, Any]) -> int:
+    price = item.get("price")
+    if isinstance(price, (int, float)) and price > 0:
+        return int(price)
+    return RARITY_FALLBACK_VALUE.get(str(item.get("rarity") or "common"), 5)
+
+
+def is_sellable_item(item_id: str) -> bool:
+    item = get_item(item_id)
+    return bool(item) and not bool(item.get("bound_to_crafter"))
+
+
+def npc_unit_price(item_id: str, npc_id: str) -> int:
+    item = get_item(item_id)
+    merchant = MARKET_NPC_MERCHANTS.get(npc_id)
+    if not item or not merchant or item.get("bound_to_crafter"):
+        return 0
+    rate = float(merchant["rate"])
+    if item.get("rarity") == merchant.get("specialty"):
+        rate += float(merchant.get("bonus", 0.0))
+    return max(1, int(round(item_reference_value(item) * rate)))
+
+
+def npc_base_quote(item_id: str) -> dict[str, Any] | None:
+    """Mejor precio base entre los comerciantes NPC para un objeto."""
+    item = get_item(item_id)
+    if not item or item.get("bound_to_crafter"):
+        return None
+    best_id, best_price = "", 0
+    for npc_id in MARKET_NPC_MERCHANTS:
+        price = npc_unit_price(item_id, npc_id)
+        if price > best_price:
+            best_id, best_price = npc_id, price
+    merchant = MARKET_NPC_MERCHANTS[best_id]
+    return {
+        "npc_id": best_id, "npc_name": merchant["name"],
+        "icon": merchant["icon"], "unit_price": best_price,
+    }
+
+
+def _npc_orders_day_expiry(day) -> str:
+    expiry = datetime.combine(day + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc)
+    return expiry.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def ensure_npc_orders(db: Any, limit: int | None = None) -> None:
+    """Genera los pedidos diarios de los NPC de forma determinista por día UTC."""
+    safe_count = max(1, min(int(limit or NPC_ORDER_COUNT), 12))
+    day = datetime.now(timezone.utc).date()
+    day_int = int(day.strftime("%Y%m%d"))
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        existing = conn.execute(
+            """SELECT 1 FROM market_npc_orders
+               WHERE date(created_at)=? LIMIT 1""",
+            (day.isoformat(),),
+        ).fetchone()
+        if existing:
+            return
+        conn.execute(
+            "DELETE FROM market_npc_orders WHERE expires_at<=CURRENT_TIMESTAMP"
+        )
+        rng = random.Random(day_int)
+        candidates = sorted(
+            item_id for item_id, item in ITEMS.items()
+            if not item.get("bound_to_crafter")
+        )
+        premium_items = [i for i in candidates if item_reference_value(ITEMS[i]) >= 15]
+        pool = premium_items if len(premium_items) >= safe_count else candidates
+        if not pool:
+            return
+        chosen = rng.sample(pool, min(safe_count, len(pool)))
+        npc_ids = list(MARKET_NPC_MERCHANTS)
+        rng.shuffle(npc_ids)
+        expires_at = _npc_orders_day_expiry(day)
+        for index, item_id in enumerate(chosen):
+            npc_id = npc_ids[index % len(npc_ids)]
+            item = ITEMS[item_id]
+            value = item_reference_value(item)
+            quantity = rng.randint(NPC_ORDER_MIN_QUANTITY, NPC_ORDER_MAX_QUANTITY)
+            premium = rng.uniform(NPC_ORDER_PREMIUM_MIN, NPC_ORDER_PREMIUM_MAX)
+            unit_price = max(1, int(math.ceil(value * premium)))
+            conn.execute(
+                """INSERT INTO market_npc_orders(
+                       npc_id,item_id,quantity,unit_price,expires_at
+                   ) VALUES(?,?,?,?,?)""",
+                (npc_id, item_id, quantity, unit_price, expires_at),
+            )
+
+
+def get_npc_orders(db: Any, limit: int = 12) -> list[dict[str, Any]]:
+    ensure_npc_orders(db)
+    safe_limit = max(1, min(int(limit), 30))
+    with db.connection() as conn:
+        rows = conn.execute(
+            """SELECT * FROM market_npc_orders
+               WHERE expires_at>CURRENT_TIMESTAMP AND quantity_sold<quantity
+               ORDER BY id LIMIT ?""",
+            (safe_limit,),
+        ).fetchall()
+        result = []
+        for row in rows:
+            item = get_item(row["item_id"]) or {}
+            merchant = MARKET_NPC_MERCHANTS.get(row["npc_id"], {})
+            result.append({
+                "order_id": int(row["id"]),
+                "npc_id": row["npc_id"],
+                "npc_name": merchant.get("name", row["npc_id"]),
+                "npc_icon": merchant.get("icon", "🧙"),
+                "item_id": row["item_id"],
+                "item_name": item.get("name", row["item_id"]),
+                "rarity": item.get("rarity", "common"),
+                "quantity": int(row["quantity"]),
+                "quantity_sold": int(row["quantity_sold"]),
+                "remaining": int(row["quantity"]) - int(row["quantity_sold"]),
+                "unit_price": int(row["unit_price"]),
+                "total_price": int(row["unit_price"]) * int(row["quantity"]),
+                "expires_at": row["expires_at"],
+            })
+        return result
+
+
+def npc_sales_today(db: Any, character_id: int) -> dict[str, int]:
+    with db.connection() as conn:
+        row = conn.execute(
+            """SELECT COALESCE(SUM(quantity),0) AS units,COALESCE(SUM(total),0) AS gold
+               FROM market_npc_sales
+               WHERE character_id=? AND date(created_at)=date('now')""",
+            (int(character_id),),
+        ).fetchone()
+        return {"units": int(row["units"]), "gold": int(row["gold"])}
+
+
+def _character_guild_level(conn: sqlite3.Connection, character_id: int) -> int:
+    row = conn.execute(
+        """SELECT g.level FROM game_guild_members gm
+           JOIN game_guilds g ON g.id=gm.guild_id AND g.status='active'
+           WHERE gm.character_id=?""",
+        (int(character_id),),
+    ).fetchone()
+    return int(row["level"]) if row else 0
+
+
+def sell_to_npc(
+    db: Any, character_id: int, item_id: str, quantity: int, npc_id: str,
+    order_id: int | None = None,
+) -> dict[str, Any] | str:
+    """Venta directa a un NPC. Devuelve el resumen o un código de error."""
+    item = get_item(item_id)
+    merchant = MARKET_NPC_MERCHANTS.get(npc_id)
+    if not item or not merchant:
+        return "invalid_item"
+    if item.get("bound_to_crafter"):
+        return "bound_item"
+    try:
+        quantity = int(quantity)
+        order_id = int(order_id) if order_id not in (None, "", 0, "0") else None
+    except (TypeError, ValueError):
+        return "invalid_quantity"
+    if quantity <= 0 or quantity > 10000:
+        return "invalid_quantity"
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        owner = conn.execute(
+            "SELECT id,gold FROM characters WHERE id=?", (int(character_id),)
+        ).fetchone()
+        if not owner:
+            return "character_missing"
+        owned = conn.execute(
+            "SELECT quantity FROM inventory WHERE character_id=? AND item_id=?",
+            (int(character_id), item_id),
+        ).fetchone()
+        if not owned or int(owned["quantity"]) < quantity:
+            return "not_enough_items"
+        sold_today = int(conn.execute(
+            """SELECT COALESCE(SUM(quantity),0) FROM market_npc_sales
+               WHERE character_id=? AND date(created_at)=date('now')""",
+            (int(character_id),),
+        ).fetchone()[0])
+        if sold_today + quantity > NPC_DAILY_UNIT_LIMIT:
+            return "daily_limit"
+        unit_price = npc_unit_price(item_id, npc_id)
+        order = None
+        if order_id is not None:
+            order = conn.execute(
+                """SELECT * FROM market_npc_orders
+                   WHERE id=? AND npc_id=? AND item_id=?
+                     AND expires_at>CURRENT_TIMESTAMP""",
+                (order_id, npc_id, item_id),
+            ).fetchone()
+            if not order:
+                return "order_unavailable"
+            remaining = int(order["quantity"]) - int(order["quantity_sold"])
+            if quantity > remaining:
+                return "order_remaining"
+            unit_price = int(order["unit_price"])
+            if _character_guild_level(conn, int(character_id)) >= 4:
+                unit_price = int(math.ceil(unit_price * 1.05))
+        total = unit_price * quantity
+        remaining_owned = int(owned["quantity"]) - quantity
+        if remaining_owned:
+            conn.execute(
+                "UPDATE inventory SET quantity=? WHERE character_id=? AND item_id=?",
+                (remaining_owned, int(character_id), item_id),
+            )
+        else:
+            conn.execute(
+                "DELETE FROM inventory WHERE character_id=? AND item_id=?",
+                (int(character_id), item_id),
+            )
+        conn.execute(
+            "UPDATE characters SET gold=gold+? WHERE id=?", (total, int(character_id))
+        )
+        conn.execute(
+            """INSERT INTO market_npc_sales(
+                   character_id,npc_id,order_id,item_id,quantity,unit_price,total
+               ) VALUES(?,?,?,?,?,?,?)""",
+            (int(character_id), npc_id, order_id, item_id, quantity, unit_price, total),
+        )
+        if order is not None:
+            conn.execute(
+                """UPDATE market_npc_orders
+                   SET quantity_sold=quantity_sold+?
+                   WHERE id=? AND quantity_sold+?<=quantity""",
+                (quantity, order_id, quantity),
+            )
+        conn.execute(
+            "INSERT INTO audit_log(event,details) VALUES('market_npc_sale',?)",
+            (f"character={character_id};npc={npc_id};item={item_id};quantity={quantity};total={total}",),
+        )
+        return {
+            "character_id": int(character_id), "npc_id": npc_id,
+            "npc_name": merchant["name"], "item_id": item_id,
+            "quantity": quantity, "unit_price": unit_price, "total": total,
+            "order_id": order_id, "sold_today": sold_today + quantity,
+            "daily_limit": NPC_DAILY_UNIT_LIMIT,
+        }
+
+
 def create_group(db: Any, leader_character_id: int) -> int | None:
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
@@ -1012,6 +1453,23 @@ def save_dungeon_run(
             "INSERT INTO audit_log(event,details) VALUES('dungeon_completed',?)",
             (f"run={run_id};group={group_id};dungeon={dungeon_id};difficulty={difficulty};success={int(bool(result.get('success')))}",),
         )
+        if result.get("success"):
+            # Los eventos de gremio de tipo 'dungeon' avanzan con cada miembro
+            # del gremio que completa la expedición.
+            placeholders = ",".join("?" for _ in reward_ids)
+            guild_rows = conn.execute(
+                f"""SELECT DISTINCT gm.guild_id,gm.character_id
+                    FROM game_guild_members gm
+                    JOIN game_guilds g ON g.id=gm.guild_id AND g.status='active'
+                    WHERE gm.character_id IN ({placeholders})""",
+                tuple(sorted(reward_ids)),
+            ).fetchall()
+            per_guild: dict[int, int] = {}
+            for row in guild_rows:
+                gid = int(row["guild_id"])
+                per_guild[gid] = per_guild.get(gid, 0) + 1
+            for gid, count in per_guild.items():
+                _advance_guild_events(conn, gid, "dungeon", count)
         return run_id
 
 
@@ -1264,15 +1722,31 @@ def get_guild_for_character(db: Any, character_id: int) -> dict[str, Any] | None
         if not guild:
             return None
         members = conn.execute(
-            """SELECT c.id,c.telegram_id,c.name,c.level,c.class_id,gm.role,gm.joined_at
+            """SELECT c.id,c.telegram_id,c.name,c.level,c.class_id,gm.role,gm.joined_at,
+                      COALESCE(cs.xp_gained,0) AS contribution_xp,
+                      COALESCE(cs.donated_gold,0) AS donated_gold,
+                      COALESCE(cs.donated_items,0) AS donated_items
                FROM game_guild_members gm JOIN characters c ON c.id=gm.character_id
+               LEFT JOIN (
+                   SELECT character_id,SUM(xp_gained) AS xp_gained,
+                          SUM(CASE WHEN kind='gold' THEN amount ELSE 0 END) AS donated_gold,
+                          SUM(CASE WHEN kind='item' THEN amount ELSE 0 END) AS donated_items
+                   FROM game_guild_contributions WHERE guild_id=?
+                   GROUP BY character_id
+               ) cs ON cs.character_id=gm.character_id
                WHERE gm.guild_id=? ORDER BY
                  CASE gm.role WHEN 'leader' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END,
                  gm.joined_at,c.id""",
+            (guild["id"], guild["id"]),
+        ).fetchall()
+        bank_rows = conn.execute(
+            """SELECT item_id,quantity FROM game_guild_bank_items
+               WHERE guild_id=? ORDER BY item_id""",
             (guild["id"],),
         ).fetchall()
         result = dict(guild)
         result["members"] = [dict(row) for row in members]
+        result["bank_items"] = [dict(row) for row in bank_rows]
         return result
 
 
@@ -1286,19 +1760,26 @@ def list_public_guilds(
     safe_offset = max(0, int(offset))
     with db.connection() as conn:
         rows = conn.execute(
-            """SELECT g.id,g.name,leader.name AS leader_name,
+            """SELECT g.id,g.name,g.level,g.xp,g.bank_gold,leader.name AS leader_name,
                       COUNT(gm.character_id) AS member_count
                FROM game_guilds g
                JOIN characters leader ON leader.id=g.leader_character_id
                LEFT JOIN game_guild_members gm ON gm.guild_id=g.id
                WHERE g.status='active' AND g.name LIKE ? COLLATE NOCASE
-               GROUP BY g.id,g.name,leader.name,g.created_at
-               HAVING COUNT(gm.character_id) < ?
+               GROUP BY g.id,g.name,g.level,g.xp,g.bank_gold,leader.name,g.created_at
+               HAVING COUNT(gm.character_id) <
+                   (CASE WHEN 30 + (g.level - 1) * 5 > 60 THEN 60
+                         ELSE 30 + (g.level - 1) * 5 END)
                ORDER BY g.created_at DESC,g.id DESC
                LIMIT ? OFFSET ?""",
-            (pattern, MAX_GUILD_MEMBERS, safe_limit, safe_offset),
+            (pattern, safe_limit, safe_offset),
         ).fetchall()
-        return [dict(row) for row in rows]
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["member_limit"] = guild_member_limit(item.get("level", 1))
+            result.append(item)
+        return result
 
 
 def join_public_guild(db: Any, telegram_id: int, character_id: int, guild_id: int) -> str:
@@ -1321,7 +1802,7 @@ def join_public_guild(db: Any, telegram_id: int, character_id: int, guild_id: in
         ).fetchone():
             return "already_in_guild"
         guild = conn.execute(
-            "SELECT name,status FROM game_guilds WHERE id=?", (guild_id,)
+            "SELECT name,status,level FROM game_guilds WHERE id=?", (guild_id,)
         ).fetchone()
         if not guild or guild["status"] != "active":
             return "not_available"
@@ -1329,7 +1810,7 @@ def join_public_guild(db: Any, telegram_id: int, character_id: int, guild_id: in
             "SELECT COUNT(*) AS n FROM game_guild_members WHERE guild_id=?",
             (guild_id,),
         ).fetchone()["n"])
-        if count >= MAX_GUILD_MEMBERS:
+        if count >= guild_member_limit(guild["level"]):
             return "full"
         try:
             conn.execute(
@@ -1349,7 +1830,7 @@ def invite_guild_friend(db: Any, inviter_character_id: int, friend_telegram_id: 
     with db.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
         membership = conn.execute(
-            """SELECT gm.guild_id,gm.role,c.telegram_id
+            """SELECT gm.guild_id,gm.role,c.telegram_id,g.level
                FROM game_guild_members gm
                JOIN game_guilds g ON g.id=gm.guild_id
                JOIN characters c ON c.id=gm.character_id
@@ -1384,7 +1865,7 @@ def invite_guild_friend(db: Any, inviter_character_id: int, friend_telegram_id: 
             "SELECT COUNT(*) AS n FROM game_guild_members WHERE guild_id=?",
             (guild_id,),
         ).fetchone()["n"])
-        if count >= MAX_GUILD_MEMBERS:
+        if count >= guild_member_limit(membership["level"]):
             return "full"
         existing = conn.execute(
             """SELECT status FROM game_guild_invites
@@ -1432,7 +1913,7 @@ def accept_guild_invite(db: Any, telegram_id: int, character_id: int, guild_id: 
             (guild_id, telegram_id),
         ).fetchone()
         guild = conn.execute(
-            "SELECT status FROM game_guilds WHERE id=?", (guild_id,)
+            "SELECT status,level FROM game_guilds WHERE id=?", (guild_id,)
         ).fetchone()
         if not owner or int(owner["telegram_id"]) != int(telegram_id) or not invite:
             return False
@@ -1450,7 +1931,7 @@ def accept_guild_invite(db: Any, telegram_id: int, character_id: int, guild_id: 
             "SELECT COUNT(*) AS n FROM game_guild_members WHERE guild_id=?",
             (guild_id,),
         ).fetchone()["n"])
-        if count >= MAX_GUILD_MEMBERS:
+        if count >= guild_member_limit(guild["level"]):
             return False
         conn.execute(
             "INSERT INTO game_guild_members(guild_id,character_id,role) VALUES(?,?,'member')",
@@ -1688,3 +2169,543 @@ def get_guild_text_input(db: Any, telegram_id: int) -> dict[str, Any] | None:
 def clear_guild_text_input(db: Any, telegram_id: int) -> None:
     with db.connection() as conn:
         conn.execute("DELETE FROM guild_text_inputs WHERE telegram_id=?", (int(telegram_id),))
+
+
+# --- Gremios: nivel, banco, contribuciones y eventos ------------------------
+
+def _guild_membership(conn: sqlite3.Connection, character_id: int) -> sqlite3.Row | None:
+    return conn.execute(
+        """SELECT gm.guild_id,gm.role,g.level,g.status,g.xp,g.bank_gold,
+                  c.name AS character_name,c.gold AS character_gold
+           FROM game_guild_members gm
+           JOIN game_guilds g ON g.id=gm.guild_id
+           JOIN characters c ON c.id=gm.character_id
+           WHERE gm.character_id=? AND g.status='active'""",
+        (int(character_id),),
+    ).fetchone()
+
+
+def _apply_guild_xp(conn: sqlite3.Connection, guild_id: int, xp_gain: int) -> dict[str, Any]:
+    row = conn.execute(
+        "SELECT xp,level FROM game_guilds WHERE id=?", (int(guild_id),)
+    ).fetchone()
+    if not row:
+        return {"xp_gained": 0, "xp_total": 0, "level": 1, "level_up": False}
+    gain = max(0, int(xp_gain))
+    total = int(row["xp"]) + gain
+    new_level = guild_level_for_xp(total)
+    old_level = int(row["level"])
+    conn.execute(
+        "UPDATE game_guilds SET xp=?,level=? WHERE id=?",
+        (total, max(new_level, old_level), int(guild_id)),
+    )
+    return {
+        "xp_gained": gain, "xp_total": total,
+        "level": max(new_level, old_level),
+        "level_up": new_level > old_level,
+        "next_level_xp": guild_xp_for_next_level(max(new_level, old_level)),
+    }
+
+
+def _guild_event_rewards(goal_type: str, target: int) -> tuple[int, int]:
+    """(oro por participante, xp de gremio) según el tipo y objetivo."""
+    target = max(1, int(target))
+    if goal_type == "donation":
+        gold = max(25, min(500, target // 10))
+        xp = max(20, min(5000, target // 2))
+    else:
+        gold = max(25, min(500, 25 * target))
+        xp = max(20, min(5000, 30 * target))
+    return int(gold), int(xp)
+
+
+def _expire_guild_events(conn: sqlite3.Connection, guild_id: int | None = None) -> None:
+    if guild_id is None:
+        conn.execute(
+            """UPDATE game_guild_events SET status='cancelled'
+               WHERE status='active' AND ends_at<=CURRENT_TIMESTAMP"""
+        )
+    else:
+        conn.execute(
+            """UPDATE game_guild_events SET status='cancelled'
+               WHERE guild_id=? AND status='active' AND ends_at<=CURRENT_TIMESTAMP""",
+            (int(guild_id),),
+        )
+
+
+def _advance_guild_events(
+    conn: sqlite3.Connection, guild_id: int, goal_type: str, amount: int
+) -> list[dict[str, Any]]:
+    """Suma progreso a los eventos activos del gremio y reparte recompensas."""
+    if amount <= 0:
+        return []
+    _expire_guild_events(conn, guild_id)
+    rows = conn.execute(
+        """SELECT * FROM game_guild_events
+           WHERE guild_id=? AND status='active' AND goal_type=?
+           ORDER BY id""",
+        (int(guild_id), goal_type),
+    ).fetchall()
+    completed: list[dict[str, Any]] = []
+    for event in rows:
+        progress = min(int(event["goal_target"]), int(event["goal_progress"]) + int(amount))
+        conn.execute(
+            "UPDATE game_guild_events SET goal_progress=? WHERE id=?",
+            (progress, int(event["id"])),
+        )
+        if progress < int(event["goal_target"]):
+            continue
+        conn.execute(
+            """UPDATE game_guild_events
+               SET status='completed',completed_at=CURRENT_TIMESTAMP
+               WHERE id=? AND status='active'""",
+            (int(event["id"]),),
+        )
+        guild = conn.execute(
+            "SELECT level FROM game_guilds WHERE id=?", (int(guild_id),)
+        ).fetchone()
+        bonus = guild_event_reward_bonus(guild["level"] if guild else 1)
+        gold_each = int(round(int(event["reward_gold"]) * bonus))
+        participants = conn.execute(
+            """SELECT character_id FROM game_guild_event_participants
+               WHERE event_id=? AND rewarded=0""",
+            (int(event["id"]),),
+        ).fetchall()
+        for participant in participants:
+            conn.execute(
+                "UPDATE characters SET gold=gold+? WHERE id=?",
+                (gold_each, int(participant["character_id"])),
+            )
+            conn.execute(
+                """UPDATE game_guild_event_participants SET rewarded=1
+                   WHERE event_id=? AND character_id=?""",
+                (int(event["id"]), int(participant["character_id"])),
+            )
+        xp_result = _apply_guild_xp(conn, int(guild_id), int(event["reward_guild_xp"]))
+        conn.execute(
+            "INSERT INTO audit_log(event,details) VALUES('guild_event_completed',?)",
+            (f"event={event['id']};guild={guild_id};participants={len(participants)};gold_each={gold_each}",),
+        )
+        completed.append({
+            "event_id": int(event["id"]), "title": event["title"],
+            "participants": len(participants),
+            "reward_gold_each": gold_each if participants else 0,
+            "reward_guild_xp": int(event["reward_guild_xp"]),
+            "guild_level_up": bool(xp_result.get("level_up")),
+            "guild_level": int(xp_result.get("level", 1)),
+        })
+    return completed
+
+
+def guild_contribute_gold(db: Any, character_id: int, amount: int) -> dict[str, Any] | str:
+    try:
+        amount = int(amount)
+    except (TypeError, ValueError):
+        return "invalid_amount"
+    if amount < 10 or amount > 100_000_000:
+        return "invalid_amount"
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        member = _guild_membership(conn, character_id)
+        if not member:
+            return "not_member"
+        if int(member["character_gold"]) < amount:
+            return "insufficient_gold"
+        guild_id = int(member["guild_id"])
+        conn.execute(
+            "UPDATE characters SET gold=gold-? WHERE id=? AND gold>=?",
+            (amount, int(character_id), amount),
+        )
+        conn.execute(
+            "UPDATE game_guilds SET bank_gold=bank_gold+? WHERE id=?", (amount, guild_id)
+        )
+        xp_gain = max(1, amount // 10)
+        conn.execute(
+            """INSERT INTO game_guild_contributions(
+                   guild_id,character_id,kind,amount,item_id,xp_gained
+               ) VALUES(?,?, 'gold',?,NULL,?)""",
+            (guild_id, int(character_id), amount, xp_gain),
+        )
+        conn.execute(
+            """INSERT INTO game_guild_bank_log(
+                   guild_id,character_id,action,kind,item_id,amount
+               ) VALUES(?,?,'deposit','gold',NULL,?)""",
+            (guild_id, int(character_id), amount),
+        )
+        xp_result = _apply_guild_xp(conn, guild_id, xp_gain)
+        completed = _advance_guild_events(conn, guild_id, "donation", amount)
+        conn.execute(
+            "INSERT INTO audit_log(event,details) VALUES('guild_donation_gold',?)",
+            (f"guild={guild_id};character={character_id};amount={amount};xp={xp_gain}",),
+        )
+        return {
+            "guild_id": guild_id, "amount": amount, "xp_gained": xp_gain,
+            "character_gold": int(member["character_gold"]) - amount,
+            "bank_gold": int(member["bank_gold"]) + amount,
+            "guild": xp_result, "completed_events": completed,
+        }
+
+
+def guild_contribute_item(
+    db: Any, character_id: int, item_id: str, quantity: int
+) -> dict[str, Any] | str:
+    item = get_item(item_id)
+    if not item:
+        return "unknown_item"
+    if item.get("bound_to_crafter"):
+        return "bound_item"
+    try:
+        quantity = int(quantity)
+    except (TypeError, ValueError):
+        return "invalid_quantity"
+    if quantity <= 0 or quantity > 10000:
+        return "invalid_quantity"
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        member = _guild_membership(conn, character_id)
+        if not member:
+            return "not_member"
+        owned = conn.execute(
+            "SELECT quantity FROM inventory WHERE character_id=? AND item_id=?",
+            (int(character_id), item_id),
+        ).fetchone()
+        if not owned or int(owned["quantity"]) < quantity:
+            return "not_enough_items"
+        guild_id = int(member["guild_id"])
+        remaining = int(owned["quantity"]) - quantity
+        if remaining:
+            conn.execute(
+                "UPDATE inventory SET quantity=? WHERE character_id=? AND item_id=?",
+                (remaining, int(character_id), item_id),
+            )
+        else:
+            conn.execute(
+                "DELETE FROM inventory WHERE character_id=? AND item_id=?",
+                (int(character_id), item_id),
+            )
+        conn.execute(
+            """INSERT INTO game_guild_bank_items(guild_id,item_id,quantity)
+               VALUES(?,?,?)
+               ON CONFLICT(guild_id,item_id) DO UPDATE
+               SET quantity=quantity+excluded.quantity""",
+            (guild_id, item_id, quantity),
+        )
+        xp_gain = max(1, item_reference_value(item) * quantity // 10)
+        conn.execute(
+            """INSERT INTO game_guild_contributions(
+                   guild_id,character_id,kind,amount,item_id,xp_gained
+               ) VALUES(?,?,'item',?,?,?)""",
+            (guild_id, int(character_id), quantity, item_id, xp_gain),
+        )
+        conn.execute(
+            """INSERT INTO game_guild_bank_log(
+                   guild_id,character_id,action,kind,item_id,amount
+               ) VALUES(?,?,'deposit','item',?,?)""",
+            (guild_id, int(character_id), item_id, quantity),
+        )
+        xp_result = _apply_guild_xp(conn, guild_id, xp_gain)
+        conn.execute(
+            "INSERT INTO audit_log(event,details) VALUES('guild_donation_item',?)",
+            (f"guild={guild_id};character={character_id};item={item_id};quantity={quantity};xp={xp_gain}",),
+        )
+        return {
+            "guild_id": guild_id, "item_id": item_id, "item_name": item["name"],
+            "quantity": quantity, "xp_gained": xp_gain, "guild": xp_result,
+        }
+
+
+def guild_withdraw_gold(db: Any, character_id: int, amount: int) -> dict[str, Any] | str:
+    try:
+        amount = int(amount)
+    except (TypeError, ValueError):
+        return "invalid_amount"
+    if amount <= 0 or amount > 100_000_000:
+        return "invalid_amount"
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        member = _guild_membership(conn, character_id)
+        if not member:
+            return "not_member"
+        if member["role"] not in ("leader", "officer"):
+            return "no_permission"
+        if int(member["bank_gold"]) < amount:
+            return "insufficient_bank"
+        guild_id = int(member["guild_id"])
+        conn.execute(
+            "UPDATE game_guilds SET bank_gold=bank_gold-? WHERE id=? AND bank_gold>=?",
+            (amount, guild_id, amount),
+        )
+        conn.execute(
+            "UPDATE characters SET gold=gold+? WHERE id=?", (amount, int(character_id))
+        )
+        conn.execute(
+            """INSERT INTO game_guild_bank_log(
+                   guild_id,character_id,action,kind,item_id,amount
+               ) VALUES(?,?,'withdraw','gold',NULL,?)""",
+            (guild_id, int(character_id), amount),
+        )
+        conn.execute(
+            "INSERT INTO audit_log(event,details) VALUES('guild_withdraw_gold',?)",
+            (f"guild={guild_id};character={character_id};amount={amount}",),
+        )
+        return {
+            "guild_id": guild_id, "amount": amount,
+            "character_gold": int(member["character_gold"]) + amount,
+            "bank_gold": int(member["bank_gold"]) - amount,
+        }
+
+
+def guild_withdraw_item(
+    db: Any, character_id: int, item_id: str, quantity: int
+) -> dict[str, Any] | str:
+    item = get_item(item_id)
+    if not item:
+        return "unknown_item"
+    try:
+        quantity = int(quantity)
+    except (TypeError, ValueError):
+        return "invalid_quantity"
+    if quantity <= 0 or quantity > 10000:
+        return "invalid_quantity"
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        member = _guild_membership(conn, character_id)
+        if not member:
+            return "not_member"
+        if member["role"] not in ("leader", "officer"):
+            return "no_permission"
+        guild_id = int(member["guild_id"])
+        stored = conn.execute(
+            "SELECT quantity FROM game_guild_bank_items WHERE guild_id=? AND item_id=?",
+            (guild_id, item_id),
+        ).fetchone()
+        if not stored or int(stored["quantity"]) < quantity:
+            return "insufficient_bank"
+        remaining = int(stored["quantity"]) - quantity
+        if remaining:
+            conn.execute(
+                "UPDATE game_guild_bank_items SET quantity=? WHERE guild_id=? AND item_id=?",
+                (remaining, guild_id, item_id),
+            )
+        else:
+            conn.execute(
+                "DELETE FROM game_guild_bank_items WHERE guild_id=? AND item_id=?",
+                (guild_id, item_id),
+            )
+        conn.execute(
+            """INSERT INTO inventory(character_id,item_id,quantity) VALUES(?,?,?)
+               ON CONFLICT(character_id,item_id) DO UPDATE
+               SET quantity=quantity+excluded.quantity""",
+            (int(character_id), item_id, quantity),
+        )
+        conn.execute(
+            """INSERT INTO game_guild_bank_log(
+                   guild_id,character_id,action,kind,item_id,amount
+               ) VALUES(?,?,'withdraw','item',?,?)""",
+            (guild_id, int(character_id), item_id, quantity),
+        )
+        conn.execute(
+            "INSERT INTO audit_log(event,details) VALUES('guild_withdraw_item',?)",
+            (f"guild={guild_id};character={character_id};item={item_id};quantity={quantity}",),
+        )
+        return {
+            "guild_id": guild_id, "item_id": item_id,
+            "item_name": item["name"], "quantity": quantity,
+        }
+
+
+def set_guild_notice(db: Any, character_id: int, notice: str) -> str:
+    clean = " ".join(str(notice or "").split())[:200]
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        member = _guild_membership(conn, character_id)
+        if not member:
+            return "not_member"
+        if member["role"] not in ("leader", "officer"):
+            return "no_permission"
+        conn.execute(
+            "UPDATE game_guilds SET notice=? WHERE id=?",
+            (clean, int(member["guild_id"])),
+        )
+        return "updated"
+
+
+def get_guild_bank(db: Any, guild_id: int) -> dict[str, Any]:
+    with db.connection() as conn:
+        guild = conn.execute(
+            "SELECT bank_gold FROM game_guilds WHERE id=?", (int(guild_id),)
+        ).fetchone()
+        items = conn.execute(
+            """SELECT item_id,quantity FROM game_guild_bank_items
+               WHERE guild_id=? ORDER BY item_id""",
+            (int(guild_id),),
+        ).fetchall()
+        log = conn.execute(
+            """SELECT l.action,l.kind,l.item_id,l.amount,l.created_at,c.name AS character_name
+               FROM game_guild_bank_log l
+               JOIN characters c ON c.id=l.character_id
+               WHERE l.guild_id=? ORDER BY l.id DESC LIMIT 12""",
+            (int(guild_id),),
+        ).fetchall()
+        return {
+            "gold": int(guild["bank_gold"]) if guild else 0,
+            "items": [dict(row) for row in items],
+            "log": [dict(row) for row in log],
+        }
+
+
+def create_guild_event(
+    db: Any, character_id: int, title: str, description: str,
+    goal_type: str, goal_target: int, duration_hours: int = 72,
+) -> int | str:
+    clean_title = " ".join(str(title or "").split())
+    clean_desc = str(description or "").strip()[:500]
+    if not 3 <= len(clean_title) <= 60:
+        return "invalid_title"
+    if goal_type not in GUILD_EVENT_GOAL_TYPES:
+        return "invalid_goal_type"
+    try:
+        goal_target = int(goal_target)
+        duration_hours = int(duration_hours)
+    except (TypeError, ValueError):
+        return "invalid_goal"
+    if goal_type == "donation":
+        if not 100 <= goal_target <= 1_000_000:
+            return "invalid_goal"
+    elif not 1 <= goal_target <= 50:
+        return "invalid_goal"
+    if not 1 <= duration_hours <= 168:
+        return "invalid_duration"
+    reward_gold, reward_xp = _guild_event_rewards(goal_type, goal_target)
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        member = _guild_membership(conn, character_id)
+        if not member:
+            return "not_member"
+        if member["role"] not in ("leader", "officer"):
+            return "no_permission"
+        guild_id = int(member["guild_id"])
+        _expire_guild_events(conn, guild_id)
+        active = int(conn.execute(
+            "SELECT COUNT(*) FROM game_guild_events WHERE guild_id=? AND status='active'",
+            (guild_id,),
+        ).fetchone()[0])
+        if active >= GUILD_EVENT_MAX_ACTIVE:
+            return "too_many_active"
+        cursor = conn.execute(
+            """INSERT INTO game_guild_events(
+                   guild_id,created_by_character_id,title,description,goal_type,
+                   goal_target,reward_gold,reward_guild_xp,ends_at
+               ) VALUES(?,?,?,?,?,?,?,?,datetime('now',?))""",
+            (
+                guild_id, int(character_id), clean_title, clean_desc, goal_type,
+                goal_target, reward_gold, reward_xp, f"+{duration_hours} hours",
+            ),
+        )
+        event_id = int(cursor.lastrowid)
+        conn.execute(
+            "INSERT INTO audit_log(event,details) VALUES('guild_event_created',?)",
+            (f"event={event_id};guild={guild_id};type={goal_type};target={goal_target}",),
+        )
+        return event_id
+
+
+def join_guild_event(db: Any, character_id: int, event_id: int) -> str:
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        member = _guild_membership(conn, character_id)
+        if not member:
+            return "not_member"
+        event = conn.execute(
+            "SELECT * FROM game_guild_events WHERE id=?", (int(event_id),)
+        ).fetchone()
+        if not event or int(event["guild_id"]) != int(member["guild_id"]):
+            return "not_available"
+        if event["status"] != "active":
+            return "not_available"
+        if event["ends_at"] <= datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"):
+            return "expired"
+        existing = conn.execute(
+            """SELECT 1 FROM game_guild_event_participants
+               WHERE event_id=? AND character_id=?""",
+            (int(event_id), int(character_id)),
+        ).fetchone()
+        if existing:
+            return "already_joined"
+        conn.execute(
+            """INSERT INTO game_guild_event_participants(event_id,character_id)
+               VALUES(?,?)""",
+            (int(event_id), int(character_id)),
+        )
+        return "joined"
+
+
+def cancel_guild_event(db: Any, character_id: int, event_id: int) -> str:
+    with db.connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        member = _guild_membership(conn, character_id)
+        if not member:
+            return "not_member"
+        if member["role"] not in ("leader", "officer"):
+            return "no_permission"
+        cursor = conn.execute(
+            """UPDATE game_guild_events SET status='cancelled'
+               WHERE id=? AND guild_id=? AND status='active'""",
+            (int(event_id), int(member["guild_id"])),
+        )
+        return "cancelled" if cursor.rowcount == 1 else "not_available"
+
+
+def list_guild_events(
+    db: Any, guild_id: int, viewer_character_id: int | None = None, limit: int = 12
+) -> list[dict[str, Any]]:
+    safe_limit = max(1, min(int(limit), 30))
+    with db.connection() as conn:
+        expired = conn.execute(
+            """SELECT 1 FROM game_guild_events
+               WHERE guild_id=? AND status='active' AND ends_at<=CURRENT_TIMESTAMP LIMIT 1""",
+            (int(guild_id),),
+        ).fetchone()
+        if expired:
+            conn.execute("BEGIN IMMEDIATE")
+            _expire_guild_events(conn, int(guild_id))
+        rows = conn.execute(
+            """SELECT e.*,
+                      (SELECT COUNT(*) FROM game_guild_event_participants p
+                       WHERE p.event_id=e.id) AS participant_count,
+                      (SELECT COUNT(*) FROM game_guild_event_participants p
+                       WHERE p.event_id=e.id AND p.rewarded=1) AS rewarded_count,
+                      EXISTS(SELECT 1 FROM game_guild_event_participants v
+                             WHERE v.event_id=e.id AND v.character_id=?) AS joined
+               FROM game_guild_events e
+               WHERE e.guild_id=?
+               ORDER BY CASE e.status WHEN 'active' THEN 0 WHEN 'completed' THEN 1 ELSE 2 END,
+                        e.id DESC LIMIT ?""",
+            (int(viewer_character_id or 0), int(guild_id), safe_limit),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def guild_leaderboard(db: Any, limit: int = 10) -> list[dict[str, Any]]:
+    safe_limit = max(1, min(int(limit), 50))
+    with db.connection() as conn:
+        rows = conn.execute(
+            """SELECT g.id,g.name,g.level,g.xp,g.bank_gold,
+                      leader.name AS leader_name,
+                      COUNT(gm.character_id) AS member_count
+               FROM game_guilds g
+               JOIN characters leader ON leader.id=g.leader_character_id
+               LEFT JOIN game_guild_members gm ON gm.guild_id=g.id
+               WHERE g.status='active'
+               GROUP BY g.id,g.name,g.level,g.xp,g.bank_gold,leader.name
+               ORDER BY g.level DESC,g.xp DESC,COUNT(gm.character_id) DESC,g.id ASC
+               LIMIT ?""",
+            (safe_limit,),
+        ).fetchall()
+        result = []
+        for index, row in enumerate(rows, start=1):
+            item = dict(row)
+            item["rank"] = index
+            item["member_limit"] = guild_member_limit(item.get("level", 1))
+            result.append(item)
+        return result

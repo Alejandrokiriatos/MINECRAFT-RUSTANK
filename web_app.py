@@ -555,6 +555,14 @@ async def market_cancel(request: web.Request) -> web.Response:
                        int(data.get("listing_id", 0) or 0))
 
 
+async def market_npc_sell(request: web.Request) -> web.Response:
+    data = await _body(request)
+    order_id = _int(data, "order_id", 0) or None
+    return await _call(request, svc.market_npc_sell, _character_id(request),
+                       str(data.get("item_id", "")), _int(data, "quantity", 1),
+                       str(data.get("npc_id", "")), order_id)
+
+
 # --- Mazmorra, grupo, gremio, amigos, eventos y administración -------------
 
 def _int(data: dict, key: str, default: int = 0) -> int:
@@ -708,6 +716,56 @@ async def guild_chat(request: web.Request) -> web.Response:
     data = await _body(request)
     return await _call(request, svc.guild_chat, _character_id(request),
                        str(data.get("message", "")))
+
+
+async def guild_donate_gold(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.guild_donate_gold, _character_id(request),
+                       _int(data, "amount"))
+
+
+async def guild_donate_item(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.guild_donate_item, _character_id(request),
+                       str(data.get("item_id", "")), _int(data, "quantity", 1))
+
+
+async def guild_take_gold(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.guild_take_gold, _character_id(request),
+                       _int(data, "amount"))
+
+
+async def guild_take_item(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.guild_take_item, _character_id(request),
+                       str(data.get("item_id", "")), _int(data, "quantity", 1))
+
+
+async def guild_notice(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.guild_notice_set, _character_id(request),
+                       str(data.get("notice", "")))
+
+
+async def guild_event_create(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.guild_event_create, _character_id(request),
+                       str(data.get("title", "")), str(data.get("description", "")),
+                       str(data.get("goal_type", "donation")),
+                       _int(data, "goal_target"), _int(data, "duration_hours", 72))
+
+
+async def guild_event_join(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.guild_event_signup, _character_id(request),
+                       _int(data, "event_id"))
+
+
+async def guild_event_cancel(request: web.Request) -> web.Response:
+    data = await _body(request)
+    return await _call(request, svc.guild_event_remove, _character_id(request),
+                       _int(data, "event_id"))
 
 
 async def friends(request: web.Request) -> web.Response:
@@ -917,6 +975,7 @@ def register_web_routes(app: web.Application) -> None:
     router.add_post("/api/characters/{character_id}/market/sell", market_sell)
     router.add_post("/api/characters/{character_id}/market/buy", market_buy)
     router.add_post("/api/characters/{character_id}/market/cancel", market_cancel)
+    router.add_post("/api/characters/{character_id}/market/npc-sell", market_npc_sell)
     base = "/api/characters/{character_id}"
     router.add_get(base + "/dungeon", dungeon)
     router.add_post(base + "/dungeon/run", dungeon_run)
@@ -946,6 +1005,14 @@ def register_web_routes(app: web.Application) -> None:
     router.add_post(base + "/guild/member-role", guild_member_role)
     router.add_post(base + "/guild/kick", guild_kick)
     router.add_post(base + "/guild/chat", guild_chat)
+    router.add_post(base + "/guild/donate-gold", guild_donate_gold)
+    router.add_post(base + "/guild/donate-item", guild_donate_item)
+    router.add_post(base + "/guild/take-gold", guild_take_gold)
+    router.add_post(base + "/guild/take-item", guild_take_item)
+    router.add_post(base + "/guild/notice", guild_notice)
+    router.add_post(base + "/guild/events", guild_event_create)
+    router.add_post(base + "/guild/events/join", guild_event_join)
+    router.add_post(base + "/guild/events/cancel", guild_event_cancel)
     router.add_get("/api/friends", friends)
     router.add_post("/api/friends/request", friend_request)
     router.add_post("/api/friends/accept", friend_accept)

@@ -171,6 +171,52 @@ def test_market_sell_buy_and_cancel(db):
     assert any(i["item_id"] == item2 for i in view["items"])
 
 
+def test_market_npc_sell_service_and_orders(db):
+    hero = make_hero(db)
+    view = svc.market_view(db, PLAYER, hero)
+    assert len(view["npc_merchants"]) == 4
+    assert view["npc_orders"], "debe haber pedidos diarios de NPC"
+    sellable = next(i for i in view["inventory"] if i.get("npc_prices"))
+    npc_id = next(m["id"] for m in view["npc_merchants"])
+    result = svc.market_npc_sell(db, PLAYER, hero, sellable["item_id"], 1, npc_id)
+    assert "Vendiste" in result["message"]
+    order = view["npc_orders"][0]
+    db.add_item(hero, order["item_id"], order["remaining"])
+    ordered = svc.market_npc_sell(
+        db, PLAYER, hero, order["item_id"], order["remaining"],
+        order["npc_id"], order["order_id"],
+    )
+    assert ordered["sale"]["order_id"] == order["order_id"]
+    assert "npc_gold_today" in svc.market_view(db, PLAYER, hero)
+    with pytest.raises(svc.ServiceError):
+        svc.market_npc_sell(db, PLAYER, hero, "no_existe", 1, npc_id)
+
+
+def test_guild_bank_level_and_events_service(db):
+    hero = make_hero(db)
+    svc.guild_create(db, PLAYER, hero, "Gremio Servicio")
+    guild = svc.guild_view(db, PLAYER, hero)["guild"]
+    assert guild["level"] == 1 and guild["member_limit"] == 30
+    assert guild["perks"] and guild["bank_gold"] == 0
+    with db.connection() as conn:
+        conn.execute("UPDATE characters SET gold=3000 WHERE id=?", (hero,))
+    donated = svc.guild_donate_gold(db, PLAYER, hero, 1200)
+    assert "XP de gremio" in donated["message"]
+    guild = svc.guild_view(db, PLAYER, hero)["guild"]
+    assert guild["level"] == 2 and guild["bank_gold"] == 1200 and guild["member_limit"] == 35
+
+    event = svc.guild_event_create(db, PLAYER, hero, "Meta comun", "Donar", "donation", 200, 24)
+    svc.guild_event_signup(db, PLAYER, hero, event["event_id"])
+    completed = svc.guild_donate_gold(db, PLAYER, hero, 200)
+    assert "Evento de gremio completado" in completed["message"]
+    events = svc.guild_view(db, PLAYER, hero)["events"]
+    assert events[0]["id"] == event["event_id"] and events[0]["status"] == "completed"
+    svc.guild_notice_set(db, PLAYER, hero, "Aviso web")
+    assert svc.guild_view(db, PLAYER, hero)["guild"]["notice"] == "Aviso web"
+    taken = svc.guild_take_gold(db, PLAYER, hero, 100)
+    assert "Retiraste" in taken["message"]
+
+
 def test_create_character_reserved_ank(db, monkeypatch):
     monkeypatch.setenv("ADMIN_TELEGRAM_IDS", str(OWNER))
     db.upsert_user(PLAYER, "p", "P")

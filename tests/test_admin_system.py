@@ -1,4 +1,4 @@
-"""Rangos, suspensión, economía y auditoría administrativa (v7)."""
+﻿"""Rangos, suspensión, economía y auditoría administrativa (v7)."""
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -41,7 +41,7 @@ def test_schema_v7_is_additive_and_valid_backup(db, tmp_path):
         ).fetchone()[0]
         tables = {row[0] for row in conn.execute(
             "SELECT name FROM sqlite_master WHERE type='table'")}
-    assert version == "10"
+    assert version == "11"
     assert {"account_admin_state", "admin_audit_log"} <= tables
     assert is_valid_sqlite_database(db.path)
 

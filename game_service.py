@@ -41,6 +41,14 @@ from community_systems import (
     recent_group_messages, recent_guild_messages, register_referral,
     request_friend, save_dungeon_run, set_group_role,
     set_guild_member_role, dungeon_rewards_today, unclaimed_dungeon_rewards,
+    GUILD_EVENT_GOAL_TYPES, GUILD_EVENT_MAX_ACTIVE, MARKET_NPC_MERCHANTS,
+    NPC_DAILY_UNIT_LIMIT, cancel_guild_event, create_guild_event,
+    get_guild_bank, get_npc_orders, guild_contribute_gold, guild_contribute_item,
+    guild_event_reward_bonus, guild_leaderboard, guild_level_for_xp,
+    guild_level_progress, guild_member_limit, guild_perks, guild_withdraw_gold,
+    guild_withdraw_item, guild_xp_for_next_level, join_guild_event,
+    list_guild_events, npc_base_quote,
+    npc_sales_today, npc_unit_price, sell_to_npc, set_guild_notice,
 )
 from dungeon_data import DUNGEONS, DUNGEON_DIFFICULTIES
 from daily_quest_data import build_daily_contract
@@ -689,11 +697,71 @@ def market_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]:
             "price": int(row["price"]),
             "expires_at": row.get("expires_at"),
         })
+    inventory = []
+    for row in db.get_items(character["id"], "inventory"):
+        view = item_view(row["item_id"], row["quantity"])
+        if not view.get("bound_to_crafter"):
+            prices = {npc_id: npc_unit_price(row["item_id"], npc_id)
+                      for npc_id in MARKET_NPC_MERCHANTS}
+            best = npc_base_quote(row["item_id"]) or {}
+            view["npc_prices"] = prices
+            view["npc_best"] = best
+        inventory.append(view)
+    sales = npc_sales_today(db, character["id"])
+    orders = []
+    for order in get_npc_orders(db, 12):
+        entry = dict(order)
+        entry["item"] = item_view(order["item_id"], 1)
+        orders.append(entry)
+    merchants = [
+        {
+            "id": merchant["id"], "name": merchant["name"],
+            "title": merchant["title"], "icon": merchant["icon"],
+            "greeting": merchant["greeting"],
+            "rate_percent": int(round(float(merchant["rate"]) * 100)),
+            "specialty": merchant["specialty"],
+            "bonus_percent": int(round(float(merchant["bonus"]) * 100)),
+        }
+        for merchant in MARKET_NPC_MERCHANTS.values()
+    ]
     return {
         "character": character_summary(db, character, telegram_id),
         "listings": listings,
-        "inventory": [item_view(r["item_id"], r["quantity"])
-                      for r in db.get_items(character["id"], "inventory")],
+        "inventory": inventory,
+        "npc_merchants": merchants,
+        "npc_orders": orders,
+        "npc_sales_today": int(sales["units"]),
+        "npc_gold_today": int(sales["gold"]),
+        "npc_daily_limit": NPC_DAILY_UNIT_LIMIT,
+    }
+
+
+def market_npc_sell(db: Any, telegram_id: int, character_id: int, item_id: str,
+                    quantity: int, npc_id: str,
+                    order_id: int | None = None) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    result = sell_to_npc(
+        db, character["id"], str(item_id), int(quantity), str(npc_id), order_id)
+    errors = {
+        "invalid_item": "Ese objeto no existe.",
+        "bound_item": "Ese objeto está ligado a su creador y no se puede vender.",
+        "invalid_quantity": "Cantidad no válida.",
+        "not_enough_items": "No tienes esa cantidad en la mochila.",
+        "daily_limit": f"Ya vendiste el máximo de {NPC_DAILY_UNIT_LIMIT} objetos a los NPC hoy.",
+        "order_unavailable": "Ese pedido ya no está disponible.",
+        "order_remaining": "El pedido no admite más unidades; reduce la cantidad o véndelo sin pedido.",
+    }
+    if isinstance(result, str):
+        raise ServiceError(errors.get(result, "No se pudo vender al NPC."))
+    fresh = owned_character(db, telegram_id, character_id)
+    return {
+        "sale": result,
+        "item": item_view(result["item_id"], result["quantity"]),
+        "message": (
+            f"Vendiste {result['quantity']} × {get_item(result['item_id'])['name']} "
+            f"a {result['npc_name']} por {result['total']} de oro."
+        ),
+        "character": character_summary(db, fresh, telegram_id),
     }
 
 
@@ -979,6 +1047,37 @@ def group_chat(db: Any, telegram_id: int, character_id: int,
 
 # --- Gremio -----------------------------------------------------------------
 
+GUILD_GOAL_NAMES = {
+    "donation": "Donar oro al banco del gremio",
+    "dungeon": "Completar mazmorras en grupo",
+}
+
+
+def _guild_event_view(event: dict, my_role: str | None) -> dict[str, Any]:
+    target = max(1, int(event["goal_target"]))
+    progress = int(event["goal_progress"])
+    return {
+        "id": int(event["id"]),
+        "title": event["title"],
+        "description": event.get("description") or "",
+        "goal_type": event["goal_type"],
+        "goal_type_name": GUILD_GOAL_NAMES.get(event["goal_type"], event["goal_type"]),
+        "goal_target": target,
+        "goal_progress": progress,
+        "progress_percent": min(100, int(round(progress * 100 / target))),
+        "reward_gold": int(event.get("reward_gold") or 0),
+        "reward_guild_xp": int(event.get("reward_guild_xp") or 0),
+        "status": event["status"],
+        "ends_at": event["ends_at"],
+        "created_at": event.get("created_at"),
+        "completed_at": event.get("completed_at"),
+        "participant_count": int(event.get("participant_count") or 0),
+        "rewarded_count": int(event.get("rewarded_count") or 0),
+        "joined": bool(event.get("joined")),
+        "can_cancel": event["status"] == "active" and my_role in ("leader", "officer"),
+    }
+
+
 def _guild_view(guild: dict, character_id: int) -> dict[str, Any]:
     members = []
     for m in guild["members"]:
@@ -987,13 +1086,34 @@ def _guild_view(guild: dict, character_id: int) -> dict[str, Any]:
         view["guild_role_name"] = GUILD_ROLE_NAMES.get(m.get("role"), m.get("role"))
         view["role"] = None
         view["role_name"] = view["guild_role_name"]
+        view["contribution_xp"] = int(m.get("contribution_xp") or 0)
+        view["donated_gold"] = int(m.get("donated_gold") or 0)
+        view["donated_items"] = int(m.get("donated_items") or 0)
         members.append(view)
+    level = int(guild.get("level") or 1)
+    xp = int(guild.get("xp") or 0)
+    progress = guild_level_progress(level, xp)
+    bank_items = [
+        {"item": item_view(row["item_id"], row["quantity"]), "quantity": int(row["quantity"])}
+        for row in guild.get("bank_items", [])
+    ]
     return {
         "id": int(guild["id"]), "name": guild["name"],
         "leader_character_id": int(guild["leader_character_id"]),
         "my_role": guild.get("member_role"),
         "my_role_name": GUILD_ROLE_NAMES.get(guild.get("member_role"), ""),
         "members": members,
+        "level": level,
+        "xp": xp,
+        "current_level_xp": int(progress["current_level_xp"] or 0),
+        "next_level_xp": progress["next_level_xp"],
+        "progress_percent": int(progress["progress_percent"]),
+        "member_limit": guild_member_limit(level),
+        "event_reward_bonus_percent": int(round((guild_event_reward_bonus(level) - 1) * 100)),
+        "perks": guild_perks(level),
+        "notice": guild.get("notice") or "",
+        "bank_gold": int(guild.get("bank_gold") or 0),
+        "bank_items": bank_items,
     }
 
 
@@ -1001,13 +1121,24 @@ def guild_view(db: Any, telegram_id: int, character_id: int,
                query: str = "") -> dict[str, Any]:
     character = owned_character(db, telegram_id, character_id)
     guild = get_guild_for_character(db, character["id"])
+    events: list[dict[str, Any]] = []
+    bank_log: list[dict[str, Any]] = []
+    if guild:
+        my_role = guild.get("member_role")
+        events = [
+            _guild_event_view(event, my_role)
+            for event in list_guild_events(db, int(guild["id"]), character["id"], 12)
+        ]
+        bank_log = get_guild_bank(db, int(guild["id"]))["log"]
     return {
         "character": character_summary(db, character, telegram_id),
         "guild": _guild_view(guild, character["id"]) if guild else None,
         "public_guilds": [
             {"id": int(g["id"]), "name": g["name"],
              "leader_name": g["leader_name"],
-             "member_count": int(g["member_count"])}
+             "member_count": int(g["member_count"]),
+             "level": int(g.get("level") or 1),
+             "member_limit": int(g.get("member_limit") or guild_member_limit(g.get("level") or 1))}
             for g in list_public_guilds(db, query, 12)
         ] if not guild else [],
         "invites": [
@@ -1017,6 +1148,19 @@ def guild_view(db: Any, telegram_id: int, character_id: int,
         "friends": [_friend_view(f) for f in list_friends(db, telegram_id)],
         "messages": _chat_view(
             recent_guild_messages(db, character["id"], 20)) if guild else [],
+        "events": events,
+        "bank_log": bank_log,
+        "inventory": [
+            item_view(row["item_id"], row["quantity"])
+            for row in db.get_items(character["id"], "inventory")
+        ] if guild else [],
+        "leaderboard": [
+            {"rank": int(g["rank"]), "id": int(g["id"]), "name": g["name"],
+             "level": int(g["level"]), "xp": int(g["xp"]),
+             "member_count": int(g["member_count"]),
+             "member_limit": int(g["member_limit"])}
+            for g in guild_leaderboard(db, 10)
+        ],
     }
 
 
@@ -1122,6 +1266,135 @@ def guild_chat(db: Any, telegram_id: int, character_id: int,
         raise ServiceError("Vas muy rápido: espera un minuto para seguir escribiendo.", 429)
     return {"message": "Mensaje enviado.",
             "messages": _chat_view(recent_guild_messages(db, character["id"], 20))}
+
+
+_GUILD_BANK_ERRORS = {
+    "not_member": "No perteneces a ningún gremio activo.",
+    "no_permission": "Solo el líder y los oficiales pueden hacer eso.",
+    "invalid_amount": "Escribe una cantidad válida (mínimo 10 de oro).",
+    "insufficient_gold": "No tienes oro suficiente.",
+    "insufficient_bank": "El banco del gremio no tiene tantas unidades.",
+    "unknown_item": "Ese objeto no existe.",
+    "bound_item": "Ese objeto está ligado a su creador y no puede donarse.",
+    "not_enough_items": "No tienes esa cantidad en la mochila.",
+    "invalid_quantity": "Cantidad no válida.",
+}
+
+
+def _guild_level_message(result: dict) -> str:
+    guild = (result or {}).get("guild") or {}
+    if guild.get("level_up"):
+        return f" 🏆 ¡El gremio subió al nivel {guild.get('level')}!"
+    return ""
+
+
+def _guild_events_completed_message(completed: list[dict]) -> str:
+    lines = []
+    for item in completed or []:
+        line = (f"🎉 Evento de gremio completado: «{item['title']}» · "
+                f"+{item['reward_gold_each']} oro a {item['participants']} participante(s)")
+        if item.get("guild_level_up"):
+            line += f" · ¡gremio al nivel {item['guild_level']}!"
+        lines.append(line)
+    return ("\n" + "\n".join(lines)) if lines else ""
+
+
+def guild_donate_gold(db: Any, telegram_id: int, character_id: int,
+                      amount: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    result = guild_contribute_gold(db, character["id"], int(amount))
+    if isinstance(result, str):
+        raise ServiceError(_GUILD_BANK_ERRORS.get(result, "No se pudo donar."))
+    message = (f"💰 Donaste {result['amount']} de oro al banco del gremio "
+               f"(+{result['xp_gained']} XP de gremio).")
+    message += _guild_level_message(result)
+    message += _guild_events_completed_message(result.get("completed_events", []))
+    return {"message": message, "result": result}
+
+
+def guild_donate_item(db: Any, telegram_id: int, character_id: int,
+                      item_id: str, quantity: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    result = guild_contribute_item(db, character["id"], str(item_id), int(quantity))
+    if isinstance(result, str):
+        raise ServiceError(_GUILD_BANK_ERRORS.get(result, "No se pudo donar el objeto."))
+    message = (f"📦 Donaste {result['quantity']} × {result['item_name']} al banco "
+               f"del gremio (+{result['xp_gained']} XP de gremio).")
+    message += _guild_level_message(result)
+    return {"message": message, "result": result}
+
+
+def guild_take_gold(db: Any, telegram_id: int, character_id: int,
+                    amount: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    result = guild_withdraw_gold(db, character["id"], int(amount))
+    if isinstance(result, str):
+        raise ServiceError(_GUILD_BANK_ERRORS.get(result, "No se pudo retirar el oro."))
+    return {"message": f"Retiraste {result['amount']} de oro del banco del gremio.",
+            "result": result}
+
+
+def guild_take_item(db: Any, telegram_id: int, character_id: int,
+                    item_id: str, quantity: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    result = guild_withdraw_item(db, character["id"], str(item_id), int(quantity))
+    if isinstance(result, str):
+        raise ServiceError(_GUILD_BANK_ERRORS.get(result, "No se pudo retirar el objeto."))
+    return {"message": f"Retiraste {result['quantity']} × {result['item_name']} del banco del gremio.",
+            "result": result}
+
+
+def guild_notice_set(db: Any, telegram_id: int, character_id: int,
+                     notice: str) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    result = set_guild_notice(db, character["id"], notice)
+    if result != "updated":
+        raise ServiceError(_GUILD_BANK_ERRORS.get(result, "No se pudo guardar el aviso."))
+    return {"message": "Aviso del gremio actualizado."}
+
+
+_GUILD_EVENT_ERRORS = {
+    "not_member": "No perteneces a ningún gremio activo.",
+    "no_permission": "Solo el líder y los oficiales pueden gestionar eventos de gremio.",
+    "invalid_title": "El título debe tener entre 3 y 60 caracteres.",
+    "invalid_goal_type": "Tipo de objetivo no válido.",
+    "invalid_goal": "Objetivo fuera de rango: donación 100-1.000.000 de oro o 1-50 mazmorras.",
+    "invalid_duration": "La duración debe estar entre 1 y 168 horas.",
+    "too_many_active": f"Ya hay {GUILD_EVENT_MAX_ACTIVE} eventos activos en el gremio.",
+    "not_available": "Ese evento ya no está disponible.",
+    "expired": "Ese evento ya terminó.",
+    "already_joined": "Ya estás apuntado a ese evento.",
+}
+
+
+def guild_event_create(db: Any, telegram_id: int, character_id: int, title: str,
+                       description: str, goal_type: str, goal_target: int,
+                       duration_hours: int = 72) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    result = create_guild_event(
+        db, character["id"], title, description, str(goal_type),
+        int(goal_target), int(duration_hours))
+    if isinstance(result, str):
+        raise ServiceError(_GUILD_EVENT_ERRORS.get(result, "No se pudo crear el evento."))
+    return {"event_id": result, "message": "Evento de gremio publicado."}
+
+
+def guild_event_signup(db: Any, telegram_id: int, character_id: int,
+                       event_id: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    result = join_guild_event(db, character["id"], int(event_id))
+    if result != "joined":
+        raise ServiceError(_GUILD_EVENT_ERRORS.get(result, "No se pudo apuntar al evento."))
+    return {"message": "Te apuntaste al evento de gremio."}
+
+
+def guild_event_remove(db: Any, telegram_id: int, character_id: int,
+                       event_id: int) -> dict[str, Any]:
+    character = owned_character(db, telegram_id, character_id)
+    result = cancel_guild_event(db, character["id"], int(event_id))
+    if result != "cancelled":
+        raise ServiceError(_GUILD_EVENT_ERRORS.get(result, "No se pudo cancelar el evento."))
+    return {"message": "Evento de gremio cancelado."}
 
 
 # --- Amigos y referidos -----------------------------------------------------

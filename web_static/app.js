@@ -1405,10 +1405,17 @@ async function pageMercado() {
   loading();
   const data = await api(`/api/characters/${c.id}/market`);
   syncChrome("mas");
+  const inv = data.inventory || [];
+  const merchants = data.npc_merchants || [];
+  const orders = data.npc_orders || [];
+  const npcRows = inv.filter(i => i.npc_prices).map(i => itemRow(i,
+    merchants.map(m => `<button onclick="marketNpcSell('${esc(i.item_id)}','${esc(m.id)}',${i.quantity},${i.npc_prices[m.id]})">${m.icon} 🪙 ${i.npc_prices[m.id]}</button>`).join(""),
+    `<p class="small muted">Mejor precio NPC: ${i.npc_best ? `${i.npc_best.icon} ${esc(i.npc_best.npc_name)} a 🪙 ${i.npc_best.unit_price} c/u` : "—"}</p>`)).join("");
   view.innerHTML = `
     <h1>🏪 Mercado</h1>
     <p class="muted">Tu oro: <b>🪙 ${data.character.gold}</b> · Comisión de venta 5% ·
     las ofertas caducan a las 72 horas.</p>
+    <h2>🛒 Ofertas de jugadores</h2>
     ${data.listings.length ? data.listings.map(l => itemRow(l.item, `
       ${l.mine
         ? `<button class="danger" onclick="marketCancel(${l.listing_id})">Retirar oferta</button>`
@@ -1418,8 +1425,54 @@ async function pageMercado() {
       : emptyState("market", "Todavía no hay ofertas",
           "Sé el primero: vende un objeto de tu mochila y otros jugadores lo verán aquí.",
           "mochila", "Vender desde la mochila")}
-    ${data.listings.length ? `<div class="btnrow"><button onclick="go('mochila')">${icon("bag")} Vender desde la mochila</button></div>` : ""}`;
+    ${data.listings.length ? `<div class="btnrow"><button onclick="go('mochila')">${icon("bag")} Vender desde la mochila</button></div>` : ""}
+    <h2>🧙 Mercado NPC</h2>
+    <p class="muted small">Los comerciantes compran cualquier objeto vendible de tu mochila al instante.
+      Hoy vendiste <b>${data.npc_sales_today}/${data.npc_daily_limit}</b> unidades por 🪙 ${data.npc_gold_today}.</p>
+    <div class="card">
+      <h3>📢 Pedidos del día</h3>
+      ${orders.length ? orders.map(o => {
+        const have = inv.find(i => i.item_id === o.item_id);
+        const qty = have ? Math.min(have.quantity, o.remaining) : 0;
+        return `<div class="row"><div class="grow"><b>${o.npc_icon} ${esc(o.npc_name)}</b> busca
+          ${esc(o.item_name)} ×${o.remaining}
+          <div class="small">Paga <b class="gold-text">🪙 ${o.unit_price}</b> c/u · quedan ${o.remaining}/${o.quantity}
+          · hasta ${esc((o.expires_at || "").slice(11, 16))} UTC</div></div>
+          ${qty ? `<button class="primary" onclick="marketNpcOrder(${o.order_id},'${esc(o.npc_id)}','${esc(o.item_id)}',${qty})">Vender ${qty} (🪙 ${qty * o.unit_price})</button>`
+                : `<span class="chip">No tienes ese objeto</span>`}</div>`;
+      }).join("") : `<p class="muted small">Hoy no hay pedidos especiales; los comerciantes siguen comprando tu mochila abajo.</p>`}
+    </div>
+    <div class="card"><h3>🧾 Comerciantes</h3>
+      ${merchants.map(m => `<p class="small"><b>${m.icon} ${esc(m.name)}</b> · ${esc(m.title)} —
+        ${esc(m.greeting)} <span class="muted">Base ${m.rate_percent}% · +${m.bonus_percent}% en ${esc(m.specialty)}</span></p>`).join("")}
+      <p class="small muted">Venta directa limitada a ${data.npc_daily_limit} objetos por personaje y día UTC.</p>
+    </div>
+    <h2>🎒 Vender a NPC desde la mochila</h2>
+    ${npcRows || `<div class="card center muted">No tienes objetos vendibles en la mochila.</div>`}`;
 }
+window.marketNpcSell = async (itemId, npcId, owned, unitPrice) => {
+  const raw = prompt(`¿Cuántas unidades vender al NPC? Tienes ${owned} · ${unitPrice} oro c/u`, "1");
+  if (raw === null) return;
+  const qty = Number(raw);
+  if (!Number.isInteger(qty) || qty < 1 || qty > owned) { toast("Cantidad no válida."); return; }
+  try {
+    const res = await api(`/api/characters/${character().id}/market/npc-sell`,
+      { method: "POST", body: { item_id: itemId, quantity: qty, npc_id: npcId } }, 0);
+    toast(`✅ ${res.message}`);
+    await loadAccount();
+    route();
+  } catch (err) { toast(friendlyError(err)); }
+};
+window.marketNpcOrder = async (orderId, npcId, itemId, quantity) => {
+  if (!confirm(`¿Vender ${quantity} unidad(es) a este pedido NPC?`)) return;
+  try {
+    const res = await api(`/api/characters/${character().id}/market/npc-sell`,
+      { method: "POST", body: { item_id: itemId, quantity, npc_id: npcId, order_id: orderId } }, 0);
+    toast(`✅ ${res.message}`);
+    await loadAccount();
+    route();
+  } catch (err) { toast(friendlyError(err)); }
+};
 window.marketBuy = async (listingId, price) => {
   if (!confirm(`¿Comprar por ${price} de oro?`)) return;
   closeSheet();
@@ -1577,25 +1630,89 @@ async function pageGremio() {
   setBadge("gremio", data.invites.length);
   syncChrome("mas");
   const g = data.guild;
+  const officer = g && (g.my_role === "leader" || g.my_role === "officer");
+  const donateItems = (data.inventory || []).filter(i => !i.bound_to_crafter && i.quantity > 0);
+  const bankItems = g ? (g.bank_items || []) : [];
+  const events = data.events || [];
+  const bankLog = data.bank_log || [];
+  const leaderboard = data.leaderboard || [];
   view.innerHTML = `<h1>🛡️ Gremio</h1>
     ${data.invites.map(i => `<div class="card"><p>📩 Invitación al gremio <b>${esc(i.guild_name)}</b>.</p>
       <div class="btnrow"><button class="primary" onclick="guildAccept(${i.guild_id})">Unirme</button></div></div>`).join("")}
     ${g ? `<div class="card"><h2>${esc(g.name)}</h2>
-        <p class="muted small">${g.members.length}/30 miembros · tu rol: ${esc(g.my_role_name)}</p></div>
-      ${memberRows(g.members, m => (g.my_role === "leader" || g.my_role === "officer")
-          && m.id !== c.id && m.guild_role !== "leader" ? `<div class="btnrow">
+        <p class="small">🏰 Nivel <b>${g.level}</b> · ${g.xp}${g.next_level_xp ? `/${g.next_level_xp}` : ""} XP
+          ${g.next_level_xp ? "" : "· nivel máximo"}</p>
+        ${bar(g.xp - g.current_level_xp, Math.max(1, (g.next_level_xp || g.xp) - g.current_level_xp), "xp")}
+        <p class="muted small">${g.members.length}/${g.member_limit} miembros · tu rol: ${esc(g.my_role_name)} ·
+          +${g.event_reward_bonus_percent}% oro en eventos de gremio</p>
+        <p class="small">${g.perks.map(p => "• " + esc(p)).join("<br>")}</p></div>
+      <div class="card"><h3>📌 Aviso del gremio</h3>
+        <p>${g.notice ? esc(g.notice) : `<span class="muted small">Sin aviso.</span>`}</p>
+        ${officer ? `<input id="guild-notice" maxlength="200" placeholder="Aviso para los miembros" value="${esc(g.notice)}">
+        <div class="btnrow"><button onclick="guildSaveNotice()">Guardar aviso</button></div>` : ""}</div>
+      <h2>⚔️ Eventos de gremio</h2>
+      ${events.length ? events.map(e => `<div class="card">
+        <h3>${e.status === "active" ? "⚔️" : e.status === "completed" ? "🏆" : "✖️"} ${esc(e.title)}</h3>
+        ${e.description ? `<p class="small">${esc(e.description)}</p>` : ""}
+        <p class="small muted">${esc(e.goal_type_name)} · ${e.goal_progress}/${e.goal_target} ·
+          ${e.participant_count} apuntado(s) · termina ${esc((e.ends_at || "").slice(0, 16))} UTC</p>
+        ${bar(e.goal_progress, e.goal_target, "xp")}
+        <p class="small">🎁 Recompensa por participante: 🪙 ${e.reward_gold} · +${e.reward_guild_xp} XP de gremio
+          ${e.status === "completed" ? `· repartida a ${e.rewarded_count}` : ""}</p>
+        <div class="btnrow">
+          ${e.status === "active" ? (e.joined ? `<span class="chip">✅ Apuntado</span>`
+            : `<button class="primary" onclick="guildEventJoin(${e.id})">Apuntarme</button>`) : ""}
+          ${e.can_cancel ? `<button class="danger" onclick="guildEventCancel(${e.id})">Cancelar evento</button>` : ""}
+        </div></div>`).join("")
+        : `<div class="card muted small">Sin eventos de gremio todavía.${officer ? " Crea uno abajo." : " El líder o un oficial puede crear uno."}</div>`}
+      ${officer ? `<div class="card"><h3>➕ Crear evento de gremio</h3>
+        <input id="gev-title" maxlength="60" placeholder="Título (3-60)">
+        <input id="gev-desc" maxlength="500" placeholder="Descripción">
+        <div class="row"><select id="gev-type">
+          <option value="donation">Donar oro al banco</option>
+          <option value="dungeon">Completar mazmorras</option></select>
+          <input id="gev-target" type="number" min="1" value="100" placeholder="Objetivo">
+          <input id="gev-hours" type="number" min="1" max="168" value="72" placeholder="Horas"></div>
+        <p class="small muted">Donación: 100-1.000.000 de oro. Mazmorras: 1-50 completadas. Hasta 3 eventos activos.</p>
+        <div class="btnrow"><button class="primary" onclick="guildEventCreate()">Publicar evento</button></div></div>` : ""}
+      <div class="card"><h3>🏦 Banco del gremio</h3>
+        <p>Oro: <b class="gold-text">🪙 ${g.bank_gold}</b></p>
+        <input id="guild-gold" type="number" min="10" placeholder="Oro a donar (mín. 10)">
+        <div class="btnrow"><button class="primary" onclick="guildDonateGold()">💰 Donar oro</button>
+        ${officer ? `<button onclick="guildTakeGold()">Retirar oro</button>` : ""}</div>
+        <p class="small muted">Cada 10 de oro donado da 1 XP de gremio y avanza los eventos de donación.</p>
+        <h3>📦 Objetos en el banco</h3>
+        ${bankItems.length ? bankItems.map(b => `<div class="row"><div class="grow"><b>${esc(b.item.name)}</b> ×${b.quantity}</div>
+          ${officer ? `<button onclick="guildTakeItem('${esc(b.item.item_id)}',${b.quantity})">Retirar</button>` : ""}</div>`).join("")
+          : `<p class="muted small">El banco de objetos está vacío.</p>`}
+        <h3>Donar objeto de tu mochila</h3>
+        ${donateItems.length ? donateItems.map(i => `<div class="row"><div class="grow">${esc(i.name)} ×${i.quantity}</div>
+          <button onclick="guildDonateItem('${esc(i.item_id)}',${i.quantity})">📦 Donar</button></div>`).join("")
+          : `<p class="muted small">No tienes objetos donables.</p>`}
+      </div>
+      <div class="card"><h3>📜 Movimientos del banco</h3>
+        ${bankLog.length ? bankLog.map(l => `<p class="small">${l.action === "deposit" ? "⬆️" : "⬇️"}
+          <b>${esc(l.character_name)}</b> ${l.action === "deposit" ? "donó" : "retiró"}
+          ${l.kind === "gold" ? `🪙 ${l.amount}` : `📦 ${esc(l.item_id || "objeto")} ×${l.amount}`}
+          <span class="muted">${esc((l.created_at || "").slice(0, 16))}</span></p>`).join("")
+          : `<p class="muted small">Sin movimientos.</p>`}</div>
+      <h2>👥 Miembros</h2>
+      ${memberRows(g.members, m => `<p class="small muted">Aportes: ${m.contribution_xp} XP · 🪙 ${m.donated_gold} · 📦 ${m.donated_items}
+          ${(g.my_role === "leader" || g.my_role === "officer") && m.id !== c.id && m.guild_role !== "leader" ? `<span class="btnrow">
           ${g.my_role === "leader" ? (m.guild_role === "officer"
             ? `<button onclick="guildRole(${m.id},'member')">Quitar oficial</button>`
             : `<button onclick="guildRole(${m.id},'officer')">Hacer oficial</button>`) : ""}
-          <button class="danger" onclick="guildKick(${m.id},'${esc(m.name)}')">Expulsar</button>
-        </div>` : "")}
+          <button class="danger" onclick="guildKick(${m.id},'${esc(m.name)}')">Expulsar</button></span>` : ""}</p>`)}
       ${g.my_role !== "member" ? `<div class="card"><h3>Invitar amigo</h3>
         ${data.friends.filter(f => f.username).map(f =>
           `<div class="btnrow"><button onclick="guildInvite('${esc(f.username)}')">
             📩 @${esc(f.username)}</button></div>`).join("")
           || `<p class="muted small">Añade amigos primero (página Amigos).</p>`}</div>` : ""}
       ${chatCard(data.messages, "guildChat")}
-      <div class="btnrow"><button class="danger" onclick="guildLeave()">Salir del gremio</button></div>`
+      <div class="btnrow"><button class="danger" onclick="guildLeave()">Salir del gremio</button></div>
+      <div class="card"><h3>🏆 Ranking de gremios</h3>
+        ${leaderboard.map(l => `<p class="small">#${l.rank} <b>${esc(l.name)}</b> · Nv. ${l.level} ·
+          ${l.member_count}/${l.member_limit} miembros · ${l.xp} XP</p>`).join("") || `<p class="muted small">Sin gremios.</p>`}</div>`
     : `<div class="card"><h3>Crear tu gremio</h3>
         <input id="guild-name" maxlength="24" placeholder="Nombre (3-24 caracteres)">
         <div class="btnrow"><button class="primary" onclick="guildCreate()">Crear gremio</button></div></div>
@@ -1604,9 +1721,12 @@ async function pageGremio() {
         <div class="btnrow"><button onclick="guildSearch()">Buscar</button></div></div>
       ${data.public_guilds.map(pg => `<div class="card"><div class="row">
         <div class="grow"><b>${esc(pg.name)}</b>
-          <div class="muted small">Líder ${esc(pg.leader_name)} · ${pg.member_count}/30</div></div>
+          <div class="muted small">Líder ${esc(pg.leader_name)} · Nv. ${pg.level} · ${pg.member_count}/${pg.member_limit}</div></div>
         <button class="primary" onclick="guildJoin(${pg.id})">Unirme</button></div></div>`).join("")
-        || `<div class="card center muted">No hay gremios con plazas libres ahora.</div>`}`}`;
+        || `<div class="card center muted">No hay gremios con plazas libres ahora.</div>`}
+      ${leaderboard.length ? `<div class="card"><h3>🏆 Ranking de gremios</h3>
+        ${leaderboard.map(l => `<p class="small">#${l.rank} <b>${esc(l.name)}</b> · Nv. ${l.level} ·
+          ${l.member_count}/${l.member_limit} miembros · ${l.xp} XP</p>`).join("")}</div>` : ""}`}`;
 }
 window.guildCreate = () => {
   const name = document.getElementById("guild-name").value.trim();
@@ -1635,6 +1755,49 @@ window.guildChat = () => {
   const text = document.getElementById("chat-text").value.trim();
   if (text) act(`/api/characters/${character().id}/guild/chat`, { message: text });
 };
+window.guildSaveNotice = () => {
+  const notice = document.getElementById("guild-notice").value.trim();
+  act(`/api/characters/${character().id}/guild/notice`, { notice });
+};
+window.guildDonateGold = () => {
+  const amount = Number(document.getElementById("guild-gold").value);
+  if (!Number.isInteger(amount) || amount < 10) { toast("Mínimo 10 de oro."); return; }
+  act(`/api/characters/${character().id}/guild/donate-gold`, { amount },
+      async () => { await loadAccount(); });
+};
+window.guildTakeGold = () => {
+  const raw = prompt("¿Cuánto oro retirar del banco del gremio?", "10");
+  if (raw === null) return;
+  const amount = Number(raw);
+  if (!Number.isInteger(amount) || amount < 1) { toast("Cantidad no válida."); return; }
+  act(`/api/characters/${character().id}/guild/take-gold`, { amount },
+      async () => { await loadAccount(); });
+};
+window.guildDonateItem = (itemId, owned) => {
+  const raw = prompt(`¿Cuántas unidades donar? Tienes ${owned}`, "1");
+  if (raw === null) return;
+  const quantity = Number(raw);
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > owned) { toast("Cantidad no válida."); return; }
+  act(`/api/characters/${character().id}/guild/donate-item`, { item_id: itemId, quantity });
+};
+window.guildTakeItem = (itemId, stored) => {
+  const raw = prompt(`¿Cuántas unidades retirar? Hay ${stored}`, "1");
+  if (raw === null) return;
+  const quantity = Number(raw);
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > stored) { toast("Cantidad no válida."); return; }
+  act(`/api/characters/${character().id}/guild/take-item`, { item_id: itemId, quantity });
+};
+window.guildEventCreate = () => act(`/api/characters/${character().id}/guild/events`, {
+  title: document.getElementById("gev-title").value.trim(),
+  description: document.getElementById("gev-desc").value.trim(),
+  goal_type: document.getElementById("gev-type").value,
+  goal_target: Number(document.getElementById("gev-target").value || 100),
+  duration_hours: Number(document.getElementById("gev-hours").value || 72),
+});
+window.guildEventJoin = eventId =>
+  act(`/api/characters/${character().id}/guild/events/join`, { event_id: eventId });
+window.guildEventCancel = eventId => { if (confirm("¿Cancelar este evento de gremio?"))
+  act(`/api/characters/${character().id}/guild/events/cancel`, { event_id: eventId }); };
 
 async function pageAmigos() {
   loading();

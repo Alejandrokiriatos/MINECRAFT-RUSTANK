@@ -1,4 +1,4 @@
-"""Ensayo local de staging con datos sintéticos, sin red ni credenciales.
+﻿"""Ensayo local de staging con datos sintéticos, sin red ni credenciales.
 
 Simula el ciclo que debe probarse después en un repositorio privado de
 staging real: bases v1-v9, validación, snapshot, restauración, migración
@@ -281,7 +281,7 @@ def _rehearse_corrupt_recovery(root: Path) -> dict[str, bool]:
         raise RuntimeError("La copia válida no superó la validación previa")
     temporary.replace(local)
     GameDatabase(local).initialize()
-    _assert_progress(local, schema_version="10")
+    _assert_progress(local, schema_version="11")
     return {
         "corrupt_local_rejected": rejected,
         "corrupt_local_preserved": preserved.exists(),
@@ -304,10 +304,10 @@ def run_rehearsal(root: Path) -> dict[str, object]:
         valid_restored = is_valid_sqlite_database(restored)
 
         GameDatabase(restored).initialize()
-        _assert_progress(restored, schema_version="10")
+        _assert_progress(restored, schema_version="11")
         # Segunda inicialización: la migración debe ser idempotente.
         GameDatabase(restored).initialize()
-        _assert_progress(restored, schema_version="10")
+        _assert_progress(restored, schema_version="11")
         versions[f"v{version}"] = {
             "valid_before_migration": valid_before,
             "snapshot_restore_valid": valid_restored,

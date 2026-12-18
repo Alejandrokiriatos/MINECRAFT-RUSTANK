@@ -1,4 +1,4 @@
-import time
+﻿import time
 from concurrent.futures import ThreadPoolExecutor
 import sqlite3
 
@@ -172,5 +172,5 @@ def test_existing_schema_v1_migrates_health_regeneration_without_losing_progress
         version = conn.execute(
             "SELECT value FROM schema_meta WHERE key='schema_version'"
         ).fetchone()["value"]
-    assert version == "10"
+    assert version == "11"
     assert is_valid_sqlite_database(db.path)

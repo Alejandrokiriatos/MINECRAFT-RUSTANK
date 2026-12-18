@@ -624,3 +624,204 @@ def test_community_event_rejects_invalid_timezone_level_and_capacity(tmp_path):
     assert create_community_event(db, 9911, "Ok", "", "2027-01-20T20:00:00", 1, 20, 10) is None
     assert create_community_event(db, 9911, "Evento válido", "", "2027-01-20T20:00:00Z", 20, 1, 10) is None
     assert create_community_event(db, 9911, "Evento válido", "", "2027-01-20T20:00:00Z", 1, 20, 501) is None
+
+
+def test_npc_market_buys_any_inventory_item_and_respects_daily_limit(tmp_path):
+    from community_systems import (
+        NPC_DAILY_UNIT_LIMIT, MARKET_NPC_MERCHANTS, get_npc_orders, npc_base_quote,
+        npc_unit_price, sell_to_npc,
+    )
+    from item_data import ITEMS
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "npc-market.sqlite3")
+    db.initialize()
+    hero = make_hero(db, 7101, "npc_buyer", "NpcBuyer")
+    set_gold(db, hero, 0)
+    item_id = "rusty_sword"
+    assert db.add_item(hero, item_id, 200)
+    quote = npc_base_quote(item_id)
+    assert quote and quote["unit_price"] > 0
+    for npc_id in MARKET_NPC_MERCHANTS:
+        assert npc_unit_price(item_id, npc_id) > 0
+
+    order = get_npc_orders(db, 12)[0]
+    assert db.add_item(hero, order["item_id"], order["remaining"])
+    before_gold = db.get_character(hero, 7101)["gold"]
+    result = sell_to_npc(
+        db, hero, order["item_id"], order["remaining"],
+        order["npc_id"], order["order_id"],
+    )
+    assert isinstance(result, dict)
+    assert result["total"] == result["unit_price"] * result["quantity"]
+    assert result["unit_price"] >= order["unit_price"]
+    after = db.get_character(hero, 7101)["gold"]
+    assert after == before_gold + result["total"]
+
+    with db.connection() as conn:
+        conn.execute("DELETE FROM market_npc_sales")
+    # Límite diario por personaje.
+    assert sell_to_npc(db, hero, item_id, NPC_DAILY_UNIT_LIMIT, "armera") is not None
+    assert sell_to_npc(db, hero, item_id, 1, "armera") == "daily_limit"
+
+    bound_id = next(k for k, v in ITEMS.items() if v.get("bound_to_crafter"))
+    assert db.add_item(hero, bound_id, 1)
+    assert sell_to_npc(db, hero, bound_id, 1, "armera") == "bound_item"
+    assert sell_to_npc(db, hero, "no_existe", 1, "armera") == "invalid_item"
+    assert sell_to_npc(db, hero, item_id, 0, "armera") == "invalid_quantity"
+
+
+def test_guild_levels_bank_withdraw_permissions_and_notice(tmp_path):
+    from community_systems import (
+        create_guild, get_guild_bank, get_guild_for_character,
+        guild_contribute_gold, guild_contribute_item, guild_member_limit,
+        guild_withdraw_gold, guild_withdraw_item, set_guild_notice,
+    )
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "guild-bank.sqlite3")
+    db.initialize()
+    leader = make_hero(db, 7201, "guild_leader", "GuildLeader")
+    member = make_hero(db, 7202, "guild_member", "GuildMember")
+    guild_id = create_guild(db, leader, "BancoSeguro")
+    assert guild_id
+    with db.connection() as conn:
+        conn.execute(
+            "INSERT INTO game_guild_members(guild_id,character_id,role) VALUES(?,?,'member')",
+            (guild_id, member),
+        )
+    set_gold(db, leader, 5000)
+    set_gold(db, member, 100)
+    assert guild_member_limit(1) == 30
+    assert guild_member_limit(2) == 35
+
+    donated = guild_contribute_gold(db, leader, 1200)
+    assert isinstance(donated, dict)
+    assert donated["xp_gained"] == 120
+    assert donated["guild"]["level"] == 2
+    assert donated["guild"]["level_up"] is True
+    assert get_guild_for_character(db, leader)["level"] == 2
+
+    assert guild_contribute_gold(db, member, 5) == "invalid_amount"
+    assert guild_contribute_gold(db, member, 500) == "insufficient_gold"
+    assert db.add_item(member, "rusty_sword", 3)
+    item_donation = guild_contribute_item(db, member, "rusty_sword", 2)
+    assert isinstance(item_donation, dict) and item_donation["xp_gained"] >= 1
+    bank = get_guild_bank(db, guild_id)
+    assert bank["gold"] == 1200
+    assert bank["items"] == [{"item_id": "rusty_sword", "quantity": 2}]
+
+    assert guild_withdraw_gold(db, member, 10) == "no_permission"
+    assert guild_withdraw_item(db, member, "rusty_sword", 1) == "no_permission"
+    withdrawn = guild_withdraw_gold(db, leader, 200)
+    assert isinstance(withdrawn, dict) and withdrawn["bank_gold"] == 1000
+    taken = guild_withdraw_item(db, leader, "rusty_sword", 1)
+    assert isinstance(taken, dict)
+    assert get_guild_bank(db, guild_id)["items"] == [{"item_id": "rusty_sword", "quantity": 1}]
+
+    assert set_guild_notice(db, member, "Hola") == "no_permission"
+    assert set_guild_notice(db, leader, "  Reunion   el viernes  ") == "updated"
+    assert get_guild_for_character(db, member)["notice"] == "Reunion el viernes"
+
+
+def test_guild_donation_event_completes_rewards_members_and_caps_active_events(tmp_path):
+    from community_systems import (
+        cancel_guild_event, create_guild, create_guild_event, get_guild_bank,
+        guild_contribute_gold, join_guild_event, list_guild_events,
+    )
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "guild-events.sqlite3")
+    db.initialize()
+    leader = make_hero(db, 7301, "event_leader", "EventLeader")
+    member = make_hero(db, 7302, "event_member", "EventMember")
+    outsider = make_hero(db, 7303, "event_out", "EventOut")
+    guild_id = create_guild(db, leader, "EventoCero")
+    with db.connection() as conn:
+        conn.execute(
+            "INSERT INTO game_guild_members(guild_id,character_id,role) VALUES(?,?,'member')",
+            (guild_id, member),
+        )
+    set_gold(db, leader, 2000)
+    set_gold(db, member, 2000)
+    set_gold(db, outsider, 2000)
+
+    assert create_guild_event(db, member, "Sin permiso", "", "donation", 200, 24) == "no_permission"
+    event_id = create_guild_event(db, leader, "Cofre comun", "Llenemos el cofre", "donation", 200, 24)
+    assert isinstance(event_id, int)
+    assert create_guild_event(db, leader, "Cofre 2", "", "donation", 5000, 24) is not None
+    assert create_guild_event(db, leader, "Cofre 3", "", "donation", 5000, 24) is not None
+    assert create_guild_event(db, leader, "Cofre 4", "", "donation", 5000, 24) == "too_many_active"
+
+    assert join_guild_event(db, member, event_id) == "joined"
+    assert join_guild_event(db, member, event_id) == "already_joined"
+    assert join_guild_event(db, outsider, event_id) == "not_member"
+    assert join_guild_event(db, leader, event_id) == "joined"
+
+    member_before = db.get_character(member, 7302)["gold"]
+    leader_before = db.get_character(leader, 7301)["gold"]
+    first = guild_contribute_gold(db, leader, 100)
+    assert isinstance(first, dict) and first["completed_events"] == []
+    second = guild_contribute_gold(db, member, 100)
+    assert isinstance(second, dict)
+    assert len(second["completed_events"]) == 1
+    completed = second["completed_events"][0]
+    assert completed["event_id"] == event_id
+    assert completed["participants"] == 2
+    assert completed["reward_gold_each"] == 25
+    assert db.get_character(member, 7302)["gold"] == member_before - 100 + 25
+    assert db.get_character(leader, 7301)["gold"] == leader_before - 100 + 25
+    assert get_guild_bank(db, guild_id)["gold"] == 200
+
+    events = list_guild_events(db, guild_id, member, 10)
+    target = next(e for e in events if e["id"] == event_id)
+    assert target["status"] == "completed" and target["rewarded_count"] == 2
+    assert join_guild_event(db, leader, event_id) == "not_available"
+    active_id = next(e["id"] for e in events if e["status"] == "active")
+    assert cancel_guild_event(db, member, active_id) == "no_permission"
+    assert cancel_guild_event(db, leader, active_id) == "cancelled"
+
+
+def test_guild_dungeon_event_advances_on_completed_dungeon_run(tmp_path):
+    from community_systems import (
+        create_guild, create_guild_event, create_group, get_guild_for_character,
+        list_guild_events, save_dungeon_run,
+    )
+    from database import GameDatabase
+
+    db = GameDatabase(tmp_path / "guild-dungeon.sqlite3")
+    db.initialize()
+    leader = make_level_five_hero(db, 7401, "dng_leader", "DngLeader")
+    member = make_level_five_hero(db, 7402, "dng_member", "DngMember")
+    guild_id = create_guild(db, leader, "Expedicionarios")
+    with db.connection() as conn:
+        conn.execute(
+            "INSERT INTO game_guild_members(guild_id,character_id,role) VALUES(?,?,'member')",
+            (guild_id, member),
+        )
+    group_id = create_group(db, leader)
+    with db.connection() as conn:
+        conn.execute(
+            "INSERT INTO game_group_members(group_id,character_id,role) VALUES(?,?,'healer')",
+            (group_id, member),
+        )
+    event_id = create_guild_event(db, leader, "Mazmorra semanal", "", "dungeon", 2, 48)
+    assert isinstance(event_id, int)
+    with db.connection() as conn:
+        xp_before = int(conn.execute(
+            "SELECT xp FROM game_guilds WHERE id=?", (guild_id,)
+        ).fetchone()["xp"])
+    result = {
+        "success": True,
+        "rewards": [
+            {"character_id": leader, "xp": 10, "gold": 10, "hp_remaining": 40, "item_id": None},
+            {"character_id": member, "xp": 10, "gold": 10, "hp_remaining": 40, "item_id": None},
+        ],
+    }
+    run_id = save_dungeon_run(db, group_id, "camera_cartografica", "normal", 7, result)
+    assert run_id is not None
+    guild = get_guild_for_character(db, leader)
+    assert guild["xp"] == xp_before + 60
+    events = list_guild_events(db, guild_id, leader, 5)
+    assert events[0]["goal_progress"] == 2
+    assert events[0]["status"] == "completed"

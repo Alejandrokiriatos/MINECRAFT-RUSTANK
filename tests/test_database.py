@@ -1,4 +1,4 @@
-import tempfile
+﻿import tempfile
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 import unittest
@@ -103,7 +103,7 @@ class DatabaseTests(unittest.TestCase):
                     )
                 }
 
-            self.assertEqual(version[0], "10")
+            self.assertEqual(version[0], "11")
             self.assertTrue({
                 "users", "characters", "character_stats", "quest_progress",
                 "inventory", "bank_storage", "equipment", "active_battles",
@@ -111,6 +111,9 @@ class DatabaseTests(unittest.TestCase):
                 "referrals", "game_groups", "game_group_members", "game_group_invites",
                 "market_listings", "market_transactions", "dungeon_runs", "dungeon_run_members",
                 "game_group_messages", "game_guilds", "game_guild_members", "game_guild_invites", "game_guild_messages",
+                "market_npc_orders", "market_npc_sales", "game_guild_contributions",
+                "game_guild_bank_items", "game_guild_bank_log", "game_guild_events",
+                "game_guild_event_participants",
             }.issubset(tables))
 
     def test_legacy_schema_migration_preserves_character_inventory_bank_and_quests(self):
@@ -162,7 +165,7 @@ class DatabaseTests(unittest.TestCase):
                 {"item_id": "rusty_sword", "quantity": 1},
                 migrated.get_items(character_id),
             )
-            self.assertEqual(version[0], "10")
+            self.assertEqual(version[0], "11")
             self.assertIn("daily_quest_progress", tables)
             self.assertIn("character_talents", tables)
 

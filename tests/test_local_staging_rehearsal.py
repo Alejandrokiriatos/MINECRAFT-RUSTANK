@@ -1,4 +1,4 @@
-"""Ensayo local de staging: migración, respaldo, conflicto y recuperación."""
+﻿"""Ensayo local de staging: migración, respaldo, conflicto y recuperación."""
 import pytest
 
 from database import GameDatabase
@@ -25,7 +25,7 @@ def test_synthetic_versions_validate_and_migrate_preserving_progress(tmp_path, v
     GameDatabase(restored).initialize()
     GameDatabase(restored).initialize()  # idempotente
     after = progress_summary(restored)
-    assert after["schema_version"] == "10"
+    assert after["schema_version"] == "11"
     for key in ("name", "level", "xp", "gold", "inventory_units", "bank_units", "quest_status"):
         assert after[key] == before[key]
     assert after["integrity"] == "ok"

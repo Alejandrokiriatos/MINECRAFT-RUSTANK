@@ -433,6 +433,8 @@ def guild_menu_keyboard(
                 callback_data=f"guild:invite:list:{character_id}",
             )])
         rows.extend([
+            [InlineKeyboardButton(text="🏦 Banco", callback_data=f"guild:bank:{character_id}"),
+             InlineKeyboardButton(text="⚔️ Eventos", callback_data=f"guild:events:{character_id}")],
             [InlineKeyboardButton(text="👥 Miembros", callback_data=f"guild:members:{character_id}")],
             [InlineKeyboardButton(text="💬 Chat del gremio", callback_data=f"guild:chat:{character_id}")],
             [InlineKeyboardButton(text="📜 Historial del chat", callback_data=f"guild:history:{character_id}")],
@@ -471,8 +473,9 @@ def guild_directory_keyboard(
     for guild in guilds:
         name = str(guild.get("name") or "Gremio")
         members = int(guild.get("member_count") or 0)
+        limit = int(guild.get("member_limit") or 30)
         rows.append([InlineKeyboardButton(
-            text=f"➕ Unirme: {name[:20]} · {members}/30",
+            text=f"➕ Unirme: {name[:20]} · {members}/{limit}",
             callback_data=f"guild:join:{character_id}:{int(guild['id'])}:{max(0, int(page))}",
         )])
     navigation = []

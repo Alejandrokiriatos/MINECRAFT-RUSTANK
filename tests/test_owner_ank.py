@@ -1,4 +1,4 @@
-"""Rango owner, palabra ANK reservada, etiqueta y botón Administración."""
+﻿"""Rango owner, palabra ANK reservada, etiqueta y botón Administración."""
 import asyncio
 import sqlite3
 from types import SimpleNamespace
@@ -163,7 +163,7 @@ def test_schema_v6_to_v7_migration_preserves_admin_rows(tmp_path, monkeypatch):
         version = conn.execute(
             "SELECT value FROM schema_meta WHERE key='schema_version'"
         ).fetchone()[0]
-    assert version == "10"
+    assert version == "11"
     # Idempotente.
     GameDatabase(path).initialize()
     assert effective_rank(GameDatabase(path), OWNER) == "owner"

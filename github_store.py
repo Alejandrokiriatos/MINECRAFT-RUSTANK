@@ -45,7 +45,7 @@ REQUIRED_DB_TABLES = {
     "daily_quest_progress",
 }
 SCHEMA_META_TABLE = "schema_meta"
-CURRENT_DB_SCHEMA_VERSION = 10
+CURRENT_DB_SCHEMA_VERSION = 11
 
 # Columnas mínimas del esquema histórico que GameDatabase puede migrar.
 LEGACY_REQUIRED_COLUMNS = {
@@ -213,6 +213,44 @@ SCHEMA_V10_REQUIRED_COLUMNS.update({
     },
 })
 
+# v11 añade el mercado NPC (pedidos y ventas) y gremios ampliados
+# (nivel, banco, contribuciones y eventos de gremio).
+SCHEMA_V11_REQUIRED_COLUMNS = {
+    table: set(columns)
+    for table, columns in SCHEMA_V10_REQUIRED_COLUMNS.items()
+}
+SCHEMA_V11_REQUIRED_COLUMNS.update({
+    "game_guilds": {
+        "id", "name", "leader_character_id", "description", "notice", "level",
+        "xp", "bank_gold", "status", "created_at",
+    },
+    "market_npc_orders": {
+        "id", "npc_id", "item_id", "quantity", "quantity_sold", "unit_price",
+        "expires_at", "created_at",
+    },
+    "market_npc_sales": {
+        "id", "character_id", "npc_id", "order_id", "item_id", "quantity",
+        "unit_price", "total", "created_at",
+    },
+    "game_guild_contributions": {
+        "id", "guild_id", "character_id", "kind", "amount", "item_id",
+        "xp_gained", "created_at",
+    },
+    "game_guild_bank_items": {"guild_id", "item_id", "quantity"},
+    "game_guild_bank_log": {
+        "id", "guild_id", "character_id", "action", "kind", "item_id",
+        "amount", "created_at",
+    },
+    "game_guild_events": {
+        "id", "guild_id", "created_by_character_id", "title", "description",
+        "goal_type", "goal_target", "goal_progress", "reward_gold",
+        "reward_guild_xp", "status", "ends_at", "created_at", "completed_at",
+    },
+    "game_guild_event_participants": {
+        "event_id", "character_id", "joined_at", "rewarded",
+    },
+})
+
 SCHEMA_REQUIRED_COLUMNS_BY_VERSION = {
     1: SCHEMA_V1_REQUIRED_COLUMNS,
     2: SCHEMA_V2_REQUIRED_COLUMNS,
@@ -223,7 +261,8 @@ SCHEMA_REQUIRED_COLUMNS_BY_VERSION = {
     7: SCHEMA_V7_REQUIRED_COLUMNS,
     8: SCHEMA_V8_REQUIRED_COLUMNS,
     9: SCHEMA_V9_REQUIRED_COLUMNS,
-    CURRENT_DB_SCHEMA_VERSION: SCHEMA_V10_REQUIRED_COLUMNS,
+    10: SCHEMA_V10_REQUIRED_COLUMNS,
+    CURRENT_DB_SCHEMA_VERSION: SCHEMA_V11_REQUIRED_COLUMNS,
 }
 
 def _is_valid_sqlite(path: Path) -> bool:
