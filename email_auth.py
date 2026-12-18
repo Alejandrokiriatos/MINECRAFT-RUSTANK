@@ -292,7 +292,8 @@ def _require_sender(sender: Sender | None) -> Sender:
 
 def register(db: Any, raw_email: str, password: str,
              sender: Sender | None = None, now: float | None = None,
-             user_agent: str | None = None) -> dict[str, Any]:
+             user_agent: str | None = None,
+             referral_code: str | None = None) -> dict[str, Any]:
     """Crea la cuenta activa y devuelve una sesión (beta, sin verificar).
 
     ``sender`` se acepta por compatibilidad y ya no se usa: no se envía
@@ -302,6 +303,8 @@ def register(db: Any, raw_email: str, password: str,
     now = time.time() if now is None else now
     email, normalized = normalize_email(raw_email)
     password_hash = hash_password(_validate_password(password))
+    normalized_referral = str(referral_code or "").strip().upper()
+    referral_registered = False
     with db.connection() as conn:
         initialize_email_schema(conn)
         conn.execute("BEGIN IMMEDIATE")
@@ -311,6 +314,15 @@ def register(db: Any, raw_email: str, password: str,
             # nuevo: contraseña, personajes y sesiones quedan intactos.
             raise AuthError(
                 "Esa cuenta ya existe. Entra con tu contraseña.", 409)
+        referrer_id = None
+        if normalized_referral:
+            referral = conn.execute(
+                "SELECT telegram_id FROM referral_codes WHERE code=?",
+                (normalized_referral,)).fetchone()
+            if referral is None:
+                raise AuthError("Ese código de referido no existe. "
+                                "Revísalo o deja el campo vacío.", 400)
+            referrer_id = int(referral["telegram_id"])
         account_id = int(conn.execute(
             "SELECT COALESCE(MIN(telegram_id),0)-1 AS next_id "
             "FROM users WHERE telegram_id<0").fetchone()["next_id"])
@@ -322,11 +334,17 @@ def register(db: Any, raw_email: str, password: str,
             "email_normalized, password_hash, email_verified_at, "
             "created_at, updated_at) VALUES(?,?,?,?,?,?,?)",
             (account_id, email, normalized, password_hash, now, now, now))
+        if referrer_id is not None:
+            conn.execute(
+                "INSERT INTO referrals(referred_telegram_id,referrer_telegram_id) "
+                "VALUES(?,?)", (account_id, referrer_id))
+            referral_registered = True
     if is_suspended(db, account_id):
         raise AuthError("Esta cuenta está suspendida.", 403)
     ensure_owner_grant(db, account_id)
     session = create_session(db, account_id, now=now, user_agent=user_agent)
     return {**session, "ok": True, "email": email,
+            "referral_registered": referral_registered,
             "message": "🎉 Cuenta creada. Bienvenido a Alderyn."}
 
 
