@@ -1669,9 +1669,9 @@ async function pageGrupo() {
         <div class="stack">${g.members.map(m => '<div class="row between"><b>' + esc(m.name) + '</b><span class="chip">' + esc(m.role_name || "DPS") + '</span></div>').join("")}</div>
       </div>
       ${g.is_leader ? `<div class="card"><h3>Invitar amigo</h3>
-        ${data.friends.filter(f => f.username).map(f =>
-          `<div class="btnrow"><button onclick="groupInvite('${esc(f.username)}')">
-            📩 @${esc(f.username)}</button></div>`).join("")
+        ${data.friends.filter(f => f.identifier).map(f =>
+          `<div class="btnrow"><button onclick="groupInvite('${esc(f.identifier)}')">
+            📩 ${esc(f.display_name || f.character_name || f.username || "Amigo")}</button></div>`).join("")
           || `<p class="muted small">Añade amigos primero (página Amigos).</p>`}</div>` : ""}
       ${chatCard(data.messages, "groupChat")}
       <div class="btnrow"><button onclick="go('mazmorra')">🏰 Ir a la mazmorra</button>
