@@ -337,6 +337,22 @@ ENEMIES.update({
         "ancient_rootkeeper", "Coloso de la Sima", 38, "bosque_vaelora",
         "El gigante dormido bajo Vaelora despierta y hace temblar todo el santuario.",
         3620, 143, 59, 3400, 940),
+    "alpha_road_wolf": _make_dungeon_boss(
+        "road_wolf", "Alfa del Camino", 1, "aster",
+        "El depredador que dirige a los lobos de los caminos y no abandona su guarida.",
+        105, 10, 2, 42, 10),
+    "caravan_captain": _make_dungeon_boss(
+        "caravan_thief", "Capitán de los Saqueadores", 2, "aster",
+        "Un veterano que organiza emboscadas y protege el botín de las caravanas.",
+        145, 12, 3, 60, 15),
+    "ash_goblin_chieftain": _make_dungeon_boss(
+        "ash_goblin", "Cabecilla de Ceniza", 3, "aster",
+        "El goblin que controla los túneles de ceniza y utiliza fragmentos calientes como trampas.",
+        190, 15, 4, 82, 21),
+    "hollow_warden_captain": _make_dungeon_boss(
+        "hollow_warden", "Capitán de los Vigilantes Huecos", 4, "aster",
+        "La armadura que conserva la orden más antigua del vado y despierta a los guardianes dormidos.",
+        250, 18, 6, 112, 30),
 })
 
 
