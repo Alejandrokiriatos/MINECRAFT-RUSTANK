@@ -106,6 +106,8 @@ def simulate_dungeon(
             "max_hp": int(profile["max_hp"]),
             "profile": profile,
             "damage_done": 0,
+            "damage_taken": 0,
+            "healing_done": 0,
             "knocked_out": False,
         })
 
@@ -181,8 +183,9 @@ def simulate_dungeon(
                         ability for ability in abilities
                         if (round_number - 1) % max(1, int(ability.get("cooldown", 3))) == 0
                     ]
+                    living_targets = [candidate for candidate in alive if candidate["hp"] > 0]
                     healing_target = min(
-                        alive,
+                        living_targets,
                         key=lambda candidate: candidate["hp"] / max(1, candidate["max_hp"]),
                     )
                     if member["role"] == "healer":
@@ -237,10 +240,11 @@ def simulate_dungeon(
                         enemy_for_turn["attack"] = 0
                     elif member["role"] == "tank":
                         profile["defense"] = max(0, int(profile["defense"] * 1.25))
+                    hp_before_turn = int(member["hp"])
                     turn = resolve_turn(
                         {
                             "round": round_number,
-                            "player_hp": int(member["hp"]),
+                            "player_hp": hp_before_turn,
                             "enemy_hp": enemy_hp,
                         },
                         enemy_for_turn,
@@ -249,6 +253,7 @@ def simulate_dungeon(
                     )
                     damage = max(0, enemy_hp - int(turn["enemy_hp"]))
                     member["damage_done"] += damage
+                    member["damage_taken"] += max(0, hp_before_turn - int(turn["player_hp"]))
                     member["hp"] = int(turn["player_hp"])
                     if ally_heal_target is not None and ally_heal > 0:
                         healed = min(
@@ -322,6 +327,7 @@ def simulate_dungeon(
                 "item_id": item_reward,
                 "hp_remaining": max(0, int(member["hp"])),
                 "damage_done": int(member["damage_done"]),
+                "damage_taken": int(member.get("damage_taken", 0)),
                 "healing_done": int(member.get("healing_done", 0)),
                 "role": member["role"],
             })
