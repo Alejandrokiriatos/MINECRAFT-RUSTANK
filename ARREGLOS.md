@@ -11,7 +11,7 @@
 - Los roles se eligen en Grupo, pero solo se permiten roles compatibles con la clase. El simulador consume el rol válido guardado en el grupo.
 - El Sanador ahora puede aplicar curación al aliado más herido durante la expedición; el informe devuelve la sanación realizada.
 - La pantalla de mazmorras explica la composición exigida y muestra los roles de los cinco integrantes.
-- La API web usa lecturas `no-store`; la página Amigos incluye un botón para actualizar la lista. Se añadió una prueba de regresión que verifica que, al aceptar una solicitud, ambos jugadores aparecen en sus respectivas listas. Esto cubre la consulta de amistades aceptadas; falta comprobar la cuenta afectada en producción.
+- La API web usa lecturas `no-store`; la página Amigos incluye botón de actualización y refresco automático cada 20 segundos mientras permanece abierta. Las solicitudes priorizan el nombre del personaje como identificador visible. Se añadió una prueba de regresión que verifica que, al aceptar una solicitud, ambos jugadores aparecen en sus respectivas listas. Esto cubre la consulta de amistades aceptadas; falta comprobar la cuenta afectada en producción.
 - No se añadió esquema ni migración SQLite. No se modifican personajes, inventarios, oro, XP ni progreso existente.
 - **Jefes de mundo:** el repositorio todavía no contiene un sistema independiente de jefes de mundo/raids públicos. Las reglas de cinco jugadores y roles están implementadas para mazmorras; el contenido de jefes de mundo queda pendiente y no se debe dar por completado.
 
