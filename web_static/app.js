@@ -1705,7 +1705,7 @@ async function pageBandas() {
           <button onclick="raidInvite()">Invitar</button></div>
         </div>
         ${g.members.length === 10 ? `<div class="card"><h3>Composición obligatoria</h3>
-          <p class="small">2 tanques (principal/secundario), 2 sanadores (tanque/banda), al menos 4 DPS. Cada integrante necesita 7 piezas del equipo normal del tramo.</p>
+          <p class="small">2 tanques (principal/secundario), 2 sanadores (tanque/banda), al menos 6 DPS. Cada integrante necesita 7 piezas del equipo normal del tramo.</p>
           ${g.leader_character_id === c.id ? `<button class="primary block" onclick="raidRun()">Iniciar banda</button>` : ""}</div>` : ""}
         <button class="danger" onclick="raidLeave()">Abandonar banda</button>
       </div>` : `
