@@ -1640,7 +1640,7 @@ async function pageGrupo() {
     ${g ? `${memberRows(g.members)}
       <div class="card group-role-card"><h3>Roles del grupo</h3>
         <p class="small muted">El rol de mazmorra lo determina la clase de cada personaje. No se puede cubrir un puesto de tanque o sanador eligiendo otro botón.</p>
-        <div class="stack">\${g.members.map(m => \`<div class="row between"><b>\${esc(m.name)}</b><span class="chip">\${esc(m.role_name || "DPS")}</span></div>\`).join("")}</div>
+        <div class="stack">${g.members.map(m => `<div class="row between"><b>${esc(m.name)}</b><span class="chip">${esc(m.role_name || "DPS")}</span></div>`).join("")}</div>
       </div>
       ${g.is_leader ? `<div class="card"><h3>Invitar amigo</h3>
         ${data.friends.filter(f => f.username).map(f =>
