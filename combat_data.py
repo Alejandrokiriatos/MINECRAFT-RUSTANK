@@ -322,7 +322,7 @@ ENEMIES.update({
         "Protege los volúmenes sumergidos y borra del mapa a quien intenta robar sus páginas.",
         2780, 120, 50, 2550, 690),
     "blackroot_harbinger": _make_dungeon_boss(
-        "fractured_grovekeeper", "Heraldó de la Raíz Negra", 36, "bosque_vaelora",
+        "fractured_grovekeeper", "Heraldo de la Raíz Negra", 36, "bosque_vaelora",
         "Una raíz consciente que infecta el bosque y llama a sus criaturas para protegerla.",
         3250, 132, 55, 3050, 820),
     "rift_colossus": _make_dungeon_boss(
