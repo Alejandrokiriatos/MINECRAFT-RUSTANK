@@ -1,8 +1,8 @@
 """Catálogos de GAME ANK. La compatibilidad raza-clase es una matriz inicial editable."""
 from __future__ import annotations
 
-# El contenido jugable actual termina en el nivel 40.
-MAX_CHARACTER_LEVEL = 40
+# El dominio jugable completo de esta expansión llega al nivel 60.
+MAX_CHARACTER_LEVEL = 60
 
 FACTIONS = {
     "pacto": {
