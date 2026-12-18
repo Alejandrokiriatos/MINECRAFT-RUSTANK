@@ -980,3 +980,16 @@ El bot valida los permisos de administración por el ID numérico de Telegram me
 - **Gremios ampliados:** nivel y XP de gremio por donaciones de oro y objetos, bonos por nivel (plazas 30 + 5/nivel hasta 60, +5% oro de eventos por nivel desde nivel 2, +5% ventas NPC desde nivel 4), aviso, banco de oro e ítems con historial y retiro para líder/oficial, aportes por miembro y ranking de gremios.
 - **Eventos de gremio:** eventos de donación o de mazmorras creados por líder/oficial (hasta 3 activos, 1-168 h), inscripción de miembros, progreso por donaciones o mazmorras completadas y reparto automático de recompensas (oro con bonus de nivel + XP de gremio). En la app y en Telegram (`/eventos_gremio`, `/evento_gremio`, `/apuntar_evento`, etc.).
 - **Esquema v11 aditivo** (columnas nuevas en `game_guilds` y tablas de mercado NPC, banco, contribuciones y eventos de gremio), respaldos v10 aceptados y v1-v10 migrables. Caché `game-ank-shell-v15`. Commit `51dff11`; CI «Tests» en verde y `/health` de Render confirmado con `schema_version: 11`.
+
+
+## Estado vigente — ampliación de progresión 1–60 (2026-12-18)
+
+- Se amplía el límite real a nivel 60; la base de datos ya tenía el rango 1–60, por lo que no se requiere migración del esquema ni modificación de cuentas.
+- Se incorporan dos regiones: Cumbres de Ceniza (41–50) y Trono del Eclipse (51–60), con 20 enemigos normales, cuatro élites, 20 piezas de equipo y 20 misiones encadenadas.
+- La campaña pasa de 46 a 66 misiones.
+- Se genera un catálogo de 60 mazmorras: una por nivel, tres encuentros cada una y la Cámara Cartográfica conserva su identificador.
+- Se añaden dos jefes de mundo de nivel 50 y 60.
+- Las mazmorras y jefes de mundo requieren exactamente cinco personajes; tanque y sanador son obligatorios, al menos un DPS es necesario y tres DPS son la composición recomendada. Los grupos con menos DPS reciben una penalización de daño.
+- El simulador dirige los ataques al tanque, aplica mitigación de tanque y permite al sanador curar al aliado más herido.
+- La pantalla de amigos consulta de nuevo la lista cada 15 segundos mientras está visible, además de ofrecer actualización manual; las lecturas API usan `cache: no-store`.
+- Esta ampliación se desarrolla en la rama `game/level-60-five-player-dungeons`; no se ha fusionado ni desplegado en producción. La CI y el balance deben aprobarse antes de publicar.
