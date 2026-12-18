@@ -1087,3 +1087,16 @@ Secuencia reconciliada el 2026-12-16:
 - Se reforzaron las pruebas para verificar que el arte WebP de portada existe en Base64, se puede decodificar y coincide con la ruta de entrega del servidor; además se contrasta que la vista de inventario consume campos existentes en `game_service.item_view`.
 - **CI del commit 9909c8148ff21dd37293638e316d1915d1b38c87:** 539 pruebas superadas; compilación Python, sintaxis JavaScript/service worker y simulación de combate superadas.
 - La validación visual manual en teléfonos se realizará sobre la entrega de producción con el propietario. No se cambia ni migra la base de datos; se conservan cuentas, personajes y progreso.
+
+
+## 2026-12-18 — Amigos, progresión 1–60 y mazmorras de cinco
+
+- **Amigos:** la consulta SQL ya devolvía la amistad aceptada (cubierta por pruebas), pero la pantalla del jugador que envió la solicitud no se actualizaba cuando el otro aceptaba mientras seguía abierta. Se añade consulta automática cada 15 segundos, actualización manual y lecturas sin caché; el buscador sigue separado de la lista.
+- **Límite:** el nivel jugable pasa de 40 a 60. La base SQLite ya admitía hasta 60, por lo que no se modifica ni migra el esquema.
+- **Contenido:** se añaden Cumbres de Ceniza (41–50), Trono del Eclipse (51–60), 20 enemigos normales, cuatro élites, 20 objetos de equipo y 20 misiones nuevas encadenadas desde el final de Vaelora. Total: 66 misiones.
+- **Mazmorras:** 60 mazmorras, una por nivel, con encuentro normal, élite y jefe final. La Cámara Cartográfica conserva el ID anterior.
+- **Jefes de mundo:** Azhur (nivel 50) y Nhar-Zul (nivel 60), con el mismo sistema de composición de grupo.
+- **Roles:** exactamente cinco personajes; tanque y sanador obligatorios y al menos un DPS. La composición ideal es 1 tanque + 1 sanador + 3 DPS. Si faltan DPS, se reduce el daño total; el tanque recibe los ataques y mitigación y el sanador cura al aliado más herido.
+- **Interfaz:** la página de mazmorras muestra composición, penalización por DPS insuficiente, las 60 mazmorras y los dos jefes de mundo. La pantalla Grupo muestra roles reales por clase, no roles manuales que puedan fingir una clase.
+- **Protección:** cambios limitados a catálogo de juego, progresión, servicios, simulador, interfaz y pruebas. No se toca economía existente, cuentas, personajes, equipo ya poseído ni progreso de jugadores.
+- **Estado:** rama `game/level-60-five-player-dungeons`; pendiente CI completa, simulación de balance y revisión de posibles ajustes antes de integrar.
