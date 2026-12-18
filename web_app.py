@@ -266,7 +266,8 @@ async def auth_register(request: web.Request) -> web.Response:
     result = await asyncio.to_thread(
         email_auth.register, request.app["db"], str(data.get("email", "")),
         str(data.get("password", "")), None, None,
-        request.headers.get("User-Agent"))
+        request.headers.get("User-Agent"),
+        str(data.get("referral_code", "")))
     return _session_response(result)
 
 
@@ -789,11 +790,6 @@ async def friend_accept(request: web.Request) -> web.Response:
                        str(data.get("username", "")))
 
 
-async def referral_register(request: web.Request) -> web.Response:
-    data = await _body(request)
-    return await _call(request, svc.referral_register, str(data.get("code", "")))
-
-
 async def events(request: web.Request) -> web.Response:
     return await _call(request, svc.events_view, _character_id(request))
 
@@ -1022,7 +1018,6 @@ def register_web_routes(app: web.Application) -> None:
     router.add_get("/api/friends/search", friends_search)
     router.add_post("/api/friends/request", friend_request)
     router.add_post("/api/friends/accept", friend_accept)
-    router.add_post("/api/referral", referral_register)
     router.add_get(base + "/events", events)
     router.add_post(base + "/events/join", event_join)
     router.add_post("/api/events", event_create)

@@ -947,10 +947,13 @@ def _group_view(group: dict, character_id: int) -> dict[str, Any]:
 
 def _friend_view(row: dict) -> dict[str, Any]:
     # Nunca se expone el ID de cuenta ni el correo en la app.
+    character_name = str(row.get("character_name") or "").strip()
     return {"username": row.get("username"),
-            "character_name": row.get("character_name"),
-            "identifier": row.get("username") or row.get("character_name") or "",
-            "display_name": row.get("first_name") or row.get("character_name") or row.get("username") or "Jugador",
+            "character_name": character_name,
+            # Las acciones se resuelven por nombre de personaje primero;
+            # el username solo queda como alternativa para cuentas sin personaje.
+            "identifier": character_name or row.get("username") or "",
+            "display_name": character_name or row.get("first_name") or row.get("username") or "Jugador",
             "first_name": row.get("first_name") or ""}
 
 

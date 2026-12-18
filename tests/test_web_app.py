@@ -392,9 +392,12 @@ def test_friends_group_and_guild_flow(db):
     assert sent["message"] == "Solicitud enviada."
     view = svc.friends_view(db, OTHER)
     assert view["requests"][0]["username"] == f"user{PLAYER}"
+    assert view["requests"][0]["character_name"] == "HeroeWeb"
+    assert view["requests"][0]["display_name"] == "HeroeWeb"
+    assert view["requests"][0]["identifier"] == "HeroeWeb"
     assert "telegram_id" not in str(view)
-    svc.friend_accept(db, OTHER, f"user{PLAYER}")
-    assert svc.friends_view(db, PLAYER)["friends"]
+    svc.friend_accept(db, OTHER, "HeroeWeb")
+    assert svc.friends_view(db, PLAYER)["friends"][0]["display_name"] == "AmigoWeb"
     assert svc.friends_view(db, PLAYER)["referral_code"]
     # Grupo: crear, invitar, aceptar, rol y chat.
     svc.group_create(db, PLAYER, hero)

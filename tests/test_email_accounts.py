@@ -64,6 +64,45 @@ def test_register_any_email_and_play_without_telegram(db, mailer):
     assert session_account(db, again["token"]) == account_id
 
 
+def test_optional_referral_is_attached_during_signup_and_rewards_at_level_five(db):
+    from community_systems import get_referral_code, apply_referral_milestone
+    import game_service as svc
+
+    referrer = email_auth.register(db, "inviter@example.com", PASSWORD, None)
+    referrer_id = session_account(db, referrer["token"])
+    referrer_character = svc.create_character(
+        db, referrer_id, "InviterHero", "pacto", "auralis", "bastion")["id"]
+    code = get_referral_code(db, referrer_id)
+
+    referred = email_auth.register(
+        db, "newplayer@example.com", PASSWORD, None,
+        referral_code=code.lower())
+    referred_id = session_account(db, referred["token"])
+    assert referred["referral_registered"] is True
+    assert referred_id != referrer_id
+
+    referred_character = svc.create_character(
+        db, referred_id, "NewHero", "pacto", "auralis", "bastion")["id"]
+    with db.connection() as conn:
+        assert apply_referral_milestone(conn, referred_character, 5) is True
+        assert apply_referral_milestone(conn, referred_character, 6) is False
+    assert db.get_character(referrer_character, referrer_id)["gold"] == 100
+    assert db.get_character(referred_character, referred_id)["gold"] == 100
+
+
+def test_invalid_optional_referral_does_not_create_account(db):
+    with db.connection() as conn:
+        before = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    with pytest.raises(email_auth.AuthError) as exc:
+        email_auth.register(
+            db, "invalid-ref@example.com", PASSWORD, None,
+            referral_code="NOTREAL")
+    assert exc.value.status == 400
+    with db.connection() as conn:
+        after = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    assert after == before
+
+
 def test_duplicate_variants_rejected_any_domain_allowed(db, mailer):
     register_verified(db, mailer, "dueno@gmail.com")
     for variant in ("dueno@gmail.com", "d.u.e.n.o@gmail.com",
@@ -300,6 +339,41 @@ def test_http_open_beta_registration_without_smtp(db, monkeypatch):
             {"game_ank_session": registered.cookies["game_ank_session"].value})
         me = await client.get("/api/me")
         assert me.status == 200
+
+    async def main():
+        app = web.Application()
+        app["db"] = db
+        register_web_routes(app)
+        client = TestClient(TestServer(app))
+        await client.start_server()
+        try:
+            await scenario(client)
+        finally:
+            await client.close()
+    asyncio.run(main())
+
+
+def test_http_signup_accepts_optional_referral_code(db):
+    from community_systems import get_referral_code
+
+    inviter = email_auth.register(db, "http-inviter@example.com", PASSWORD)
+    inviter_id = session_account(db, inviter["token"])
+    code = get_referral_code(db, inviter_id)
+
+    async def scenario(client):
+        registered = await client.post("/api/auth/register", json={
+            "email": "http-referred@example.com",
+            "password": PASSWORD,
+            "referral_code": code,
+        })
+        assert registered.status == 200
+        referred_id = session_account(
+            db, registered.cookies["game_ank_session"].value)
+        with db.connection() as conn:
+            row = conn.execute(
+                "SELECT referrer_telegram_id FROM referrals "
+                "WHERE referred_telegram_id=?", (referred_id,)).fetchone()
+        assert row["referrer_telegram_id"] == inviter_id
 
     async def main():
         app = web.Application()

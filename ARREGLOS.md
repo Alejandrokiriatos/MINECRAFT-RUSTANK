@@ -1,5 +1,15 @@
 # ARREGLOS — GAME ANK
 
+
+## Actualización: referido durante el registro web (2026-12-18)
+
+- El código de referido se solicita una sola vez en el formulario de creación de cuenta y es opcional.
+- La API valida el código y asocia al nuevo usuario dentro de la misma transacción que crea la cuenta. Un código incorrecto no crea una cuenta ni deja relaciones parciales.
+- Se eliminó el campo para introducir códigos de la pantalla interna de Amigos y se retiró el endpoint web de registro posterior. El código propio para compartir permanece visible.
+- Se conserva la recompensa económica vigente: 100 monedas para quien invita y 100 para el nuevo jugador cuando el referido alcanza el nivel 5. La recompensa se acredita una sola vez; no se paga por el simple registro.
+- Se añadieron pruebas del servicio y del endpoint HTTP, incluyendo código inválido y pago único.
+- Pendiente de CI y despliegue/validación en Render. Sin migraciones destructivas ni alteración de relaciones existentes.
+
 **Repositorio:** `Alejandrokiriatos/MINECRAFT-RUSTANK`  
 **Rama de trabajo:** `main`  
 **Objetivo de este documento:** servir como registro permanente de correcciones, validación y estado real del juego.
