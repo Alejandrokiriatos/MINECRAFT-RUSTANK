@@ -1570,50 +1570,82 @@ function memberRows(members, extra) {
     ${extra ? extra(m) : ""}</div>`).join("");
 }
 
+function dungeonCardMarkup(d, worldBoss = false) {
+  return `<div class="card dungeon-card ${worldBoss ? "world-boss-card" : ""}">
+    ${d.art ? `<img class="art" src="${esc(d.art)}" alt="${esc(d.boss_name)}" loading="lazy">` : ""}
+    <h2>${d.icon} ${esc(d.name)}</h2>
+    <p>${esc(d.description)}</p>
+    <p class="small muted">${worldBoss ? "Jefe de mundo" : "Mazmorra"} · Jefe: <b>${esc(d.boss_name)}</b> · desde nivel ${d.min_level} · grupo obligatorio de 5.</p>
+    <p class="small muted">Requisitos: 1 Tanque + 1 Sanador. El DPS es muy recomendable: si falta, el jefe tendrá más salud y el daño del grupo se reducirá.</p>
+    <div class="btnrow">${d.difficulties.map(m => `
+      <button class="${m.unlocked ? "primary" : ""}" ${m.unlocked ? "" : "disabled"}
+        onclick="dungeonRun('${d.id}','${m.id}','${esc(m.name)}')">
+        ${m.unlocked ? "⚔️" : "🔒"} ${esc(m.name)} (Nv ${m.min_level})</button>`).join("")}
+    </div></div>`;
+}
+
 async function pageMazmorra() {
   const c = character(); if (!c) { go("inicio"); return; }
   loading();
   const data = await api(`/api/characters/${c.id}/dungeon`);
   syncChrome("mas");
+  const members = data.group?.members || [];
+  const countRole = role => members.filter(m => m.role === role).length;
+  const tanks = countRole("tank"), healers = countRole("healer");
+  const dps = countRole("damage"), support = countRole("support");
+  const ready = members.length === 5 && tanks >= 1 && healers >= 1;
+  const groupSummary = data.group
+    ? `<div class="card dungeon-party-card">
+        <h3>Composición de la compañía · ${members.length}/5</h3>
+        <div class="party-role-grid">
+          <span>🛡️ Tanques: <b>${tanks}</b></span>
+          <span>💚 Sanadores: <b>${healers}</b></span>
+          <span>⚔️ DPS: <b>${dps}</b></span>
+          <span>✨ Apoyo: <b>${support}</b></span>
+        </div>
+        <p class="small ${ready ? "ok-text" : "muted"}">${ready
+          ? (dps ? "Composición válida. El líder puede iniciar." : "Falta DPS: podéis entrar, pero el daño será mucho menor y la derrota es más probable.")
+          : "Para iniciar hacen falta exactamente cinco jugadores, al menos un Tanque y un Sanador."}</p>
+        <p class="small muted">${members.map(m => esc(m.name) + " · " + esc(m.role_name || m.role)).join(" · ")}</p>
+        ${data.group.is_leader ? "<p class='small muted'>Eres el líder: puedes iniciar cuando la compañía esté preparada.</p>" : "<p class='small muted'>Solo el líder puede iniciar la expedición.</p>"}
+      </div>`
+    : `<div class="card dungeon-party-card">
+        <h3>Compañía obligatoria · 0/5</h3>
+        <p>Las mazmorras y los jefes de mundo no se pueden completar en solitario ni con grupos incompletos.</p>
+        <p class="small muted">Reúne cinco jugadores, al menos un Tanque y un Sanador. Invita a tus amigos desde Grupo.</p>
+        <div class="btnrow"><button class="primary" onclick="go('grupo')">Formar compañía</button><button onclick="go('amigos')">Ver amigos</button></div>
+      </div>`;
   view.innerHTML = `<h1 class="screen-title">${icon("castle")} Mazmorras</h1>
     <p class="muted">${esc(data.character.display_name)} · Nivel ${data.character.level} ·
     ❤️ ${data.character.hp}/${data.character.max_hp}</p>
-    ${data.group ? `<p class="small">Grupo de ${data.group.members.length}:
-      ${data.group.members.map(m => esc(m.name)).join(", ")}
-      ${data.group.is_leader ? "(tú lideras)" : "(solo el líder inicia)"}</p>`
-      : `<p class="small muted">Sin grupo: entrarás en solitario. Invita amigos desde Grupo.</p>`}
+    ${groupSummary}
     <div class="card"><p>🎁 Recompensas de mazmorra de hoy:
       <b>${Math.min(data.rewards_today ?? 0, data.rewards_limit ?? 4)}/${data.rewards_limit ?? 4}</b>
       ${(data.rewards_today ?? 0) >= (data.rewards_limit ?? 4)
         ? "· Ya cobraste las completas de hoy: si repites, la mazmorra da la mitad de experiencia y oro."
         : "· Cada victoria da experiencia y oro completos hasta llegar al límite; después, la mitad."}</p></div>
-    ${data.pending_rewards.map(r => `<div class="card dungeon-reward-card">
+    ${(data.pending_rewards || []).map(r => `<div class="card dungeon-reward-card">
       <p>🎁 <b>${esc(r.dungeon_name)}</b> · +${r.xp} XP · +${r.gold} oro
       ${r.item ? `· ${esc(r.item.name)}` : ""}</p>
       <div class="btnrow"><button class="primary" onclick="dungeonClaim(${r.run_id})">Reclamar</button></div>
     </div>`).join("")}
-    ${data.dungeons.map(d => `<div class="card dungeon-card">
-      ${d.art ? `<img class="art" src="${esc(d.art)}" alt="${esc(d.boss_name)}" loading="lazy">` : ""}
-      <h2>${d.icon} ${esc(d.name)}</h2>
-      <p>${esc(d.description)}</p>
-      <p class="small muted">Jefe: <b>${esc(d.boss_name)}</b> · desde nivel ${d.min_level} ·
-      grupo recomendado ${d.recommended_party}. La expedición se resuelve sola y consume salud;
-      cuatro recompensas completas al día; después, la mitad.</p>
-      <div class="btnrow">${d.difficulties.map(m => `
-        <button class="${m.unlocked ? "primary" : ""}" ${m.unlocked ? "" : "disabled"}
-          onclick="dungeonRun('${d.id}','${m.id}','${esc(m.name)}')">
-          ${m.unlocked ? "⚔️" : "🔒"} ${esc(m.name)} (Nv ${m.min_level})</button>`).join("")}
-      </div></div>`).join("")}
+    <h2>🏰 Mazmorras por nivel</h2>
+    <p class="small muted">Hay una nueva instancia cada cinco niveles, desde el nivel 5 hasta el 60. Todas exigen una compañía de cinco.</p>
+    ${(data.dungeons || []).map(d => dungeonCardMarkup(d, false)).join("")}
+    <h2>🌍 Jefes de mundo</h2>
+    <p class="small muted">Encuentros de gran resistencia. Necesitas Tanque y Sanador; sin DPS la pelea se alarga y el riesgo de derrota aumenta.</p>
+    ${(data.world_bosses || []).map(d => dungeonCardMarkup(d, true)).join("")}
     <div id="dungeon-result"></div>`;
 }
 window.dungeonRun = async (dungeonId, difficulty, modeName) => {
-  if (!confirm(`¿Entrar en dificultad ${modeName}? La expedición consume salud.`)) return;
+  if (!confirm(`¿Entrar en dificultad ${modeName}? Necesitas cinco jugadores, Tanque y Sanador. La expedición consume salud.`)) return;
   const res = await act(`/api/characters/${character().id}/dungeon/run`,
     { dungeon_id: dungeonId, difficulty }, async () => {});
   if (!res) return;
   await loadAccount(); syncChrome("mas");
   document.getElementById("dungeon-result").innerHTML = `<div class="card">
     <h2>${res.success ? icon("crown") : icon("skull")} ${res.success ? "Victoria" : "Derrota"} · ${esc(res.dungeon_name)} (${esc(res.difficulty_name)})</h2>
+    ${res.damage_modifier < 1 ? `<p class="small muted">Penalización por falta de DPS: daño del grupo al ${Math.round(res.damage_modifier * 100)}%.</p>` : ""}
     ${res.encounters.map(e => `<p>${e.rank === "boss" ? "👑" : "⚔️"} ${esc(e.enemy_name)}:
       ${e.outcome === "won" ? "superado" : "no superado"} (${e.rounds} rondas)</p>`).join("")}
     ${res.rewards.map(r => `<p class="small">• <b>${esc(r.name)}</b>${r.mine ? " (tú)" : ""} ·
