@@ -1099,14 +1099,14 @@ Secuencia reconciliada el 2026-12-16:
 - La validación visual manual en teléfonos se realizará sobre la entrega de producción con el propietario. No se cambia ni migra la base de datos; se conservan cuentas, personajes y progreso.
 
 
-## 2026-12-18 — Amigos, progresión 1–60 y mazmorras de cinco
+## 2026-12-18 — Amigos, contenido 1–60 almacenado y límite jugable 40
 
 - **Amigos:** la consulta SQL ya devolvía la amistad aceptada (cubierta por pruebas), pero la pantalla del jugador que envió la solicitud no se actualizaba cuando el otro aceptaba mientras seguía abierta. Se añade consulta automática cada 15 segundos, actualización manual y lecturas sin caché; el buscador sigue separado de la lista.
-- **Límite:** el nivel jugable pasa de 40 a 60. La base SQLite ya admitía hasta 60, por lo que no se modifica ni migra el esquema.
-- **Contenido:** se añaden Cumbres de Ceniza (41–50), Trono del Eclipse (51–60), 20 enemigos normales, cuatro élites, 20 objetos de equipo y 20 misiones nuevas encadenadas desde el final de Vaelora. Total: 66 misiones.
-- **Mazmorras:** 60 mazmorras, una por nivel, con encuentro normal, élite y jefe final. La Cámara Cartográfica conserva el ID anterior.
-- **Jefes de mundo:** Azhur (nivel 50) y Nhar-Zul (nivel 60), con el mismo sistema de composición de grupo.
+- **Límite:** PR #77 preparó contenido hasta 60, pero el propietario pidió mantener el nivel jugable en 40. La corrección fija `MAX_CHARACTER_LEVEL` y `MAX_DUNGEON_LEVEL` en 40, sin migrar ni rebajar personajes.
+- **Contenido:** Cumbres de Ceniza, Trono del Eclipse, enemigos, objetos y 26 misiones 41–60 quedan guardados como expansión futura oculta. El tablón muestra 40 misiones.
+- **Mazmorras:** el catálogo activo contiene 40 mazmorras, una por nivel, con encuentro normal, élite y jefe final. La Cámara Cartográfica conserva el ID anterior.
+- **Jefes de mundo:** Varkh (nivel 30) y Eldra (nivel 40) son actuales; Azhur (50) y Nhar-Zul (60) quedan futuros y ocultos.
 - **Roles:** exactamente cinco personajes; tanque y sanador obligatorios y al menos un DPS. La composición ideal es 1 tanque + 1 sanador + 3 DPS. Si faltan DPS, se reduce el daño total; el tanque recibe los ataques y mitigación y el sanador cura al aliado más herido.
-- **Interfaz:** la página de mazmorras muestra composición, penalización por DPS insuficiente, las 60 mazmorras y los dos jefes de mundo. La pantalla Grupo muestra roles reales por clase, no roles manuales que puedan fingir una clase.
+- **Interfaz:** la página de mazmorras muestra composición, penalización por DPS insuficiente, las 40 mazmorras y los dos jefes de mundo actuales. La pantalla Grupo muestra roles reales por clase, no roles manuales que puedan fingir una clase.
 - **Protección:** cambios limitados a catálogo de juego, progresión, servicios, simulador, interfaz y pruebas. No se toca economía existente, cuentas, personajes, equipo ya poseído ni progreso de jugadores.
-- **Estado:** rama `game/level-60-five-player-dungeons`; pendiente CI completa, simulación de balance y revisión de posibles ajustes antes de integrar.
+- **Estado:** rama `fix/keep-current-cap-40`; pendiente CI completa antes de integrar y desplegar.
