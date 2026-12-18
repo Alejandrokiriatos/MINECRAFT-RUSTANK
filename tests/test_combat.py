@@ -633,3 +633,28 @@ def test_late_game_regions_have_valid_enemy_drops_and_world_bosses():
     assert get_item("crown_of_the_last_eclipse")["price"] > 0
     assert get_item("heart_of_the_salt")["price"] > 0
     assert get_item("seed_of_vaelora")["price"] > 0
+
+
+
+def test_defend_reduces_enemy_response_without_dealing_damage(monkeypatch):
+    monkeypatch.setattr("combat_engine.random.randint", lambda low, high: 0)
+    enemy = {"hp":100,"attack":20,"defense":0}
+    profile = {"attack":20,"defense":0,"max_hp":100,"skill":CLASS_SKILLS["bastion"]}
+    battle = {"round":1,"player_hp":100,"enemy_hp":100}
+    normal = resolve_turn(battle, enemy, profile, "attack")
+    guarded = resolve_turn(battle, enemy, profile, "defend")
+    assert guarded["enemy_hp"] == 100
+    assert guarded["player_hp"] > normal["player_hp"]
+    assert "guardia firme" in guarded["log"].lower()
+
+
+def test_defend_reduces_enraged_special_response(monkeypatch):
+    monkeypatch.setattr("combat_engine.random.randint", lambda low, high: 0)
+    enemy = {"hp":100,"attack":20,"defense":0,"special_attack_every":1,"special_attack_bonus":10,"enrage_below":0.5,"enrage_bonus":10}
+    profile = {"attack":10,"defense":0,"max_hp":100,"skill":CLASS_SKILLS["bastion"]}
+    battle = {"round":1,"player_hp":100,"enemy_hp":40}
+    normal = resolve_turn(battle, enemy, profile, "attack")
+    guarded = resolve_turn(battle, enemy, profile, "defend")
+    assert guarded["player_hp"] > normal["player_hp"]
+    assert "ataque especial" in guarded["log"].lower()
+    assert "furia" in guarded["log"].lower()

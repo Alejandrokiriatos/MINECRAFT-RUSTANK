@@ -389,6 +389,18 @@ def battle_view(db: Any, character: dict) -> dict[str, Any] | None:
         "player_hp": int(battle["player_hp"]),
         "player_max_hp": profile["max_hp"],
         "round": int(battle["round"]),
+        "threat": {
+            "special_due": bool(
+                int(enemy.get("special_attack_every", 0)) > 0
+                and int(battle["round"]) % int(enemy.get("special_attack_every", 1)) == 0
+            ) if enemy else False,
+            "enraged": bool(
+                enemy and enemy.get("enrage_below") is not None
+                and int(battle["enemy_hp"]) <= int(
+                    int(enemy["hp"]) * float(enemy["enrage_below"])
+                )
+            ),
+        },
         "skill": _ability_view(profile["skill"]),
         "abilities": [_ability_view(a) for a in profile["abilities"]],
         "enemy_gone": enemy is None,

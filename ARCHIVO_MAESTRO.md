@@ -1,3 +1,12 @@
+## Actualización 2026-12-18 — Combate y experiencia móvil
+
+- El propietario solicita una reconstrucción profunda de la interfaz, no un simple cambio de colores. Vertical sigue disponible; horizontal tendrá una navegación lateral opcional.
+- Referencias: Giang Hồ (HUD + hotbar), RealmForge (barra de habilidades y controles móviles), Helbreath (paneles clásicos) y RPGJS (GUI móvil).
+- Combate debe priorizar objetivo, salud enemiga, salud del héroe, avisos de amenaza, habilidades y registro plegable; controles táctiles grandes.
+- Se incorpora Defender: consume la acción ofensiva y reduce un 55% el daño de la respuesta, incluidos ataques especiales y furia.
+- Próxima expansión aprobada para diseñar: casa personal y castillo/sede de gremio. Casa = propiedad individual con decoración, almacenamiento y trofeos; castillo = propiedad colectiva con banco/servicios compartidos, salas, trofeos y mejoras. Beneficios moderados de descanso, oficios y eventos con costes, requisitos y permisos visibles. No implementarlo en esta fase ni dar bonificaciones antes de persistencia y pruebas.
+- Mantener nivel jugable 40 y no tocar GAME-ANK-DATA ni el progreso de producción.
+
 # ARCHIVO MAESTRO — MMORPG DE TELEGRAM
 
 > Documento central del proyecto. Toda decisión, regla, contenido y avance aprobado del juego debe quedar registrado aquí. Antes de implementar una función, actualizar este archivo; después de implementarla, marcar su estado y anotar cómo se probó.

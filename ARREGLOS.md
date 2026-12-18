@@ -1,3 +1,14 @@
+# ACTUALIZACIÓN 2026-12-18 — Reestructuración del combate e interfaz móvil (en desarrollo)
+
+- Rama: feat/combat-rework-landscape-ui, basada en main.
+- Referencias investigadas: Giang Hồ (HUD separado y barra de habilidades), RealmForge (hotbar y adaptación móvil), Helbreath (paneles clásicos de MMORPG) y RPGJS (GUI y controles móviles).
+- Diagnóstico: el rediseño anterior seguía mostrando combate como dos retratos pequeños, botones genéricos y registro compitiendo con las acciones. La jerarquía no era suficientemente cómoda.
+- Dirección: conservar vertical y añadir distribución horizontal opcional con navegación lateral. Combate prioriza héroe/enemigo, vitales, aviso de amenaza, acciones táctiles y registro.
+- Nueva acción táctica Defender: renuncia al daño de ese turno y reduce un 55% el daño de la respuesta enemiga, incluso ataques especiales y furia. No altera recompensas.
+- Caché PWA elevada a v18.
+- Pendiente: suite completa, sintaxis JS, simulación de combate, CI y revisión real en teléfonos vertical/horizontal. No fusionar hasta superar validaciones.
+- Próxima fase solicitada: diseñar casa personal y castillo/sede del gremio con costes, construcción, permisos y beneficios separados. No se implementa todavía ni se modifican datos de producción.
+
 # ACTUALIZACIÓN 2026-12-18 — Contenido propio para mazmorras 1–40 (PR #80)
 
 - **Estado:** PR #80 fusionada mediante squash en `main` (commit `848aa000a324da3e94a7364f60b84cf2d3cf46df`). Integrado en el repositorio; despliegue de Render aún no confirmado.

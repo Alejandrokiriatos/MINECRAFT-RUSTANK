@@ -1260,6 +1260,7 @@ window.skinCorpse = async () => {
   } catch (err) { toast(friendlyError(err)); }
 };
 function renderBattle(battle) {
+  document.body.dataset.page = "combate";
   const c = character();
   updateCharacterState({ hp: battle.player_hp, max_hp: battle.player_max_hp },
     "explorar");
@@ -1293,6 +1294,7 @@ function renderBattle(battle) {
           ${bar(battle.enemy_hp, battle.enemy_max_hp, "enemy")}
         </div>
       </div>
+      ${battle.threat && battle.threat.special_due ? `<div class="battle-warning">${icon("warn")} El enemigo prepara un ataque especial para esta ronda.</div>` : battle.threat && battle.threat.enraged ? `<div class="battle-warning">${icon("flame")} El enemigo está enfurecido.</div>` : ""}
       ${battleHistory.length ? `<div class="log battle-history" id="battle-history">${
         battleHistory.map(line => `<p>${esc(line)}</p>`).join("")}</div>` : ""}
       ${battle.enemy_gone
@@ -1300,6 +1302,7 @@ function renderBattle(battle) {
            <div class="btnrow"><button class="danger" onclick="fleeFight()">Cerrar encuentro</button></div>`
         : `<div class="ability-grid">
              <button class="primary" onclick="fightAction('attack')">${icon("sword")} Atacar</button>
+             <button class="battle-guard" onclick="fightAction('defend')">${icon("shield")} Defender <span class="small muted">Reduce el siguiente golpe</span></button>
              ${battle.skill ? `<button onclick="fightAction('skill')">${icon("spark")} ${esc(battle.skill.name)}</button>` : ""}
              ${abilities.map(a => `
                <button onclick="fightAction('${a.id}')">${icon("spark")} ${esc(a.name)}

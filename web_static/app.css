@@ -1314,3 +1314,42 @@ main,.card,.row,.grow,.access-grid,.shortcut-row,.equip-stage{min-width:0}
 }
 .friend-search-result-card .btnrow button,
 .friend-search-result-card button{white-space:normal}
+
+
+/* GAME ANK — Combat cockpit and landscape navigation */
+body[data-page="combate"] main{max-width:1120px;padding-bottom:24px}
+body[data-page="combate"] #bottomnav{display:none}
+body[data-page="combate"] .versus{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:stretch}
+body[data-page="combate"] .fighter{padding:12px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,#2c3b47,#1b2731 72%);box-shadow:0 7px 18px rgba(0,0,0,.2)}
+body[data-page="combate"] .fighter:last-child{border-color:#78564d;background:linear-gradient(145deg,#49332f,#202b34 72%)}
+body[data-page="combate"] .fighter .portrait{width:min(100%,190px);aspect-ratio:1;margin:0 auto 8px}
+body[data-page="combate"] .fighter-name{font-size:1.05rem}
+body[data-page="combate"] .vs{align-self:center;font-size:.75rem}
+body[data-page="combate"] .ability-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+body[data-page="combate"] .ability-grid button{min-height:68px;text-align:left;padding:10px 12px;display:flex;flex-direction:column;justify-content:center;gap:4px;background:linear-gradient(145deg,#354957,#263640);border:1px solid #647985;border-radius:13px}
+body[data-page="combate"] .ability-grid button.primary{background:linear-gradient(145deg,#9a692e,#68451f);border-color:#d0a45e}
+body[data-page="combate"] .ability-grid button.battle-guard{background:linear-gradient(145deg,#31564c,#233c38);border-color:#668d7c}
+body[data-page="combate"] .battle-warning{margin:10px 0;padding:9px 12px;border-radius:10px;background:rgba(157,54,43,.22);border:1px solid rgba(217,112,89,.55);color:#ffc1a8;font-weight:800}
+body[data-page="combate"] .battle-history{max-height:150px}
+@media(max-width:520px){body[data-page="combate"] .versus{grid-template-columns:1fr 1fr;gap:7px}body[data-page="combate"] .fighter{padding:8px}body[data-page="combate"] .fighter .portrait{width:100%;max-width:140px}body[data-page="combate"] .ability-grid{grid-template-columns:1fr 1fr}body[data-page="combate"] .ability-grid button{min-height:74px;padding:8px;font-size:.88rem}}
+@media(orientation:landscape) and (max-height:600px){body[data-page="combate"] main{max-width:none;padding:8px 14px 14px}body[data-page="combate"] main>.card{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(300px,.95fr);gap:0 14px;align-items:start}body[data-page="combate"] .versus{grid-column:1;grid-row:1;grid-template-columns:1fr 1fr;gap:8px}body[data-page="combate"] .battle-warning{grid-column:1;grid-row:2}body[data-page="combate"] .battle-history{grid-column:1;grid-row:3;max-height:90px}body[data-page="combate"] .ability-grid{grid-column:2;grid-row:1 / span 3;grid-template-columns:1fr 1fr;gap:7px;margin-top:0}body[data-page="combate"] .ability-grid button{min-height:58px;padding:7px;font-size:.82rem}body[data-page="combate"] .fighter{padding:7px}body[data-page="combate"] .fighter .portrait{max-width:115px}body[data-page="combate"] .fighter-name{font-size:.86rem}body[data-page="combate"] .fighter .small{font-size:.68rem}}
+@media(orientation:landscape) and (max-height:520px){body[data-page="combate"] #bottomnav{display:flex}#topbar{position:sticky;top:0;margin-left:76px;width:calc(100% - 76px);min-height:48px;padding:6px 14px}#bottomnav{left:0;top:0;bottom:0;right:auto;transform:none;width:76px;max-width:76px;height:100dvh;flex-direction:column;justify-content:center;padding:8px 4px calc(8px + env(safe-area-inset-bottom));border-top:0;border-right:1px solid var(--line)}#bottomnav button{flex:0 0 auto;min-height:58px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:.64rem}#bottomnav button span{font-size:1.15rem}main{margin-left:76px;max-width:none;width:calc(100% - 76px);padding:10px 16px 18px}#toast{left:calc(50% + 38px);bottom:10px}#sheet{left:76px;right:0;max-width:none;max-height:88vh}#sheet-backdrop{left:76px}body.no-nav main{margin-left:76px;width:calc(100% - 76px)}}
+
+
+/* Global screen hierarchy: readable page titles, less card clutter, clear actions. */
+.screen-title{display:flex;align-items:center;gap:9px;line-height:1.2}
+main>h2{padding-bottom:7px;border-bottom:1px solid rgba(181,140,75,.25)}
+main>.card{margin:12px 0}
+.card{scroll-margin-top:76px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:3px solid var(--gold2);outline-offset:2px
+}
+.btnrow button{min-width:0}
+@media(min-width:760px){
+  main{max-width:900px}
+  .shortcut-row{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(orientation:landscape) and (max-height:520px){
+  main{max-width:none}
+  .screen-title{margin-top:0}
+}

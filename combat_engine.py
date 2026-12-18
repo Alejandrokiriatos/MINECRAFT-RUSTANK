@@ -82,7 +82,7 @@ def _fractional_round(value: float) -> int:
 def resolve_turn(battle: dict, enemy: dict, profile: dict, action: str) -> dict:
     round_number = int(battle["round"])
     ability = None
-    if action == "attack":
+    if action in ("attack", "defend"):
         pass
     elif action == "skill":
         # Conserva la acción directa de técnica básica y su recarga histórica.
@@ -108,6 +108,9 @@ def resolve_turn(battle: dict, enemy: dict, profile: dict, action: str) -> dict:
         damage = max(1,int(profile["attack"]*(1.0+float(talent_effects.get("basic_damage_pct",0))))
                      +random.randint(0,2)-int(enemy["defense"]))
         log = f"Atacas y causas {damage} de daño."
+    elif action == "defend":
+        damage = 0
+        log = "Adoptas una guardia firme y te preparas para amortiguar el siguiente golpe."
     else:
         pierce = max(0, int(float(ability.get("pierce", 0)) + float(talent_effects.get("pierce_bonus", 0))))
         enemy_defense = max(0, int(enemy["defense"]) - pierce)
@@ -134,7 +137,7 @@ def resolve_turn(battle: dict, enemy: dict, profile: dict, action: str) -> dict:
             log += f"; levantas un escudo de {shield}"
         log += "."
 
-    if low_health:
+    if low_health and damage > 0:
         bonus = max(0.0, float(racial_effects.get("low_health_damage_bonus_pct", 0)))
         if bonus:
             previous_damage = damage
@@ -144,7 +147,7 @@ def resolve_turn(battle: dict, enemy: dict, profile: dict, action: str) -> dict:
             log += " Tu instinto racial se impone al luchar al límite."
 
     critical_chance = max(0.0, min(1.0, float(racial_effects.get("critical_chance", 0))))
-    if critical_chance and random.random() < critical_chance:
+    if damage > 0 and critical_chance and random.random() < critical_chance:
         previous_damage = damage
         damage = max(1, int(damage * 1.5))
         log = log.replace(f"causas {previous_damage} de daño", f"causas {damage} de daño")
@@ -178,6 +181,9 @@ def resolve_turn(battle: dict, enemy: dict, profile: dict, action: str) -> dict:
     incoming = mitigate_incoming_damage(
         incoming_base, int(profile["defense"])
     )
+    if action == "defend":
+        # La guardia reduce un 55% el daño recibido en esta respuesta.
+        incoming = max(1, int(incoming * 0.45 + 0.5))
     incoming = max(1, incoming - shield)
     damage_type = enemy.get("damage_type", "physical")
     physical_resistance = max(
