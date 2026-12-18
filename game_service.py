@@ -26,7 +26,7 @@ from admin_system import (
 )
 from art_data import class_art, dungeon_art, enemy_art, item_art
 from creation_content import CLASS_EXPLANATIONS, FACTION_STORIES, RACE_HISTORIES
-from combat_data import ENEMIES, available_enemies
+from combat_data import ENEMIES, ZONE_NAMES, available_enemies, zone_for_level
 from combat_engine import player_profile, resolve_turn, roll_drop, scaled_rewards
 from community_systems import (
     accept_friend, accept_group_invite, accept_guild_invite,
@@ -343,6 +343,8 @@ def enemy_view(enemy_id: str, enemy: dict) -> dict[str, Any]:
         "name": enemy["name"],
         "icon": enemy.get("icon", ""),
         "level": int(enemy["level"]),
+        "zone": enemy.get("zone", ""),
+        "zone_name": ZONE_NAMES.get(enemy.get("zone", ""), enemy.get("zone", "")),
         "rank": enemy.get("rank", "normal"),
         "description": enemy.get("description", ""),
         "hp": int(enemy["hp"]),
@@ -363,6 +365,8 @@ def explore_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]
         "character": character_summary(db, character, telegram_id),
         "hp": int(stats.get("hp", 0)),
         "max_hp": int(stats.get("max_hp", 0)),
+        "zone": zone_for_level(int(character["level"])),
+        "zone_name": ZONE_NAMES.get(zone_for_level(int(character["level"])), "Aster"),
         "regen_per_minute": health_regeneration_amount(int(stats.get("max_hp", 1))),
         "active_buffs": active_buff_summary(db, character["id"]),
         "enemies": [enemy_view(eid, e)
