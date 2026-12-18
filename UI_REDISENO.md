@@ -72,3 +72,11 @@ Estado: trabajo en curso en `ui/medieval-redesign`. Esta guía no autoriza fusio
 - Ya hay una primera pasada de paleta, paneles, navegación, iconos SVG, títulos, acentos por módulo, manifiesto e icono PWA, adaptación móvil y documentación.
 - Los tests de varias revisiones previas de esta rama pasaron; el commit más reciente aún está en CI.
 - No se ha fusionado ni desplegado. `main`, Render y los datos de jugadores permanecen fuera de este trabajo.
+### Componentes visuales añadidos en el pase actual
+
+- Gremio: invitaciones, sala, aviso, eventos activos, creación de eventos, banco, libro de movimientos, miembros, invitaciones a amigos, ranking, creación y búsqueda de gremios.
+- Grupo: invitaciones, selección de rol, miembros y chat.
+- Mazmorras y eventos: tarjetas de expedición, recompensas pendientes, estados de inscripción y publicación administrativa.
+- Profesiones: tarjetas de profesión aprendida/no aprendida, recetas, regiones de Desuello y nodos de recolección.
+- Cuenta: bloques separados para correo, contraseña, Telegram y sesiones; Posada y tarjetas de personajes también tienen estados propios.
+- Encabezados que aún mezclaban emoji se pasaron a SVG del juego; el SVG instalado usa el mismo oro `#dfc17e` que la paleta.
