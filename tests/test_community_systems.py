@@ -257,9 +257,14 @@ def make_dungeon_party(db, start_id, prefix):
     return character_ids, group_id
 
 
-def test_first_dungeon_unlocks_at_level_five_and_not_before():
-    assert available_dungeons(4) == []
-    assert [row["id"] for row in available_dungeons(5)] == ["camera_cartografica"]
+def test_starter_dungeons_begin_at_level_one_and_camera_unlocks_at_five():
+    assert [row["id"] for row in available_dungeons(1)] == ["sendero_de_los_lobos"]
+    assert "camera_cartografica" not in {
+        row["id"] for row in available_dungeons(4)
+    }
+    assert "camera_cartografica" in {
+        row["id"] for row in available_dungeons(5)
+    }
 
 
 def test_dungeon_simulation_is_reproducible_and_does_not_award_rewards_itself(tmp_path):
