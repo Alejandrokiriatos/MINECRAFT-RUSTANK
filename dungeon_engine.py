@@ -109,6 +109,18 @@ def simulate_dungeon(
             "knocked_out": False,
         })
 
+    role_classes = {
+        "tank": {"bastion", "juramentado", "sepulcral"},
+        "healer": {"luminar", "guardaverde"},
+        "support": {"tempestario", "vinculador", "guardaverde", "juramentado"},
+        "damage": {"bastion", "juramentado", "rastreador", "duelista", "luminar",
+                   "tempestario", "arcanista", "vinculador", "guardaverde", "sepulcral"},
+    }
+    for member in members:
+        if member["class_id"] not in role_classes.get(member["role"], set()):
+            raise ValueError(
+                f"La clase de {member['name']} no puede cumplir el rol {member['role']}."
+            )
     role_counts = {
         role: sum(1 for member in members if member["role"] == role)
         for role in ("tank", "healer", "damage", "support")
@@ -308,6 +320,7 @@ def simulate_dungeon(
                 "item_id": item_reward,
                 "hp_remaining": max(0, int(member["hp"])),
                 "damage_done": int(member["damage_done"]),
+                "healing_done": int(member.get("healing_done", 0)),
                 "role": member["role"],
             })
     finally:
