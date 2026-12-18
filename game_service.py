@@ -834,7 +834,9 @@ def dungeon_view(db: Any, telegram_id: int, character_id: int) -> dict[str, Any]
             "icon": dungeon.get("icon", "🏰"),
             "description": dungeon.get("description", ""),
             "min_level": int(dungeon["min_level"]),
-            "recommended_party": int(dungeon.get("recommended_party", 1)),
+            "recommended_party": int(dungeon.get("recommended_party", DUNGEON_PARTY_SIZE)),
+            "required_roles": dict(DUNGEON_REQUIRED_ROLES),
+            "recommended_damage": DUNGEON_RECOMMENDED_DAMAGE,
             "boss_name": boss.get("name", ""),
             "art": dungeon_art(dungeon_id) or enemy_art(dungeon.get("boss_id", "")),
             "difficulties": [
