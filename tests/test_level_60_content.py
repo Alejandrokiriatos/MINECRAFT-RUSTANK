@@ -88,15 +88,8 @@ def test_new_midgame_dungeon_bosses_have_valid_loot():
 
 def test_world_bosses_cannot_be_started_with_an_incomplete_party():
     import pytest
-    from database import GameDatabase
     from dungeon_engine import simulate_dungeon
-    from tests.test_community_systems import make_level_five_hero
 
-    db = GameDatabase(":memory:")
-    db.initialize()
-    party = [
-        make_level_five_hero(db, 9910 + i, f"worldboss_{i}", f"WorldBoss{i}", class_id)
-        for i, class_id in enumerate(("bastion", "luminar", "rastreador", "duelista"))
-    ]
+    # La validación del tamaño de compañía ocurre antes de consultar personajes o datos.
     with pytest.raises(ValueError, match="exactamente cinco"):
-        simulate_dungeon(db, party, "world_fragment_echo", "normal", seed=2)
+        simulate_dungeon(None, [1, 2, 3, 4], "world_fragment_echo", "normal", seed=2)
