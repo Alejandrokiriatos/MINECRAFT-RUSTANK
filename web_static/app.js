@@ -1264,9 +1264,20 @@ function renderBattle(battle) {
   const c = character();
   updateCharacterState({ hp: battle.player_hp, max_hp: battle.player_max_hp },
     "explorar");
+  window._activeBattle = battle;
   const e = battle.enemy;
   const abilities = battle.abilities.filter(a =>
     !battle.skill || a.id !== battle.skill.id);
+  window._battleAbilityCatalog = abilities;
+  const loadoutKey = "game_ank_battle_loadout_" + (c && c.id || "default");
+  let equippedIds = [];
+  try { equippedIds = JSON.parse(localStorage.getItem(loadoutKey) || "[]"); } catch (err) {}
+  equippedIds = Array.isArray(equippedIds)
+    ? equippedIds.filter(id => abilities.some(a => a.id === id)).slice(0, 4) : [];
+  if (!equippedIds.length) equippedIds = abilities.slice(0, 4).map(a => a.id);
+  window._battleLoadoutKey = loadoutKey;
+  window._battleEquippedIds = equippedIds;
+  const equippedAbilities = equippedIds.map(id => abilities.find(a => a.id === id)).filter(Boolean);
   const floatFor = who => lastFloat && lastFloat[who]
     ? `<span class="float-dmg ${lastFloat[who] > 0 ? "heal" : ""}">${
         lastFloat[who] > 0 ? "+" : ""}${lastFloat[who]}</span>` : "";
@@ -1300,22 +1311,66 @@ function renderBattle(battle) {
       ${battle.enemy_gone
         ? `<p class="muted">Este enemigo ya no existe en el catálogo.</p>
            <div class="btnrow"><button class="danger" onclick="fleeFight()">Cerrar encuentro</button></div>`
-        : `<div class="ability-grid">
-             <button class="primary" onclick="fightAction('attack')">${icon("sword")} Atacar</button>
-             <button class="battle-guard" onclick="fightAction('defend')">${icon("shield")} Defender <span class="small muted">Reduce el siguiente golpe</span></button>
-             ${battle.skill ? `<button onclick="fightAction('skill')">${icon("spark")} ${esc(battle.skill.name)}</button>` : ""}
-             ${abilities.map(a => `
-               <button onclick="fightAction('${a.id}')">${icon("spark")} ${esc(a.name)}
-                 <span class="small muted">cada ${a.cooldown} rondas${a.heal ? ` · ${icon("heart")}+${a.heal}` : ""}</span>
-               </button>`).join("")}
-             <button class="ghost" onclick="fleeFight()">${icon("run")} Huir</button>
-           </div>`}
+        : `<section class="combat-actions">
+             <div class="combat-action-head"><div><h2>Barra de combate</h2><p class="small muted">Ataque básico siempre disponible · 4 poderes preparados</p></div>
+               <button class="ghost" onclick="openBattleLoadout()">⚙ Configurar</button></div>
+             <div class="ability-grid combat-hotbar">
+               <button class="primary basic-attack" onclick="fightAction('attack')">${icon("sword")}<b>Ataque básico</b><span class="small">Sin recarga</span></button>
+               ${equippedAbilities.map((a, index) => `
+                 <button class="combat-skill-slot" onclick="fightAction('${a.id}')">
+                   <span class="skill-slot-number">${index + 1}</span>${icon("spark")}<b>${esc(a.name)}</b>
+                   <span class="small muted">${a.cooldown} rondas${a.heal ? ` · cura +${a.heal}` : ""}${a.shield ? ` · escudo +${a.shield}` : ""}</span>
+                 </button>`).join("")}
+               <button class="battle-guard" onclick="fightAction('defend')">${icon("shield")}<b>Defensa táctica</b><span class="small muted">Reduce el daño recibido</span></button>
+             </div>
+             <div class="combat-utility-row"><button class="ghost" onclick="fleeFight()">${icon("run")} Huir</button></div>
+           </section>`}
     </div>`;
   const historyEl = document.getElementById("battle-history");
   if (historyEl) historyEl.scrollTop = historyEl.scrollHeight;
   lastFloat = null;
   lastEnemyHp = battle.enemy_hp;
 }
+window.openBattleLoadout = () => {
+  const abilities = window._battleAbilityCatalog || [];
+  const selected = new Set(window._battleEquippedIds || []);
+  view.innerHTML = `
+    <h1 class="screen-title">${icon("spark")} Preparar habilidades</h1>
+    <div class="card loadout-panel">
+      <div class="row"><div><h2>Barra de combate</h2><p class="small muted">Elige hasta cuatro poderes. Los demás seguirán aprendidos.</p></div><span class="chip gold" id="loadout-count">${selected.size}/4 equipados</span></div>
+      <div class="loadout-grid">${abilities.map(a => `
+        <button class="loadout-skill ${selected.has(a.id) ? "selected" : ""}" data-skill-id="${esc(a.id)}" onclick="toggleBattleSkill('${a.id}')">
+          <span class="row"><b>${esc(a.name)}</b><span class="chip">${selected.has(a.id) ? "Equipado" : "Aprendido"}</span></span>
+          <span class="small muted">${esc(a.description || "")}</span>
+          <span class="small">${a.cooldown} rondas de recarga${a.heal ? " · Cura " + a.heal : ""}${a.shield ? " · Escudo " + a.shield : ""}</span>
+        </button>`).join("")}</div>
+      <div class="btnrow"><button class="primary" onclick="saveBattleLoadout()">Guardar barra</button><button onclick="renderBattle(window._activeBattle)">Volver al combate</button></div>
+    </div>`;
+  window._pendingBattleLoadout = selected;
+};
+window.toggleBattleSkill = id => {
+  const selected = window._pendingBattleLoadout;
+  if (!selected) return;
+  if (selected.has(id)) selected.delete(id);
+  else if (selected.size < 4) selected.add(id);
+  else { toast("Solo puedes preparar cuatro poderes."); return; }
+  document.querySelectorAll(".loadout-skill").forEach(el => {
+    const active = selected.has(el.dataset.skillId);
+    el.classList.toggle("selected", active);
+    const chip = el.querySelector(".chip");
+    if (chip) chip.textContent = active ? "Equipado" : "Aprendido";
+  });
+  const count = document.getElementById("loadout-count");
+  if (count) count.textContent = selected.size + "/4 equipados";
+};
+window.saveBattleLoadout = () => {
+  const selected = Array.from(window._pendingBattleLoadout || []);
+  if (selected.length !== 4) { toast("Equipa exactamente cuatro poderes."); return; }
+  localStorage.setItem(window._battleLoadoutKey, JSON.stringify(selected));
+  window._battleEquippedIds = selected;
+  toast("Barra de habilidades guardada.");
+  if (window._activeBattle) renderBattle(window._activeBattle);
+};
 window.startFight = async enemyId => {
   try {
     battleHistory = [];
