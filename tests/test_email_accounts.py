@@ -91,13 +91,16 @@ def test_optional_referral_is_attached_during_signup_and_rewards_at_level_five(d
 
 
 def test_invalid_optional_referral_does_not_create_account(db):
-    before = db.count_users()
+    with db.connection() as conn:
+        before = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
     with pytest.raises(email_auth.AuthError) as exc:
         email_auth.register(
             db, "invalid-ref@example.com", PASSWORD, None,
             referral_code="NOTREAL")
     assert exc.value.status == 400
-    assert db.count_users() == before
+    with db.connection() as conn:
+        after = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    assert after == before
 
 
 def test_duplicate_variants_rejected_any_domain_allowed(db, mailer):
