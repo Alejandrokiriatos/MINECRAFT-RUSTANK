@@ -100,6 +100,20 @@ def test_page_specific_visual_sections_are_styled():
         assert selector in APP_CSS, f"Falta tratamiento visual: {selector}"
 
 
+def test_inventory_uses_type_specific_icons_and_only_real_stats():
+    for kind, symbol in (
+        ("weapon", 'item.kind === "weapon"'),
+        ("armor", 'item.kind === "armor"'),
+        ("accessory", 'item.kind === "accessory"'),
+        ("material", 'item.kind === "material"'),
+        ("consumable", 'item.kind === "consumable"'),
+    ):
+        assert symbol in APP_JS
+        assert f".item-kind-{kind} .ic" in APP_CSS
+    assert 'item.attack ?' in APP_JS and 'item.defense ?' in APP_JS
+    assert 'const detail = [item.slot_name || kindLabel, level, stats]' in APP_JS
+
+
 def test_router_only_adds_visual_page_metadata():
     assert 'document.body.dataset.page = (name || "inicio").replace(/\\//g, "-")' in APP_JS
     assert "view.dataset.page = document.body.dataset.page" in APP_JS
