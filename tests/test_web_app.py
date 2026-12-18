@@ -30,9 +30,9 @@ def db(tmp_path):
     return database
 
 
-def make_hero(db, telegram_id=PLAYER, name="HeroeWeb"):
+def make_hero(db, telegram_id=PLAYER, name="HeroeWeb", class_id="bastion"):
     db.upsert_user(telegram_id, f"user{telegram_id}", "Jugador")
-    return db.create_character(telegram_id, name, "pacto", "auralis", "bastion")
+    return db.create_character(telegram_id, name, "pacto", "auralis", class_id)
 
 
 # --- Enlace y sesión -------------------------------------------------------
@@ -362,20 +362,51 @@ def test_email_only_players_can_search_and_add_friends_in_web_service(db):
     assert svc.friends_view(db, -501)["friends"][0]["character_name"] == "DragonWeb"
 
 
-def test_dungeon_view_and_run_solo(db):
+def test_dungeon_view_and_run_rejects_solo_entry(db):
     hero = make_hero(db)
     _set_level(db, hero, 5)
     view = svc.dungeon_view(db, PLAYER, hero)
     assert view["dungeons"][0]["name"] == "Cámara Cartográfica"
     assert view["dungeons"][0]["art"].endswith("chamber_sentinel.webp")
     assert view["dungeons"][0]["difficulties"][0]["unlocked"]
-    result = svc.run_dungeon(db, PLAYER, hero,
-                             "camera_cartografica", "normal")
-    assert result["run_id"] > 0 and result["encounters"]
-    assert result["rewards"][0]["mine"]
-    # Repetir al instante no duplica la expedición (espera de 5 minutos).
-    with pytest.raises(svc.ServiceError):
+    with pytest.raises(svc.ServiceError, match="cinco jugadores"):
         svc.run_dungeon(db, PLAYER, hero, "camera_cartografica", "normal")
+
+
+def test_dungeon_service_runs_with_five_valid_roles(db):
+    from community_systems import create_group
+
+    tank = make_hero(db, PLAYER, "TanqueWeb", "bastion")
+    healer = make_hero(db, OTHER, "SanadoraWeb", "luminar")
+    damage = [
+        make_hero(db, 444000444 + index, f"DpsWeb{index}", "arcanista")
+        for index in range(3)
+    ]
+    party = [tank, healer, *damage]
+    for character_id in party:
+        _set_level(db, character_id, 5)
+    group_id = create_group(db, tank)
+    with db.connection() as conn:
+        conn.execute(
+            "UPDATE game_group_members SET role='tank' WHERE group_id=? AND character_id=?",
+            (group_id, tank),
+        )
+        conn.execute(
+            "INSERT INTO game_group_members(group_id,character_id,role) VALUES(?,?,'healer')",
+            (group_id, healer),
+        )
+        for character_id in damage:
+            conn.execute(
+                "INSERT INTO game_group_members(group_id,character_id,role) VALUES(?,?,'damage')",
+                (group_id, character_id),
+            )
+
+    result = svc.run_dungeon(db, PLAYER, tank, "camera_cartografica", "normal")
+    assert result["run_id"] > 0 and result["encounters"]
+    assert result["party_roles"] == {"tank": 1, "healer": 1, "damage": 3, "support": 0}
+    assert next(row for row in result["rewards"] if row["mine"])["name"] == "TanqueWeb"
+    with pytest.raises(svc.ServiceError):
+        svc.run_dungeon(db, PLAYER, tank, "camera_cartografica", "normal")
 
 
 def test_dungeon_locked_below_level(db):
@@ -406,7 +437,7 @@ def test_friends_group_and_guild_flow(db):
     assert invites and invites[0]["leader_name"] == "HeroeWeb"
     joined = svc.group_accept(db, OTHER, other, invites[0]["group_id"])
     assert len(joined["group"]["members"]) == 2
-    svc.group_role(db, OTHER, other, "healer")
+    svc.group_role(db, OTHER, other, "tank")
     chat = svc.group_chat(db, OTHER, other, "Hola grupo")
     assert chat["messages"][-1]["message"] == "Hola grupo"
     # Gremio: crear, unirse desde públicos, chat y salir.
