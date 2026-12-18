@@ -1013,3 +1013,15 @@ Secuencia reconciliada el 2026-12-16:
 - 16 bestias normales nuevas (4 por región, niveles 1–39 repartidos) con recurso propio de Desuello; en total 31 bestias despellejables con recurso principal, común y raro regionales y carne según el animal. Solo bestias: humanoides y jefes ya no se despellejan.
 - Guía de Desuello en la página de Profesiones, chip de recurso en Explorar y cadáver con animal/recurso. Receta extra por tramo en Peletería y Cocina usando recursos de bestia.
 - Sin migración (esquema 10), caché v13, suite completa en verde.
+
+## 2026-12-18 — Caída de Render: respaldo de más de 1 MB no se podía descargar
+
+- Síntoma: el servicio entraba en crash loop al arrancar con «GitHub devolvió el archivo sin contenido; no se reemplaza la base local». Causa: `kame_ank.sqlite3` superó 1 MB (1.376.256 bytes) y la Contents API de GitHub devuelve `encoding: none` y `content` vacío para archivos mayores de 1 MB.
+- Arreglo en `github_store.py`: si `content` viene vacío pero el archivo remoto tiene tamaño y SHA, se descarga por Git Blobs API (`/repos/{repo}/git/blobs/{sha}`, hasta 100 MB), se valida como SQLite sano y recién entonces se restaura. Las publicaciones (`push`) no cambian. Pruebas nuevas en `tests/test_github_store.py` (blob válido > 1 MB y blob inválido que no crea base local).
+- Commit `0809d9a`; CI «Tests» en verde y `/health` público responde 200 con `commit: 0809d9a…` y `schema_version: 10`. El respaldo remoto se validó manualmente (esquema 10, 53 cuentas, 47 personajes). Datos intactos.
+
+## 2026-12-18 — Profesiones más claras de cara al jugador
+
+- Telegram: botón «🛠️ Profesiones» en el menú del personaje (callback `prof:open`), `/profesiones` añadido a `/ayuda`, y resumen reescrito con rangos/costes, estado de los puntos de recolección, cadáver pendiente (aunque no se tenga Desuello), bonos activos y una explicación de dónde se juega (app → Más → Profesiones, consumibles en Mochila).
+- App web: página Profesiones con bloque «Cómo funciona» en 3 pasos y leyenda de colores; cada receta muestra ahora su producto (ataque/defensa) y el efecto del consumible, materiales que faltan marcados con ⚠️ y habilidad requerida; los nodos muestran color de subida de habilidad, cargas y minutos de espera al agotarse; se muestra la herramienta actual (nivel/3) y la pista del coste para subir de rango; los bonos activos aparecen en Profesiones y Explorar; al derrotar una bestia sin Desuello, Explorar y Profesiones invitan a aprenderlo (botón directo).
+- Vista ampliada en `profession_system.py` (`effect_summary`, `active_buff_summary`, datos de producto/nodo/herramienta) y `explore_view` con bonos activos. Caché del service worker v14. Pruebas nuevas en `tests/test_professions.py` y `tests/test_player_ux.py`; suite local 506 superadas (4 fallos preexistentes solo de Windows: bloqueo de temporales y lectura sin `encoding` en pruebas antiguas). Commit `2fc5738`; despliegue y CI a confirmar tras el push.
