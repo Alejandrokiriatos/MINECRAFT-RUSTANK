@@ -28,3 +28,11 @@ def test_telegram_confirmation_blocks_missing_roles_before_showing_start_button(
     assert "ALL_DUNGEON_ACTIVITIES" in confirm
     assert "composition[\"ready\"]" in confirm
     assert "can_start" in confirm
+
+
+def test_telegram_dungeon_catalog_paginates_all_unlocked_levels():
+    assert "page_size = 5" in HANDLERS
+    assert "all_available[page * page_size:(page + 1) * page_size]" in HANDLERS
+    assert 'callback_data=f"dungeon:page:{character[\'id\']}:{page + 1}"' in HANDLERS
+    assert 'F.data.startswith("dungeon:page:")' in HANDLERS
+    assert "edit=True, page=page" in HANDLERS
