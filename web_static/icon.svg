@@ -6,7 +6,7 @@
     </linearGradient>
     <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#f0d99f"/>
-      <stop offset=".55" stop-color="#c39a58"/>
+      <stop offset=".55" stop-color="#dfc17e"/>
       <stop offset="1" stop-color="#8d6738"/>
     </linearGradient>
   </defs>
