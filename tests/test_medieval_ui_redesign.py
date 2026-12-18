@@ -152,7 +152,8 @@ def test_cover_art_is_packaged_and_served_by_the_existing_asset_route():
     asset = ROOT / "assets" / "bosses" / "chamber_sentinel.webp.b64"
     assert 'url("/app/assets/bosses/chamber_sentinel.webp")' in APP_CSS
     assert asset.is_file(), "Falta el arte de portada en Base64"
-    encoded = re.sub(r"\\s+", "", asset.read_text(encoding="ascii"))\n    raw = base64.b64decode(encoded, validate=True)
+    encoded = re.sub(r"\s+", "", asset.read_text(encoding="ascii"))
+    raw = base64.b64decode(encoded, validate=True)
     assert raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"
     assert 'router.add_get("/app/assets/{path:.*}", app_asset)' in WEB_APP
     assert 'path.name + ".b64"' in WEB_APP
