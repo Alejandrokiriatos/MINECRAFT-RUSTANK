@@ -1,5 +1,14 @@
 
 
+## 18-12-2026 — Marco global MMORPG
+
+- Escritorio: navegación lateral persistente, cabecera de personaje compacta y lienzo de contenido ancho.
+- Móvil vertical: navegación inferior de cinco accesos, conservando el diseño táctil.
+- Móvil horizontal de poca altura: barra lateral compacta con iconos y área de juego ampliada.
+- Rutas de comunidad y aventura quedan accesibles desde navegación lateral; no se crean rutas nuevas ni se altera la API.
+- Validar tamaños 320/360/390/430, horizontal corto, tablet y escritorio antes de dar el rediseño por terminado.
+
+
 ## Actualización 2026-12-18 — Preparación de habilidades y barra de cuatro espacios
 
 - El ataque básico es una acción permanente independiente de la barra.
