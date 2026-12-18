@@ -573,6 +573,10 @@ def _int(data: dict, key: str, default: int = 0) -> int:
         raise svc.ServiceError("Número no válido.")
 
 
+async def economy(request: web.Request) -> web.Response:
+    return await _call(request, svc.economy_view, _character_id(request))
+
+
 async def raids(request: web.Request) -> web.Response:
     return await _call(request, svc.raid_view, _character_id(request))
 
@@ -1018,6 +1022,7 @@ def register_web_routes(app: web.Application) -> None:
     router.add_post("/api/characters/{character_id}/market/cancel", market_cancel)
     router.add_post("/api/characters/{character_id}/market/npc-sell", market_npc_sell)
     base = "/api/characters/{character_id}"
+    router.add_get(base + "/economy", economy)
     router.add_get(base + "/raids", raids)
     router.add_post(base + "/raids/create", raid_create)
     router.add_post(base + "/raids/invite", raid_invite)
