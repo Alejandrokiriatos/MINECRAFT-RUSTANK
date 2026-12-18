@@ -8,7 +8,7 @@ Esta sección resume el estado vigente y prevalece sobre cualquier referencia hi
 
 - **Referencia revisada:** `main` en el commit `2204de6` (PR #41).
 - **Pruebas automáticas:** 354 pruebas superadas localmente (340 hasta la PR #41, CI verde en #39–#41) (2026-12-16).
-- **Integrado en `main`:** núcleo jugable 1–60, 66 misiones, seis regiones, contratos diarios, combate, equipo, talentos, 60 mazmorras de cinco jugadores, dos jefes de mundo, amigos, grupos, gremios y agenda de eventos. El código usa SQLite v5; la ampliación de mazmorras y roles se está desarrollando en una rama aislada hasta superar CI.
+- **`main` actual:** núcleo jugable 1–40 con el rediseño visual ya integrado. **PR #77 (rama aislada):** propuesta de progresión 1–60, 66 misiones, seis regiones, 60 mazmorras de cinco jugadores y dos jefes de mundo; no está en producción hasta superar CI y revisión.
 - **No confirmado todavía:** que Render esté ejecutando exactamente este `main`, qué esquema tiene hoy la base de producción, que `ADMIN_TELEGRAM_IDS` esté configurado en producción y el comportamiento completo con cuentas reales en Telegram.
 - **Pendiente crítico antes de ampliar sistemas:** verificar producción sin tocar datos, ejecutar sincronización/migración en un staging privado con credenciales separadas y hacer una ronda formal de pruebas reales en Telegram.
 - **PR #39, #40 y #41 fusionadas** el 2026-12-16; las antiguas #17 y #22 quedaron cerradas como sustituidas tras rescatar lo que faltaba. Sin PR abiertas al cerrar esa fase.
