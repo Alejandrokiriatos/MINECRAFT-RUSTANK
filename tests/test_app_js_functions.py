@@ -146,4 +146,4 @@ def test_combat_interface_exposes_defense_and_landscape_controls():
     assert "fightAction('defend')" in APP_JS
     assert 'body[data-page="combate"]' in css
     assert "@media(orientation:landscape)" in css
-    assert "game-ank-shell-v18" in SW_JS
+    assert "game-ank-shell-v19" in SW_JS

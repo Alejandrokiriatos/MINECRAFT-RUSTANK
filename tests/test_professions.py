@@ -349,3 +349,40 @@ def test_inn_does_not_heal_for_free_when_player_cannot_pay(tmp_path):
     stats = db.get_character_stats(hero["id"])
     assert updated["gold"] == 0
     assert stats["hp"] < stats["max_hp"]
+
+
+def test_professions_view_exposes_gather_and_skin_cooldowns(tmp_path):
+    import time
+    from database import GameDatabase
+    from profession_data import GATHER_COOLDOWN_SECONDS
+    db = GameDatabase(tmp_path / "cooldowns.sqlite3"); db.initialize()
+    hero = make_hero(db, 9196)
+    learn_profession(db, hero, "mineria")
+    learn_profession(db, hero, "desuello")
+    view = professions_view(db, hero)
+    assert view["gather_cooldown"] == GATHER_COOLDOWN_SECONDS
+    assert view["skin_cooldown_left"] == 0
+    node = next(n for n in view["nodes"]
+                if n["profession"] == "mineria" and n["skill_required"] == 1)
+    assert node["ready"] is True and node["cooldown_left"] == 0
+    gather(db, hero, node["id"], rng=random.Random(3))
+    view = professions_view(db, hero)
+    cooled = next(n for n in view["nodes"] if n["id"] == node["id"])
+    # Aún quedan cargas, pero el siguiente intento debe esperar el enfriamiento.
+    assert cooled["available"] is True and cooled["ready"] is False
+    assert 1 <= cooled["cooldown_left"] <= GATHER_COOLDOWN_SECONDS
+    assert cooled["charges_left"] == node["charges"] - 1
+    with db.connection() as conn:
+        conn.execute(
+            "UPDATE character_professions SET last_gather_at=? "
+            "WHERE character_id=? AND profession_id='mineria'",
+            (time.time() - GATHER_COOLDOWN_SECONDS - 1, hero["id"]))
+    view = professions_view(db, hero)
+    cooled = next(n for n in view["nodes"] if n["id"] == node["id"])
+    assert cooled["cooldown_left"] == 0 and cooled["ready"] is True
+    # Desuello comparte el mecanismo y muestra su propia espera.
+    register_skinning(db, hero["id"],
+                      {"id": "road_wolf", "zone": "aster", "rank": "normal"})
+    skin(db, hero, rng=random.Random(11))
+    view = professions_view(db, hero)
+    assert 1 <= view["skin_cooldown_left"] <= GATHER_COOLDOWN_SECONDS

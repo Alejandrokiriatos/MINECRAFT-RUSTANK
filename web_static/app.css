@@ -1353,3 +1353,206 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   main{max-width:none}
   .screen-title{margin-top:0}
 }
+
+
+/* === GAME ANK · capa de juego: HUD, ficha de héroe, rangos y recarga === */
+#topbar{gap:10px}
+#topbar .brand{flex:none;white-space:nowrap}
+.top-character{
+  max-width:min(62%,360px);
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:none;
+  overflow:visible;
+  text-overflow:clip;
+  white-space:normal;
+  line-height:1.1;
+}
+.top-character:empty{display:none}
+button.hud{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  width:100%;
+  min-width:0;
+  min-height:0;
+  padding:4px 9px 4px 4px;
+  border:1px solid #8f7749;
+  border-radius:999px;
+  background:linear-gradient(135deg,rgba(55,73,87,.94),rgba(27,40,51,.96));
+  color:#eee6d4;
+  font:inherit;
+  font-weight:600;
+  text-align:left;
+  box-shadow:0 4px 12px rgba(0,0,0,.26),inset 0 1px rgba(255,255,255,.07);
+}
+button.hud:active{transform:none;filter:brightness(1.1)}
+.hud-avatar{
+  position:relative;
+  width:34px;height:34px;
+  flex:none;
+  display:flex;align-items:center;justify-content:center;
+  border-radius:50%;
+  overflow:hidden;
+  border:1px solid #c2a063;
+  background:radial-gradient(circle at 50% 28%,#52616a,#18232d 78%);
+  color:var(--gold2);
+}
+.hud-avatar img{
+  position:absolute;inset:0;width:100%;height:100%;
+  object-fit:cover;object-position:top center;
+  opacity:0;transition:opacity .25s;
+}
+.hud-avatar img.ready{opacity:1}
+.hud-avatar .ic{width:20px;height:20px}
+.hud-body{display:flex;flex-direction:column;gap:3px;flex:1 1 auto;min-width:0}
+.hud-line{display:flex;align-items:baseline;gap:6px;min-width:0}
+.hud-name{
+  flex:0 1 auto;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:.8rem;font-weight:700;color:#f3e9d2;
+}
+.hud-level{flex:none;font-size:.7rem;font-weight:700;color:var(--gold2);letter-spacing:.02em}
+.hud-bars{display:flex;flex-direction:column;gap:2px}
+.hud-bar{
+  display:block;height:4px;border-radius:99px;overflow:hidden;
+  background:#111a22;border:1px solid rgba(0,0,0,.45);
+}
+.hud-bar>i{display:block;height:100%;border-radius:99px;transition:width .25s ease}
+.hud-bar.hp>i{background:linear-gradient(90deg,#9a3a32,#e07464)}
+.hud-bar.xp>i{background:linear-gradient(90deg,#98713c,#e2c47d)}
+.hud-gold{
+  flex:none;display:inline-flex;align-items:center;gap:3px;
+  padding-left:2px;color:var(--gold2);font-size:.78rem;
+}
+.hud-gold .ic{width:14px;height:14px;color:var(--gold2)}
+.hud-gold b{font-weight:700}
+@media(max-width:350px){
+  .top-character{max-width:58%}
+  .hud-avatar{width:28px;height:28px}
+  .hud-name{font-size:.73rem}
+  .hud-level{font-size:.64rem}
+  .hud-gold{font-size:.7rem}
+}
+
+/* Ficha de héroe: retrato con orbe de nivel, vitales y atributos. */
+.hero-card.hero-stage{
+  grid-template-columns:minmax(108px,148px) minmax(0,1fr);
+  gap:16px;
+  align-items:center;
+  border-color:#8a734a;
+  background:
+    radial-gradient(ellipse at 16% 12%,rgba(195,157,89,.2),transparent 50%),
+    linear-gradient(135deg,#344552,#1e2a35 72%);
+}
+.hero-stage .hero-portrait{position:relative;min-width:0}
+.hero-stage .portrait{aspect-ratio:3/4}
+.hero-stage .level-orb{
+  position:absolute;right:-6px;bottom:-6px;
+  min-width:38px;height:38px;padding:0 6px;
+  display:flex;align-items:center;justify-content:center;
+  border-radius:50%;
+  border:2px solid #dfc17e;
+  background:radial-gradient(circle at 35% 28%,#3f5364,#17222c 72%);
+  color:#f4e3b5;
+  font-family:Georgia,"Times New Roman",serif;
+  font-weight:800;font-size:1.05rem;line-height:1;
+  box-shadow:0 4px 12px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.15);
+}
+.hero-stage .hero-info{min-width:0}
+.hero-stage .eyebrow{
+  display:flex;align-items:center;flex-wrap:wrap;gap:4px;
+  margin:0 0 4px;color:#cdbf9d;font-size:.78rem;letter-spacing:.02em;
+}
+.hero-stage .eyebrow .ic{width:.95em;height:.95em;color:var(--gold2)}
+.hero-stage .hero-name{margin:0 0 8px;font-size:1.55rem;line-height:1.1}
+.hero-stage .vitals{display:flex;flex-direction:column;gap:2px;margin-bottom:10px}
+.hero-stage .vitals .bar{height:10px;margin:2px 0 6px}
+.hero-stage .vital-line{
+  display:flex;justify-content:space-between;align-items:center;
+  font-size:.8rem;color:#e3d7bd;
+}
+.hero-stage .vital-line b{color:#f4e8cd}
+.hero-stage .vital-note{margin:0}
+.hero-stage .stat-tiles{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;
+}
+.hero-stage .stat-tile{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;padding:7px 5px;
+  border:1px solid #566673;border-radius:10px;
+  background:linear-gradient(160deg,rgba(28,42,53,.92),rgba(18,28,37,.92));
+  font-size:.74rem;color:#c9c0ac;text-align:center;
+}
+.hero-stage .stat-tile b{
+  font-size:1rem;color:#f2e5c6;
+  font-family:Georgia,"Times New Roman",serif;
+}
+.hero-stage .stat-tile .ic{width:.95em;height:.95em;color:var(--gold2)}
+.hero-stage .stat-tile.gold{
+  border-color:#8a734a;
+  background:linear-gradient(160deg,rgba(96,74,42,.55),rgba(27,37,47,.95));
+}
+.hero-stage .stat-tile.gold b{color:var(--gold2)}
+@media(max-width:430px){
+  .hero-card.hero-stage{grid-template-columns:92px minmax(0,1fr);gap:11px}
+  .hero-stage .hero-name{font-size:1.3rem}
+  .hero-stage .stat-tile{font-size:.68rem;padding:6px 3px}
+  .hero-stage .stat-tile b{font-size:.9rem}
+  .hero-stage .level-orb{min-width:32px;height:32px;font-size:.9rem;right:-5px;bottom:-5px}
+}
+@media(max-width:350px){
+  .hero-card.hero-stage{grid-template-columns:80px minmax(0,1fr);gap:9px}
+  .hero-stage .hero-name{font-size:1.18rem}
+  .hero-stage .stat-tiles{gap:5px}
+}
+
+/* Enemigos por rango: normal, élite y jefe se distinguen de un vistazo. */
+.enemy-card.rank-normal{border-left:3px solid #6d7a82}
+.enemy-card.rank-elite{
+  border-color:#9b7d44;border-left:4px solid #e0b45f;
+  background:
+    radial-gradient(ellipse at 12% 0%,rgba(207,158,74,.2),transparent 46%),
+    linear-gradient(145deg,#3b3a32,#1f2c38 62%);
+}
+.enemy-card.rank-boss{
+  border-color:#a2584d;border-left:4px solid #d4675a;
+  background:
+    radial-gradient(ellipse at 12% 0%,rgba(198,81,69,.24),transparent 48%),
+    linear-gradient(145deg,#43302f,#1e2a35 64%);
+}
+.enemy-card.rank-elite .enemy-thumb{border-color:#b28e4f}
+.enemy-card.rank-boss .enemy-thumb{border-color:#b95f50}
+.enemy-card.rank-elite .rank-chip{color:#f0d28f;border-color:#8f7440}
+.enemy-card.rank-boss .rank-chip{color:#ffb6a3;border-color:#9a5146}
+
+/* Recolección: pips de cargas, enfriamiento y recarga en el sitio. */
+.gather-node-card{border-left:3px solid #5e7483}
+.gather-node-card.is-ready{
+  border-left-color:#9fbf77;
+  background:
+    radial-gradient(ellipse at 8% 0%,rgba(152,193,109,.14),transparent 46%),
+    linear-gradient(145deg,#30404b,#1c2832);
+}
+.gather-node-card.is-cooling{border-left-color:#b9975b}
+.gather-node-card.is-spent{border-left-color:#7a5a55;opacity:.86}
+.gather-node-card .btnrow button{white-space:normal}
+.charge-line{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:8px;margin:6px 0 2px;flex-wrap:wrap;
+}
+.charge-pips{display:inline-flex;gap:5px;align-items:center}
+.charge-pips i{
+  display:block;width:11px;height:11px;border-radius:50%;
+  border:1px solid #6c7d88;background:rgba(13,22,30,.75);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.5);
+}
+.charge-pips i.on{
+  border-color:#e2c27e;
+  background:radial-gradient(circle at 35% 30%,#f1d89b,#c8963f 62%,#8a6327);
+  box-shadow:0 0 7px rgba(223,193,126,.35);
+}
+.skin-card{border-left:3px solid #8a6f52}
+.skin-status{margin:5px 0 0}
+

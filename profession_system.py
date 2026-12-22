@@ -211,6 +211,13 @@ def _add_item(conn, character_id: int, item_id: str, quantity: int) -> None:
            ON CONFLICT(character_id,item_id) DO UPDATE SET quantity=quantity+?""",
         (character_id, item_id, quantity, quantity))
 
+def _cooldown_left(row: Any, now: float) -> int:
+    """Segundos que faltan para el próximo intento de recolección."""
+    if not row:
+        return 0
+    wait = GATHER_COOLDOWN_SECONDS - (now - float(row["last_gather_at"] or 0))
+    return max(0, math.ceil(wait)) if wait > 0 else 0
+
 def _yield_roll(profession: str, tier: int, skill: int, required: int,
                 tool_tier: int, rng: random.Random) -> list[tuple[str, int]]:
     """Tirada de farmeo: material común garantizado y extras de calidad."""
@@ -572,6 +579,8 @@ def professions_view(db: Any, character: dict) -> dict:
             max(0, math.ceil(respawn_at - now))
             if charges <= 0 and respawn_at > now else 0)
         skill = int(mine[node["profession"]]["skill"])
+        wait_left = _cooldown_left(mine[node["profession"]], now)
+        available = charges > 0 and skill >= node["skill_required"]
         color = skill_color(skill, node["skill_required"])
         nodes.append({**node, "region_name": REGION_NAMES[node["region"]],
                       "charges_left": charges,
@@ -580,7 +589,9 @@ def professions_view(db: Any, character: dict) -> dict:
                           max(1, math.ceil(seconds_to_respawn / 60))
                           if seconds_to_respawn else 0),
                       "color": color, "color_icon": COLOR_LABELS[color],
-                      "available": charges > 0 and skill >= node["skill_required"],
+                      "available": available,
+                      "ready": available and wait_left <= 0,
+                      "cooldown_left": wait_left,
                       "locked": skill < node["skill_required"],
                       "profession_name": PROFESSIONS[node["profession"]]["name"]})
     guide = []
@@ -613,10 +624,13 @@ def professions_view(db: Any, character: dict) -> dict:
                 "skill_required": skinning_required(
                     int(enemy["level"]), spec["tier"]),
             }
+    desuello_row = mine.get("desuello")
     return {"professions": professions, "nodes": nodes,
             "can_skin": bool(pending_skin and "desuello" in mine),
             "skinning_learned": "desuello" in mine,
             "skinning_pending": pending_info,
             "skinning_guide": guide,
             "active_buffs": active_buff_summary(db, character["id"]),
+            "gather_cooldown": GATHER_COOLDOWN_SECONDS,
+            "skin_cooldown_left": _cooldown_left(desuello_row, now),
             "learn_cost": LEARN_COST}

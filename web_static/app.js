@@ -51,6 +51,7 @@ async function api(path, options = {}, retries = 2) {
   throw new Error("Sin conexión. Revisa tus datos y vuelve a intentarlo.");
 }
 function loading(text = "Cargando…") {
+  stopGatherTicker();
   /* Esqueleto con forma de tarjetas: la página no salta ni se ve vacía
      mientras llega la respuesta con conexión mala. */
   view.innerHTML = `<div class="skeleton" aria-label="${esc(text)}">
@@ -64,12 +65,77 @@ function emptyState(ic, title, text, route, btn) {
 }
 function fail(err) {
   if (err.status === 401) { account = null; location.hash = "#/bienvenida"; route(); return; }
+  stopGatherTicker();
   view.innerHTML = `<div class="card center"><p>⚠️ ${esc(friendlyError(err))}</p>
     <div class="btnrow"><button class="primary" onclick="route()">Reintentar</button></div></div>`;
 }
 function bar(value, max, cls = "") {
   const pct = max > 0 ? Math.max(0, Math.min(100, value * 100 / max)) : 0;
   return `<div class="bar ${cls}"><i style="width:${pct}%"></i></div>`;
+}
+function gameClock(seconds) {
+  const s = Math.max(0, Math.ceil(Number(seconds) || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+/* Cuenta atrás de recolección y Desuello: actualiza los botones en el sitio
+   sin recargar la página; al terminar la espera se vuelven a habilitar. */
+let gatherTicker = null;
+function stopGatherTicker() {
+  if (gatherTicker) { clearInterval(gatherTicker); gatherTicker = null; }
+}
+function tickGatherTimers() {
+  const now = Date.now();
+  let pending = 0;
+  document.querySelectorAll("[data-wait]").forEach(el => {
+    let readyAt = Number(el.dataset.readyAt || 0);
+    if (!readyAt) {
+      readyAt = now + (Number(el.dataset.wait) || 0) * 1000;
+      el.dataset.readyAt = String(readyAt);
+    }
+    const left = Math.max(0, Math.ceil((readyAt - now) / 1000));
+    const kind = el.dataset.waitKind || "cooldown";
+    const label = el.dataset.label || "";
+    const card = el.closest(".gather-node-card");
+    if (left > 0) {
+      pending += 1;
+      el.textContent = kind === "respawn"
+        ? `Agotado · vuelve en ${gameClock(left)}`
+        : `Espera ${gameClock(left)}`;
+      const status = card ? card.querySelector("[data-gather-status]") : null;
+      if (status) status.textContent = kind === "respawn"
+        ? `Se recarga en ${gameClock(left)}`
+        : `Enfriamiento: ${gameClock(left)}`;
+      if (kind === "skin") {
+        const skinStatus = document.querySelector("[data-skin-status]");
+        if (skinStatus) skinStatus.textContent = `Enfriamiento de Desuello: ${gameClock(left)}`;
+      }
+      return;
+    }
+    el.disabled = false;
+    el.textContent = label;
+    if (kind !== "skin") el.classList.add("primary");
+    if (card) {
+      card.classList.remove("is-cooling", "is-spent");
+      card.classList.add("is-ready");
+      const status = card.querySelector("[data-gather-status]");
+      if (status) status.textContent = "Listo para recolectar";
+      if (kind === "respawn") card.querySelectorAll(".charge-pips i")
+        .forEach(pip => pip.classList.add("on"));
+    }
+    if (kind === "skin") {
+      const skinStatus = document.querySelector("[data-skin-status]");
+      if (skinStatus) skinStatus.textContent = "Listo para despellejar.";
+    }
+    delete el.dataset.readyAt;
+    delete el.dataset.wait;
+    el.removeAttribute("data-wait");
+  });
+  if (!pending) stopGatherTicker();
+}
+function startGatherTicker() {
+  stopGatherTicker();
+  if (!document.querySelector("[data-wait]")) return;
+  gatherTicker = setInterval(tickGatherTimers, 1000);
 }
 
 /* ---------- Iconos propios: un solo estilo SVG ligero ----------
@@ -219,10 +285,29 @@ function badgePill(n) {
 const NO_NAV_ROUTES = ["bienvenida", "entrar", "registro", "verificar",
   "recuperar", "crear", "crear/raza", "crear/clase", "crear/nombre",
   "personajes"];
+function hudHtml(c) {
+  const hpPct = c.max_hp > 0 ? Math.max(0, Math.min(100, c.hp * 100 / c.max_hp)) : 0;
+  const xpPct = c.xp_next > 0 ? Math.max(0, Math.min(100, c.xp * 100 / c.xp_next)) : 0;
+  const avatar = c.class_art
+    ? `<img src="${esc(c.class_art)}" alt="" onload="this.classList.add('ready')">`
+    : classIcon(c.class_id);
+  return `<button class="hud" type="button" onclick="go('inicio')"
+      aria-label="Ir a Inicio: ${esc(c.display_name)}, nivel ${c.level}">
+    <span class="hud-avatar">${avatar}</span>
+    <span class="hud-body">
+      <span class="hud-line"><span class="hud-name">${esc(c.display_name)}</span>
+        <span class="hud-level">Nv ${c.level}</span></span>
+      <span class="hud-bars">
+        <span class="hud-bar hp" title="Salud ${c.hp}/${c.max_hp}"><i style="width:${hpPct}%"></i></span>
+        <span class="hud-bar xp" title="Experiencia ${c.xp}/${c.xp_next}"><i style="width:${xpPct}%"></i></span>
+      </span>
+    </span>
+    <span class="hud-gold" title="Oro">${icon("coin")}<b>${c.gold}</b></span>
+  </button>`;
+}
 function syncChrome(routeName) {
   const c = character();
-  document.getElementById("top-character").innerHTML = c
-    ? `${esc(c.display_name)} · Nv ${c.level}<br>${icon("coin")} ${c.gold} · ${icon("heart")} ${c.hp}/${c.max_hp}` : "";
+  document.getElementById("top-character").innerHTML = c ? hudHtml(c) : "";
   /* La barra inferior solo existe cuando ya hay personaje y se está
      jugando: nada de Mochila/Explorar en la portada ni creando. */
   nav.hidden = !c || NO_NAV_ROUTES.includes(routeName);
@@ -624,23 +709,31 @@ async function pageInicio() {
     ]]
   ];
   view.innerHTML = `
-    <div class="card hero-card">
-      ${portrait(detail.class_art, detail.class_name)}
-      <div>
-        <div class="row"><h1 class="grow">${esc(detail.display_name)}</h1>
-          <span class="chip gold">Nivel ${detail.level}</span></div>
-        <p class="muted">${raceIcon(detail.race_id)} ${esc(detail.race_name)} ·
+    <div class="card hero-card hero-stage">
+      <div class="hero-portrait">
+        ${portrait(detail.class_art, detail.class_name)}
+        <span class="level-orb" aria-label="Nivel ${detail.level}">${detail.level}</span>
+      </div>
+      <div class="hero-info">
+        <p class="eyebrow">${raceIcon(detail.race_id)} ${esc(detail.race_name)} ·
           ${classIcon(detail.class_id)} ${esc(detail.class_name)} ·
-          ${esc(detail.faction_name)}</p>
-        <p>${icon("heart")} ${detail.hp}/${detail.max_hp}
-          <span class="muted small">(+${detail.regen_per_minute}/min fuera de combate)</span></p>
-        ${bar(detail.hp, detail.max_hp)}
-        <p>${icon("star")} XP <b>${detail.xp}/${detail.xp_next}</b>
-          <span class="muted small">para el nivel ${detail.level + 1}</span></p>
-        ${bar(detail.xp, detail.xp_next, "xp")}
-        <p><span class="chip gold">${icon("coin")} ${detail.gold} oro</span>
-           <span class="chip">${icon("sword")} Ataque ${detail.attack}</span>
-           <span class="chip">${icon("shield")} Defensa ${detail.defense}</span></p>
+          ${factionIcon(detail.faction_id)} ${esc(detail.faction_name)}</p>
+        <h1 class="hero-name">${esc(detail.display_name)}</h1>
+        <div class="vitals">
+          <div class="vital-line"><span>${icon("heart")} Salud</span>
+            <b>${detail.hp}/${detail.max_hp}</b></div>
+          ${bar(detail.hp, detail.max_hp)}
+          <div class="vital-line"><span>${icon("star")} Experiencia</span>
+            <b>${detail.xp}/${detail.xp_next}</b></div>
+          ${bar(detail.xp, detail.xp_next, "xp")}
+          <p class="vital-note muted small">+${detail.regen_per_minute} salud/min fuera de combate ·
+            nivel ${detail.level + 1} a ${detail.xp_next} XP</p>
+        </div>
+        <div class="stat-tiles">
+          <div class="stat-tile"><span>${icon("sword")} Ataque</span><b>${detail.attack}</b></div>
+          <div class="stat-tile"><span>${icon("shield")} Defensa</span><b>${detail.defense}</b></div>
+          <div class="stat-tile gold"><span>${icon("coin")} Oro</span><b>${detail.gold}</b></div>
+        </div>
       </div>
     </div>
     <div class="card today-card">
@@ -1177,6 +1270,16 @@ async function pageEquipo() {
 }
 
 /* ---------- Explorar / combate ---------- */
+function skinActionHtml(data) {
+  const wait = Number(data.skin_cooldown_left) || 0;
+  const timer = wait > 0
+    ? `data-wait="${wait}" data-wait-kind="skin"` : "";
+  return `<div class="btnrow"><button class="primary" data-skin-btn ${timer}
+      data-label="Despellejar" ${wait > 0 ? "disabled" : ""}
+      onclick="skinCorpse()">${wait > 0 ? `Espera ${gameClock(wait)}` : "Despellejar"}</button></div>
+    <p class="muted small skin-status" data-skin-status>${wait > 0
+      ? `Enfriamiento de Desuello: ${gameClock(wait)}` : "Listo para despellejar."}</p>`;
+}
 function enemyThumb(e) {
   if (e.art) return `<div class="enemy-thumb"><img src="${e.art}" alt="" loading="lazy"></div>`;
   const name = e.rank === "boss" ? "crown" : e.rank === "elite" ? "warn" : "paw";
@@ -1214,24 +1317,24 @@ async function pageExplorar() {
     ${prof && prof.active_buffs ? `<div class="card"><p>✨ <b>Bonos activos</b> ·
       +${prof.active_buffs.attack_bonus} ataque · +${prof.active_buffs.defense_bonus} defensa
       <span class="muted small">· quedan ${prof.active_buffs.minutes_left} min</span></p></div>` : ""}
-    ${prof && prof.can_skin ? `<div class="card"><p>🐾 Cadáver reciente${prof.skinning_pending
+    ${prof && prof.can_skin ? `<div class="card skin-card"><p>🐾 Cadáver reciente${prof.skinning_pending
       ? `: <b>${esc(prof.skinning_pending.enemy_name)}</b> · da ${esc(prof.skinning_pending.resource)}
       (Desuello ${prof.skinning_pending.skill_required})` : ""}.</p>
-      <div class="btnrow"><button class="primary" onclick="skinCorpse()">Despellejar</button></div></div>`
-    : prof && prof.skinning_pending ? `<div class="card"><p>🐾 Derrotaste a
+      ${skinActionHtml(prof)}</div>`
+    : prof && prof.skinning_pending ? `<div class="card skin-card"><p>🐾 Derrotaste a
       <b>${esc(prof.skinning_pending.enemy_name)}</b>: con Desuello
       ${prof.skinning_pending.skill_required} da ${esc(prof.skinning_pending.resource)}.</p>
       <div class="btnrow"><button onclick="go('profesiones')">🛠️ Aprender Desuello</button></div></div>` : ""}
     ${prof && prof.nodes.length ? `<div class="btnrow">
-      <button onclick="go('profesiones')">⛏️ Recolección: ${prof.nodes.filter(n => n.available).length} puntos disponibles</button></div>` : ""}
+      <button onclick="go('profesiones')">⛏️ Recolección: ${prof.nodes.filter(n => n.ready).length} puntos listos</button></div>` : ""}
     ${battleHistory.length ? `<div class="log battle-history">${battleHistory.map(
       line => `<p>${esc(line)}</p>`).join("")}</div>` : ""}
     ${data.enemies.map(e => `
-      <div class="card enemy-card">
+      <div class="card enemy-card rank-${esc(e.rank || "normal")}">
         ${enemyThumb(e)}
         <div>
           <div class="row"><b class="grow">${esc(e.name)}</b>
-            <span class="chip">${rankLabel(e)} · Nv ${e.level}</span></div>
+            <span class="chip rank-chip">${rankLabel(e)} · Nv ${e.level}</span></div>
           <p class="muted small">${esc(e.description)}</p>
           <p><span class="chip">${icon("star")} +${e.xp_reward || 0} XP</span>
              <span class="chip gold">${icon("coin")} +${e.gold_reward || 0} oro</span>
@@ -1240,6 +1343,7 @@ async function pageExplorar() {
           <div class="btnrow"><button class="primary" onclick="startFight('${e.enemy_id}')">Combatir</button></div>
         </div>
       </div>`).join("")}`;
+  startGatherTicker();
 }
 window.restAtInn = async () => {
   try {
@@ -2312,20 +2416,77 @@ async function pageProfesiones() {
           ? `<p class="muted small">🔒 ${p.recipes.filter(r => r.color === "bloqueado").length} recetas por desbloquear subiendo habilidad.</p>` : ""}` : ""}
     </div>`;
   };
+  const nodeButton = n => {
+    const cd = Number(n.cooldown_left) || 0;
+    const respawn = Number(n.seconds_to_respawn) || 0;
+    const maxCharges = Math.max(0, Number(n.charges) || 0);
+    const leftCharges = Math.max(0, Number(n.charges_left) || 0);
+    let label = "Recolectar";
+    let cls = "";
+    let attrs = "";
+    if (n.locked) {
+      label = `${icon("lock")} Necesitas ${n.skill_required} de habilidad`;
+      attrs = " disabled";
+    } else if (!n.available) {
+      label = respawn > 0
+        ? `Agotado · vuelve en ${gameClock(respawn)}`
+        : "Agotado, vuelve en unos minutos";
+      attrs = " disabled";
+      if (respawn > 0) {
+        attrs += ` data-wait="${respawn}" data-wait-kind="respawn"`;
+      }
+    } else if (cd > 0) {
+      label = `Espera ${gameClock(cd)}`;
+      attrs = ` disabled data-wait="${cd}" data-wait-kind="cooldown"`;
+    } else {
+      cls = "primary";
+      label = `Recolectar (${leftCharges}/${maxCharges})`;
+    }
+    const readyCharges = attrs.includes("respawn") ? maxCharges : leftCharges;
+    return `<button class="${cls}" data-gather-btn="${n.id}"
+      data-label="Recolectar (${readyCharges}/${maxCharges})"${attrs}
+      onclick="gatherNode('${n.id}')">${label}</button>`;
+  };
+  const nodeCard = n => {
+    const locked = Boolean(n.locked);
+    const spent = !n.available;
+    const cd = Number(n.cooldown_left) || 0;
+    const respawn = Number(n.seconds_to_respawn) || 0;
+    const state = locked || spent ? "is-spent" : cd > 0 ? "is-cooling" : "is-ready";
+    const status = locked ? `Requiere habilidad ${n.skill_required}`
+      : spent ? (respawn > 0 ? `Se recarga en ${gameClock(respawn)}` : "Agotado")
+      : cd > 0 ? `Enfriamiento: ${gameClock(cd)}`
+      : "Listo para recolectar";
+    const pips = Array.from({length: Math.max(0, Number(n.charges) || 0)},
+      (_, i) => `<i class="${i < n.charges_left ? "on" : ""}"></i>`).join("");
+    return `<div class="card gather-node-card ${state}">
+      <div class="row"><b class="grow">${esc(n.name)}</b>
+        <span class="chip">${esc(n.region_name)}</span></div>
+      <div class="charge-line">
+        <span class="charge-pips" role="img"
+          aria-label="${n.charges_left} de ${n.charges} cargas">${pips}</span>
+        <span class="muted small" data-gather-status>${status}</span>
+      </div>
+      <p class="muted small">${esc(n.profession_name)} ${n.skill_required}
+        ${n.color_icon} ${gainText[n.color] || ""}${n.danger
+          ? " · ⚠️ zona con enemigos" : ""}</p>
+      <div class="btnrow">${nodeButton(n)}</div>
+    </div>`;
+  };
   view.innerHTML = `<h1 class="screen-title">${icon("hammer")} Profesiones</h1>
     <div class="card profession-guide-card">
       <h3>Cómo funciona</h3>
       <p class="small"><b>1.</b> Aprende <b>hasta dos</b> profesiones gratis; Cocina no ocupa hueco.</p>
-      <p class="small"><b>2.</b> Recolecta en los puntos de tu profesión (cada intento puede dar material y subir habilidad). Con Desuello, derrota bestias en Explorar y pulsa <b>Despellejar</b>.</p>
+      <p class="small"><b>2.</b> Recolecta en los puntos de tu profesión: cada intento entrega al menos un material y puede subir habilidad. Cada punto tiene cargas y una espera breve antes de volver a usarse. Con Desuello, derrota bestias en Explorar y pulsa <b>Despellejar</b>.</p>
       <p class="small"><b>3.</b> Fabrica recetas: el equipo se equipa en la Mochila, los consumibles se usan desde la Mochila (curan o dan bonos) y los materiales se venden en el Mercado.</p>
       <p class="muted small">Colores de habilidad: 🟠 sube casi siempre · 🟡 a veces · 🟢 rara vez · ⚪ ya no sube.</p>
     </div>
     ${data.active_buffs ? `<div class="card"><p>✨ <b>Bonos activos</b> · +${data.active_buffs.attack_bonus} ataque · +${data.active_buffs.defense_bonus} defensa
       <span class="muted small">· quedan ${data.active_buffs.minutes_left} min</span></p></div>` : ""}
-    ${data.can_skin ? `<div class="card"><p>🐾 Cadáver reciente${data.skinning_pending
+    ${data.can_skin ? `<div class="card skin-card"><p>🐾 Cadáver reciente${data.skinning_pending
       ? `: <b>${esc(data.skinning_pending.enemy_name)}</b> · da ${esc(data.skinning_pending.resource)} (Desuello ${data.skinning_pending.skill_required})` : ""}.</p>
-      <div class="btnrow"><button class="primary" onclick="skinCorpse()">Despellejar</button></div></div>`
-    : data.skinning_pending ? `<div class="card"><p>🐾 Derrotaste a
+      ${skinActionHtml(data)}</div>`
+    : data.skinning_pending ? `<div class="card skin-card"><p>🐾 Derrotaste a
       <b>${esc(data.skinning_pending.enemy_name)}</b> y su piel se pierde sin Desuello.
       Aprende Desuello para despellejar bestias: da ${esc(data.skinning_pending.resource)} (habilidad ${data.skinning_pending.skill_required}).</p>
       <div class="btnrow"><button class="primary" onclick="profAction('learn','desuello')">Aprender Desuello gratis</button></div></div>` : ""}
@@ -2344,20 +2505,9 @@ async function pageProfesiones() {
           <span class="chip">Desuello ${b.skill_required}</span></div>`).join("")}
       </div>`).join("")}` : ""}
     ${data.nodes.length ? `<h2>${icon("hammer")} Puntos de recolección</h2>
-      <p class="muted small">Cada personaje tiene sus propias cargas. La recolección básica siempre entrega materiales; mejorar herramienta y habilidad aumenta la posibilidad de recursos raros.</p>
-      ${data.nodes.map(n => `<div class="card gather-node-card">
-        <div class="row"><b class="grow">${esc(n.name)}</b>
-          <span class="chip">${esc(n.region_name)}</span></div>
-        <p class="muted small">${esc(n.profession_name)} ${n.skill_required}
-          ${n.color_icon} ${gainText[n.color] || ""}
-          · cargas ${n.charges_left}/${n.charges}${n.danger ? " · ⚠️ zona con enemigos" : ""}</p>
-        <div class="btnrow"><button class="${n.available ? "primary" : ""}"
-          ${n.available ? "" : "disabled"} onclick="gatherNode('${n.id}')">
-          ${n.locked ? `🔒 Necesitas ${n.skill_required} de habilidad`
-            : n.available ? `Recolectar (${n.charges_left}/${n.charges})`
-            : n.seconds_to_respawn ? `Agotado · vuelve en ${n.respawn_minutes} min`
-            : "Agotado, vuelve en unos minutos"}
-        </button></div></div>`).join("")}` : ""}`;
+      <p class="muted small">Cada personaje tiene sus propias cargas. La recolección básica siempre entrega materiales; mejorar herramienta y habilidad aumenta la posibilidad de recursos raros. Las cargas se recuperan con el tiempo.</p>
+      ${data.nodes.map(nodeCard).join("")}` : ""}`;
+  startGatherTicker();
 }
 window.profAction = async (kind, professionId) => {
   try {
@@ -2371,11 +2521,15 @@ window.forgetProfession = async (professionId, name) => {
   window.profAction("forget", professionId);
 };
 window.gatherNode = async nodeId => {
+  const keepY = window.scrollY;
   try {
     const res = await api(`/api/characters/${character().id}/professions/gather`,
       { method: "POST", body: { node_id: nodeId } }, 0);
     toast(res.message + (res.skill_up ? ` Habilidad ${res.skill}.` : ""));
-    route();
+    await route();
+    if ((location.hash.replace(/^#\//, "") || "").startsWith("profesiones")) {
+      window.scrollTo(0, keepY);
+    }
   } catch (err) { toast(friendlyError(err)); }
 };
 window.craftRecipe = async (recipeId, quantity) => {
@@ -2451,6 +2605,7 @@ window.route = async function route() {
   const name = (location.hash.replace(/^#\//, "") || "inicio").split("?")[0];
   document.body.dataset.page = (name || "inicio").replace(/\//g, "-");
   view.dataset.page = document.body.dataset.page;
+  stopGatherTicker();
   if (!account) {
     try { await loadAccount(); } catch (err) { account = null; }
   }
