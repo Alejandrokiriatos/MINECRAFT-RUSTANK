@@ -1,4 +1,11 @@
-## Actualización 2026-12-18 — Combate y experiencia móvil
+## Actualización 2026-12-22 - Capa de juego web/PWA
+
+- Commit `fb5d15f7dc691ddf459dcf0f18619431567b7b13` en `main`; CI «Tests» en verde.
+- HUD superior con avatar de clase, nombre, nivel, barras de salud/experiencia y oro; ficha de héroe con orbe de nivel y mosaicos de atributos; tarjetas de enemigo por rango; recolección con pips de cargas y cuenta atrás de enfriamiento/reaparición/Desuello sin recargar. Caché PWA `game-ank-shell-v19`.
+- Backend de profesiones: `professions_view` añade `cooldown_left`, `ready`, `gather_cooldown` y `skin_cooldown_left`; no cambia reglas de farmeo, cargas, respawn, economía ni esquema (v11). La Posada del Refugio sigue siendo el sumidero de oro.
+- Pruebas nuevas en `tests/test_visual_game_layer.py` y `tests/test_professions.py`; suite local 570 superadas + 4 fallos ambientales de Windows preexistentes. Sin tocar `GAME-ANK-DATA`.
+
+## Actualización 2026-12-18 - Combate y experiencia móvil
 
 - El propietario solicita una reconstrucción profunda de la interfaz, no un simple cambio de colores. Vertical sigue disponible; horizontal tendrá una navegación lateral opcional.
 - Referencias: Giang Hồ (HUD + hotbar), RealmForge (barra de habilidades y controles móviles), Helbreath (paneles clásicos) y RPGJS (GUI móvil).

@@ -1,4 +1,14 @@
-# ACTUALIZACIÓN 2026-12-18 — Reestructuración del combate e interfaz móvil (en desarrollo)
+# ACTUALIZACIÓN 2026-12-22 - Capa de juego: HUD, ficha de héroe, rangos y enfriamiento visible
+
+- **Estado:** integrado en `main` (commit `fb5d15f7dc691ddf459dcf0f18619431567b7b13`); CI «Tests» en verde (compilación Python, sintaxis JavaScript, `pytest -q` y simulación de combate).
+- El farmeo de profesiones y el sumidero de oro (Posada del Refugio) ya estaban integrados en `main` mediante la PR #73 (`0f315d5`) y desplegados; esta entrega añade la capa de juego encima.
+- **HUD superior:** la cabecera muestra retrato de clase, nombre, nivel, barras de salud y experiencia, y oro; se actualiza con `updateCharacterState` y lleva a Inicio al pulsarlo. En pantallas estrechas se compacta sin tapar la marca.
+- **Ficha de héroe (Inicio):** tarjeta `hero-stage` con retrato, orbe de nivel, vitales con barras, regeneración fuera de combate, XP al siguiente nivel y mosaicos de Ataque/Defensa/Oro; conserva las clases y el retrato existentes.
+- **Explorar:** las tarjetas de enemigo llevan clase por rango (`normal`, `elite`, `boss`) con borde y acento propios para distinguirlos de un vistazo.
+- **Profesiones:** `professions_view` expone `cooldown_left` por nodo, `ready`, `gather_cooldown` y `skin_cooldown_left` sin cambiar reglas ni datos. La app muestra pips de cargas, estado del nodo, enfriamiento/reaparición con cuenta atrás en el sitio (sin recargar), botón de Despellejar con su espera y conserva la posición de scroll al recolectar. Texto guía actualizado: cada intento entrega al menos un material, con cargas y espera breve.
+- **Pruebas:** `tests/test_visual_game_layer.py` (5 pruebas) y caso de enfriamientos en `tests/test_professions.py`; `tests/test_app_js_functions.py`, `tests/test_medieval_ui_redesign.py` y `tests/test_navigation_shortcuts.py` actualizados a caché `game-ank-shell-v19`. Suite local: 570 superadas y 4 fallos ambientales de Windows ya existentes (bloqueo de archivos y codificación cp1252), sin regresiones de juego. Sin cambios de esquema (sigue v11) ni de datos de producción.
+
+# ACTUALIZACIÓN 2026-12-18 - Reestructuración del combate e interfaz móvil (en desarrollo)
 
 - Rama: feat/combat-rework-landscape-ui, basada en main.
 - Referencias investigadas: Giang Hồ (HUD separado y barra de habilidades), RealmForge (hotbar y adaptación móvil), Helbreath (paneles clásicos de MMORPG) y RPGJS (GUI y controles móviles).
